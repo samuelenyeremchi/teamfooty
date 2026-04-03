@@ -1,26 +1,17 @@
 "use client"
 
 import { useEffect, useRef } from "react"
-import { isPrivyConfigured } from "@/lib/env"
+import { usePrivy } from "@privy-io/react-auth"
 import { supabase, isDemoMode } from "@/lib/supabase"
 import { useAppStore } from "@/lib/store"
 import { getPlayerById } from "@/data/players"
 
-// Syncs Privy auth state → Zustand store → Supabase user row
-// Also restores cards + squad from DB on returning login
-// Call once in the app layout
-
-export function useAuthSync() {
-  if (!isPrivyConfigured()) return
-  // eslint-disable-next-line react-hooks/rules-of-hooks
-  return usePrivySync()
-}
-
-function usePrivySync() {
-  // Dynamic import to avoid breaking when Privy isn't configured
-  const { usePrivy } = require("@privy-io/react-auth")
+// Component that syncs Privy auth → Zustand store → Supabase
+// Renders nothing — just runs the sync effect
+export function AuthSyncProvider() {
   const { ready, authenticated, user } = usePrivy()
-  const { setUser, logout: storeLogout } = useAppStore()
+  const setUser = useAppStore((s) => s.setUser)
+  const storeLogout = useAppStore((s) => s.logout)
   const synced = useRef(false)
 
   useEffect(() => {
@@ -28,14 +19,17 @@ function usePrivySync() {
 
     if (authenticated && user && !synced.current) {
       synced.current = true
+
       const displayName =
         user.email?.address?.split("@")[0] ||
         user.google?.name ||
         user.apple?.email?.split("@")[0] ||
         `User-${user.id.slice(-6)}`
 
+      // Update Zustand store — this triggers UI re-render
       setUser(user.id, displayName)
 
+      // Sync to Supabase in background
       if (!isDemoMode() && supabase) {
         syncAndRestoreUser(user.id, displayName, user.wallet?.address || null)
       }
@@ -46,6 +40,8 @@ function usePrivySync() {
       storeLogout()
     }
   }, [ready, authenticated, user, setUser, storeLogout])
+
+  return null // Renders nothing
 }
 
 async function syncAndRestoreUser(
@@ -56,7 +52,6 @@ async function syncAndRestoreUser(
   if (!supabase) return
 
   try {
-    // Check if user exists in DB
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: existing } = await (supabase.from("users") as any)
       .select("id, has_claimed_pack")
@@ -64,7 +59,6 @@ async function syncAndRestoreUser(
       .single()
 
     if (existing) {
-      // Update wallet if changed
       if (walletAddress) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         await (supabase.from("users") as any)
@@ -72,12 +66,10 @@ async function syncAndRestoreUser(
           .eq("privy_id", privyId)
       }
 
-      // Restore user data if they've claimed a pack before
       if (existing.has_claimed_pack) {
         await restoreUserData(existing.id)
       }
     } else {
-      // First login — create user row
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await (supabase.from("users") as any).insert({
         privy_id: privyId,
@@ -90,12 +82,10 @@ async function syncAndRestoreUser(
   }
 }
 
-// Restore cards and squad from Supabase for returning users
 async function restoreUserData(userId: string) {
   if (!supabase) return
 
   try {
-    // Fetch cards
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: dbCards } = await (supabase.from("player_cards") as any)
       .select("*")
@@ -123,7 +113,6 @@ async function restoreUserData(userId: string) {
       useAppStore.setState({ hasClaimed: true, packOpened: true })
     }
 
-    // Fetch squad
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: squad } = await (supabase.from("squads") as any)
       .select("*")

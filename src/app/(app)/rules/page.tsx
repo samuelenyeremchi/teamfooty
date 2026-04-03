@@ -125,7 +125,57 @@ export default function RulesPage() {
       </Section>
 
       {/* Prize Pool */}
-      <Section title="Prize Pool">
+      <Section title="Prizes & Rewards">
+        <p className="text-muted text-sm mb-4">
+          Prizes are funded by marketplace trading fees (5% per trade, 50% to pool).
+          But it&apos;s not just money — top performers also earn exclusive card rewards for the upcoming club season.
+        </p>
+
+        <h4 className="text-white font-bold text-sm mb-3">Prize Tiers (After Tournament)</h4>
+        <div className="space-y-2 mb-6">
+          <div className="bg-gradient-to-r from-yellow-500/10 to-transparent border border-yellow-500/20 rounded-xl p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-yellow-400 font-bold">Top 10%</p>
+                <p className="text-muted text-xs">Share of the prize pool (ETH)</p>
+              </div>
+              <span className="text-yellow-400 font-black text-lg">$$</span>
+            </div>
+          </div>
+          <div className="bg-gradient-to-r from-purple-500/10 to-transparent border border-purple-500/20 rounded-xl p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-purple-400 font-bold">Next 5% (Top 11-15%)</p>
+                <p className="text-muted text-xs">Free Elite player card for 2026/27 club season</p>
+              </div>
+              <span className="text-purple-400 font-black text-lg">Elite</span>
+            </div>
+            <p className="text-muted text-[10px] mt-2">
+              Burn your World Cup card to claim a guaranteed Elite card for the new season.
+              Choose from winners of the Golden Boot, Golden Ball, or Best Young Player.
+            </p>
+          </div>
+          <div className="bg-gradient-to-r from-blue-500/10 to-transparent border border-blue-500/20 rounded-xl p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-blue-400 font-bold">Next 15% (Top 16-30%)</p>
+                <p className="text-muted text-xs">Free Standard pack for 2026/27 club season</p>
+              </div>
+              <span className="text-blue-400 font-black text-lg">Pack</span>
+            </div>
+          </div>
+          <div className="bg-gradient-to-r from-white/5 to-transparent border border-white/10 rounded-xl p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-muted font-bold">All participants</p>
+                <p className="text-muted text-xs">Free Common starter pack for club season</p>
+              </div>
+              <span className="text-muted font-black text-lg">Free</span>
+            </div>
+          </div>
+        </div>
+
+        <h4 className="text-white font-bold text-sm mb-3">Prize Pool Mechanics</h4>
         <div className="grid grid-cols-2 gap-4 text-sm mb-4">
           <Stat label="Fee per trade" value="5%" />
           <Stat label="Fee to prize pool" value="50%" />
@@ -133,8 +183,8 @@ export default function RulesPage() {
           <Stat label="After final" value="90% paid out" />
         </div>
         <p className="text-muted text-sm">
-          The prize pool is funded by marketplace trading fees. 5% on every trade,
-          half goes to the pool. Fully transparent — pool size visible on-chain at all times.
+          Fully transparent — pool size visible on-chain at all times.
+          Every trade you make grows the prize pool for everyone.
         </p>
       </Section>
 

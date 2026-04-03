@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { createPublicClient, http, formatEther } from "viem"
-import { CONTRACTS, areContractsDeployed, BASE_CHAIN } from "./contracts"
+import { CONTRACTS, areContractsDeployed, BASE_SEPOLIA } from "./contracts"
 
 // Hook to read prize pool balance from on-chain
 // Falls back to $0.00 if contracts aren't deployed yet
@@ -18,7 +18,7 @@ export function usePrizePool() {
     }
 
     const client = createPublicClient({
-      chain: BASE_CHAIN as never,
+      chain: BASE_SEPOLIA as never,
       transport: http(),
     })
 

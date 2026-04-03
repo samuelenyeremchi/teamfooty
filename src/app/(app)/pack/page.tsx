@@ -7,8 +7,6 @@ import { PackOpening } from "@/components/pack/pack-opening"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Button } from "@/components/ui/button"
 import { useRouter } from "next/navigation"
-import { areContractsDeployed } from "@/lib/contracts"
-import { getTotalPacksClaimed } from "@/lib/minting"
 import { ShareCard } from "@/components/ui/share-card"
 
 export default function PackPage() {
@@ -31,24 +29,17 @@ export default function PackPage() {
     }
 
     setClaiming(true)
+    setMintStatus("Generating your pack...")
+
     try {
-      let totalPacks = 1000
-      if (areContractsDeployed()) {
-        totalPacks = await getTotalPacksClaimed()
-        setMintStatus("Generating your pack...")
-      }
-
-      const pack = claimPack()
+      // Server-first: waits for server to create cards with real IDs
+      const pack = await claimPack()
       setLocalPack(pack)
-
-      if (areContractsDeployed()) {
-        setMintStatus("Cards will be minted to your wallet...")
-      }
-
+      setMintStatus(null)
       setShowOpening(true)
     } catch (err) {
       console.error("Failed to claim pack:", err)
-      setMintStatus("Failed to claim. Please try again.")
+      setMintStatus(String(err).includes("already") ? "Pack already claimed!" : "Failed to claim. Please try again.")
     } finally {
       setClaiming(false)
     }

@@ -1,0 +1,88 @@
+import { NextRequest, NextResponse } from "next/server"
+import { getServiceClient } from "@/lib/supabase-server"
+import { generatePack } from "@/lib/pack-generator"
+
+// POST /api/pack — claim a free pack
+// Creates 11 player_cards rows in Supabase
+export async function POST(req: NextRequest) {
+  const db = getServiceClient()
+  if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
+
+  try {
+    const { userId } = await req.json()
+    if (!userId) return NextResponse.json({ error: "userId required" }, { status: 400 })
+
+    // Check if already claimed
+    const { data: user } = await db
+      .from("users")
+      .select("id, has_claimed_pack")
+      .eq("id", userId)
+      .single()
+
+    if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 })
+    if (user.has_claimed_pack) return NextResponse.json({ error: "Pack already claimed" }, { status: 400 })
+
+    // Get total packs for rarity curve
+    const { count: totalPacks } = await db
+      .from("users")
+      .select("id", { count: "exact", head: true })
+      .eq("has_claimed_pack", true)
+
+    // Generate pack
+    const pack = generatePack(userId, totalPacks || 0)
+
+    // Insert cards
+    const cardRows = pack.cards.map((card) => ({
+      id: card.id,
+      player_id: card.playerId,
+      owner_id: userId,
+      mint_number: card.mintNumber,
+      is_listed: false,
+      list_price: null,
+      token_id: null,
+    }))
+
+    const { error: insertErr } = await db.from("player_cards").insert(cardRows)
+    if (insertErr) throw insertErr
+
+    // Mark user as claimed
+    await db.from("users").update({ has_claimed_pack: true, updated_at: new Date().toISOString() }).eq("id", userId)
+
+    // Return the pack data (client uses this to populate store)
+    return NextResponse.json({
+      success: true,
+      pack: {
+        id: pack.id,
+        cards: pack.cards.map((c) => ({
+          id: c.id,
+          playerId: c.playerId,
+          mintNumber: c.mintNumber,
+        })),
+      },
+    })
+  } catch (err) {
+    console.error("Pack claim error:", err)
+    return NextResponse.json({ error: String(err) }, { status: 500 })
+  }
+}
+
+// GET /api/pack — get user's cards from DB
+export async function GET(req: NextRequest) {
+  const db = getServiceClient()
+  if (!db) return NextResponse.json({ cards: [] })
+
+  const userId = req.nextUrl.searchParams.get("userId")
+  if (!userId) return NextResponse.json({ cards: [] })
+
+  try {
+    const { data: cards } = await db
+      .from("player_cards")
+      .select("id, player_id, mint_number, is_listed, list_price, token_id, acquired_at")
+      .eq("owner_id", userId)
+      .order("acquired_at", { ascending: false })
+
+    return NextResponse.json({ cards: cards || [] })
+  } catch {
+    return NextResponse.json({ cards: [] })
+  }
+}

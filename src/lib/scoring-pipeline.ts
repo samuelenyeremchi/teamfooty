@@ -4,6 +4,7 @@
 // 1. LIVE: Fetches real match data from football-data.org
 // 2. MOCK: Uses mock tournament data for testing
 
+import { ALL_PLAYERS } from "@/data/players"
 import { calculateMatchPoints, applyCapitalMultiplier, calculateWeightedScore } from "./scoring"
 import { getFinishedMatches, buildMatchStatsFromBasicData, stageToMatchday, isFootballDataConfigured } from "./football-data"
 import { generateMockTournament, MockMatch } from "./mock-tournament"
@@ -70,7 +71,6 @@ async function processLiveMatches(): Promise<{ matchesScored: number; playersSco
     // football-data.org free tier: we know goals/assists/cards per match
     // but not per-player granularity without the paid tier
     // For MVP: score all players from our database who match the team
-    const { ALL_PLAYERS } = require("@/data/players")
     const homeTla = match.homeTeam.tla
     const awayTla = match.awayTeam.tla
 

@@ -1,6 +1,10 @@
 "use client"
 
+import { usePrizePool } from "@/lib/use-prize-pool"
+
 export function Features() {
+  const { balance } = usePrizePool()
+
   return (
     <section className="py-24 px-4 sm:px-6 bg-gradient-to-b from-background via-card/30 to-background">
       <div className="max-w-6xl mx-auto">
@@ -12,7 +16,7 @@ export function Features() {
               Current Prize Pool
             </p>
             <p className="text-5xl sm:text-7xl font-black text-white mb-2">
-              $0.00
+              ${balance}
             </p>
             <p className="text-muted text-sm">
               Every trade grows the prize pool. 5% fee on each sale. 50% goes to winners.

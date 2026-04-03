@@ -3,8 +3,8 @@
 > This file is the project's memory. Updated every session.
 > Read this first to know where we are and what's next.
 
-**Last updated:** April 3, 2026 (Session 2)
-**Current phase:** Week 1 — Foundation
+**Last updated:** April 3, 2026 (Session 3)
+**Current phase:** Week 2 — On-Chain + Marketplace
 **Build deadline:** May 5, 2026
 **Launch window:** May 12-19, 2026
 
@@ -48,19 +48,14 @@
 ## What's Next (Prioritized)
 
 ### IMMEDIATE — Next Session
-- [ ] Create Supabase project (needs manual setup: supabase.com → new project → run migration SQL → get URL + anon key → add to .env.local)
-- [ ] Create Privy app (needs manual setup: dashboard.privy.io → new app → get app ID → add to .env.local)
-- [ ] Test full flow end-to-end: sign up → claim pack → build team → view leaderboard
-- [ ] Wire Privy auth to Supabase (on login → create/fetch user row → sync wallet address)
-
-### Week 2 (April 7-13) — On-Chain + Marketplace
-- [ ] Smart contract development (ERC-1155 via thirdweb on Base testnet)
-  - PlayerCard contract (minting, metadata, supply caps)
-  - PrizePool contract (fee accumulation)
-- [ ] Integrate Reservoir SDK for marketplace (OpenSea orderbook)
-- [ ] Wire marketplace UI to real on-chain listings
+- [ ] Register all 80+ players on-chain (batch call registerPlayers via Remix)
+- [ ] Wire Reservoir data into marketplace UI (replace mock listings with real on-chain data)
 - [ ] Gas sponsoring setup via Base Paymaster
-- [ ] "Current Prize Pool" reads from PrizePool contract
+- [ ] Run Supabase migration SQL in dashboard
+- [ ] Set up Privy app and add keys to .env.local
+
+### Week 2 Remaining (April 7-13) — Marketplace + Polish
+- [ ] Wire marketplace buy/sell buttons to Reservoir execute endpoints
 - [ ] Card minting flow: claim pack → mint 11 ERC-1155 tokens
 
 ### Week 3 (April 14-20) — Scoring + Data
@@ -119,6 +114,8 @@
 | Apr 3 | Tailwind v4 CSS-based config | Next.js 16 default, no tailwind.config.js needed |
 | Apr 3 | Zustand over React Context for state | Simpler API, built-in persistence middleware, works outside React components |
 | Apr 3 | Demo mode fallback pattern | App fully functional without Privy/Supabase keys. Reduces setup friction for dev |
+| Apr 3 | Custom Solidity contracts over thirdweb prebuilt | More control over pack minting, supply caps, and royalty logic |
+| Apr 3 | EIP-2981 royalties on cards contract | 5% enforced on-chain, compatible with OpenSea/Reservoir |
 
 ---
 
@@ -150,3 +147,26 @@
 - App works in "demo mode" (no API keys needed) — localStorage persists state between page loads
 - Everything compiles clean
 - **Next session:** Manual setup steps (create Supabase project + Privy app), then on-chain work (Week 2)
+
+### Session 3 (April 3)
+- Supabase project created by user (pvrwgjrihzyxumbgzite)
+- Deployed to Vercel for testing — UI verified working
+- Built Privy-to-Supabase auth sync hook (login → create/fetch user row → sync wallet)
+- Built **TeamFootyCards.sol** — ERC-1155 contract: player registration, pack minting (1 per user), supply caps, batch mint, admin mint, EIP-2981 royalties (5%)
+- Built **TeamFootyPrizePool.sol** — Fee accumulation, group stage payout (10%), final payout (90%), transparent on-chain balance
+- Built contract integration layer: ABIs, chain configs (Base + Base Sepolia), `areContractsDeployed()` guard
+- Built `usePrizePool` hook — reads pool balance on-chain, polls every 30s, falls back to $0 when contracts not deployed
+- Wired prize pool display on landing page + marketplace to live hook
+- Everything compiles clean
+- **Next session:** Deploy contracts to Base Sepolia, wire minting flow, Reservoir SDK marketplace
+
+### Session 4 (April 3)
+- **Contracts deployed to Base Sepolia!**
+  - TeamFootyCards: `0xD37B7BbB31C5A9DC53fdd0e2FaD57C8276eB8746`
+  - TeamFootyPrizePool: `0xE89c36da373aA52f185158036A0c8A69dd2aEa3e`
+- Contract addresses hardcoded in `src/lib/contracts.ts`, usePrizePool wired to Base Sepolia
+- Built **minting flow** (`src/lib/minting.ts`): playerIdToTokenId mapping, registerPlayersOnChain (batch), mintPackOnChain (11 tokens), hasClaimedOnChain check, getTotalPacksClaimed, getRemainingSupply
+- Built **Reservoir SDK integration** (`src/lib/reservoir.ts`): getListings, getTokenFloorPrice, getCollectionStats, getRecentActivity, getOwnedTokens, getBuyTransaction, getListTransaction — all wired to Base Sepolia Reservoir API
+- Installed `@reservoir0x/reservoir-sdk`
+- Everything compiles clean
+- **Next session:** Register players on-chain, wire Reservoir to marketplace UI, gas sponsoring

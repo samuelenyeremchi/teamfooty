@@ -2,17 +2,18 @@
 
 import { Navbar } from "@/components/ui/navbar"
 import { ErrorBoundary } from "@/components/ui/error-boundary"
-import { useAuthSync } from "@/lib/auth-sync"
+import { AuthSyncProvider } from "@/lib/auth-sync"
+import { isPrivyConfigured } from "@/lib/env"
 
 export default function AppLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
-  useAuthSync()
-
   return (
     <div className="min-h-screen">
+      {/* Only mount AuthSyncProvider when Privy is configured */}
+      {isPrivyConfigured() && <AuthSyncProvider />}
       <Navbar />
       <main className="pt-16 pb-20 md:pb-8">
         <ErrorBoundary>

@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Countdown } from "./countdown"
 import { PlayerCardComponent } from "@/components/ui/player-card"
@@ -37,12 +38,16 @@ export function Hero() {
 
         {/* CTA Buttons */}
         <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-12">
-          <Button size="lg" className="w-full sm:w-auto text-lg">
-            Claim Your Free Pack
-          </Button>
-          <Button variant="outline" size="lg" className="w-full sm:w-auto text-lg">
-            How It Works
-          </Button>
+          <Link href="/pack">
+            <Button size="lg" className="w-full sm:w-auto text-lg">
+              Claim Your Free Pack
+            </Button>
+          </Link>
+          <a href="#how-it-works">
+            <Button variant="outline" size="lg" className="w-full sm:w-auto text-lg">
+              How It Works
+            </Button>
+          </a>
         </div>
 
         {/* Countdown */}

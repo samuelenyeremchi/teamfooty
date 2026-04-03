@@ -7,7 +7,10 @@
 import { calculateMatchPoints, applyCapitalMultiplier, calculateWeightedScore } from "./scoring"
 import { getFinishedMatches, buildMatchStatsFromBasicData, stageToMatchday, isFootballDataConfigured } from "./football-data"
 import { generateMockTournament, MockMatch } from "./mock-tournament"
-import { supabase, isDemoMode } from "./supabase"
+import { getServiceClient } from "./supabase-server"
+
+// Get DB client — scoring runs server-side via API route
+function getDB() { return getServiceClient() }
 
 interface ScoredMatch {
   playerId: string
@@ -21,7 +24,7 @@ interface ScoredMatch {
 // ============================================
 
 export async function processNewMatches(useMock = false): Promise<{ matchesScored: number; playersScored: number }> {
-  if (isDemoMode() || !supabase) {
+  if (!getDB()) {
     return { matchesScored: 0, playersScored: 0 }
   }
 
@@ -42,7 +45,7 @@ export async function processNewMatches(useMock = false): Promise<{ matchesScore
 // ============================================
 
 async function processLiveMatches(): Promise<{ matchesScored: number; playersScored: number }> {
-  if (!supabase) return { matchesScored: 0, playersScored: 0 }
+  if (!getDB()) return { matchesScored: 0, playersScored: 0 }
 
   const matches = await getFinishedMatches()
   let matchesScored = 0
@@ -53,7 +56,7 @@ async function processLiveMatches(): Promise<{ matchesScored: number; playersSco
 
     // Check if already scored
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: existing } = await (supabase.from("match_scores") as any)
+    const { data: existing } = await (getDB()!.from("match_scores") as any)
       .select("id")
       .eq("match_id", matchId)
       .limit(1)
@@ -112,7 +115,7 @@ async function processLiveMatches(): Promise<{ matchesScored: number; playersSco
 // ============================================
 
 async function processMockTournament(): Promise<{ matchesScored: number; playersScored: number }> {
-  if (!supabase) return { matchesScored: 0, playersScored: 0 }
+  if (!getDB()) return { matchesScored: 0, playersScored: 0 }
 
   const matches = generateMockTournament()
   let matchesScored = 0
@@ -121,7 +124,7 @@ async function processMockTournament(): Promise<{ matchesScored: number; players
   for (const match of matches) {
     // Check if already scored
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: existing } = await (supabase.from("match_scores") as any)
+    const { data: existing } = await (getDB()!.from("match_scores") as any)
       .select("id")
       .eq("match_id", match.id)
       .limit(1)
@@ -159,10 +162,10 @@ async function insertMatchScore(
   stats: { minutesPlayed: number; goals: number; assists: number; yellowCards: number; redCards: number; ownGoals: number; cleanSheet: boolean; saves: number; goalsConceded: number; penaltySaves: number; tacklesWon: number; interceptions: number; blocks: number; clearances: number; chancesCreated: number; keyPasses: number; throughBalls: number; dribblesCompleted: number; passCompletionPct: number; shotsOnTarget: number; bigChancesMissed: number; dribbledPast: number; errorsLeadingToGoal: number; manOfTheMatch: boolean },
   totalPoints: number
 ) {
-  if (!supabase) return
+  if (!getDB()) return
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  await (supabase.from("match_scores") as any).upsert({
+  await (getDB()!.from("match_scores") as any).upsert({
     player_id: playerId,
     match_id: matchId,
     matchday,
@@ -196,11 +199,11 @@ async function insertMatchScore(
 
 // Update ALL user scores based on their squad + match_scores
 async function updateAllUserScores() {
-  if (!supabase) return
+  if (!getDB()) return
 
   // Get all squads
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: squads } = await (supabase.from("squads") as any).select("*")
+  const { data: squads } = await (getDB()!.from("squads") as any).select("*")
   if (!squads || squads.length === 0) return
 
   for (const squad of squads) {
@@ -220,7 +223,7 @@ async function updateSingleUserScore(squad: {
   fwd1_card_id: string | null
   captain_card_id: string | null
 }) {
-  if (!supabase) return
+  if (!getDB()) return
 
   const starterCardIds = [
     squad.gk_card_id, squad.def1_card_id, squad.def2_card_id, squad.def3_card_id,
@@ -231,11 +234,18 @@ async function updateSingleUserScore(squad: {
 
   // Get player IDs from card IDs
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: cards } = await (supabase.from("player_cards") as any)
+  const { data: cards } = await (getDB()!.from("player_cards") as any)
     .select("id, player_id")
     .in("id", starterCardIds)
 
-  if (!cards || cards.length === 0) return
+  if (!cards || cards.length === 0) {
+    console.warn(`Scoring: No cards found for user ${squad.user_id} — squad may reference invalid card IDs`)
+    return
+  }
+
+  if (cards.length < starterCardIds.length) {
+    console.warn(`Scoring: User ${squad.user_id} has ${starterCardIds.length} starter slots but only ${cards.length} valid cards in DB`)
+  }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const playerIds = cards.map((c: any) => c.player_id)
@@ -245,7 +255,7 @@ async function updateSingleUserScore(squad: {
 
   // Get all scores for these players
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: scores } = await (supabase.from("match_scores") as any)
+  const { data: scores } = await (getDB()!.from("match_scores") as any)
     .select("player_id, matchday, total_points")
     .in("player_id", playerIds)
 
@@ -271,7 +281,7 @@ async function updateSingleUserScore(squad: {
   const weightedScore = calculateWeightedScore(groupPoints, knockoutPoints)
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  await (supabase.from("users") as any)
+  await (getDB()!.from("users") as any)
     .update({
       total_points: totalPoints,
       group_stage_points: Math.round(groupPoints * 10) / 10,

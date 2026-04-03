@@ -27,8 +27,8 @@ export function AuthSyncProvider() {
         user.apple?.email?.split("@")[0] ||
         `User-${user.id.slice(-6)}`
 
-      // Resolve Privy ID → Supabase UUID via API
-      resolveUser(user.id, displayName, user.wallet?.address || null)
+      // Resolve Privy ID → Supabase UUID via API (awaited to ensure cards restored before interaction)
+      resolveUser(user.id, displayName, user.wallet?.address || null).catch(console.error)
     }
 
     if (!authenticated && synced.current) {

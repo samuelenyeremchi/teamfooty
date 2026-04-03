@@ -2,15 +2,15 @@ import { create } from "zustand"
 import { persist } from "zustand/middleware"
 import { PlayerCard, Squad, Pack } from "@/types"
 import { generatePack } from "./pack-generator"
-import { supabase, isDemoMode } from "./supabase"
-import { getPlayerById, ALL_PLAYERS } from "@/data/players"
 
 interface AppState {
   // User
-  userId: string | null
+  userId: string | null      // Supabase UUID
+  privyId: string | null     // Privy ID (for auth)
   displayName: string | null
   isAuthenticated: boolean
   hasClaimed: boolean
+  userPoints: { total: number; group: number; knockout: number; weighted: number }
 
   // Cards
   cards: PlayerCard[]
@@ -54,9 +54,11 @@ export const useAppStore = create<AppState>()(
     (set, get) => ({
       // Initial state
       userId: null,
+      privyId: null,
       displayName: null,
       isAuthenticated: false,
       hasClaimed: false,
+      userPoints: { total: 0, group: 0, knockout: 0, weighted: 0 },
       cards: [],
       squad: {
         gk: null, def1: null, def2: null, def3: null,
@@ -81,9 +83,11 @@ export const useAppStore = create<AppState>()(
       logout: () => {
         set({
           userId: null,
+          privyId: null,
           displayName: null,
           isAuthenticated: false,
           hasClaimed: false,
+          userPoints: { total: 0, group: 0, knockout: 0, weighted: 0 },
           cards: [],
           squad: {
             gk: null, def1: null, def2: null, def3: null,
@@ -105,9 +109,9 @@ export const useAppStore = create<AppState>()(
         if (state.hasClaimed) throw new Error("Pack already claimed")
 
         const userId = state.userId || "anonymous"
-        const pack = generatePack(userId, 1000) // TODO: read total packs from DB
+        const pack = generatePack(userId, 1000)
 
-        // Persist cards
+        // Save to local state immediately (fast UX)
         set({
           currentPack: pack,
           packOpened: false,
@@ -115,9 +119,35 @@ export const useAppStore = create<AppState>()(
           cards: pack.cards,
         })
 
-        // If Supabase is configured, persist to DB
-        if (!isDemoMode() && supabase && state.userId) {
-          persistPackToDB(state.userId, pack)
+        // Persist to server in background
+        if (state.userId) {
+          fetch("/api/pack", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ userId: state.userId }),
+          }).then(async (res) => {
+            const data = await res.json()
+            if (data.success && data.pack?.cards) {
+              // Update card IDs from server (they have real UUIDs)
+              const { getPlayerById } = await import("@/data/players")
+              const serverCards = data.pack.cards.map((c: { id: string; playerId: string; mintNumber: number }) => {
+                const player = getPlayerById(c.playerId)
+                if (!player) return null
+                return {
+                  id: c.id,
+                  playerId: c.playerId,
+                  player,
+                  mintNumber: c.mintNumber,
+                  ownerId: state.userId,
+                  isListed: false,
+                  acquiredAt: new Date(),
+                }
+              }).filter(Boolean)
+              if (serverCards.length > 0) {
+                set({ cards: serverCards })
+              }
+            }
+          }).catch(console.error)
         }
 
         return pack
@@ -145,25 +175,17 @@ export const useAppStore = create<AppState>()(
 
       saveSquad: async () => {
         const state = get()
-        if (isDemoMode() || !supabase || !state.userId) return
+        if (!state.userId) return
 
-        const { squad } = state
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await (supabase.from("squads") as any).upsert({
-          user_id: state.userId,
-          gk_card_id: squad.gk,
-          def1_card_id: squad.def1,
-          def2_card_id: squad.def2,
-          def3_card_id: squad.def3,
-          mid1_card_id: squad.mid1,
-          mid2_card_id: squad.mid2,
-          mid3_card_id: squad.mid3,
-          fwd1_card_id: squad.fwd1,
-          bench1_card_id: squad.bench[0],
-          bench2_card_id: squad.bench[1],
-          bench3_card_id: squad.bench[2],
-          captain_card_id: squad.captainCardId,
-        })
+        try {
+          await fetch("/api/squad", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ userId: state.userId, squad: state.squad }),
+          })
+        } catch (err) {
+          console.error("Failed to save squad:", err)
+        }
       },
 
       getCardById: (id) => {
@@ -185,9 +207,11 @@ export const useAppStore = create<AppState>()(
       name: "teamfooty-storage",
       partialize: (state) => ({
         userId: state.userId,
+        privyId: state.privyId,
         displayName: state.displayName,
         isAuthenticated: state.isAuthenticated,
         hasClaimed: state.hasClaimed,
+        userPoints: state.userPoints,
         cards: state.cards,
         squad: state.squad,
         packOpened: state.packOpened,
@@ -196,27 +220,7 @@ export const useAppStore = create<AppState>()(
   )
 )
 
-// Helper: persist pack to Supabase
-async function persistPackToDB(userId: string, pack: Pack) {
-  if (!supabase) return
 
-  // Mark user as having claimed
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  await (supabase.from("users") as any)
-    .update({ has_claimed_pack: true })
-    .eq("id", userId)
-
-  // Insert all cards
-  const cardRows = pack.cards.map((card) => ({
-    id: card.id,
-    player_id: card.playerId,
-    owner_id: userId,
-    mint_number: card.mintNumber,
-  }))
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  await (supabase.from("player_cards") as any).insert(cardRows)
-}
 
 // Export demo login for use in auth.ts
 export function useDemoLogin() {

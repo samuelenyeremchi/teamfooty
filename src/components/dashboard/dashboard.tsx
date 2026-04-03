@@ -11,11 +11,33 @@ import { cn } from "@/lib/utils"
 import { Countdown } from "@/components/landing/countdown"
 
 // Mock trending/hot data — in production this comes from Supabase/Reservoir
-const HOT_PLAYERS = ELITE_PLAYERS.slice(0, 6).map((p, i) => ({
-  player: p,
-  points: Math.round((25 - i * 2.5 + Math.random() * 5) * 10) / 10,
-  trend: i < 3 ? "up" as const : "stable" as const,
-}))
+// Organized by position: FWD, MID, DEF, GK
+const HOT_BY_POSITION: { position: string; label: string; color: string; players: { player: typeof ALL_PLAYERS[0]; points: number }[] }[] = [
+  {
+    position: "FWD", label: "Forwards", color: "bg-red-500",
+    players: ALL_PLAYERS.filter((p) => p.position === "FWD").slice(0, 5).map((p, i) => ({
+      player: p, points: Math.round((22 - i * 3 + Math.random() * 4) * 10) / 10,
+    })),
+  },
+  {
+    position: "MID", label: "Midfielders", color: "bg-green-500",
+    players: ALL_PLAYERS.filter((p) => p.position === "MID").slice(0, 5).map((p, i) => ({
+      player: p, points: Math.round((18 - i * 2.5 + Math.random() * 4) * 10) / 10,
+    })),
+  },
+  {
+    position: "DEF", label: "Defenders", color: "bg-blue-500",
+    players: ALL_PLAYERS.filter((p) => p.position === "DEF").slice(0, 5).map((p, i) => ({
+      player: p, points: Math.round((14 - i * 2 + Math.random() * 3) * 10) / 10,
+    })),
+  },
+  {
+    position: "GK", label: "Goalkeepers", color: "bg-yellow-500",
+    players: ALL_PLAYERS.filter((p) => p.position === "GK").slice(0, 5).map((p, i) => ({
+      player: p, points: Math.round((12 - i * 2 + Math.random() * 3) * 10) / 10,
+    })),
+  },
+]
 
 const RECENT_SALES = [...ELITE_PLAYERS.slice(0, 3), ...STANDARD_PLAYERS.slice(0, 4)].map((p, i) => ({
   player: p,
@@ -111,24 +133,40 @@ export function Dashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left column: Hot players + recent sales */}
         <div className="lg:col-span-2 space-y-6">
-          {/* Hottest Players by Points */}
-          <Section title="Hottest Players" link="/marketplace" linkText="View All">
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {HOT_PLAYERS.map((item, i) => (
-                <div key={item.player.id} className="bg-background rounded-xl p-3 flex items-center gap-3">
-                  <span className={cn(
-                    "text-lg font-black w-6",
-                    i === 0 ? "text-yellow-400" : i === 1 ? "text-slate-300" : i === 2 ? "text-orange-400" : "text-muted"
-                  )}>
-                    {i + 1}
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-white text-sm font-bold truncate">{item.player.shortName}</p>
-                    <p className="text-muted text-xs">{item.player.position} / {item.player.nationality}</p>
+          {/* Hottest Players by Points — organized by position */}
+          <Section title="Hottest Players" link="/leaderboard" linkText="Full Rankings">
+            <div className="space-y-4">
+              {HOT_BY_POSITION.map((group) => (
+                <div key={group.position}>
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className={cn("w-2 h-2 rounded-full", group.color)} />
+                    <h4 className="text-white text-sm font-bold">{group.label}</h4>
                   </div>
-                  <div className="text-right">
-                    <p className="text-primary font-bold text-sm">{item.points}</p>
-                    <p className="text-[10px] text-muted">pts</p>
+                  <div className="flex gap-2 overflow-x-auto pb-1">
+                    {group.players.map((item, i) => (
+                      <div
+                        key={item.player.id}
+                        className="flex-shrink-0 bg-background rounded-xl p-3 w-36 sm:w-40"
+                      >
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className={cn(
+                            "text-sm font-black",
+                            i === 0 ? "text-yellow-400" : i === 1 ? "text-slate-300" : i === 2 ? "text-orange-400" : "text-muted"
+                          )}>
+                            {i + 1}
+                          </span>
+                          <span className={cn(
+                            "text-[9px] font-bold px-1.5 py-0.5 rounded text-white",
+                            group.color
+                          )}>
+                            {item.player.rating}
+                          </span>
+                        </div>
+                        <p className="text-white text-sm font-bold truncate">{item.player.shortName}</p>
+                        <p className="text-muted text-[10px] truncate">{item.player.nationality}</p>
+                        <p className="text-primary font-bold text-sm mt-1">{item.points} pts</p>
+                      </div>
+                    ))}
                   </div>
                 </div>
               ))}

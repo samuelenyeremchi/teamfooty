@@ -48,14 +48,14 @@
 ## What's Next (Prioritized)
 
 ### IMMEDIATE — Next Session
-- [ ] Deploy contracts to Base Sepolia testnet (needs wallet + testnet ETH)
-- [ ] Wire card minting flow (claim pack → call mintPack on-chain)
-- [ ] Integrate Reservoir SDK for marketplace (OpenSea orderbook)
+- [ ] Register all 80+ players on-chain (batch call registerPlayers via Remix)
+- [ ] Wire Reservoir data into marketplace UI (replace mock listings with real on-chain data)
 - [ ] Gas sponsoring setup via Base Paymaster
 - [ ] Run Supabase migration SQL in dashboard
+- [ ] Set up Privy app and add keys to .env.local
 
-### Week 2 Remaining (April 7-13) — Marketplace + Minting
-- [ ] Wire marketplace UI to real on-chain listings
+### Week 2 Remaining (April 7-13) — Marketplace + Polish
+- [ ] Wire marketplace buy/sell buttons to Reservoir execute endpoints
 - [ ] Card minting flow: claim pack → mint 11 ERC-1155 tokens
 
 ### Week 3 (April 14-20) — Scoring + Data
@@ -159,3 +159,14 @@
 - Wired prize pool display on landing page + marketplace to live hook
 - Everything compiles clean
 - **Next session:** Deploy contracts to Base Sepolia, wire minting flow, Reservoir SDK marketplace
+
+### Session 4 (April 3)
+- **Contracts deployed to Base Sepolia!**
+  - TeamFootyCards: `0xD37B7BbB31C5A9DC53fdd0e2FaD57C8276eB8746`
+  - TeamFootyPrizePool: `0xE89c36da373aA52f185158036A0c8A69dd2aEa3e`
+- Contract addresses hardcoded in `src/lib/contracts.ts`, usePrizePool wired to Base Sepolia
+- Built **minting flow** (`src/lib/minting.ts`): playerIdToTokenId mapping, registerPlayersOnChain (batch), mintPackOnChain (11 tokens), hasClaimedOnChain check, getTotalPacksClaimed, getRemainingSupply
+- Built **Reservoir SDK integration** (`src/lib/reservoir.ts`): getListings, getTokenFloorPrice, getCollectionStats, getRecentActivity, getOwnedTokens, getBuyTransaction, getListTransaction — all wired to Base Sepolia Reservoir API
+- Installed `@reservoir0x/reservoir-sdk`
+- Everything compiles clean
+- **Next session:** Register players on-chain, wire Reservoir to marketplace UI, gas sponsoring

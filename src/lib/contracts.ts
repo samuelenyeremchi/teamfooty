@@ -1,10 +1,9 @@
 // Contract addresses and ABIs for on-chain interaction
-// Update addresses after deployment to Base
+// Deployed to Base Sepolia on April 3, 2026
 
 export const CONTRACTS = {
-  // Will be updated after deployment to Base
   playerCards: {
-    address: process.env.NEXT_PUBLIC_CARDS_CONTRACT as `0x${string}` || "0x0000000000000000000000000000000000000000" as `0x${string}`,
+    address: (process.env.NEXT_PUBLIC_CARDS_CONTRACT || "0xD37B7BbB31C5A9DC53fdd0e2FaD57C8276eB8746") as `0x${string}`,
     // Minimal ABI for frontend interactions
     abi: [
       {
@@ -61,7 +60,7 @@ export const CONTRACTS = {
     ] as const,
   },
   prizePool: {
-    address: process.env.NEXT_PUBLIC_PRIZE_POOL_CONTRACT as `0x${string}` || "0x0000000000000000000000000000000000000000" as `0x${string}`,
+    address: (process.env.NEXT_PUBLIC_PRIZE_POOL_CONTRACT || "0xE89c36da373aA52f185158036A0c8A69dd2aEa3e") as `0x${string}`,
     abi: [
       {
         name: "totalPool",

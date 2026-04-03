@@ -180,3 +180,14 @@
 - **env.local updated** — real Privy app ID, Supabase URL + publishable key, Base Sepolia chain config
 - Everything compiles clean
 - **Next session:** Gas sponsoring, Week 3 scoring/data pipeline
+
+### Session 6 (April 3)
+- **Gas sponsoring** — Base Paymaster integration via Coinbase Developer Platform, estimateGasCost helper, allowlist for our contracts
+- **API-Football integration** (`src/lib/api-football.ts`) — getWorldCupFixtures, getFixturesByRound, getCompletedFixtures, getFixturePlayerStats, transformPlayerStats (API format → our scoring format). Handles position mapping, clean sheet calc, pass accuracy parsing.
+- **Scoring pipeline** (`src/lib/scoring-pipeline.ts`) — processNewMatches orchestrates API-Football → scoring engine → Supabase. Checks for already-scored matches, calculates per-player points, applies captain multiplier, updates user totals (group/knockout/weighted). parseMatchday handles "Group A - 1" → "Round of 32" → etc.
+- **Scoring API route** (`/api/scoring`) — POST triggers pipeline (protected by SCORING_API_SECRET), GET returns health check. Ready for cron job during tournament.
+- **Leaderboard wired to Supabase** — fetches real user rankings ordered by weighted_score, subscribes to realtime updates via Supabase channel, highlights current user, falls back to mock data in demo mode. Shows "Live" indicator when connected.
+- **User profile page** (`/profile`) — collection view with rarity breakdown, squad fill status, total points, quick action buttons. Sign-in prompt when not authenticated.
+- **Profile linked in navbar** — avatar click → profile page
+- Everything compiles clean (10 routes including API endpoint)
+- **Next session:** Burn mechanic, social share cards, Week 4 polish

@@ -60,9 +60,11 @@ export function Navbar() {
                     {displayName}
                   </span>
                   <div className="w-8 h-8 bg-primary/20 rounded-full flex items-center justify-center">
-                    <span className="text-primary text-xs font-bold">
-                      {(displayName || "U")[0].toUpperCase()}
-                    </span>
+                    <Link href="/profile">
+                      <span className="text-primary text-xs font-bold">
+                        {(displayName || "U")[0].toUpperCase()}
+                      </span>
+                    </Link>
                   </div>
                   <Button size="sm" variant="ghost" onClick={logout}>
                     Sign Out

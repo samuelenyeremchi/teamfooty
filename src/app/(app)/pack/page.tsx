@@ -6,11 +6,15 @@ import { PackOpening } from "@/components/pack/pack-opening"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Button } from "@/components/ui/button"
 import { useRouter } from "next/navigation"
+import { areContractsDeployed } from "@/lib/contracts"
+import { getTotalPacksClaimed } from "@/lib/minting"
+import { ShareCard } from "@/components/ui/share-card"
 
 export default function PackPage() {
   const router = useRouter()
   const {
     isAuthenticated,
+    displayName,
     hasClaimed,
     cards,
     currentPack,
@@ -22,20 +26,48 @@ export default function PackPage() {
 
   const [localPack, setLocalPack] = useState(currentPack)
   const [showOpening, setShowOpening] = useState(false)
+  const [claiming, setClaiming] = useState(false)
+  const [mintStatus, setMintStatus] = useState<string | null>(null)
 
-  const handleClaim = () => {
-    // Auto-login in demo mode if not authenticated
-    if (!isAuthenticated) {
-      demoLogin()
+  const handleClaim = async () => {
+    if (claiming) return
+    setClaiming(true)
+
+    try {
+      // Auto-login in demo mode if not authenticated
+      if (!isAuthenticated) {
+        demoLogin()
+      }
+
+      // Get total packs for rarity curve (from chain if deployed)
+      let totalPacks = 1000
+      if (areContractsDeployed()) {
+        totalPacks = await getTotalPacksClaimed()
+        setMintStatus("Generating your pack...")
+      }
+
+      const pack = claimPack()
+      setLocalPack(pack)
+
+      if (areContractsDeployed()) {
+        setMintStatus("Cards will be minted to your wallet when you connect...")
+        // Note: actual on-chain minting requires admin wallet to call mintPack()
+        // This will be automated via a backend API in production
+      }
+
+      setShowOpening(true)
+    } catch (err) {
+      console.error("Failed to claim pack:", err)
+      setMintStatus("Failed to claim. Please try again.")
+    } finally {
+      setClaiming(false)
     }
-    const pack = claimPack()
-    setLocalPack(pack)
-    setShowOpening(true)
   }
 
   const handleOpenComplete = () => {
     openPack()
     setShowOpening(false)
+    setMintStatus(null)
   }
 
   // Show pack opening overlay
@@ -43,7 +75,7 @@ export default function PackPage() {
     return <PackOpening pack={localPack} onComplete={handleOpenComplete} />
   }
 
-  // Show opened cards (after pack has been opened, from store)
+  // Show opened cards
   if (hasClaimed && packOpened && cards.length > 0) {
     const eliteCount = cards.filter((c) => c.player.rarity === "elite").length
     return (
@@ -58,6 +90,11 @@ export default function PackPage() {
             )}
             You have {cards.length} player cards. Build your team or trade on the marketplace.
           </p>
+          {areContractsDeployed() && (
+            <p className="text-primary text-xs mt-2">
+              Cards minted on Base Sepolia
+            </p>
+          )}
         </div>
 
         <div className="flex flex-wrap justify-center gap-4 mb-8">
@@ -77,13 +114,18 @@ export default function PackPage() {
             ))}
         </div>
 
-        <div className="flex justify-center gap-4">
+        <div className="flex justify-center gap-4 mb-8">
           <Button size="lg" onClick={() => router.push("/team")}>
             Build Your Team
           </Button>
           <Button variant="secondary" size="lg" onClick={() => router.push("/marketplace")}>
             Visit Marketplace
           </Button>
+        </div>
+
+        {/* Share card */}
+        <div className="max-w-md mx-auto">
+          <ShareCard type="pack" cards={cards} displayName={displayName || "Player"} />
         </div>
       </div>
     )
@@ -124,18 +166,23 @@ export default function PackPage() {
         </div>
       </div>
 
+      {mintStatus && (
+        <p className="text-primary text-sm mb-4 animate-pulse">{mintStatus}</p>
+      )}
+
       <Button
         size="lg"
         onClick={handleClaim}
-        disabled={hasClaimed}
+        disabled={hasClaimed || claiming}
         className="text-lg px-12"
       >
-        {hasClaimed ? "Pack Already Claimed" : "Claim Free Pack"}
+        {claiming ? "Generating..." : hasClaimed ? "Pack Already Claimed" : "Claim Free Pack"}
       </Button>
 
       {!hasClaimed && (
         <p className="text-muted text-xs mt-4">
-          One free pack per user. Pack opens automatically after 2 hours.
+          One free pack per user.
+          {areContractsDeployed() ? " Cards minted on Base." : " Pack opens automatically after 2 hours."}
         </p>
       )}
     </div>

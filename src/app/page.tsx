@@ -1,12 +1,34 @@
+"use client"
+
+import { useAppStore } from "@/lib/store"
 import { Hero } from "@/components/landing/hero"
 import { HowItWorks } from "@/components/landing/how-it-works"
 import { Features } from "@/components/landing/features"
 import { Footer } from "@/components/landing/footer"
+import { Dashboard } from "@/components/dashboard/dashboard"
+import { Navbar } from "@/components/ui/navbar"
+import { isPrivyConfigured } from "@/lib/env"
+import { AuthSyncProvider } from "@/lib/auth-sync"
+import { useAuth } from "@/lib/auth"
 
-export default function Home() {
+function HomeContent() {
+  const { isAuthenticated } = useAuth()
+
+  // Authenticated users see the dashboard
+  if (isAuthenticated) {
+    return (
+      <div className="min-h-screen">
+        <Navbar />
+        <main className="pt-16 pb-20 md:pb-8">
+          <Dashboard />
+        </main>
+      </div>
+    )
+  }
+
+  // Guests see the landing page
   return (
     <main className="min-h-screen">
-      {/* Top nav for landing */}
       <nav className="fixed top-0 left-0 right-0 z-40 bg-background/60 backdrop-blur-xl border-b border-card-border/50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="flex items-center justify-between h-16">
@@ -24,11 +46,19 @@ export default function Home() {
           </div>
         </div>
       </nav>
-
       <Hero />
       <HowItWorks />
       <Features />
       <Footer />
     </main>
+  )
+}
+
+export default function Home() {
+  return (
+    <>
+      {isPrivyConfigured() && <AuthSyncProvider />}
+      <HomeContent />
+    </>
   )
 }

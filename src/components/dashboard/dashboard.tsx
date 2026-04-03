@@ -1,0 +1,257 @@
+"use client"
+
+import Link from "next/link"
+import { useAppStore } from "@/lib/store"
+import { useAuth } from "@/lib/auth"
+import { PlayerCardComponent } from "@/components/ui/player-card"
+import { Button } from "@/components/ui/button"
+import { usePrizePool } from "@/lib/use-prize-pool"
+import { ELITE_PLAYERS, STANDARD_PLAYERS, ALL_PLAYERS } from "@/data/players"
+import { cn } from "@/lib/utils"
+import { Countdown } from "@/components/landing/countdown"
+
+// Mock trending/hot data — in production this comes from Supabase/Reservoir
+const HOT_PLAYERS = ELITE_PLAYERS.slice(0, 6).map((p, i) => ({
+  player: p,
+  points: Math.round((25 - i * 2.5 + Math.random() * 5) * 10) / 10,
+  trend: i < 3 ? "up" as const : "stable" as const,
+}))
+
+const RECENT_SALES = [...ELITE_PLAYERS.slice(0, 3), ...STANDARD_PLAYERS.slice(0, 4)].map((p, i) => ({
+  player: p,
+  price: p.rarity === "elite"
+    ? Math.round((20 + Math.random() * 60) * 100) / 100
+    : Math.round((2 + Math.random() * 12) * 100) / 100,
+  buyer: ["FootyFan", "GoalKing", "EliteTrader", "PackLuck", "SquadBoss", "CardShark", "TopBins"][i],
+  timeAgo: `${Math.floor(Math.random() * 23) + 1}h ago`,
+}))
+
+const MOCK_TOP_10 = Array.from({ length: 10 }, (_, i) => ({
+  rank: i + 1,
+  name: ["FutbolKing", "GoalMachine", "TacticalGenius", "WorldCupDreamer", "FootyFanatic",
+    "PackLuck", "EliteTrader", "SquadBuilder", "CleanSheet", "HattrickHero"][i],
+  points: Math.round((280 - i * 12 + Math.random() * 8) * 10) / 10,
+}))
+
+export function Dashboard() {
+  const { isAuthenticated, displayName, login } = useAuth()
+  const { hasClaimed, cards, squad } = useAppStore()
+  const { balance: prizePool } = usePrizePool()
+
+  const starterSlots = ["gk", "def1", "def2", "def3", "mid1", "mid2", "mid3", "fwd1"] as const
+  const startersAssigned = starterSlots.filter((s) => squad[s] !== null).length
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-20">
+      {/* Welcome header */}
+      <div className="mb-8">
+        <h1 className="text-2xl sm:text-3xl font-black text-white">
+          {isAuthenticated ? `Welcome back, ${displayName}` : "Welcome to TeamFooty"}
+        </h1>
+        <p className="text-muted text-sm mt-1">FIFA World Cup 2026 Fantasy Football</p>
+      </div>
+
+      {/* Quick stats row */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8">
+        <StatCard
+          label="Prize Pool"
+          value={`$${prizePool}`}
+          sub="Funded by trades"
+          color="text-primary"
+        />
+        <StatCard
+          label="Your Cards"
+          value={hasClaimed ? String(cards.length) : "0"}
+          sub={hasClaimed ? `${startersAssigned}/8 starters` : "Claim your pack"}
+          color="text-white"
+        />
+        <StatCard
+          label="Countdown"
+          value="68"
+          sub="days to kickoff"
+          color="text-accent"
+        />
+        <StatCard
+          label="Your Rank"
+          value={hasClaimed ? "#42" : "--"}
+          sub={hasClaimed ? "Top 84%" : "Build a squad"}
+          color="text-white"
+        />
+      </div>
+
+      {/* Action cards for new users */}
+      {isAuthenticated && !hasClaimed && (
+        <div className="bg-gradient-to-r from-primary/10 to-accent/10 border border-primary/30 rounded-2xl p-6 mb-8">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div>
+              <h3 className="text-lg font-bold text-white">Claim Your Free Pack</h3>
+              <p className="text-muted text-sm">Get 11 player cards and start building your squad.</p>
+            </div>
+            <Link href="/pack">
+              <Button size="lg">Open Pack</Button>
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {isAuthenticated && hasClaimed && startersAssigned < 8 && (
+        <div className="bg-gradient-to-r from-blue-500/10 to-blue-400/10 border border-blue-500/30 rounded-2xl p-6 mb-8">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div>
+              <h3 className="text-lg font-bold text-white">Build Your Squad</h3>
+              <p className="text-muted text-sm">You have {cards.length} cards. Assign your starting 8 to earn points.</p>
+            </div>
+            <Link href="/team">
+              <Button size="lg">Build Squad</Button>
+            </Link>
+          </div>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Left column: Hot players + recent sales */}
+        <div className="lg:col-span-2 space-y-6">
+          {/* Hottest Players by Points */}
+          <Section title="Hottest Players" link="/marketplace" linkText="View All">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {HOT_PLAYERS.map((item, i) => (
+                <div key={item.player.id} className="bg-background rounded-xl p-3 flex items-center gap-3">
+                  <span className={cn(
+                    "text-lg font-black w-6",
+                    i === 0 ? "text-yellow-400" : i === 1 ? "text-slate-300" : i === 2 ? "text-orange-400" : "text-muted"
+                  )}>
+                    {i + 1}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-white text-sm font-bold truncate">{item.player.shortName}</p>
+                    <p className="text-muted text-xs">{item.player.position} / {item.player.nationality}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-primary font-bold text-sm">{item.points}</p>
+                    <p className="text-[10px] text-muted">pts</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Section>
+
+          {/* Recent Sales */}
+          <Section title="Recent Sales" link="/marketplace" linkText="Marketplace">
+            <div className="space-y-2">
+              {RECENT_SALES.map((sale, i) => (
+                <div key={i} className="bg-background rounded-xl px-4 py-3 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className={cn(
+                      "w-8 h-8 rounded-lg flex items-center justify-center text-[10px] font-black",
+                      sale.player.rarity === "elite" ? "bg-yellow-500/20 text-yellow-400" :
+                      sale.player.rarity === "standard" ? "bg-slate-400/20 text-slate-300" :
+                      "bg-orange-800/20 text-orange-400"
+                    )}>
+                      {sale.player.rating}
+                    </div>
+                    <div>
+                      <p className="text-white text-sm font-medium">{sale.player.shortName}</p>
+                      <p className="text-muted text-xs">Bought by {sale.buyer}</p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-primary font-bold text-sm">${sale.price.toFixed(2)}</p>
+                    <p className="text-muted text-[10px]">{sale.timeAgo}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Section>
+
+          {/* Your Cards (if signed in and claimed) */}
+          {isAuthenticated && hasClaimed && cards.length > 0 && (
+            <Section title="Your Collection" link="/profile" linkText="View All">
+              <div className="flex gap-3 overflow-x-auto pb-2">
+                {[...cards]
+                  .sort((a, b) => {
+                    const order = { elite: 0, standard: 1, common: 2 }
+                    return order[a.player.rarity] - order[b.player.rarity]
+                  })
+                  .slice(0, 6)
+                  .map((card) => (
+                    <div key={card.id} className="flex-shrink-0">
+                      <PlayerCardComponent player={card.player} card={card} size="sm" />
+                    </div>
+                  ))}
+              </div>
+            </Section>
+          )}
+        </div>
+
+        {/* Right column: Leaderboard + countdown */}
+        <div className="space-y-6">
+          {/* Mini leaderboard */}
+          <Section title="Top 10" link="/leaderboard" linkText="Full Rankings">
+            <div className="space-y-1">
+              {MOCK_TOP_10.map((entry) => (
+                <div key={entry.rank} className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-white/5">
+                  <div className="flex items-center gap-3">
+                    <span className={cn(
+                      "font-black text-sm w-5",
+                      entry.rank <= 3
+                        ? entry.rank === 1 ? "text-yellow-400" : entry.rank === 2 ? "text-slate-300" : "text-orange-400"
+                        : "text-muted"
+                    )}>
+                      {entry.rank}
+                    </span>
+                    <span className="text-white text-sm">{entry.name}</span>
+                  </div>
+                  <span className="text-muted text-sm font-bold">{entry.points}</span>
+                </div>
+              ))}
+            </div>
+          </Section>
+
+          {/* Countdown */}
+          <div className="bg-card border border-card-border rounded-2xl p-6 text-center">
+            <p className="text-muted text-sm mb-3 uppercase tracking-wider font-medium">Kickoff in</p>
+            <Countdown />
+          </div>
+
+          {/* Prize pool */}
+          <div className="bg-gradient-to-b from-primary/10 to-card border border-primary/30 rounded-2xl p-6 text-center">
+            <p className="text-primary text-sm font-semibold uppercase tracking-wider mb-1">Prize Pool</p>
+            <p className="text-3xl font-black text-white">${prizePool}</p>
+            <p className="text-muted text-xs mt-1">Every trade grows the pool</p>
+          </div>
+
+          {/* Not signed in CTA */}
+          {!isAuthenticated && (
+            <div className="bg-card border border-card-border rounded-2xl p-6 text-center">
+              <h3 className="text-white font-bold mb-2">Join the Game</h3>
+              <p className="text-muted text-sm mb-4">Free to play. Claim your pack.</p>
+              <Button onClick={login} className="w-full">Sign In</Button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function StatCard({ label, value, sub, color }: { label: string; value: string; sub: string; color: string }) {
+  return (
+    <div className="bg-card border border-card-border rounded-2xl p-4">
+      <p className="text-muted text-xs uppercase tracking-wider">{label}</p>
+      <p className={cn("text-2xl font-black", color)}>{value}</p>
+      <p className="text-muted text-[10px] mt-0.5">{sub}</p>
+    </div>
+  )
+}
+
+function Section({ title, link, linkText, children }: { title: string; link: string; linkText: string; children: React.ReactNode }) {
+  return (
+    <div className="bg-card border border-card-border rounded-2xl p-5">
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="text-lg font-bold text-white">{title}</h3>
+        <Link href={link} className="text-primary text-xs font-semibold hover:underline">{linkText}</Link>
+      </div>
+      {children}
+    </div>
+  )
+}

@@ -20,7 +20,7 @@ export function PrivyProvider({ children }: { children: React.ReactNode }) {
         loginMethods: ["email", "google", "twitter", "apple"],
         embeddedWallets: {
           ethereum: {
-            createOnLogin: "users-without-wallets",
+            createOnLogin: "off",
           },
         },
       }}

@@ -1,8 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Pack } from "@/types"
-import { generatePack } from "@/lib/pack-generator"
+import { useAppStore } from "@/lib/store"
 import { PackOpening } from "@/components/pack/pack-opening"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Button } from "@/components/ui/button"
@@ -10,46 +9,59 @@ import { useRouter } from "next/navigation"
 
 export default function PackPage() {
   const router = useRouter()
-  const [pack, setPack] = useState<Pack | null>(null)
-  const [isOpened, setIsOpened] = useState(false)
-  const [hasClaimed, setHasClaimed] = useState(false)
+  const {
+    isAuthenticated,
+    hasClaimed,
+    cards,
+    currentPack,
+    packOpened,
+    claimPack,
+    openPack,
+    demoLogin,
+  } = useAppStore()
+
+  const [localPack, setLocalPack] = useState(currentPack)
+  const [showOpening, setShowOpening] = useState(false)
 
   const handleClaim = () => {
-    const newPack = generatePack("demo-user", 1000)
-    setPack(newPack)
+    // Auto-login in demo mode if not authenticated
+    if (!isAuthenticated) {
+      demoLogin()
+    }
+    const pack = claimPack()
+    setLocalPack(pack)
+    setShowOpening(true)
   }
 
   const handleOpenComplete = () => {
-    if (pack) {
-      setPack({ ...pack, isOpened: true, openedAt: new Date() })
-      setIsOpened(true)
-      setHasClaimed(true)
-    }
+    openPack()
+    setShowOpening(false)
   }
 
   // Show pack opening overlay
-  if (pack && !isOpened) {
-    return <PackOpening pack={pack} onComplete={handleOpenComplete} />
+  if (showOpening && localPack) {
+    return <PackOpening pack={localPack} onComplete={handleOpenComplete} />
   }
 
-  // Show opened cards
-  if (pack && isOpened) {
+  // Show opened cards (after pack has been opened, from store)
+  if (hasClaimed && packOpened && cards.length > 0) {
+    const eliteCount = cards.filter((c) => c.player.rarity === "elite").length
     return (
       <div className="max-w-6xl mx-auto p-4 pt-8">
         <div className="text-center mb-8">
           <h2 className="text-3xl font-black text-white mb-2">Your Cards</h2>
           <p className="text-muted">
-            {pack.cards.filter((c) => c.player.rarity === "elite").length > 0 && (
+            {eliteCount > 0 && (
               <span className="text-yellow-400 font-bold">
-                {pack.cards.filter((c) => c.player.rarity === "elite").length} Elite!{" "}
+                {eliteCount} Elite!{" "}
               </span>
             )}
-            You have {pack.cards.length} player cards. Build your team or trade on the marketplace.
+            You have {cards.length} player cards. Build your team or trade on the marketplace.
           </p>
         </div>
 
         <div className="flex flex-wrap justify-center gap-4 mb-8">
-          {pack.cards
+          {[...cards]
             .sort((a, b) => {
               const order = { elite: 0, standard: 1, common: 2 }
               return order[a.player.rarity] - order[b.player.rarity]

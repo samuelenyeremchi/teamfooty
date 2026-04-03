@@ -1,10 +1,10 @@
 "use client"
 
-import { useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { Button } from "./button"
+import { useAppStore } from "@/lib/store"
 
 const navItems = [
   { href: "/", label: "Home", icon: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" },
@@ -16,7 +16,7 @@ const navItems = [
 
 export function Navbar() {
   const pathname = usePathname()
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const { isAuthenticated, displayName, demoLogin, logout } = useAppStore()
 
   return (
     <>
@@ -52,16 +52,34 @@ export function Navbar() {
               ))}
             </div>
 
-            {/* CTA */}
+            {/* Auth */}
             <div className="flex items-center gap-3">
-              <Button size="sm">Sign In</Button>
+              {isAuthenticated ? (
+                <div className="flex items-center gap-3">
+                  <span className="text-sm text-muted hidden sm:inline">
+                    {displayName}
+                  </span>
+                  <div className="w-8 h-8 bg-primary/20 rounded-full flex items-center justify-center">
+                    <span className="text-primary text-xs font-bold">
+                      {(displayName || "U")[0].toUpperCase()}
+                    </span>
+                  </div>
+                  <Button size="sm" variant="ghost" onClick={logout}>
+                    Sign Out
+                  </Button>
+                </div>
+              ) : (
+                <Button size="sm" onClick={demoLogin}>
+                  Sign In
+                </Button>
+              )}
             </div>
           </div>
         </div>
       </nav>
 
       {/* Mobile bottom nav */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-card/95 backdrop-blur-xl border-t border-card-border safe-area-bottom">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-card/95 backdrop-blur-xl border-t border-card-border">
         <div className="flex items-center justify-around py-2 px-2">
           {navItems.map((item) => (
             <Link

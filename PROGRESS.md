@@ -170,3 +170,33 @@
 - Installed `@reservoir0x/reservoir-sdk`
 - Everything compiles clean
 - **Next session:** Register players on-chain, wire Reservoir to marketplace UI, gas sponsoring
+
+### Session 5 (April 3)
+- **Players registered on-chain** — 80 players (30 Elite/500 supply, 26 Standard/3000, 24 Common/99999) via batch registerPlayers call
+- **Supabase migration run** — all 6 tables created (users, player_cards, squads, match_scores, trades, prize_pool)
+- **Privy + Supabase keys configured** — app now connects to live services
+- **Marketplace wired to Reservoir** — polls live on-chain listings every 30s, shows collection stats, falls back to mock data when no real listings exist yet. Buy button wired to Reservoir execute flow.
+- **Pack page wired to on-chain** — reads totalPacksClaimed for rarity curve, shows mint status, "Cards minted on Base" indicator when contracts deployed
+- **env.local updated** — real Privy app ID, Supabase URL + publishable key, Base Sepolia chain config
+- Everything compiles clean
+- **Next session:** Gas sponsoring, Week 3 scoring/data pipeline
+
+### Session 6 (April 3)
+- **Gas sponsoring** — Base Paymaster integration via Coinbase Developer Platform, estimateGasCost helper, allowlist for our contracts
+- **API-Football integration** (`src/lib/api-football.ts`) — getWorldCupFixtures, getFixturesByRound, getCompletedFixtures, getFixturePlayerStats, transformPlayerStats (API format → our scoring format). Handles position mapping, clean sheet calc, pass accuracy parsing.
+- **Scoring pipeline** (`src/lib/scoring-pipeline.ts`) — processNewMatches orchestrates API-Football → scoring engine → Supabase. Checks for already-scored matches, calculates per-player points, applies captain multiplier, updates user totals (group/knockout/weighted). parseMatchday handles "Group A - 1" → "Round of 32" → etc.
+- **Scoring API route** (`/api/scoring`) — POST triggers pipeline (protected by SCORING_API_SECRET), GET returns health check. Ready for cron job during tournament.
+- **Leaderboard wired to Supabase** — fetches real user rankings ordered by weighted_score, subscribes to realtime updates via Supabase channel, highlights current user, falls back to mock data in demo mode. Shows "Live" indicator when connected.
+- **User profile page** (`/profile`) — collection view with rarity breakdown, squad fill status, total points, quick action buttons. Sign-in prompt when not authenticated.
+- **Profile linked in navbar** — avatar click → profile page
+- Everything compiles clean (10 routes including API endpoint)
+- **Next session:** Burn mechanic, social share cards, Week 4 polish
+
+### Session 7 (April 3)
+- **Burn mechanic** (`src/lib/burn.ts`) — isEliminatedPlayer, getEliminatedCards, generateBurnRewardCards with rarity-weighted random from advancing teams. isBurnMechanicActive guard. Ready for post-group-stage activation.
+- **Game rules page** (`/rules`) — Complete scoring breakdown for all positions, point weighting formula, prize pool mechanics, card tiers, burn mechanic explanation. Clean card-based layout.
+- **Social share cards** (`src/components/ui/share-card.tsx`) — Shareable card visuals for pack reveals, team displays, rank achievements. Uses native Web Share API on mobile, clipboard fallback on desktop. Added to pack reveal page.
+- **Error boundary** (`src/components/ui/error-boundary.tsx`) — Catches React errors with friendly UI + retry button. Wraps all app routes.
+- **Footer links updated** — Rules & Scoring, Marketplace, Leaderboard (replaced dead links)
+- 11 routes total, everything compiles clean
+- **Next session:** Mobile responsiveness polish, stress-test scoring, final QA

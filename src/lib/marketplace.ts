@@ -73,16 +73,40 @@ export async function fetchListings(): Promise<{ listings: ListingData[]; stats:
 // ACTIONS (all call POST /api/marketplace)
 // ============================================
 
-async function marketplaceAction(body: Record<string, unknown>): Promise<{ success: boolean }> {
+// Get Privy auth token from cookies/storage for API calls
+function getAuthToken(): string | null {
+  if (typeof window === "undefined") return null
+  // Privy stores the token — we need to access it
+  // The token is passed via the privy-token cookie or localStorage
   try {
+    const privyToken = document.cookie
+      .split("; ")
+      .find((row) => row.startsWith("privy-token="))
+      ?.split("=")[1]
+    return privyToken || null
+  } catch {
+    return null
+  }
+}
+
+async function marketplaceAction(body: Record<string, unknown>): Promise<{ success: boolean; error?: string }> {
+  try {
+    const token = getAuthToken()
+    const headers: Record<string, string> = { "Content-Type": "application/json" }
+    if (token) headers["Authorization"] = `Bearer ${token}`
+
     const res = await fetch("/api/marketplace", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify(body),
     })
-    return await res.json()
+    const data = await res.json()
+    if (!res.ok) {
+      return { success: false, error: data.error || "Request failed" }
+    }
+    return data
   } catch {
-    return { success: false }
+    return { success: false, error: "Network error" }
   }
 }
 
@@ -118,9 +142,13 @@ export async function declineOffer(offerId: string, userId: string): Promise<boo
 
 export async function getOffersForCard(cardId: string, userId: string): Promise<OfferData[]> {
   try {
+    const token = getAuthToken()
+    const headers: Record<string, string> = { "Content-Type": "application/json" }
+    if (token) headers["Authorization"] = `Bearer ${token}`
+
     const res = await fetch("/api/marketplace", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({ action: "get-offers", cardId, userId }),
     })
     const data = await res.json()

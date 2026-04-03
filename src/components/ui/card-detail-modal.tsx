@@ -1,0 +1,211 @@
+"use client"
+
+import { useState } from "react"
+import { PlayerCard } from "@/types"
+import { PlayerCardComponent } from "./player-card"
+import { Button } from "./button"
+import { cn } from "@/lib/utils"
+import { useAuth } from "@/lib/auth"
+
+interface CardDetailModalProps {
+  card: PlayerCard
+  onClose: () => void
+  isOwned?: boolean
+  listingPrice?: number
+  sellerName?: string
+}
+
+export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, sellerName }: CardDetailModalProps) {
+  const { isAuthenticated, login } = useAuth()
+  const [activeTab, setActiveTab] = useState<"details" | "list" | "offers">("details")
+  const [listPrice, setListPrice] = useState("")
+  const [offerAmount, setOfferAmount] = useState("")
+  const [listing, setListing] = useState(false)
+  const [buying, setBuying] = useState(false)
+
+  const player = card.player
+
+  const handleList = async () => {
+    if (!listPrice || parseFloat(listPrice) <= 0) return
+    setListing(true)
+    // TODO: Call Reservoir list endpoint
+    setTimeout(() => {
+      setListing(false)
+      alert(`Listed ${player.shortName} for $${listPrice}. (Reservoir integration pending)`)
+    }, 1000)
+  }
+
+  const handleBuy = async () => {
+    if (!isAuthenticated) { login(); return }
+    setBuying(true)
+    // TODO: Call Reservoir buy endpoint
+    setTimeout(() => {
+      setBuying(false)
+      alert(`Buy flow for ${player.shortName}. (Reservoir integration pending)`)
+    }, 1000)
+  }
+
+  const handleMakeOffer = async () => {
+    if (!isAuthenticated) { login(); return }
+    if (!offerAmount || parseFloat(offerAmount) <= 0) return
+    alert(`Offer of $${offerAmount} for ${player.shortName}. (Reservoir integration pending)`)
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-card border border-card-border rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        {/* Card visual */}
+        <div className="flex justify-center pt-6 pb-4">
+          <PlayerCardComponent player={player} card={card} size="lg" />
+        </div>
+
+        {/* Player info */}
+        <div className="text-center px-6 pb-4">
+          <h3 className="text-xl font-bold text-white">{player.name}</h3>
+          <p className="text-muted text-sm">
+            {player.position} / {player.nationality} / <span className={cn(
+              player.rarity === "elite" ? "text-yellow-400" : player.rarity === "standard" ? "text-slate-300" : "text-orange-400"
+            )}>{player.rarity.toUpperCase()}</span>
+          </p>
+          {card.mintNumber && (
+            <p className="text-muted text-xs mt-1">
+              Mint #{card.mintNumber} of {player.maxSupply === 99999 ? "Unlimited" : player.maxSupply}
+            </p>
+          )}
+        </div>
+
+        {/* Stats */}
+        <div className="grid grid-cols-6 gap-2 px-6 pb-4">
+          {[
+            { label: "PAC", val: player.stats.pace },
+            { label: "SHO", val: player.stats.shooting },
+            { label: "PAS", val: player.stats.passing },
+            { label: "DRI", val: player.stats.dribbling },
+            { label: "DEF", val: player.stats.defending },
+            { label: "PHY", val: player.stats.physical },
+          ].map((s) => (
+            <div key={s.label} className="bg-background rounded-lg p-2 text-center">
+              <p className="text-white font-bold text-sm">{s.val}</p>
+              <p className="text-muted text-[9px]">{s.label}</p>
+            </div>
+          ))}
+        </div>
+
+        {/* Tabs for owned cards */}
+        {isOwned && (
+          <div className="flex gap-1 mx-6 mb-4 bg-background rounded-lg p-1">
+            {(["details", "list", "offers"] as const).map((tab) => (
+              <button
+                key={tab}
+                onClick={() => setActiveTab(tab)}
+                className={cn(
+                  "flex-1 py-2 rounded-md text-sm font-semibold capitalize transition-all",
+                  activeTab === tab ? "bg-primary text-white" : "text-muted hover:text-white"
+                )}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="px-6 pb-6">
+          {/* Details tab / default for non-owned */}
+          {(activeTab === "details" || !isOwned) && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-3 gap-3">
+                <div className="bg-background rounded-xl p-3 text-center">
+                  <p className="text-muted text-[10px] uppercase">Rating</p>
+                  <p className="text-white font-bold">{player.rating}</p>
+                </div>
+                <div className="bg-background rounded-xl p-3 text-center">
+                  <p className="text-muted text-[10px] uppercase">Supply</p>
+                  <p className="text-white font-bold">{player.maxSupply === 99999 ? "\u221E" : player.maxSupply}</p>
+                </div>
+                <div className="bg-background rounded-xl p-3 text-center">
+                  <p className="text-muted text-[10px] uppercase">Points</p>
+                  <p className="text-primary font-bold">0</p>
+                </div>
+              </div>
+
+              {/* If this is a listing (not owned), show buy */}
+              {!isOwned && listingPrice && (
+                <div>
+                  <div className="bg-background rounded-xl p-4 mb-3">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-muted text-sm">Price</span>
+                      <span className="text-white font-black text-2xl">${listingPrice.toFixed(2)}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs text-muted">
+                      <span>Platform fee (5%)</span>
+                      <span>${(listingPrice * 0.05).toFixed(2)}</span>
+                    </div>
+                    {sellerName && (
+                      <p className="text-muted text-xs mt-2">Sold by {sellerName}</p>
+                    )}
+                  </div>
+                  <div className="flex gap-3">
+                    <Button className="flex-1" onClick={handleBuy} disabled={buying}>
+                      {buying ? "Processing..." : "Buy Now"}
+                    </Button>
+                    <Button variant="outline" className="flex-1" onClick={() => {
+                      const amount = prompt("Enter your offer amount ($)")
+                      if (amount) handleMakeOffer()
+                    }}>
+                      Make Offer
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* List tab (owned cards only) */}
+          {activeTab === "list" && isOwned && (
+            <div className="space-y-4">
+              <div>
+                <label className="text-muted text-sm block mb-2">Set your price (USD)</label>
+                <div className="relative">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted">$</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.10"
+                    value={listPrice}
+                    onChange={(e) => setListPrice(e.target.value)}
+                    placeholder="0.00"
+                    className="w-full bg-background border border-card-border rounded-xl pl-8 pr-4 py-3 text-white text-lg font-bold focus:outline-none focus:border-primary"
+                  />
+                </div>
+                <p className="text-muted text-xs mt-2">
+                  You receive: ${listPrice ? (parseFloat(listPrice) * 0.95).toFixed(2) : "0.00"} (5% fee)
+                </p>
+              </div>
+              <Button className="w-full" onClick={handleList} disabled={listing || !listPrice}>
+                {listing ? "Listing..." : "List for Sale"}
+              </Button>
+              <p className="text-muted text-xs text-center">
+                Your card stays playable until sold. Listed on OpenSea automatically.
+              </p>
+            </div>
+          )}
+
+          {/* Offers tab (owned cards only) */}
+          {activeTab === "offers" && isOwned && (
+            <div>
+              <div className="text-center py-8">
+                <p className="text-muted text-sm">No offers yet</p>
+                <p className="text-muted text-xs mt-1">List your card to attract offers</p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Close */}
+        <button onClick={onClose} className="w-full py-3 text-muted text-sm hover:text-white transition-colors border-t border-card-border">
+          Close
+        </button>
+      </div>
+    </div>
+  )
+}

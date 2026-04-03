@@ -3,14 +3,18 @@
 import { useAppStore } from "@/lib/store"
 import { useAuth } from "@/lib/auth"
 import { PlayerCardComponent } from "@/components/ui/player-card"
+import { CardDetailModal } from "@/components/ui/card-detail-modal"
 import { ShareCard } from "@/components/ui/share-card"
 import { Button } from "@/components/ui/button"
 import { useRouter } from "next/navigation"
+import { useState } from "react"
+import { PlayerCard } from "@/types"
 
 export default function ProfilePage() {
   const router = useRouter()
   const { isAuthenticated, login, logout, displayName, isDemoMode } = useAuth()
   const { hasClaimed, cards, squad } = useAppStore()
+  const [selectedCard, setSelectedCard] = useState<PlayerCard | null>(null)
 
   if (!isAuthenticated) {
     return (
@@ -109,6 +113,7 @@ export default function ProfilePage() {
                   card={card}
                   size="sm"
                   isCaptain={squad.captainCardId === card.id}
+                  onClick={() => setSelectedCard(card)}
                 />
               ))}
           </div>
@@ -132,6 +137,15 @@ export default function ProfilePage() {
           Leaderboard
         </Button>
       </div>
+
+      {/* Card detail modal */}
+      {selectedCard && (
+        <CardDetailModal
+          card={selectedCard}
+          onClose={() => setSelectedCard(null)}
+          isOwned={true}
+        />
+      )}
     </div>
   )
 }

@@ -1,29 +1,25 @@
 "use client"
 
 import { useAppStore } from "@/lib/store"
+import { useAuth } from "@/lib/auth"
 import { PlayerCardComponent } from "@/components/ui/player-card"
+import { ShareCard } from "@/components/ui/share-card"
 import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
 import { useRouter } from "next/navigation"
 
 export default function ProfilePage() {
   const router = useRouter()
-  const {
-    isAuthenticated,
-    displayName,
-    hasClaimed,
-    cards,
-    squad,
-    demoLogin,
-  } = useAppStore()
+  const { isAuthenticated, login, logout, displayName, isDemoMode } = useAuth()
+  const { hasClaimed, cards, squad } = useAppStore()
 
   if (!isAuthenticated) {
     return (
       <div className="max-w-2xl mx-auto p-4 pt-20 text-center">
         <div className="text-6xl mb-6">&#128100;</div>
         <h2 className="text-3xl font-black text-white mb-4">Sign In</h2>
-        <p className="text-muted mb-8">Sign in to view your profile, cards, and stats.</p>
-        <Button size="lg" onClick={demoLogin}>Sign In</Button>
+        <p className="text-muted mb-4">Sign in to view your profile, cards, and stats.</p>
+        <p className="text-muted text-sm mb-8">Use email, Google, or Apple. No crypto wallet needed.</p>
+        <Button size="lg" onClick={login}>Sign In</Button>
       </div>
     )
   }
@@ -38,43 +34,38 @@ export default function ProfilePage() {
     <div className="max-w-4xl mx-auto p-4 pt-8">
       {/* Profile header */}
       <div className="bg-card border border-card-border rounded-2xl p-6 mb-8">
-        <div className="flex items-center gap-4 mb-6">
-          <div className="w-16 h-16 bg-primary/20 rounded-full flex items-center justify-center">
-            <span className="text-primary text-2xl font-black">
-              {(displayName || "U")[0].toUpperCase()}
-            </span>
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-4">
+            <div className="w-16 h-16 bg-primary/20 rounded-full flex items-center justify-center">
+              <span className="text-primary text-2xl font-black">
+                {(displayName || "U")[0].toUpperCase()}
+              </span>
+            </div>
+            <div>
+              <h2 className="text-2xl font-black text-white">{displayName}</h2>
+              <p className="text-muted text-sm">
+                {hasClaimed ? `${cards.length} cards` : "No pack claimed yet"}
+                {startersAssigned > 0 && ` / ${startersAssigned}/8 starters`}
+              </p>
+              {isDemoMode && (
+                <span className="text-[10px] bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded-full font-semibold">
+                  Demo Mode
+                </span>
+              )}
+            </div>
           </div>
-          <div>
-            <h2 className="text-2xl font-black text-white">{displayName}</h2>
-            <p className="text-muted text-sm">
-              {hasClaimed ? `${cards.length} cards` : "No pack claimed yet"}
-              {startersAssigned > 0 && ` / ${startersAssigned}/8 starters`}
-            </p>
-          </div>
+          <Button variant="ghost" size="sm" onClick={logout}>Sign Out</Button>
         </div>
 
-        {/* Stats */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="bg-background rounded-xl p-4 text-center">
-            <p className="text-2xl font-black text-white">{cards.length}</p>
-            <p className="text-muted text-xs">Total Cards</p>
-          </div>
-          <div className="bg-background rounded-xl p-4 text-center">
-            <p className="text-2xl font-black text-yellow-400">{eliteCount}</p>
-            <p className="text-muted text-xs">Elite</p>
-          </div>
-          <div className="bg-background rounded-xl p-4 text-center">
-            <p className="text-2xl font-black text-white">{startersAssigned}/8</p>
-            <p className="text-muted text-xs">Squad Filled</p>
-          </div>
-          <div className="bg-background rounded-xl p-4 text-center">
-            <p className="text-2xl font-black text-primary">0</p>
-            <p className="text-muted text-xs">Total Points</p>
-          </div>
+          <Stat label="Total Cards" value={cards.length} color="text-white" />
+          <Stat label="Elite" value={eliteCount} color="text-yellow-400" />
+          <Stat label="Squad Filled" value={`${startersAssigned}/8`} color="text-white" />
+          <Stat label="Total Points" value={0} color="text-primary" />
         </div>
       </div>
 
-      {/* Quick actions */}
+      {/* Get started CTA */}
       {!hasClaimed && (
         <div className="bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/30 rounded-2xl p-6 mb-8 text-center">
           <h3 className="text-lg font-bold text-white mb-2">Get Started</h3>
@@ -99,7 +90,7 @@ export default function ProfilePage() {
                   {standardCount} Standard
                 </span>
               )}
-              <span className="bg-orange-800/10 text-orange-700 px-2 py-1 rounded-lg font-bold">
+              <span className="bg-orange-800/10 text-orange-400 px-2 py-1 rounded-lg font-bold">
                 {commonCount} Common
               </span>
             </div>
@@ -121,34 +112,35 @@ export default function ProfilePage() {
                 />
               ))}
           </div>
+
+          {/* Share card */}
+          <div className="mt-6 max-w-md mx-auto">
+            <ShareCard type="pack" cards={cards} displayName={displayName || "Player"} />
+          </div>
         </div>
       )}
 
       {/* Actions */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <Button
-          variant="secondary"
-          className="w-full"
-          onClick={() => router.push("/team")}
-          disabled={cards.length === 0}
-        >
+        <Button variant="secondary" className="w-full" onClick={() => router.push("/team")} disabled={cards.length === 0}>
           {startersAssigned > 0 ? "Edit Squad" : "Build Squad"}
         </Button>
-        <Button
-          variant="secondary"
-          className="w-full"
-          onClick={() => router.push("/marketplace")}
-        >
+        <Button variant="secondary" className="w-full" onClick={() => router.push("/marketplace")}>
           Marketplace
         </Button>
-        <Button
-          variant="secondary"
-          className="w-full"
-          onClick={() => router.push("/leaderboard")}
-        >
+        <Button variant="secondary" className="w-full" onClick={() => router.push("/leaderboard")}>
           Leaderboard
         </Button>
       </div>
+    </div>
+  )
+}
+
+function Stat({ label, value, color }: { label: string; value: number | string; color: string }) {
+  return (
+    <div className="bg-background rounded-xl p-4 text-center">
+      <p className={`text-2xl font-black ${color}`}>{value}</p>
+      <p className="text-muted text-xs">{label}</p>
     </div>
   )
 }

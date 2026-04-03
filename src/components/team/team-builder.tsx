@@ -223,18 +223,18 @@ export function TeamBuilder({ cards, onSave }: TeamBuilderProps) {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Formation pitch */}
         <div className="lg:col-span-2">
-          <div className="relative bg-gradient-to-b from-pitch-green to-pitch-dark rounded-3xl p-6 min-h-[500px] overflow-hidden">
+          <div className="relative bg-gradient-to-b from-pitch-green to-pitch-dark rounded-3xl p-3 sm:p-6 min-h-[420px] sm:min-h-[500px] overflow-hidden">
             {/* Pitch markings */}
             <div className="absolute inset-4 border-2 border-white/20 rounded-2xl" />
             <div className="absolute top-1/2 left-4 right-4 h-px bg-white/20" />
             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-24 h-24 border-2 border-white/20 rounded-full" />
 
             {/* Formation slots */}
-            <div className="relative grid grid-rows-4 gap-4 h-full min-h-[450px]">
+            <div className="relative grid grid-rows-4 gap-2 sm:gap-4 h-full min-h-[380px] sm:min-h-[450px]">
               {[1, 2, 3, 4].map((row) => {
                 const rowSlots = slots.filter((s) => s.row === row)
                 return (
-                  <div key={row} className="flex items-center justify-center gap-4 sm:gap-8">
+                  <div key={row} className="flex items-center justify-center gap-2 sm:gap-8">
                     {rowSlots.map((slot) => {
                       const card = starters[slot.key] || null
                       const isSelected = selectedSlot === slot.key
@@ -274,7 +274,7 @@ export function TeamBuilder({ cards, onSave }: TeamBuilderProps) {
                             <button
                               onClick={() => handleSlotClick(slot.key)}
                               className={cn(
-                                "w-28 h-40 rounded-xl border-2 border-dashed flex flex-col items-center justify-center transition-all",
+                                "w-20 h-28 sm:w-28 sm:h-40 rounded-xl border-2 border-dashed flex flex-col items-center justify-center transition-all",
                                 isSelected
                                   ? "border-primary bg-primary/10 scale-105"
                                   : "border-white/20 hover:border-white/40"
@@ -321,7 +321,7 @@ export function TeamBuilder({ cards, onSave }: TeamBuilderProps) {
                     key={i}
                     onClick={() => handleSlotClick(benchSlot)}
                     className={cn(
-                      "w-28 h-40 rounded-xl border-2 border-dashed flex items-center justify-center",
+                      "w-20 h-28 sm:w-28 sm:h-40 rounded-xl border-2 border-dashed flex items-center justify-center",
                       isSelected
                         ? "border-primary bg-primary/10"
                         : "border-card-border hover:border-white/30"

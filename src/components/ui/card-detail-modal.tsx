@@ -7,7 +7,8 @@ import { Button } from "./button"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
-import { listCard, buyCard, makeOffer, getOffersForCard, acceptOffer, declineOffer, cancelListing, type OfferData } from "@/lib/marketplace"
+import { listCard, buyCard, makeOffer, getOffersForCard, acceptOffer, declineOffer, cancelListing } from "@/lib/marketplace"
+import type { OfferData } from "@/lib/marketplace"
 
 interface CardDetailModalProps {
   card: PlayerCard
@@ -34,7 +35,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
   // Load offers when viewing offers tab
   const loadOffers = async () => {
     setLoadingOffers(true)
-    const data = await getOffersForCard(card.id)
+    const data = await getOffersForCard(card.id, userId!)
     setOffers(data)
     setLoadingOffers(false)
   }
@@ -47,7 +48,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
     setStatus("Listing your card...")
 
     try {
-      const success = await listCard(card.id, parseFloat(listPrice))
+      const success = await listCard(card.id, parseFloat(listPrice), userId!)
       if (success) {
         setStatus(`Listed ${player.shortName} for $${listPrice}!`)
         setTimeout(() => { onAction?.(); onClose() }, 1500)
@@ -64,7 +65,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
 
   const handleCancelListing = async () => {
     setProcessing(true)
-    const success = await cancelListing(card.id)
+    const success = await cancelListing(card.id, userId!)
     if (success) {
       setStatus("Listing cancelled.")
       setTimeout(() => { onAction?.(); onClose() }, 1000)
@@ -79,8 +80,8 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
     setStatus("Processing purchase...")
 
     try {
-      const result = await buyCard(card.id, userId, card.ownerId, listingPrice!)
-      if (result.success) {
+      const success = await buyCard(card.id, card.ownerId, listingPrice!, userId!)
+      if (success) {
         setStatus(`Purchased ${player.shortName}!`)
         setTimeout(() => { onAction?.(); onClose() }, 1500)
       } else {
@@ -99,7 +100,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
     if (!offerAmount || parseFloat(offerAmount) <= 0) return
 
     setProcessing(true)
-    const success = await makeOffer(card.id, card.playerId, userId, parseFloat(offerAmount))
+    const success = await makeOffer(card.id, card.playerId, parseFloat(offerAmount), userId!)
     if (success) {
       setStatus(`Offer of $${offerAmount} sent!`)
       setOfferAmount("")
@@ -115,7 +116,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
     if (!userId) return
     setProcessing(true)
     setStatus("Accepting offer...")
-    const success = await acceptOffer(offer.id, card.id, userId, offer.buyerId, offer.amount)
+    const success = await acceptOffer(offer.id, card.id, offer.buyerId, offer.amount, userId!)
     if (success) {
       setStatus(`Sold ${player.shortName} for $${offer.amount}!`)
       setTimeout(() => { onAction?.(); onClose() }, 1500)
@@ -124,7 +125,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
   }
 
   const handleDeclineOffer = async (offer: OfferData) => {
-    await declineOffer(offer.id)
+    await declineOffer(offer.id, userId!)
     loadOffers()
   }
 
@@ -290,7 +291,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                         <div key={offer.id} className="bg-background rounded-xl p-3 flex items-center justify-between">
                           <div>
                             <p className="text-white font-bold text-sm">${offer.amount.toFixed(2)}</p>
-                            <p className="text-muted text-xs">from {offer.buyerName}</p>
+                            <p className="text-muted text-xs">Offer #{offer.id.slice(-4)}</p>
                           </div>
                           <div className="flex gap-2">
                             <Button size="sm" onClick={() => handleAcceptOffer(offer)} disabled={processing}>Accept</Button>

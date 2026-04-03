@@ -10,8 +10,7 @@ import { cn } from "@/lib/utils"
 import { ALL_PLAYERS } from "@/data/players"
 import { useAppStore } from "@/lib/store"
 import { useAuth } from "@/lib/auth"
-import { getActiveListings, getMarketplaceStats, ListingData } from "@/lib/marketplace"
-import { supabase } from "@/lib/supabase"
+import { fetchListings, ListingData } from "@/lib/marketplace"
 
 // Generate mock listings as fallback when no real listings exist
 function generateMockListings(): ListingData[] {
@@ -60,21 +59,17 @@ export function Marketplace() {
   const { cards } = useAppStore()
   const [tab, setTab] = useState<"browse" | "my-cards">("browse")
 
-  // Load real listings from Supabase
+  // Load real listings from API
   useEffect(() => {
-    if (!supabase) return
-
     async function loadData() {
-      const [listingsResult, statsResult] = await Promise.all([
-        getActiveListings({ limit: 100 }),
-        getMarketplaceStats(),
-      ])
-
-      if (listingsResult.listings.length > 0) {
-        setListings(listingsResult.listings)
+      const result = await fetchListings()
+      if (result.listings.length > 0) {
+        setListings(result.listings)
         setIsLive(true)
       }
-      setStats(statsResult)
+      if (result.stats.totalTrades > 0 || result.stats.totalListings > 0) {
+        setStats(result.stats)
+      }
     }
 
     loadData()
@@ -106,12 +101,10 @@ export function Marketplace() {
 
   const handleAction = () => {
     // Refresh listings after buy/list/offer
-    if (supabase) {
-      getActiveListings({ limit: 100 }).then((r) => {
-        if (r.listings.length > 0) setListings(r.listings)
-      })
-      getMarketplaceStats().then(setStats)
-    }
+    fetchListings().then((r) => {
+      if (r.listings.length > 0) setListings(r.listings)
+      if (r.stats.totalTrades > 0 || r.stats.totalListings > 0) setStats(r.stats)
+    })
   }
 
   return (

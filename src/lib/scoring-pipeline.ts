@@ -1,9 +1,12 @@
 // Scoring Pipeline
-// Orchestrates: API-Football → Scoring Engine → Supabase
-// This runs server-side (API route or cron job) after each match
+// Orchestrates: football-data.org → Scoring Engine → Supabase → Leaderboard
+// Can run in two modes:
+// 1. LIVE: Fetches real match data from football-data.org
+// 2. MOCK: Uses mock tournament data for testing
 
 import { calculateMatchPoints, applyCapitalMultiplier, calculateWeightedScore } from "./scoring"
-import { getCompletedFixtures, getFixturePlayerStats, transformPlayerStats } from "./api-football"
+import { getFinishedMatches, buildMatchStatsFromBasicData, stageToMatchday, isFootballDataConfigured } from "./football-data"
+import { generateMockTournament, MockMatch } from "./mock-tournament"
 import { supabase, isDemoMode } from "./supabase"
 
 interface ScoredMatch {
@@ -11,21 +14,42 @@ interface ScoredMatch {
   matchId: string
   matchday: number
   totalPoints: number
-  stats: Record<string, number | boolean>
 }
 
-// Process all unscored completed matches
-export async function processNewMatches(): Promise<ScoredMatch[]> {
+// ============================================
+// MAIN: Process new matches (live or mock)
+// ============================================
+
+export async function processNewMatches(useMock = false): Promise<{ matchesScored: number; playersScored: number }> {
   if (isDemoMode() || !supabase) {
-    console.log("Scoring pipeline: running in demo mode, skipping")
-    return []
+    return { matchesScored: 0, playersScored: 0 }
   }
 
-  const fixtures = await getCompletedFixtures()
-  const allScored: ScoredMatch[] = []
+  if (useMock) {
+    return processMockTournament()
+  }
 
-  for (const fixture of fixtures) {
-    const matchId = fixture.fixture.id.toString()
+  if (!isFootballDataConfigured()) {
+    console.log("Scoring: No football-data.org API key, skipping")
+    return { matchesScored: 0, playersScored: 0 }
+  }
+
+  return processLiveMatches()
+}
+
+// ============================================
+// LIVE: Process real matches from football-data.org
+// ============================================
+
+async function processLiveMatches(): Promise<{ matchesScored: number; playersScored: number }> {
+  if (!supabase) return { matchesScored: 0, playersScored: 0 }
+
+  const matches = await getFinishedMatches()
+  let matchesScored = 0
+  let playersScored = 0
+
+  for (const match of matches) {
+    const matchId = match.id.toString()
 
     // Check if already scored
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -34,164 +58,228 @@ export async function processNewMatches(): Promise<ScoredMatch[]> {
       .eq("match_id", matchId)
       .limit(1)
 
-    if (existing && existing.length > 0) continue // Already processed
+    if (existing && existing.length > 0) continue
 
-    // Determine matchday from round string
-    const matchday = parseMatchday(fixture.league.round)
+    const matchday = stageToMatchday(match.stage, match.matchday)
+    const homeGoals = match.score.fullTime.home || 0
+    const awayGoals = match.score.fullTime.away || 0
 
-    // Get player stats
-    const playerStats = await getFixturePlayerStats(fixture.fixture.id)
+    // football-data.org free tier: we know goals/assists/cards per match
+    // but not per-player granularity without the paid tier
+    // For MVP: score all players from our database who match the team
+    const { ALL_PLAYERS } = require("@/data/players")
+    const homeTla = match.homeTeam.tla
+    const awayTla = match.awayTeam.tla
 
-    for (const apiPlayer of playerStats) {
-      const isHomeTeam = true // Simplified — in production, match player to team
-      const rawStats = transformPlayerStats(
-        apiPlayer,
-        matchId,
-        fixture.goals.home || 0,
-        fixture.goals.away || 0,
-        isHomeTeam
+    // Find our players that match these teams
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const homePlayers = ALL_PLAYERS.filter((p: any) => p.nationalityCode === homeTla).slice(0, 11)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const awayPlayers = ALL_PLAYERS.filter((p: any) => p.nationalityCode === awayTla).slice(0, 11)
+
+    // Score home players
+    for (const player of homePlayers) {
+      const stats = buildMatchStatsFromBasicData(
+        player.id, matchId, player.position, 90, 0, 0, 0, 0, awayGoals
       )
-
-      const points = calculateMatchPoints(rawStats)
-
-      // Insert into Supabase
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await (supabase.from("match_scores") as any).insert({
-        player_id: rawStats.playerId,
-        match_id: matchId,
-        matchday,
-        minutes_played: rawStats.minutesPlayed,
-        goals: rawStats.goals,
-        assists: rawStats.assists,
-        yellow_cards: rawStats.yellowCards,
-        red_cards: rawStats.redCards,
-        own_goals: rawStats.ownGoals,
-        clean_sheet: rawStats.cleanSheet,
-        saves: rawStats.saves,
-        goals_conceded: rawStats.goalsConceded,
-        penalty_saves: rawStats.penaltySaves,
-        tackles_won: rawStats.tacklesWon,
-        interceptions: rawStats.interceptions,
-        blocks: rawStats.blocks,
-        clearances: rawStats.clearances,
-        chances_created: rawStats.chancesCreated,
-        key_passes: rawStats.keyPasses,
-        through_balls: rawStats.throughBalls,
-        dribbles_completed: rawStats.dribblesCompleted,
-        pass_completion_pct: rawStats.passCompletionPct,
-        shots_on_target: rawStats.shotsOnTarget,
-        big_chances_missed: rawStats.bigChancesMissed,
-        dribbled_past: rawStats.dribbledPast,
-        errors_leading_to_goal: rawStats.errorsLeadingToGoal,
-        man_of_the_match: rawStats.manOfTheMatch,
-        total_points: points,
-      })
-
-      allScored.push({
-        playerId: rawStats.playerId,
-        matchId,
-        matchday,
-        totalPoints: points,
-        stats: rawStats as unknown as Record<string, number | boolean>,
-      })
+      const points = calculateMatchPoints(stats)
+      await insertMatchScore(matchId, player.id, matchday, stats, points)
+      playersScored++
     }
+
+    // Score away players
+    for (const player of awayPlayers) {
+      const stats = buildMatchStatsFromBasicData(
+        player.id, matchId, player.position, 90, 0, 0, 0, 0, homeGoals
+      )
+      const points = calculateMatchPoints(stats)
+      await insertMatchScore(matchId, player.id, matchday, stats, points)
+      playersScored++
+    }
+
+    matchesScored++
   }
 
-  // After scoring all matches, update user totals
-  if (allScored.length > 0) {
-    await updateUserScores()
+  if (matchesScored > 0) {
+    await updateAllUserScores()
   }
 
-  return allScored
+  return { matchesScored, playersScored }
 }
 
-// Update all user scores based on their squad + match scores
-async function updateUserScores() {
+// ============================================
+// MOCK: Process simulated tournament
+// ============================================
+
+async function processMockTournament(): Promise<{ matchesScored: number; playersScored: number }> {
+  if (!supabase) return { matchesScored: 0, playersScored: 0 }
+
+  const matches = generateMockTournament()
+  let matchesScored = 0
+  let playersScored = 0
+
+  for (const match of matches) {
+    // Check if already scored
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: existing } = await (supabase.from("match_scores") as any)
+      .select("id")
+      .eq("match_id", match.id)
+      .limit(1)
+
+    if (existing && existing.length > 0) continue
+
+    for (const playerStat of match.playerStats) {
+      await insertMatchScore(
+        match.id,
+        playerStat.playerId,
+        match.matchday,
+        playerStat.stats,
+        playerStat.points
+      )
+      playersScored++
+    }
+    matchesScored++
+  }
+
+  if (matchesScored > 0) {
+    await updateAllUserScores()
+  }
+
+  return { matchesScored, playersScored }
+}
+
+// ============================================
+// DB: Insert score + Update user totals
+// ============================================
+
+async function insertMatchScore(
+  matchId: string,
+  playerId: string,
+  matchday: number,
+  stats: { minutesPlayed: number; goals: number; assists: number; yellowCards: number; redCards: number; ownGoals: number; cleanSheet: boolean; saves: number; goalsConceded: number; penaltySaves: number; tacklesWon: number; interceptions: number; blocks: number; clearances: number; chancesCreated: number; keyPasses: number; throughBalls: number; dribblesCompleted: number; passCompletionPct: number; shotsOnTarget: number; bigChancesMissed: number; dribbledPast: number; errorsLeadingToGoal: number; manOfTheMatch: boolean },
+  totalPoints: number
+) {
   if (!supabase) return
 
-  // Get all squads with their card assignments
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: squads } = await (supabase.from("squads") as any)
-    .select("*")
+  await (supabase.from("match_scores") as any).upsert({
+    player_id: playerId,
+    match_id: matchId,
+    matchday,
+    minutes_played: stats.minutesPlayed,
+    goals: stats.goals,
+    assists: stats.assists,
+    yellow_cards: stats.yellowCards,
+    red_cards: stats.redCards,
+    own_goals: stats.ownGoals,
+    clean_sheet: stats.cleanSheet,
+    saves: stats.saves,
+    goals_conceded: stats.goalsConceded,
+    penalty_saves: stats.penaltySaves,
+    tackles_won: stats.tacklesWon,
+    interceptions: stats.interceptions,
+    blocks: stats.blocks,
+    clearances: stats.clearances,
+    chances_created: stats.chancesCreated,
+    key_passes: stats.keyPasses,
+    through_balls: stats.throughBalls,
+    dribbles_completed: stats.dribblesCompleted,
+    pass_completion_pct: stats.passCompletionPct,
+    shots_on_target: stats.shotsOnTarget,
+    big_chances_missed: stats.bigChancesMissed,
+    dribbled_past: stats.dribbledPast,
+    errors_leading_to_goal: stats.errorsLeadingToGoal,
+    man_of_the_match: stats.manOfTheMatch,
+    total_points: totalPoints,
+  }, { onConflict: "player_id,match_id" })
+}
 
-  if (!squads) return
+// Update ALL user scores based on their squad + match_scores
+async function updateAllUserScores() {
+  if (!supabase) return
+
+  // Get all squads
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: squads } = await (supabase.from("squads") as any).select("*")
+  if (!squads || squads.length === 0) return
 
   for (const squad of squads) {
-    // Get all starter card IDs
-    const starterCardIds = [
-      squad.gk_card_id, squad.def1_card_id, squad.def2_card_id, squad.def3_card_id,
-      squad.mid1_card_id, squad.mid2_card_id, squad.mid3_card_id, squad.fwd1_card_id,
-    ].filter(Boolean)
+    await updateSingleUserScore(squad)
+  }
+}
 
-    if (starterCardIds.length === 0) continue
+async function updateSingleUserScore(squad: {
+  user_id: string
+  gk_card_id: string | null
+  def1_card_id: string | null
+  def2_card_id: string | null
+  def3_card_id: string | null
+  mid1_card_id: string | null
+  mid2_card_id: string | null
+  mid3_card_id: string | null
+  fwd1_card_id: string | null
+  captain_card_id: string | null
+}) {
+  if (!supabase) return
 
-    // Get player IDs from cards
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: cards } = await (supabase.from("player_cards") as any)
-      .select("id, player_id")
-      .in("id", starterCardIds)
+  const starterCardIds = [
+    squad.gk_card_id, squad.def1_card_id, squad.def2_card_id, squad.def3_card_id,
+    squad.mid1_card_id, squad.mid2_card_id, squad.mid3_card_id, squad.fwd1_card_id,
+  ].filter(Boolean)
 
-    if (!cards) continue
+  if (starterCardIds.length === 0) return
 
-    const playerIds = cards.map((c: { player_id: string }) => c.player_id)
-    const captainCardId = squad.captain_card_id
-    const captainCard = cards.find((c: { id: string }) => c.id === captainCardId)
-    const captainPlayerId = captainCard?.player_id
+  // Get player IDs from card IDs
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: cards } = await (supabase.from("player_cards") as any)
+    .select("id, player_id")
+    .in("id", starterCardIds)
 
-    // Sum points from match_scores for these players
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: scores } = await (supabase.from("match_scores") as any)
-      .select("player_id, matchday, total_points")
-      .in("player_id", playerIds)
+  if (!cards || cards.length === 0) return
 
-    if (!scores) continue
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const playerIds = cards.map((c: any) => c.player_id)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const captainCard = cards.find((c: any) => c.id === squad.captain_card_id)
+  const captainPlayerId = captainCard?.player_id
 
-    let groupPoints = 0
-    let knockoutPoints = 0
+  // Get all scores for these players
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: scores } = await (supabase.from("match_scores") as any)
+    .select("player_id, matchday, total_points")
+    .in("player_id", playerIds)
 
-    for (const score of scores) {
-      let pts = score.total_points
-      if (score.player_id === captainPlayerId) {
-        pts = applyCapitalMultiplier(pts, true)
-      }
-      // Group stage = matchdays 1-3, knockout = matchdays 4+
-      if (score.matchday <= 3) {
-        groupPoints += pts
-      } else {
-        knockoutPoints += pts
-      }
+  if (!scores) return
+
+  let groupPoints = 0
+  let knockoutPoints = 0
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  for (const score of scores as any[]) {
+    let pts = Number(score.total_points)
+    if (score.player_id === captainPlayerId) {
+      pts = applyCapitalMultiplier(pts, true)
     }
-
-    const totalPoints = groupPoints + knockoutPoints
-    const weightedScore = calculateWeightedScore(groupPoints, knockoutPoints)
-
-    // Update user record
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await (supabase.from("users") as any)
-      .update({
-        total_points: totalPoints,
-        group_stage_points: groupPoints,
-        knockout_points: knockoutPoints,
-        weighted_score: weightedScore,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", squad.user_id)
+    if (score.matchday <= 3) {
+      groupPoints += pts
+    } else {
+      knockoutPoints += pts
+    }
   }
+
+  const totalPoints = Math.round((groupPoints + knockoutPoints) * 10) / 10
+  const weightedScore = calculateWeightedScore(groupPoints, knockoutPoints)
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  await (supabase.from("users") as any)
+    .update({
+      total_points: totalPoints,
+      group_stage_points: Math.round(groupPoints * 10) / 10,
+      knockout_points: Math.round(knockoutPoints * 10) / 10,
+      weighted_score: weightedScore,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", squad.user_id)
 }
 
-// Parse round string like "Group A - 1" → matchday 1, "Round of 32" → matchday 4
-function parseMatchday(round: string): number {
-  if (round.includes("Group")) {
-    const match = round.match(/(\d+)$/)
-    return match ? parseInt(match[1]) : 1
-  }
-  if (round.includes("32")) return 4
-  if (round.includes("16")) return 5
-  if (round.includes("Quarter")) return 6
-  if (round.includes("Semi")) return 7
-  if (round.includes("3rd") || round.includes("Third")) return 8
-  if (round.includes("Final")) return 8
-  return 1
-}
-
-export { updateUserScores }
+export { updateAllUserScores, updateSingleUserScore }

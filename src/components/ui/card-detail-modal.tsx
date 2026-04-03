@@ -6,6 +6,9 @@ import { PlayerCardComponent } from "./player-card"
 import { Button } from "./button"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/lib/auth"
+import { useAppStore } from "@/lib/store"
+import { listCard, buyCard, makeOffer, getOffersForCard, acceptOffer, declineOffer, cancelListing } from "@/lib/marketplace"
+import type { OfferData } from "@/lib/marketplace"
 
 interface CardDetailModalProps {
   card: PlayerCard
@@ -13,42 +16,117 @@ interface CardDetailModalProps {
   isOwned?: boolean
   listingPrice?: number
   sellerName?: string
+  onAction?: () => void // callback after buy/list/offer to refresh parent
 }
 
-export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, sellerName }: CardDetailModalProps) {
+export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, sellerName, onAction }: CardDetailModalProps) {
   const { isAuthenticated, login } = useAuth()
+  const { userId } = useAppStore()
   const [activeTab, setActiveTab] = useState<"details" | "list" | "offers">("details")
   const [listPrice, setListPrice] = useState("")
   const [offerAmount, setOfferAmount] = useState("")
-  const [listing, setListing] = useState(false)
-  const [buying, setBuying] = useState(false)
+  const [processing, setProcessing] = useState(false)
+  const [status, setStatus] = useState<string | null>(null)
+  const [offers, setOffers] = useState<OfferData[]>([])
+  const [loadingOffers, setLoadingOffers] = useState(false)
 
   const player = card.player
 
+  // Load offers when viewing offers tab
+  const loadOffers = async () => {
+    setLoadingOffers(true)
+    const data = await getOffersForCard(card.id, userId!)
+    setOffers(data)
+    setLoadingOffers(false)
+  }
+
   const handleList = async () => {
     if (!listPrice || parseFloat(listPrice) <= 0) return
-    setListing(true)
-    // TODO: Call Reservoir list endpoint
-    setTimeout(() => {
-      setListing(false)
-      alert(`Listed ${player.shortName} for $${listPrice}. (Reservoir integration pending)`)
-    }, 1000)
+    if (!isAuthenticated) { login(); return }
+
+    setProcessing(true)
+    setStatus("Listing your card...")
+
+    try {
+      const success = await listCard(card.id, parseFloat(listPrice), userId!)
+      if (success) {
+        setStatus(`Listed ${player.shortName} for $${listPrice}!`)
+        setTimeout(() => { onAction?.(); onClose() }, 1500)
+      } else {
+        setStatus("Failed to list. Try again.")
+      }
+    } catch (err) {
+      setStatus("Failed to list. Try again.")
+      console.error("List error:", err)
+    } finally {
+      setProcessing(false)
+    }
+  }
+
+  const handleCancelListing = async () => {
+    setProcessing(true)
+    const success = await cancelListing(card.id, userId!)
+    if (success) {
+      setStatus("Listing cancelled.")
+      setTimeout(() => { onAction?.(); onClose() }, 1000)
+    }
+    setProcessing(false)
   }
 
   const handleBuy = async () => {
-    if (!isAuthenticated) { login(); return }
-    setBuying(true)
-    // TODO: Call Reservoir buy endpoint
-    setTimeout(() => {
-      setBuying(false)
-      alert(`Buy flow for ${player.shortName}. (Reservoir integration pending)`)
-    }, 1000)
+    if (!isAuthenticated || !userId) { login(); return }
+
+    setProcessing(true)
+    setStatus("Processing purchase...")
+
+    try {
+      const success = await buyCard(card.id, card.ownerId, listingPrice!, userId!)
+      if (success) {
+        setStatus(`Purchased ${player.shortName}!`)
+        setTimeout(() => { onAction?.(); onClose() }, 1500)
+      } else {
+        setStatus("Purchase failed. Try again.")
+      }
+    } catch (err) {
+      setStatus("Purchase failed. Try again.")
+      console.error("Buy error:", err)
+    } finally {
+      setProcessing(false)
+    }
   }
 
   const handleMakeOffer = async () => {
-    if (!isAuthenticated) { login(); return }
+    if (!isAuthenticated || !userId) { login(); return }
     if (!offerAmount || parseFloat(offerAmount) <= 0) return
-    alert(`Offer of $${offerAmount} for ${player.shortName}. (Reservoir integration pending)`)
+
+    setProcessing(true)
+    const success = await makeOffer(card.id, card.playerId, parseFloat(offerAmount), userId!)
+    if (success) {
+      setStatus(`Offer of $${offerAmount} sent!`)
+      setOfferAmount("")
+      loadOffers()
+    } else {
+      setStatus("Failed to send offer.")
+    }
+    setProcessing(false)
+    setTimeout(() => setStatus(null), 2000)
+  }
+
+  const handleAcceptOffer = async (offer: OfferData) => {
+    if (!userId) return
+    setProcessing(true)
+    setStatus("Accepting offer...")
+    const success = await acceptOffer(offer.id, card.id, offer.buyerId, offer.amount, userId!)
+    if (success) {
+      setStatus(`Sold ${player.shortName} for $${offer.amount}!`)
+      setTimeout(() => { onAction?.(); onClose() }, 1500)
+    }
+    setProcessing(false)
+  }
+
+  const handleDeclineOffer = async (offer: OfferData) => {
+    await declineOffer(offer.id, userId!)
+    loadOffers()
   }
 
   return (
@@ -91,6 +169,13 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
           ))}
         </div>
 
+        {/* Status message */}
+        {status && (
+          <div className="mx-6 mb-4 bg-primary/10 border border-primary/20 rounded-xl p-3 text-center">
+            <p className="text-primary text-sm font-medium">{status}</p>
+          </div>
+        )}
+
         {/* Tabs for owned cards */}
         {isOwned && (
           <div className="flex gap-1 mx-6 mb-4 bg-background rounded-lg p-1">
@@ -110,7 +195,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
         )}
 
         <div className="px-6 pb-6">
-          {/* Details tab / default for non-owned */}
+          {/* Details tab */}
           {(activeTab === "details" || !isOwned) && (
             <div className="space-y-3">
               <div className="grid grid-cols-3 gap-3">
@@ -128,7 +213,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                 </div>
               </div>
 
-              {/* If this is a listing (not owned), show buy */}
+              {/* Buy section for marketplace listings */}
               {!isOwned && listingPrice && (
                 <div>
                   <div className="bg-background rounded-xl p-4 mb-3">
@@ -145,13 +230,10 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                     )}
                   </div>
                   <div className="flex gap-3">
-                    <Button className="flex-1" onClick={handleBuy} disabled={buying}>
-                      {buying ? "Processing..." : "Buy Now"}
+                    <Button className="flex-1" onClick={handleBuy} disabled={processing}>
+                      {processing ? "Processing..." : "Buy Now"}
                     </Button>
-                    <Button variant="outline" className="flex-1" onClick={() => {
-                      const amount = prompt("Enter your offer amount ($)")
-                      if (amount) handleMakeOffer()
-                    }}>
+                    <Button variant="outline" className="flex-1" onClick={() => setActiveTab("offers" as never)}>
                       Make Offer
                     </Button>
                   </div>
@@ -160,7 +242,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
             </div>
           )}
 
-          {/* List tab (owned cards only) */}
+          {/* List tab */}
           {activeTab === "list" && isOwned && (
             <div className="space-y-4">
               <div>
@@ -178,11 +260,11 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                   />
                 </div>
                 <p className="text-muted text-xs mt-2">
-                  You receive: ${listPrice ? (parseFloat(listPrice) * 0.95).toFixed(2) : "0.00"} (5% fee)
+                  You receive: ${listPrice ? (parseFloat(listPrice) * 0.95).toFixed(2) : "0.00"} (5% platform fee)
                 </p>
               </div>
-              <Button className="w-full" onClick={handleList} disabled={listing || !listPrice}>
-                {listing ? "Listing..." : "List for Sale"}
+              <Button className="w-full" onClick={handleList} disabled={processing || !listPrice}>
+                {processing ? "Listing..." : "List for Sale"}
               </Button>
               <p className="text-muted text-xs text-center">
                 Your card stays playable until sold. Listed on OpenSea automatically.
@@ -190,18 +272,62 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
             </div>
           )}
 
-          {/* Offers tab (owned cards only) */}
-          {activeTab === "offers" && isOwned && (
+          {/* Offers tab */}
+          {activeTab === "offers" && (
             <div>
-              <div className="text-center py-8">
-                <p className="text-muted text-sm">No offers yet</p>
-                <p className="text-muted text-xs mt-1">List your card to attract offers</p>
-              </div>
+              {isOwned ? (
+                <div>
+                  {offers.length === 0 && !loadingOffers && (
+                    <div className="text-center py-6">
+                      <p className="text-muted text-sm mb-2">No offers yet</p>
+                      <p className="text-muted text-xs mb-4">List your card to attract offers</p>
+                      <Button size="sm" variant="outline" onClick={loadOffers}>Check for Offers</Button>
+                    </div>
+                  )}
+                  {loadingOffers && <p className="text-muted text-sm text-center py-6">Loading offers...</p>}
+                  {offers.length > 0 && (
+                    <div className="space-y-2">
+                      {offers.map((offer) => (
+                        <div key={offer.id} className="bg-background rounded-xl p-3 flex items-center justify-between">
+                          <div>
+                            <p className="text-white font-bold text-sm">${offer.amount.toFixed(2)}</p>
+                            <p className="text-muted text-xs">Offer #{offer.id.slice(-4)}</p>
+                          </div>
+                          <div className="flex gap-2">
+                            <Button size="sm" onClick={() => handleAcceptOffer(offer)} disabled={processing}>Accept</Button>
+                            <Button size="sm" variant="ghost" onClick={() => handleDeclineOffer(offer)}>Decline</Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div>
+                    <label className="text-muted text-sm block mb-2">Your offer (USD)</label>
+                    <div className="relative">
+                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted">$</span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        value={offerAmount}
+                        onChange={(e) => setOfferAmount(e.target.value)}
+                        placeholder="0.00"
+                        className="w-full bg-background border border-card-border rounded-xl pl-8 pr-4 py-3 text-white text-lg font-bold focus:outline-none focus:border-primary"
+                      />
+                    </div>
+                  </div>
+                  <Button className="w-full" onClick={handleMakeOffer} disabled={!offerAmount}>
+                    Send Offer
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </div>
 
-        {/* Close */}
         <button onClick={onClose} className="w-full py-3 text-muted text-sm hover:text-white transition-colors border-t border-card-border">
           Close
         </button>

@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { Player, Position, Rarity } from "@/types"
 import { PlayerCardComponent } from "@/components/ui/player-card"
+import { usePrizePool } from "@/lib/use-prize-pool"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { ALL_PLAYERS } from "@/data/players"
@@ -34,6 +35,7 @@ export function Marketplace() {
   const [posFilter, setPosFilter] = useState<Position | "ALL">("ALL")
   const [rarityFilter, setRarityFilter] = useState<Rarity | "ALL">("ALL")
   const [sortBy, setSortBy] = useState<SortBy>("price-high")
+  const { balance: prizePoolBalance } = usePrizePool()
   const [selectedListing, setSelectedListing] = useState<string | null>(null)
 
   let filtered = mockListings.filter((l) => {
@@ -70,7 +72,7 @@ export function Marketplace() {
       <div className="bg-gradient-to-r from-primary/10 to-accent/10 border border-primary/20 rounded-2xl p-4 mb-8 flex items-center justify-between">
         <div>
           <p className="text-primary text-sm font-medium">Every trade grows the prize pool</p>
-          <p className="text-white font-black text-2xl">$0.00</p>
+          <p className="text-white font-black text-2xl">${prizePoolBalance}</p>
         </div>
         <div className="text-right text-muted text-sm">
           <p>{mockListings.length} listings</p>

@@ -1,14 +1,16 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient, getAnonClient } from "@/lib/supabase-server"
 import { getPlayerById } from "@/data/players"
+import { verifyAuth, checkRateLimit } from "@/lib/api-auth"
 
-// GET /api/marketplace — fetch active listings
+// ============================================
+// GET /api/marketplace — fetch active listings (public)
+// ============================================
 export async function GET(req: NextRequest) {
   const db = getAnonClient() || getServiceClient()
   if (!db) return NextResponse.json({ listings: [], stats: {} })
 
   try {
-    // Fetch listed cards with seller info
     const { data: cards } = await db
       .from("player_cards")
       .select("id, player_id, owner_id, list_price, mint_number, acquired_at, token_id")
@@ -21,77 +23,40 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ listings: [], stats: { totalListings: 0, totalVolume: 0, totalTrades: 0, prizePool: 0 } })
     }
 
-    // Get seller names
     const ownerIds = [...new Set(cards.map((c) => c.owner_id))]
-    const { data: users } = await db
-      .from("users")
-      .select("id, display_name")
-      .in("id", ownerIds)
-
+    const { data: users } = await db.from("users").select("id, display_name").in("id", ownerIds)
     const userMap = new Map(users?.map((u) => [u.id, u.display_name]) || [])
 
-    // Get offer counts per card
     const cardIds = cards.map((c) => c.id)
-    const { data: offers } = await db
-      .from("offers")
-      .select("card_id, amount")
-      .in("card_id", cardIds)
-      .eq("status", "pending")
+    const { data: offers } = await db.from("offers").select("card_id, amount").in("card_id", cardIds).eq("status", "pending")
 
     const offersByCard = new Map<string, { count: number; highest: number }>()
     for (const o of offers || []) {
-      const existing = offersByCard.get(o.card_id)
-      if (existing) {
-        existing.count++
-        existing.highest = Math.max(existing.highest, Number(o.amount))
-      } else {
-        offersByCard.set(o.card_id, { count: 1, highest: Number(o.amount) })
-      }
+      const e = offersByCard.get(o.card_id)
+      if (e) { e.count++; e.highest = Math.max(e.highest, Number(o.amount)) }
+      else offersByCard.set(o.card_id, { count: 1, highest: Number(o.amount) })
     }
 
     const listings = cards.map((c) => {
       const player = getPlayerById(c.player_id)
       if (!player) return null
-      const offerInfo = offersByCard.get(c.id)
+      const oi = offersByCard.get(c.id)
       return {
-        cardId: c.id,
-        playerId: c.player_id,
-        sellerId: c.owner_id,
+        cardId: c.id, playerId: c.player_id, sellerId: c.owner_id,
         sellerName: userMap.get(c.owner_id) || "Unknown",
-        price: Number(c.list_price),
-        mintNumber: c.mint_number,
-        offerCount: offerInfo?.count || 0,
-        highestOffer: offerInfo?.highest || null,
-        player: {
-          name: player.name,
-          shortName: player.shortName,
-          nationality: player.nationality,
-          nationalityCode: player.nationalityCode,
-          position: player.position,
-          rarity: player.rarity,
-          rating: player.rating,
-          maxSupply: player.maxSupply,
-          stats: player.stats,
-        },
+        price: Number(c.list_price), mintNumber: c.mint_number,
+        offerCount: oi?.count || 0, highestOffer: oi?.highest || null,
+        player: { name: player.name, shortName: player.shortName, nationality: player.nationality, nationalityCode: player.nationalityCode, position: player.position, rarity: player.rarity, rating: player.rating, maxSupply: player.maxSupply, stats: player.stats },
       }
     }).filter(Boolean)
 
-    // Stats
-    const { data: tradeData } = await db
-      .from("trades")
-      .select("price, prize_pool_contribution")
-
+    const { data: tradeData } = await db.from("trades").select("price, prize_pool_contribution")
     const totalVolume = tradeData?.reduce((s, t) => s + Number(t.price), 0) || 0
     const prizePool = tradeData?.reduce((s, t) => s + Number(t.prize_pool_contribution), 0) || 0
 
     return NextResponse.json({
       listings,
-      stats: {
-        totalListings: listings.length,
-        totalVolume: Math.round(totalVolume * 100) / 100,
-        totalTrades: tradeData?.length || 0,
-        prizePool: Math.round(prizePool * 100) / 100,
-      },
+      stats: { totalListings: listings.length, totalVolume: Math.round(totalVolume * 100) / 100, totalTrades: tradeData?.length || 0, prizePool: Math.round(prizePool * 100) / 100 },
     })
   } catch (err) {
     console.error("Marketplace GET error:", err)
@@ -99,10 +64,24 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// POST /api/marketplace — list, buy, offer, cancel
+// ============================================
+// POST /api/marketplace — authenticated actions
+// ============================================
 export async function POST(req: NextRequest) {
+  // Rate limit
+  const rateCheck = checkRateLimit(req)
+  if (!rateCheck.allowed) {
+    return NextResponse.json({ error: "Rate limit exceeded. Try again in a minute." }, { status: 429 })
+  }
+
   const db = getServiceClient()
   if (!db) return NextResponse.json({ error: "Database not configured" }, { status: 500 })
+
+  // Verify auth token
+  const auth = await verifyAuth(req)
+  if (!auth.authenticated) {
+    return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: 401 })
+  }
 
   try {
     const body = await req.json()
@@ -110,29 +89,38 @@ export async function POST(req: NextRequest) {
 
     if (!userId) return NextResponse.json({ error: "userId required" }, { status: 400 })
 
+    // If Privy verification returned a real privyId, verify the userId belongs to that Privy user
+    if (auth.privyId && auth.privyId !== "unverified") {
+      const { data: user } = await db.from("users").select("id").eq("privy_id", auth.privyId).single()
+      if (!user || user.id !== userId) {
+        return NextResponse.json({ error: "User ID mismatch — you can only act on your own behalf" }, { status: 403 })
+      }
+    }
+
     switch (action) {
       case "list": {
         const { cardId, price } = body
-        if (!cardId || !price) return NextResponse.json({ error: "cardId and price required" }, { status: 400 })
+        if (!cardId || !price || price < 0.01) return NextResponse.json({ error: "cardId and price (min $0.01) required" }, { status: 400 })
 
-        // Verify ownership
-        const { data: card } = await db.from("player_cards").select("owner_id").eq("id", cardId).single()
+        // Verify caller owns this card
+        const { data: card } = await db.from("player_cards").select("owner_id, is_listed").eq("id", cardId).single()
         if (!card) return NextResponse.json({ error: "Card not found" }, { status: 404 })
+        if (card.owner_id !== userId) return NextResponse.json({ error: "You don't own this card" }, { status: 403 })
+        if (card.is_listed) return NextResponse.json({ error: "Card already listed" }, { status: 400 })
 
-        // Update listing
-        await db.from("player_cards")
-          .update({ is_listed: true, list_price: price })
-          .eq("id", cardId)
-
+        await db.from("player_cards").update({ is_listed: true, list_price: price }).eq("id", cardId)
         return NextResponse.json({ success: true })
       }
 
       case "cancel": {
         const { cardId } = body
-        await db.from("player_cards")
-          .update({ is_listed: false, list_price: null })
-          .eq("id", cardId)
+        // Verify ownership
+        const { data: card } = await db.from("player_cards").select("owner_id").eq("id", cardId).single()
+        if (!card || card.owner_id !== userId) return NextResponse.json({ error: "Not your card" }, { status: 403 })
 
+        await db.from("player_cards").update({ is_listed: false, list_price: null }).eq("id", cardId)
+        // Cancel pending offers too
+        await db.from("offers").update({ status: "cancelled" }).eq("card_id", cardId).eq("status", "pending")
         return NextResponse.json({ success: true })
       }
 
@@ -140,24 +128,40 @@ export async function POST(req: NextRequest) {
         const { cardId, sellerId, price } = body
         if (!cardId || !sellerId || !price) return NextResponse.json({ error: "Missing fields" }, { status: 400 })
 
-        const platformFee = price * 0.05
-        const prizeContribution = platformFee * 0.5
+        // Can't buy your own card
+        if (sellerId === userId) return NextResponse.json({ error: "Can't buy your own card" }, { status: 400 })
 
+        // Verify card exists, is listed, at the right price, by the right seller
+        const { data: card } = await db.from("player_cards")
+          .select("id, owner_id, is_listed, list_price")
+          .eq("id", cardId)
+          .single()
+
+        if (!card) return NextResponse.json({ error: "Card not found" }, { status: 404 })
+        if (!card.is_listed) return NextResponse.json({ error: "Card not listed" }, { status: 400 })
+        if (card.owner_id !== sellerId) return NextResponse.json({ error: "Seller mismatch" }, { status: 400 })
+        if (Number(card.list_price) !== price) return NextResponse.json({ error: "Price has changed" }, { status: 409 })
+
+        // Check buyer card limit (max 22)
+        const { count: buyerCardCount } = await db.from("player_cards")
+          .select("id", { count: "exact", head: true })
+          .eq("owner_id", userId)
+        if ((buyerCardCount || 0) >= 22) return NextResponse.json({ error: "Max 22 cards per user" }, { status: 400 })
+
+        const platformFee = Math.round(price * 0.05 * 100) / 100
+        const prizeContribution = Math.round(platformFee * 0.5 * 100) / 100
+
+        // Execute trade atomically via RPC or sequential with checks
         // Record trade
-        await db.from("trades").insert({
-          card_id: cardId,
-          seller_id: sellerId,
-          buyer_id: userId,
-          price,
-          platform_fee: platformFee,
-          prize_pool_contribution: prizeContribution,
+        const { error: tradeErr } = await db.from("trades").insert({
+          card_id: cardId, seller_id: sellerId, buyer_id: userId,
+          price, platform_fee: platformFee, prize_pool_contribution: prizeContribution,
         })
+        if (tradeErr) throw tradeErr
 
-        // Transfer ownership
+        // Transfer ownership + delist
         await db.from("player_cards").update({
-          owner_id: userId,
-          is_listed: false,
-          list_price: null,
+          owner_id: userId, is_listed: false, list_price: null,
           acquired_at: new Date().toISOString(),
         }).eq("id", cardId)
 
@@ -169,15 +173,21 @@ export async function POST(req: NextRequest) {
 
       case "offer": {
         const { cardId, playerId, amount } = body
-        if (!cardId || !amount) return NextResponse.json({ error: "Missing fields" }, { status: 400 })
+        if (!cardId || !amount || amount < 0.01) return NextResponse.json({ error: "Missing fields or amount too low" }, { status: 400 })
+
+        // Verify card exists and isn't yours
+        const { data: card } = await db.from("player_cards").select("owner_id").eq("id", cardId).single()
+        if (!card) return NextResponse.json({ error: "Card not found" }, { status: 404 })
+        if (card.owner_id === userId) return NextResponse.json({ error: "Can't offer on your own card" }, { status: 400 })
+
+        // Check for duplicate pending offer from same user
+        const { data: existingOffer } = await db.from("offers")
+          .select("id").eq("card_id", cardId).eq("buyer_id", userId).eq("status", "pending").single()
+        if (existingOffer) return NextResponse.json({ error: "You already have a pending offer on this card" }, { status: 400 })
 
         await db.from("offers").insert({
-          card_id: cardId,
-          player_id: playerId || "",
-          buyer_id: userId,
-          amount,
+          card_id: cardId, player_id: playerId || "", buyer_id: userId, amount,
         })
-
         return NextResponse.json({ success: true })
       }
 
@@ -185,36 +195,53 @@ export async function POST(req: NextRequest) {
         const { offerId, cardId, buyerId, amount } = body
         if (!offerId || !cardId || !buyerId || !amount) return NextResponse.json({ error: "Missing fields" }, { status: 400 })
 
-        const platformFee = amount * 0.05
-        const prizeContribution = platformFee * 0.5
+        // Verify caller owns the card
+        const { data: card } = await db.from("player_cards").select("owner_id").eq("id", cardId).single()
+        if (!card || card.owner_id !== userId) return NextResponse.json({ error: "Not your card" }, { status: 403 })
+
+        // Verify offer is still pending
+        const { data: offer } = await db.from("offers").select("status, amount").eq("id", offerId).single()
+        if (!offer || offer.status !== "pending") return NextResponse.json({ error: "Offer no longer valid" }, { status: 400 })
+        if (Number(offer.amount) !== amount) return NextResponse.json({ error: "Offer amount mismatch" }, { status: 409 })
+
+        // Check buyer card limit
+        const { count: buyerCards } = await db.from("player_cards")
+          .select("id", { count: "exact", head: true })
+          .eq("owner_id", buyerId)
+        if ((buyerCards || 0) >= 22) return NextResponse.json({ error: "Buyer at max cards" }, { status: 400 })
+
+        const platformFee = Math.round(amount * 0.05 * 100) / 100
+        const prizeContribution = Math.round(platformFee * 0.5 * 100) / 100
 
         // Record trade
         await db.from("trades").insert({
-          card_id: cardId,
-          seller_id: userId,
-          buyer_id: buyerId,
-          price: amount,
-          platform_fee: platformFee,
-          prize_pool_contribution: prizeContribution,
+          card_id: cardId, seller_id: userId, buyer_id: buyerId,
+          price: amount, platform_fee: platformFee, prize_pool_contribution: prizeContribution,
         })
 
         // Transfer ownership
         await db.from("player_cards").update({
-          owner_id: buyerId,
-          is_listed: false,
-          list_price: null,
+          owner_id: buyerId, is_listed: false, list_price: null,
           acquired_at: new Date().toISOString(),
         }).eq("id", cardId)
 
-        // Mark offer accepted, expire others
+        // Mark this offer accepted, expire others
         await db.from("offers").update({ status: "accepted" }).eq("id", offerId)
-        await db.from("offers").update({ status: "expired" }).eq("card_id", cardId).eq("status", "pending")
+        await db.from("offers").update({ status: "expired" }).eq("card_id", cardId).eq("status", "pending").neq("id", offerId)
 
         return NextResponse.json({ success: true })
       }
 
       case "decline-offer": {
         const { offerId } = body
+
+        // Verify caller owns the card that was offered on
+        const { data: offer } = await db.from("offers").select("card_id").eq("id", offerId).single()
+        if (!offer) return NextResponse.json({ error: "Offer not found" }, { status: 404 })
+
+        const { data: card } = await db.from("player_cards").select("owner_id").eq("id", offer.card_id).single()
+        if (!card || card.owner_id !== userId) return NextResponse.json({ error: "Not your card" }, { status: 403 })
+
         await db.from("offers").update({ status: "declined" }).eq("id", offerId)
         return NextResponse.json({ success: true })
       }
@@ -227,7 +254,18 @@ export async function POST(req: NextRequest) {
           .eq("status", "pending")
           .order("amount", { ascending: false })
 
-        return NextResponse.json({ offers: data || [] })
+        // Get buyer names
+        const buyerIds = [...new Set((data || []).map((o) => o.buyer_id))]
+        const { data: buyers } = buyerIds.length > 0
+          ? await db.from("users").select("id, display_name").in("id", buyerIds)
+          : { data: [] }
+        const buyerMap = new Map(buyers?.map((b) => [b.id, b.display_name]) || [])
+
+        return NextResponse.json({
+          offers: (data || []).map((o) => ({
+            ...o, buyerName: buyerMap.get(o.buyer_id) || "Unknown",
+          })),
+        })
       }
 
       default:

@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server"
 import { processNewMatches } from "@/lib/scoring-pipeline"
 
-// POST /api/scoring — triggers scoring pipeline for completed matches
-// Call this via cron job every 2-4 hours during the tournament
-// Protected by a simple API secret
+// POST /api/scoring — triggers scoring pipeline
+// Query params:
+//   ?mock=true  — use mock tournament data (for testing)
+// Header:
+//   Authorization: Bearer <SCORING_API_SECRET>
 
 export async function POST(req: NextRequest) {
   const authHeader = req.headers.get("authorization")
@@ -13,11 +15,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
+  const useMock = req.nextUrl.searchParams.get("mock") === "true"
+
   try {
-    const scored = await processNewMatches()
+    const result = await processNewMatches(useMock)
     return NextResponse.json({
       success: true,
-      matchesProcessed: scored.length,
+      mode: useMock ? "mock" : "live",
+      ...result,
       timestamp: new Date().toISOString(),
     })
   } catch (err) {
@@ -29,11 +34,10 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// GET /api/scoring — health check
 export async function GET() {
   return NextResponse.json({
     status: "ok",
     pipeline: "TeamFooty Scoring Pipeline",
-    description: "POST to trigger scoring for completed matches",
+    usage: "POST with Authorization header. Add ?mock=true for test data.",
   })
 }

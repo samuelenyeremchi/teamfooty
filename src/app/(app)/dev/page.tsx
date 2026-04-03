@@ -13,6 +13,25 @@ export default function DevPage() {
   const [tournament, setTournament] = useState<MockMatch[] | null>(null)
   const [userScore, setUserScore] = useState<{ groupPoints: number; knockoutPoints: number; totalPoints: number; weightedScore: number } | null>(null)
   const [simulating, setSimulating] = useState(false)
+  const [scoringResult, setScoringResult] = useState<string | null>(null)
+  const [runningScoring, setRunningScoring] = useState(false)
+
+  const handleRunScoring = async (mock: boolean) => {
+    setRunningScoring(true)
+    setScoringResult(null)
+    try {
+      const res = await fetch(`/api/scoring?mock=${mock}`, {
+        method: "POST",
+        headers: { "Authorization": "Bearer tf26-scoring-k8x9m2v4q7w1" },
+      })
+      const data = await res.json()
+      setScoringResult(JSON.stringify(data, null, 2))
+    } catch (err) {
+      setScoringResult(`Error: ${err}`)
+    } finally {
+      setRunningScoring(false)
+    }
+  }
 
   // Only show in development
   if (process.env.NODE_ENV === "production") {
@@ -94,6 +113,27 @@ export default function DevPage() {
             Reset All State
           </Button>
         </div>
+      </div>
+
+      {/* Scoring Pipeline */}
+      <div className="bg-card border border-card-border rounded-2xl p-6 mb-6">
+        <h3 className="text-lg font-bold text-white mb-2">Scoring Pipeline</h3>
+        <p className="text-muted text-sm mb-4">
+          Run the scoring pipeline to calculate fantasy points. Mock mode uses simulated tournament data.
+        </p>
+        <div className="flex gap-3 mb-4">
+          <Button onClick={() => handleRunScoring(true)} disabled={runningScoring} size="sm">
+            {runningScoring ? "Running..." : "Run Mock Scoring"}
+          </Button>
+          <Button onClick={() => handleRunScoring(false)} disabled={runningScoring} size="sm" variant="secondary">
+            Run Live Scoring
+          </Button>
+        </div>
+        {scoringResult && (
+          <pre className="bg-background rounded-xl p-4 text-xs text-primary overflow-x-auto">
+            {scoringResult}
+          </pre>
+        )}
       </div>
 
       {/* Mock Tournament */}

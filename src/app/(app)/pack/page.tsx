@@ -8,11 +8,13 @@ import { Button } from "@/components/ui/button"
 import { useRouter } from "next/navigation"
 import { areContractsDeployed } from "@/lib/contracts"
 import { getTotalPacksClaimed } from "@/lib/minting"
+import { ShareCard } from "@/components/ui/share-card"
 
 export default function PackPage() {
   const router = useRouter()
   const {
     isAuthenticated,
+    displayName,
     hasClaimed,
     cards,
     currentPack,
@@ -112,13 +114,18 @@ export default function PackPage() {
             ))}
         </div>
 
-        <div className="flex justify-center gap-4">
+        <div className="flex justify-center gap-4 mb-8">
           <Button size="lg" onClick={() => router.push("/team")}>
             Build Your Team
           </Button>
           <Button variant="secondary" size="lg" onClick={() => router.push("/marketplace")}>
             Visit Marketplace
           </Button>
+        </div>
+
+        {/* Share card */}
+        <div className="max-w-md mx-auto">
+          <ShareCard type="pack" cards={cards} displayName={displayName || "Player"} />
         </div>
       </div>
     )

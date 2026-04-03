@@ -44,7 +44,7 @@ interface AppState {
   openPack: () => void
   setSquadSlot: (slot: string, cardId: string | null) => void
   setCaptain: (cardId: string | null) => void
-  saveSquad: () => Promise<void>
+  saveSquad: () => Promise<{ success: boolean; error?: string }>
   getCardById: (id: string) => PlayerCard | undefined
   getStarterCards: () => PlayerCard[]
 }
@@ -141,8 +141,10 @@ export const useAppStore = create<AppState>()(
           }
         }).filter(Boolean) as PlayerCard[]
 
-        // If server didn't return cards (shouldn't happen), fallback to local generation
-        const cards = serverCards.length > 0 ? serverCards : generatePack(userId, 1000).cards
+        if (serverCards.length === 0) {
+          throw new Error("Server returned no cards. Please try again.")
+        }
+        const cards = serverCards
 
         // Build pack object for the opening animation
         const pack: Pack = {
@@ -186,16 +188,20 @@ export const useAppStore = create<AppState>()(
 
       saveSquad: async () => {
         const state = get()
-        if (!state.userId) return
+        if (!state.userId) return { success: false, error: "Not signed in" }
 
         try {
-          await fetch("/api/squad", {
+          const res = await fetch("/api/squad", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ userId: state.userId, squad: state.squad }),
           })
+          const data = await res.json()
+          if (!res.ok) return { success: false, error: data.error || "Failed to save" }
+          return { success: true }
         } catch (err) {
           console.error("Failed to save squad:", err)
+          return { success: false, error: "Network error" }
         }
       },
 

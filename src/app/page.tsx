@@ -1,0 +1,34 @@
+import { Hero } from "@/components/landing/hero"
+import { HowItWorks } from "@/components/landing/how-it-works"
+import { Features } from "@/components/landing/features"
+import { Footer } from "@/components/landing/footer"
+
+export default function Home() {
+  return (
+    <main className="min-h-screen">
+      {/* Top nav for landing */}
+      <nav className="fixed top-0 left-0 right-0 z-40 bg-background/60 backdrop-blur-xl border-b border-card-border/50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="flex items-center justify-between h-16">
+            <span className="text-xl font-black text-white">
+              Team<span className="text-primary">Footy</span>
+            </span>
+            <div className="hidden sm:flex items-center gap-6 text-sm text-muted">
+              <a href="#how-it-works" className="hover:text-white transition-colors">How It Works</a>
+              <a href="/marketplace" className="hover:text-white transition-colors">Marketplace</a>
+              <a href="/leaderboard" className="hover:text-white transition-colors">Leaderboard</a>
+            </div>
+            <a href="/pack" className="bg-primary text-primary-foreground px-5 py-2 rounded-xl font-semibold text-sm hover:bg-primary/90 transition-colors btn-glow">
+              Get Started
+            </a>
+          </div>
+        </div>
+      </nav>
+
+      <Hero />
+      <HowItWorks />
+      <Features />
+      <Footer />
+    </main>
+  )
+}

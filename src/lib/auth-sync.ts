@@ -2,12 +2,13 @@
 
 import { useEffect, useRef } from "react"
 import { usePrivy } from "@privy-io/react-auth"
-import { supabase, isDemoMode } from "@/lib/supabase"
 import { useAppStore } from "@/lib/store"
 import { getPlayerById } from "@/data/players"
 
-// Component that syncs Privy auth → Zustand store → Supabase
-// Renders nothing — just runs the sync effect
+// Syncs Privy auth → API → Zustand store
+// On login: resolves Privy ID to Supabase UUID via /api/user
+// Restores cards + squad from /api/pack if user has claimed
+
 export function AuthSyncProvider() {
   const { ready, authenticated, user } = usePrivy()
   const setUser = useAppStore((s) => s.setUser)
@@ -26,13 +27,8 @@ export function AuthSyncProvider() {
         user.apple?.email?.split("@")[0] ||
         `User-${user.id.slice(-6)}`
 
-      // Update Zustand store — this triggers UI re-render
-      setUser(user.id, displayName)
-
-      // Sync to Supabase in background
-      if (!isDemoMode() && supabase) {
-        syncAndRestoreUser(user.id, displayName, user.wallet?.address || null)
-      }
+      // Resolve Privy ID → Supabase UUID via API
+      resolveUser(user.id, displayName, user.wallet?.address || null)
     }
 
     if (!authenticated && synced.current) {
@@ -41,101 +37,66 @@ export function AuthSyncProvider() {
     }
   }, [ready, authenticated, user, setUser, storeLogout])
 
-  return null // Renders nothing
-}
-
-async function syncAndRestoreUser(
-  privyId: string,
-  displayName: string,
-  walletAddress: string | null
-) {
-  if (!supabase) return
-
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: existing } = await (supabase.from("users") as any)
-      .select("id, has_claimed_pack")
-      .eq("privy_id", privyId)
-      .single()
-
-    if (existing) {
-      if (walletAddress) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await (supabase.from("users") as any)
-          .update({ wallet_address: walletAddress, updated_at: new Date().toISOString() })
-          .eq("privy_id", privyId)
-      }
-
-      if (existing.has_claimed_pack) {
-        await restoreUserData(existing.id)
-      }
-    } else {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await (supabase.from("users") as any).insert({
-        privy_id: privyId,
-        display_name: displayName,
-        wallet_address: walletAddress,
+  async function resolveUser(privyId: string, displayName: string, walletAddress: string | null) {
+    try {
+      const res = await fetch("/api/user", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ privyId, displayName, walletAddress }),
       })
-    }
-  } catch (err) {
-    console.error("Failed to sync user:", err)
-  }
-}
+      const data = await res.json()
 
-async function restoreUserData(userId: string) {
-  if (!supabase) return
+      if (data.userId) {
+        // Store the SUPABASE UUID (not Privy ID) — this is what marketplace/pack APIs expect
+        setUser(data.userId, displayName)
 
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: dbCards } = await (supabase.from("player_cards") as any)
-      .select("*")
-      .eq("owner_id", userId)
+        // Store Privy ID separately for reference
+        useAppStore.setState({ privyId: privyId })
 
-    if (dbCards && dbCards.length > 0) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const cards = dbCards.map((c: any) => {
-        const player = getPlayerById(c.player_id)
-        if (!player) return null
-        return {
-          id: c.id,
-          playerId: c.player_id,
-          player,
-          mintNumber: c.mint_number,
-          ownerId: c.owner_id,
-          isListed: c.is_listed,
-          listPrice: c.list_price,
-          acquiredAt: new Date(c.acquired_at),
+        // If user has claimed, restore their cards
+        if (data.hasClaimed) {
+          await restoreCards(data.userId)
         }
-      }).filter(Boolean)
 
-      useAppStore.setState({ hasClaimed: true, packOpened: true, cards })
-    } else {
-      useAppStore.setState({ hasClaimed: true, packOpened: true })
+        // Store points
+        if (data.points) {
+          useAppStore.setState({ userPoints: data.points })
+        }
+      }
+    } catch (err) {
+      console.error("Failed to resolve user:", err)
+      // Fallback: use Privy ID directly (demo-like behavior)
+      setUser(privyId, displayName)
     }
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: squad } = await (supabase.from("squads") as any)
-      .select("*")
-      .eq("user_id", userId)
-      .single()
-
-    if (squad) {
-      useAppStore.setState({
-        squad: {
-          gk: squad.gk_card_id,
-          def1: squad.def1_card_id,
-          def2: squad.def2_card_id,
-          def3: squad.def3_card_id,
-          mid1: squad.mid1_card_id,
-          mid2: squad.mid2_card_id,
-          mid3: squad.mid3_card_id,
-          fwd1: squad.fwd1_card_id,
-          bench: [squad.bench1_card_id, squad.bench2_card_id, squad.bench3_card_id],
-          captainCardId: squad.captain_card_id,
-        },
-      })
-    }
-  } catch (err) {
-    console.error("Failed to restore user data:", err)
   }
+
+  async function restoreCards(userId: string) {
+    try {
+      const res = await fetch(`/api/pack?userId=${userId}`)
+      const data = await res.json()
+
+      if (data.cards && data.cards.length > 0) {
+        const cards = data.cards.map((c: { id: string; player_id: string; mint_number: number; is_listed: boolean; list_price: number | null; acquired_at: string }) => {
+          const player = getPlayerById(c.player_id)
+          if (!player) return null
+          return {
+            id: c.id,
+            playerId: c.player_id,
+            player,
+            mintNumber: c.mint_number,
+            ownerId: userId,
+            isListed: c.is_listed,
+            listPrice: c.list_price,
+            acquiredAt: new Date(c.acquired_at),
+          }
+        }).filter(Boolean)
+
+        useAppStore.setState({ hasClaimed: true, packOpened: true, cards })
+      }
+    } catch (err) {
+      console.error("Failed to restore cards:", err)
+    }
+  }
+
+  return null
 }

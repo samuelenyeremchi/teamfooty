@@ -7,38 +7,14 @@ import { CardDetailModal } from "@/components/ui/card-detail-modal"
 import { ShareCard } from "@/components/ui/share-card"
 import { Button } from "@/components/ui/button"
 import { useRouter } from "next/navigation"
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import { PlayerCard } from "@/types"
-import { supabase } from "@/lib/supabase"
 
 export default function ProfilePage() {
   const router = useRouter()
   const { isAuthenticated, login, logout, displayName, isDemoMode } = useAuth()
-  const { hasClaimed, cards, squad, userId } = useAppStore()
+  const { hasClaimed, cards, squad, userPoints } = useAppStore()
   const [selectedCard, setSelectedCard] = useState<PlayerCard | null>(null)
-  const [userPoints, setUserPoints] = useState({ total: 0, group: 0, knockout: 0, weighted: 0, rank: 0 })
-
-  // Fetch real points from Supabase
-  useEffect(() => {
-    if (!userId || !supabase) return
-    async function fetchPoints() {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data } = await (supabase!.from("users") as any)
-        .select("total_points, group_stage_points, knockout_points, weighted_score")
-        .eq("privy_id", userId)
-        .single()
-      if (data) {
-        setUserPoints({
-          total: data.total_points,
-          group: data.group_stage_points,
-          knockout: data.knockout_points,
-          weighted: data.weighted_score,
-          rank: 0,
-        })
-      }
-    }
-    fetchPoints()
-  }, [userId])
 
   if (!isAuthenticated) {
     return (

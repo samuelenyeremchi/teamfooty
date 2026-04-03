@@ -1,0 +1,64 @@
+import { NextRequest, NextResponse } from "next/server"
+import { getServiceClient } from "@/lib/supabase-server"
+
+// POST /api/user — resolve or create user from Privy ID
+// Returns the Supabase UUID for this user
+export async function POST(req: NextRequest) {
+  const db = getServiceClient()
+  if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
+
+  try {
+    const { privyId, displayName, walletAddress } = await req.json()
+    if (!privyId) return NextResponse.json({ error: "privyId required" }, { status: 400 })
+
+    // Check if user exists
+    const { data: existing } = await db
+      .from("users")
+      .select("id, has_claimed_pack, display_name, total_points, group_stage_points, knockout_points, weighted_score")
+      .eq("privy_id", privyId)
+      .single()
+
+    if (existing) {
+      // Update wallet/name if changed
+      if (walletAddress || displayName) {
+        const updates: Record<string, unknown> = { updated_at: new Date().toISOString() }
+        if (walletAddress) updates.wallet_address = walletAddress
+        if (displayName && displayName !== existing.display_name) updates.display_name = displayName
+        await db.from("users").update(updates).eq("privy_id", privyId)
+      }
+
+      return NextResponse.json({
+        userId: existing.id,
+        hasClaimed: existing.has_claimed_pack,
+        points: {
+          total: existing.total_points,
+          group: existing.group_stage_points,
+          knockout: existing.knockout_points,
+          weighted: existing.weighted_score,
+        },
+      })
+    }
+
+    // Create new user
+    const { data: newUser, error } = await db
+      .from("users")
+      .insert({
+        privy_id: privyId,
+        display_name: displayName || `User-${privyId.slice(-6)}`,
+        wallet_address: walletAddress || null,
+      })
+      .select("id")
+      .single()
+
+    if (error) throw error
+
+    return NextResponse.json({
+      userId: newUser.id,
+      hasClaimed: false,
+      points: { total: 0, group: 0, knockout: 0, weighted: 0 },
+    })
+  } catch (err) {
+    console.error("User API error:", err)
+    return NextResponse.json({ error: String(err) }, { status: 500 })
+  }
+}

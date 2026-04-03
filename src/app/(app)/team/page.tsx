@@ -44,8 +44,12 @@ export default function TeamPage() {
     // Captain
     setCaptain(squad.captainCardId)
 
-    // Persist to Supabase if configured
-    await saveSquad()
+    // Persist to server
+    const result = await saveSquad()
+    if (!result.success) {
+      alert(result.error || "Failed to save squad. Please try again.")
+      return
+    }
 
     setSaved(true)
   }

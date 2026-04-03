@@ -139,8 +139,8 @@ export function Marketplace() {
       </div>
 
       {/* Filters */}
-      <div className="bg-card border border-card-border rounded-2xl p-4 mb-6">
-        <div className="flex flex-col sm:flex-row gap-3">
+      <div className="bg-card border border-card-border rounded-2xl p-4 mb-6 overflow-x-auto">
+        <div className="flex flex-col sm:flex-row gap-3 min-w-0">
           <input
             type="text"
             placeholder="Search players, teams..."
@@ -202,7 +202,7 @@ export function Marketplace() {
       <p className="text-muted text-sm mb-4">{filtered.length} results</p>
 
       {/* Listings grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 sm:gap-4">
         {filtered.slice(0, 30).map((listing) => (
           <div key={listing.id} className="group">
             <PlayerCardComponent

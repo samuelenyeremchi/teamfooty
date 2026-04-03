@@ -20,15 +20,37 @@ export default function RulesPage() {
 
       {/* Formation */}
       <Section title="Squad & Formation">
-        <div className="grid grid-cols-2 gap-4 text-sm">
-          <Stat label="Formation" value="1-3-3-1" />
+        <div className="grid grid-cols-2 gap-4 text-sm mb-4">
           <Stat label="Starters" value="8 players" />
           <Stat label="Bench" value="3 reserves" />
           <Stat label="Max cards per user" value="22" />
+          <Stat label="Captain bonus" value="1.5x points" />
         </div>
-        <p className="text-muted text-sm mt-4">
+
+        <h4 className="text-white font-bold text-sm mb-3">Available Formations</h4>
+        <div className="grid grid-cols-2 gap-2 text-sm mb-4">
+          <div className="bg-background rounded-xl p-3">
+            <p className="text-white font-bold">1-3-3-1</p>
+            <p className="text-muted text-xs">Balanced — 3 DEF, 3 MID, 1 FWD</p>
+          </div>
+          <div className="bg-background rounded-xl p-3">
+            <p className="text-white font-bold">1-3-2-2</p>
+            <p className="text-muted text-xs">Solid defense, twin strikers</p>
+          </div>
+          <div className="bg-background rounded-xl p-3">
+            <p className="text-white font-bold">1-2-3-2</p>
+            <p className="text-muted text-xs">Midfield control</p>
+          </div>
+          <div className="bg-background rounded-xl p-3">
+            <p className="text-white font-bold">1-2-2-3</p>
+            <p className="text-muted text-xs">All-out attack — 3 forwards</p>
+          </div>
+        </div>
+
+        <p className="text-muted text-sm">
           Only starters earn points. Bench players are reserves — swap them in between matches.
           Defenders can only fill DEF slots, midfielders MID slots, etc.
+          Choose your formation based on your best available players.
         </p>
       </Section>
 

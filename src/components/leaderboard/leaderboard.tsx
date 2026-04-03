@@ -163,16 +163,16 @@ export function Leaderboard() {
       </div>
 
       {/* Prize tiers */}
-      <div className="grid grid-cols-4 gap-2 mb-6">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-6">
         {[
-          { tier: "Top 1%", color: "text-yellow-400", bg: "bg-yellow-500/10", border: "border-yellow-500/20" },
-          { tier: "Top 5%", color: "text-slate-300", bg: "bg-slate-400/10", border: "border-slate-400/20" },
-          { tier: "Top 15%", color: "text-orange-400", bg: "bg-orange-500/10", border: "border-orange-500/20" },
-          { tier: "Top 30%", color: "text-muted", bg: "bg-white/5", border: "border-white/10" },
-        ].map(({ tier, color, bg, border }) => (
+          { tier: "Top 10%", reward: "Prize Pool", color: "text-yellow-400", bg: "bg-yellow-500/10", border: "border-yellow-500/20" },
+          { tier: "Next 5%", reward: "Elite Card", color: "text-purple-400", bg: "bg-purple-500/10", border: "border-purple-500/20" },
+          { tier: "Next 15%", reward: "Free Pack", color: "text-blue-400", bg: "bg-blue-500/10", border: "border-blue-500/20" },
+          { tier: "All Players", reward: "Starter Pack", color: "text-muted", bg: "bg-white/5", border: "border-white/10" },
+        ].map(({ tier, reward, color, bg, border }) => (
           <div key={tier} className={cn("rounded-xl p-3 text-center border", bg, border)}>
             <p className={cn("text-xs font-bold", color)}>{tier}</p>
-            <p className="text-[10px] text-muted mt-0.5">Prize tier</p>
+            <p className="text-[10px] text-muted mt-0.5">{reward}</p>
           </div>
         ))}
       </div>

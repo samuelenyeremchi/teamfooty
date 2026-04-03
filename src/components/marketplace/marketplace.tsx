@@ -1,34 +1,53 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { Player, Position, Rarity } from "@/types"
+import { useState } from "react"
+import { Player, PlayerCard, Position, Rarity } from "@/types"
 import { PlayerCardComponent } from "@/components/ui/player-card"
+import { CardDetailModal } from "@/components/ui/card-detail-modal"
 import { usePrizePool } from "@/lib/use-prize-pool"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { ALL_PLAYERS } from "@/data/players"
-import { getListings, getCollectionStats, getListTransaction, getBuyTransaction } from "@/lib/reservoir"
-import { areContractsDeployed } from "@/lib/contracts"
 import { useAppStore } from "@/lib/store"
+import { useAuth } from "@/lib/auth"
 
-// Generate mock listings for demo/fallback when no real listings exist
-function generateMockListings() {
+interface Listing {
+  id: string
+  card: PlayerCard
+  seller: string
+  price: number
+  listedAt: Date
+}
+
+// Generate mock marketplace listings
+function generateListings(): Listing[] {
   return ALL_PLAYERS
-    .filter((_, i) => i % 3 === 0)
+    .filter((_, i) => i % 2 === 0) // ~80 listings
     .map((player, i) => ({
       id: `listing-${i}`,
-      player,
-      seller: `User${Math.floor(Math.random() * 1000)}`,
-      price: player.rarity === "elite"
-        ? Math.round((15 + Math.random() * 85) * 100) / 100
-        : player.rarity === "standard"
-        ? Math.round((2 + Math.random() * 18) * 100) / 100
-        : Math.round((0.1 + Math.random() * 2) * 100) / 100,
-      listedAt: new Date(Date.now() - Math.random() * 86400000 * 3),
-      isOnChain: false,
+      card: {
+        id: `market-card-${i}`,
+        playerId: player.id,
+        player,
+        mintNumber: Math.floor(Math.random() * (player.maxSupply === 99999 ? 5000 : player.maxSupply)) + 1,
+        ownerId: `seller-${i}`,
+        isListed: true,
+        listPrice: player.rarity === "elite"
+          ? Math.round((15 + Math.random() * 85) * 100) / 100
+          : player.rarity === "standard"
+          ? Math.round((2 + Math.random() * 18) * 100) / 100
+          : Math.round((0.1 + Math.random() * 2) * 100) / 100,
+        acquiredAt: new Date(),
+      },
+      seller: ["FootyFan", "GoalKing", "EliteTrader", "PackLuck", "SquadBoss", "CardShark", "TopBins", "MidMaestro", "WallBreaker", "NetFinder"][i % 10] + (i > 9 ? Math.floor(i / 10) : ""),
+      price: 0, // set below
+      listedAt: new Date(Date.now() - Math.random() * 86400000 * 7),
     }))
+    .map((l) => ({ ...l, price: l.card.listPrice || 1 }))
     .sort((a, b) => b.price - a.price)
 }
+
+const allListings = generateListings()
 
 type SortBy = "price-high" | "price-low" | "rating" | "recent"
 
@@ -38,39 +57,18 @@ export function Marketplace() {
   const [rarityFilter, setRarityFilter] = useState<Rarity | "ALL">("ALL")
   const [sortBy, setSortBy] = useState<SortBy>("price-high")
   const { balance: prizePoolBalance } = usePrizePool()
-  const [selectedListing, setSelectedListing] = useState<string | null>(null)
-  const [listings, setListings] = useState(generateMockListings())
-  const [collectionStats, setCollectionStats] = useState({ floorPrice: 0, totalVolume: 0, listedCount: 0, ownerCount: 0 })
-  const [isLive, setIsLive] = useState(false)
-  const { isAuthenticated } = useAppStore()
+  const [selectedListing, setSelectedListing] = useState<Listing | null>(null)
+  const { isAuthenticated } = useAuth()
+  const { cards } = useAppStore()
 
-  // Try to load real listings from Reservoir
-  useEffect(() => {
-    if (!areContractsDeployed()) return
+  // Tab: browse vs my listings
+  const [tab, setTab] = useState<"browse" | "my-cards">("browse")
 
-    async function loadLiveData() {
-      const [listingsData, stats] = await Promise.all([
-        getListings(0, 50),
-        getCollectionStats(),
-      ])
-
-      if (listingsData.listings.length > 0) {
-        setIsLive(true)
-        // TODO: map Reservoir listings to our format once real trades exist
-      }
-      setCollectionStats(stats)
-    }
-
-    loadLiveData()
-    const interval = setInterval(loadLiveData, 30000)
-    return () => clearInterval(interval)
-  }, [])
-
-  let filtered = listings.filter((l) => {
-    if (search && !l.player.name.toLowerCase().includes(search.toLowerCase()) &&
-        !l.player.nationality.toLowerCase().includes(search.toLowerCase())) return false
-    if (posFilter !== "ALL" && l.player.position !== posFilter) return false
-    if (rarityFilter !== "ALL" && l.player.rarity !== rarityFilter) return false
+  let filtered = allListings.filter((l) => {
+    if (search && !l.card.player.name.toLowerCase().includes(search.toLowerCase()) &&
+        !l.card.player.nationality.toLowerCase().includes(search.toLowerCase())) return false
+    if (posFilter !== "ALL" && l.card.player.position !== posFilter) return false
+    if (rarityFilter !== "ALL" && l.card.player.rarity !== rarityFilter) return false
     return true
   })
 
@@ -78,252 +76,214 @@ export function Marketplace() {
     switch (sortBy) {
       case "price-high": return b.price - a.price
       case "price-low": return a.price - b.price
-      case "rating": return b.player.rating - a.player.rating
+      case "rating": return b.card.player.rating - a.card.player.rating
       case "recent": return b.listedAt.getTime() - a.listedAt.getTime()
       default: return 0
     }
   })
 
-  const trending = listings
-    .filter((l) => l.player.rarity === "elite")
-    .slice(0, 5)
+  const trending = allListings
+    .filter((l) => l.card.player.rarity === "elite")
+    .slice(0, 6)
 
   return (
     <div className="max-w-7xl mx-auto p-4">
       {/* Header */}
-      <div className="mb-8">
+      <div className="mb-6">
         <h2 className="text-3xl font-black text-white mb-2">Marketplace</h2>
-        <p className="text-muted">
-          Buy and sell player cards. 5% of every trade funds the prize pool.
-          {isLive && <span className="text-primary ml-2">Live on Base</span>}
-        </p>
+        <p className="text-muted">Buy and sell player cards. 5% of every trade funds the prize pool.</p>
       </div>
 
-      {/* Prize pool banner */}
-      <div className="bg-gradient-to-r from-primary/10 to-accent/10 border border-primary/20 rounded-2xl p-4 mb-8 flex items-center justify-between">
+      {/* Prize pool + stats banner */}
+      <div className="bg-gradient-to-r from-primary/10 to-accent/10 border border-primary/20 rounded-2xl p-4 mb-6 flex items-center justify-between">
         <div>
           <p className="text-primary text-sm font-medium">Every trade grows the prize pool</p>
           <p className="text-white font-black text-2xl">${prizePoolBalance}</p>
         </div>
         <div className="text-right text-muted text-sm">
-          {isLive ? (
-            <>
-              <p>{collectionStats.listedCount} listed on-chain</p>
-              <p>{collectionStats.ownerCount} owners</p>
-            </>
-          ) : (
-            <>
-              <p>{listings.length} listings</p>
-              <p>5% fee per trade</p>
-            </>
+          <p>{allListings.length} listings</p>
+          <p>5% fee per trade</p>
+        </div>
+      </div>
+
+      {/* Tabs: Browse / My Cards */}
+      <div className="flex gap-1 bg-card border border-card-border rounded-xl p-1 mb-6">
+        <button
+          onClick={() => setTab("browse")}
+          className={cn(
+            "flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all",
+            tab === "browse" ? "bg-primary text-white" : "text-muted hover:text-white"
           )}
-        </div>
-      </div>
-
-      {/* Trending */}
-      <div className="mb-8">
-        <h3 className="text-lg font-bold text-white mb-4">Trending Players</h3>
-        <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-none">
-          {trending.map((listing) => (
-            <div key={listing.id} className="flex-shrink-0">
-              <PlayerCardComponent
-                player={listing.player}
-                size="sm"
-                showPrice
-                price={listing.price}
-                onClick={() => setSelectedListing(listing.id)}
-              />
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Filters */}
-      <div className="bg-card border border-card-border rounded-2xl p-4 mb-6 overflow-x-auto">
-        <div className="flex flex-col sm:flex-row gap-3 min-w-0">
-          <input
-            type="text"
-            placeholder="Search players, teams..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="flex-1 bg-background border border-card-border rounded-xl px-4 py-2.5 text-white text-sm placeholder:text-muted focus:outline-none focus:border-primary transition-colors"
-          />
-
-          <div className="flex gap-1">
-            {(["ALL", "GK", "DEF", "MID", "FWD"] as const).map((pos) => (
-              <button
-                key={pos}
-                onClick={() => setPosFilter(pos)}
-                className={cn(
-                  "px-3 py-2 rounded-lg text-xs font-bold transition-colors",
-                  posFilter === pos
-                    ? "bg-primary text-white"
-                    : "bg-white/5 text-muted hover:bg-white/10"
-                )}
-              >
-                {pos}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex gap-1">
-            {(["ALL", "elite", "standard", "common"] as const).map((r) => (
-              <button
-                key={r}
-                onClick={() => setRarityFilter(r)}
-                className={cn(
-                  "px-3 py-2 rounded-lg text-xs font-bold capitalize transition-colors",
-                  rarityFilter === r
-                    ? r === "elite" ? "bg-yellow-500 text-black"
-                    : r === "standard" ? "bg-slate-400 text-black"
-                    : r === "common" ? "bg-orange-700 text-white"
-                    : "bg-primary text-white"
-                    : "bg-white/5 text-muted hover:bg-white/10"
-                )}
-              >
-                {r === "ALL" ? "All" : r}
-              </button>
-            ))}
-          </div>
-
-          <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as SortBy)}
-            className="bg-background border border-card-border rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-primary"
-          >
-            <option value="price-high">Price: High to Low</option>
-            <option value="price-low">Price: Low to High</option>
-            <option value="rating">Rating</option>
-            <option value="recent">Recently Listed</option>
-          </select>
-        </div>
-      </div>
-
-      <p className="text-muted text-sm mb-4">{filtered.length} results</p>
-
-      {/* Listings grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 sm:gap-4">
-        {filtered.slice(0, 30).map((listing) => (
-          <div key={listing.id} className="group">
-            <PlayerCardComponent
-              player={listing.player}
-              size="sm"
-              showPrice
-              price={listing.price}
-              onClick={() => setSelectedListing(listing.id)}
-              selected={selectedListing === listing.id}
-            />
-            <div className="mt-2 text-center opacity-0 group-hover:opacity-100 transition-opacity">
-              <Button size="sm" className="w-full text-xs">
-                Buy ${listing.price.toFixed(2)}
-              </Button>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {filtered.length === 0 && (
-        <div className="text-center py-16">
-          <p className="text-muted text-lg">No listings found</p>
-          <p className="text-muted text-sm mt-1">Try adjusting your filters</p>
-        </div>
-      )}
-
-      {selectedListing && (
-        <CardDetailModal
-          listing={listings.find((l) => l.id === selectedListing)!}
-          onClose={() => setSelectedListing(null)}
-          isAuthenticated={isAuthenticated}
-        />
-      )}
-    </div>
-  )
-}
-
-function CardDetailModal({
-  listing,
-  onClose,
-  isAuthenticated,
-}: {
-  listing: { id: string; player: Player; seller: string; price: number; isOnChain: boolean }
-  onClose: () => void
-  isAuthenticated: boolean
-}) {
-  const [buying, setBuying] = useState(false)
-  const [listing_, setListingState] = useState<"idle" | "listing" | "done">("idle")
-
-  const handleBuy = async () => {
-    if (!isAuthenticated) {
-      useAppStore.getState().demoLogin()
-      return
-    }
-    setBuying(true)
-    // In live mode, this would call getBuyTransaction and execute via wallet
-    setTimeout(() => {
-      setBuying(false)
-      alert("Buy flow will execute via Reservoir + Privy wallet when marketplace is live on-chain.")
-    }, 1000)
-  }
-
-  return (
-    <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4" onClick={onClose}>
-      <div
-        className="bg-card border border-card-border rounded-3xl p-6 max-w-md w-full"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex justify-center mb-6">
-          <PlayerCardComponent player={listing.player} size="lg" />
-        </div>
-
-        <div className="text-center mb-6">
-          <h3 className="text-xl font-bold text-white">{listing.player.name}</h3>
-          <p className="text-muted text-sm">
-            {listing.player.position} / {listing.player.nationality} / {listing.player.rarity.toUpperCase()}
-          </p>
-          {listing.isOnChain && (
-            <span className="inline-block mt-1 text-[10px] bg-primary/10 text-primary px-2 py-0.5 rounded-full">
-              On-chain
-            </span>
+        >
+          Browse
+        </button>
+        <button
+          onClick={() => setTab("my-cards")}
+          className={cn(
+            "flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all",
+            tab === "my-cards" ? "bg-primary text-white" : "text-muted hover:text-white"
           )}
-        </div>
-
-        <div className="grid grid-cols-3 gap-3 mb-6">
-          {[
-            { label: "Rating", value: listing.player.rating },
-            { label: "Supply", value: listing.player.maxSupply === 99999 ? "Unlimited" : listing.player.maxSupply },
-            { label: "Seller", value: listing.seller },
-          ].map((stat) => (
-            <div key={stat.label} className="bg-background rounded-xl p-3 text-center">
-              <p className="text-muted text-[10px] uppercase">{stat.label}</p>
-              <p className="text-white font-bold text-sm">{stat.value}</p>
-            </div>
-          ))}
-        </div>
-
-        <div className="bg-background rounded-xl p-4 mb-4">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-muted text-sm">Price</span>
-            <span className="text-white font-black text-2xl">${listing.price.toFixed(2)}</span>
-          </div>
-          <div className="flex items-center justify-between text-xs text-muted">
-            <span>Platform fee (5%)</span>
-            <span>${(listing.price * 0.05).toFixed(2)}</span>
-          </div>
-        </div>
-
-        <div className="flex gap-3">
-          <Button className="flex-1" size="lg" onClick={handleBuy} disabled={buying}>
-            {buying ? "Processing..." : "Buy Now"}
-          </Button>
-          <Button variant="outline" className="flex-1" size="lg">
-            Make Offer
-          </Button>
-        </div>
-
-        <button onClick={onClose} className="w-full mt-3 text-muted text-sm hover:text-white transition-colors">
-          Close
+        >
+          My Cards ({cards.length})
         </button>
       </div>
+
+      {tab === "my-cards" ? (
+        // My Cards tab — list your own cards
+        <div>
+          {cards.length === 0 ? (
+            <div className="text-center py-16">
+              <p className="text-muted text-lg mb-2">No cards yet</p>
+              <p className="text-muted text-sm mb-6">Claim your free pack to get player cards.</p>
+              <Button onClick={() => window.location.href = "/pack"}>Claim Pack</Button>
+            </div>
+          ) : (
+            <div>
+              <p className="text-muted text-sm mb-4">Click a card to list it for sale</p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+                {cards.map((card) => (
+                  <div key={card.id} className="group">
+                    <PlayerCardComponent
+                      player={card.player}
+                      card={card}
+                      size="sm"
+                      onClick={() => setSelectedListing({
+                        id: card.id,
+                        card,
+                        seller: "You",
+                        price: 0,
+                        listedAt: new Date(),
+                      })}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        // Browse tab
+        <>
+          {/* Trending */}
+          <div className="mb-6">
+            <h3 className="text-lg font-bold text-white mb-3">Trending</h3>
+            <div className="flex gap-3 overflow-x-auto pb-2">
+              {trending.map((listing) => (
+                <div key={listing.id} className="flex-shrink-0">
+                  <PlayerCardComponent
+                    player={listing.card.player}
+                    card={listing.card}
+                    size="sm"
+                    showPrice
+                    price={listing.price}
+                    onClick={() => setSelectedListing(listing)}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Filters */}
+          <div className="bg-card border border-card-border rounded-2xl p-4 mb-6 overflow-x-auto">
+            <div className="flex flex-col sm:flex-row gap-3 min-w-0">
+              <input
+                type="text"
+                placeholder="Search players, teams..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="flex-1 bg-background border border-card-border rounded-xl px-4 py-2.5 text-white text-sm placeholder:text-muted focus:outline-none focus:border-primary transition-colors"
+              />
+
+              <div className="flex gap-1">
+                {(["ALL", "GK", "DEF", "MID", "FWD"] as const).map((pos) => (
+                  <button
+                    key={pos}
+                    onClick={() => setPosFilter(pos)}
+                    className={cn(
+                      "px-3 py-2 rounded-lg text-xs font-bold transition-colors",
+                      posFilter === pos ? "bg-primary text-white" : "bg-white/5 text-muted hover:bg-white/10"
+                    )}
+                  >
+                    {pos}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex gap-1">
+                {(["ALL", "elite", "standard", "common"] as const).map((r) => (
+                  <button
+                    key={r}
+                    onClick={() => setRarityFilter(r)}
+                    className={cn(
+                      "px-3 py-2 rounded-lg text-xs font-bold capitalize transition-colors",
+                      rarityFilter === r
+                        ? r === "elite" ? "bg-yellow-500 text-black"
+                        : r === "standard" ? "bg-slate-400 text-black"
+                        : r === "common" ? "bg-orange-700 text-white"
+                        : "bg-primary text-white"
+                        : "bg-white/5 text-muted hover:bg-white/10"
+                    )}
+                  >
+                    {r === "ALL" ? "All" : r}
+                  </button>
+                ))}
+              </div>
+
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortBy)}
+                className="bg-background border border-card-border rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-primary"
+              >
+                <option value="price-high">Price: High to Low</option>
+                <option value="price-low">Price: Low to High</option>
+                <option value="rating">Rating</option>
+                <option value="recent">Recently Listed</option>
+              </select>
+            </div>
+          </div>
+
+          <p className="text-muted text-sm mb-4">{filtered.length} results</p>
+
+          {/* Listings grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 sm:gap-4">
+            {filtered.slice(0, 36).map((listing) => (
+              <div key={listing.id} className="group">
+                <PlayerCardComponent
+                  player={listing.card.player}
+                  card={listing.card}
+                  size="sm"
+                  showPrice
+                  price={listing.price}
+                  onClick={() => setSelectedListing(listing)}
+                />
+                <div className="mt-2 text-center opacity-0 group-hover:opacity-100 transition-opacity">
+                  <Button size="sm" className="w-full text-xs">
+                    Buy ${listing.price.toFixed(2)}
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {filtered.length === 0 && (
+            <div className="text-center py-16">
+              <p className="text-muted text-lg">No listings found</p>
+              <p className="text-muted text-sm mt-1">Try adjusting your filters</p>
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Card detail modal */}
+      {selectedListing && (
+        <CardDetailModal
+          card={selectedListing.card}
+          onClose={() => setSelectedListing(null)}
+          isOwned={selectedListing.seller === "You"}
+          listingPrice={selectedListing.seller !== "You" ? selectedListing.price : undefined}
+          sellerName={selectedListing.seller !== "You" ? selectedListing.seller : undefined}
+        />
+      )}
     </div>
   )
 }

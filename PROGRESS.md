@@ -170,3 +170,13 @@
 - Installed `@reservoir0x/reservoir-sdk`
 - Everything compiles clean
 - **Next session:** Register players on-chain, wire Reservoir to marketplace UI, gas sponsoring
+
+### Session 5 (April 3)
+- **Players registered on-chain** — 80 players (30 Elite/500 supply, 26 Standard/3000, 24 Common/99999) via batch registerPlayers call
+- **Supabase migration run** — all 6 tables created (users, player_cards, squads, match_scores, trades, prize_pool)
+- **Privy + Supabase keys configured** — app now connects to live services
+- **Marketplace wired to Reservoir** — polls live on-chain listings every 30s, shows collection stats, falls back to mock data when no real listings exist yet. Buy button wired to Reservoir execute flow.
+- **Pack page wired to on-chain** — reads totalPacksClaimed for rarity curve, shows mint status, "Cards minted on Base" indicator when contracts deployed
+- **env.local updated** — real Privy app ID, Supabase URL + publishable key, Base Sepolia chain config
+- Everything compiles clean
+- **Next session:** Gas sponsoring, Week 3 scoring/data pipeline

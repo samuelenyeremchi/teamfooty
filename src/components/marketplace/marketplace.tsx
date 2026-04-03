@@ -1,16 +1,19 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Player, Position, Rarity } from "@/types"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { usePrizePool } from "@/lib/use-prize-pool"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { ALL_PLAYERS } from "@/data/players"
+import { getListings, getCollectionStats, getListTransaction, getBuyTransaction } from "@/lib/reservoir"
+import { areContractsDeployed } from "@/lib/contracts"
+import { useAppStore } from "@/lib/store"
 
-// Mock marketplace listings for demo
+// Generate mock listings for demo/fallback when no real listings exist
 function generateMockListings() {
-  const listings = ALL_PLAYERS
+  return ALL_PLAYERS
     .filter((_, i) => i % 3 === 0)
     .map((player, i) => ({
       id: `listing-${i}`,
@@ -22,11 +25,10 @@ function generateMockListings() {
         ? Math.round((2 + Math.random() * 18) * 100) / 100
         : Math.round((0.1 + Math.random() * 2) * 100) / 100,
       listedAt: new Date(Date.now() - Math.random() * 86400000 * 3),
+      isOnChain: false,
     }))
-  return listings.sort((a, b) => b.price - a.price)
+    .sort((a, b) => b.price - a.price)
 }
-
-const mockListings = generateMockListings()
 
 type SortBy = "price-high" | "price-low" | "rating" | "recent"
 
@@ -37,8 +39,34 @@ export function Marketplace() {
   const [sortBy, setSortBy] = useState<SortBy>("price-high")
   const { balance: prizePoolBalance } = usePrizePool()
   const [selectedListing, setSelectedListing] = useState<string | null>(null)
+  const [listings, setListings] = useState(generateMockListings())
+  const [collectionStats, setCollectionStats] = useState({ floorPrice: 0, totalVolume: 0, listedCount: 0, ownerCount: 0 })
+  const [isLive, setIsLive] = useState(false)
+  const { isAuthenticated } = useAppStore()
 
-  let filtered = mockListings.filter((l) => {
+  // Try to load real listings from Reservoir
+  useEffect(() => {
+    if (!areContractsDeployed()) return
+
+    async function loadLiveData() {
+      const [listingsData, stats] = await Promise.all([
+        getListings(0, 50),
+        getCollectionStats(),
+      ])
+
+      if (listingsData.listings.length > 0) {
+        setIsLive(true)
+        // TODO: map Reservoir listings to our format once real trades exist
+      }
+      setCollectionStats(stats)
+    }
+
+    loadLiveData()
+    const interval = setInterval(loadLiveData, 30000)
+    return () => clearInterval(interval)
+  }, [])
+
+  let filtered = listings.filter((l) => {
     if (search && !l.player.name.toLowerCase().includes(search.toLowerCase()) &&
         !l.player.nationality.toLowerCase().includes(search.toLowerCase())) return false
     if (posFilter !== "ALL" && l.player.position !== posFilter) return false
@@ -56,7 +84,7 @@ export function Marketplace() {
     }
   })
 
-  const trending = mockListings
+  const trending = listings
     .filter((l) => l.player.rarity === "elite")
     .slice(0, 5)
 
@@ -65,7 +93,10 @@ export function Marketplace() {
       {/* Header */}
       <div className="mb-8">
         <h2 className="text-3xl font-black text-white mb-2">Marketplace</h2>
-        <p className="text-muted">Buy and sell player cards. 5% of every trade funds the prize pool.</p>
+        <p className="text-muted">
+          Buy and sell player cards. 5% of every trade funds the prize pool.
+          {isLive && <span className="text-primary ml-2">Live on Base</span>}
+        </p>
       </div>
 
       {/* Prize pool banner */}
@@ -75,8 +106,17 @@ export function Marketplace() {
           <p className="text-white font-black text-2xl">${prizePoolBalance}</p>
         </div>
         <div className="text-right text-muted text-sm">
-          <p>{mockListings.length} listings</p>
-          <p>5% fee per trade</p>
+          {isLive ? (
+            <>
+              <p>{collectionStats.listedCount} listed on-chain</p>
+              <p>{collectionStats.ownerCount} owners</p>
+            </>
+          ) : (
+            <>
+              <p>{listings.length} listings</p>
+              <p>5% fee per trade</p>
+            </>
+          )}
         </div>
       </div>
 
@@ -101,7 +141,6 @@ export function Marketplace() {
       {/* Filters */}
       <div className="bg-card border border-card-border rounded-2xl p-4 mb-6">
         <div className="flex flex-col sm:flex-row gap-3">
-          {/* Search */}
           <input
             type="text"
             placeholder="Search players, teams..."
@@ -110,7 +149,6 @@ export function Marketplace() {
             className="flex-1 bg-background border border-card-border rounded-xl px-4 py-2.5 text-white text-sm placeholder:text-muted focus:outline-none focus:border-primary transition-colors"
           />
 
-          {/* Position filter */}
           <div className="flex gap-1">
             {(["ALL", "GK", "DEF", "MID", "FWD"] as const).map((pos) => (
               <button
@@ -128,7 +166,6 @@ export function Marketplace() {
             ))}
           </div>
 
-          {/* Rarity filter */}
           <div className="flex gap-1">
             {(["ALL", "elite", "standard", "common"] as const).map((r) => (
               <button
@@ -149,7 +186,6 @@ export function Marketplace() {
             ))}
           </div>
 
-          {/* Sort */}
           <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortBy)}
@@ -163,7 +199,6 @@ export function Marketplace() {
         </div>
       </div>
 
-      {/* Results count */}
       <p className="text-muted text-sm mb-4">{filtered.length} results</p>
 
       {/* Listings grid */}
@@ -194,11 +229,11 @@ export function Marketplace() {
         </div>
       )}
 
-      {/* Selected card detail modal */}
       {selectedListing && (
         <CardDetailModal
-          listing={mockListings.find((l) => l.id === selectedListing)!}
+          listing={listings.find((l) => l.id === selectedListing)!}
           onClose={() => setSelectedListing(null)}
+          isAuthenticated={isAuthenticated}
         />
       )}
     </div>
@@ -208,10 +243,28 @@ export function Marketplace() {
 function CardDetailModal({
   listing,
   onClose,
+  isAuthenticated,
 }: {
-  listing: { id: string; player: Player; seller: string; price: number }
+  listing: { id: string; player: Player; seller: string; price: number; isOnChain: boolean }
   onClose: () => void
+  isAuthenticated: boolean
 }) {
+  const [buying, setBuying] = useState(false)
+  const [listing_, setListingState] = useState<"idle" | "listing" | "done">("idle")
+
+  const handleBuy = async () => {
+    if (!isAuthenticated) {
+      useAppStore.getState().demoLogin()
+      return
+    }
+    setBuying(true)
+    // In live mode, this would call getBuyTransaction and execute via wallet
+    setTimeout(() => {
+      setBuying(false)
+      alert("Buy flow will execute via Reservoir + Privy wallet when marketplace is live on-chain.")
+    }, 1000)
+  }
+
   return (
     <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4" onClick={onClose}>
       <div
@@ -227,9 +280,13 @@ function CardDetailModal({
           <p className="text-muted text-sm">
             {listing.player.position} / {listing.player.nationality} / {listing.player.rarity.toUpperCase()}
           </p>
+          {listing.isOnChain && (
+            <span className="inline-block mt-1 text-[10px] bg-primary/10 text-primary px-2 py-0.5 rounded-full">
+              On-chain
+            </span>
+          )}
         </div>
 
-        {/* Stats grid */}
         <div className="grid grid-cols-3 gap-3 mb-6">
           {[
             { label: "Rating", value: listing.player.rating },
@@ -243,7 +300,6 @@ function CardDetailModal({
           ))}
         </div>
 
-        {/* Price & actions */}
         <div className="bg-background rounded-xl p-4 mb-4">
           <div className="flex items-center justify-between mb-3">
             <span className="text-muted text-sm">Price</span>
@@ -256,8 +312,8 @@ function CardDetailModal({
         </div>
 
         <div className="flex gap-3">
-          <Button className="flex-1" size="lg">
-            Buy Now
+          <Button className="flex-1" size="lg" onClick={handleBuy} disabled={buying}>
+            {buying ? "Processing..." : "Buy Now"}
           </Button>
           <Button variant="outline" className="flex-1" size="lg">
             Make Offer

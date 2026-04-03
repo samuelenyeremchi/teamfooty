@@ -6,8 +6,8 @@ import { PlayerCardComponent } from "./player-card"
 import { Button } from "./button"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/lib/auth"
-import { getListTransaction, getBuyTransaction } from "@/lib/reservoir"
-import { supabase } from "@/lib/supabase"
+import { useAppStore } from "@/lib/store"
+import { listCard, buyCard, makeOffer, getOffersForCard, acceptOffer, declineOffer, cancelListing, type OfferData } from "@/lib/marketplace"
 
 interface CardDetailModalProps {
   card: PlayerCard
@@ -20,36 +20,40 @@ interface CardDetailModalProps {
 
 export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, sellerName, onAction }: CardDetailModalProps) {
   const { isAuthenticated, login } = useAuth()
+  const { userId } = useAppStore()
   const [activeTab, setActiveTab] = useState<"details" | "list" | "offers">("details")
   const [listPrice, setListPrice] = useState("")
   const [offerAmount, setOfferAmount] = useState("")
   const [processing, setProcessing] = useState(false)
   const [status, setStatus] = useState<string | null>(null)
+  const [offers, setOffers] = useState<OfferData[]>([])
+  const [loadingOffers, setLoadingOffers] = useState(false)
 
   const player = card.player
+
+  // Load offers when viewing offers tab
+  const loadOffers = async () => {
+    setLoadingOffers(true)
+    const data = await getOffersForCard(card.id)
+    setOffers(data)
+    setLoadingOffers(false)
+  }
 
   const handleList = async () => {
     if (!listPrice || parseFloat(listPrice) <= 0) return
     if (!isAuthenticated) { login(); return }
 
     setProcessing(true)
-    setStatus("Preparing listing...")
+    setStatus("Listing your card...")
 
     try {
-      // Update card as listed in Supabase
-      if (supabase) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await (supabase.from("player_cards") as any)
-          .update({ is_listed: true, list_price: parseFloat(listPrice) })
-          .eq("id", card.id)
+      const success = await listCard(card.id, parseFloat(listPrice))
+      if (success) {
+        setStatus(`Listed ${player.shortName} for $${listPrice}!`)
+        setTimeout(() => { onAction?.(); onClose() }, 1500)
+      } else {
+        setStatus("Failed to list. Try again.")
       }
-
-      // Try Reservoir for on-chain listing (if configured)
-      // const steps = await getListTransaction(card.id, listPrice, userAddress)
-      // TODO: Execute steps via wallet when Reservoir key is configured
-
-      setStatus(`Listed ${player.shortName} for $${listPrice}!`)
-      setTimeout(() => { onAction?.(); onClose() }, 1500)
     } catch (err) {
       setStatus("Failed to list. Try again.")
       console.error("List error:", err)
@@ -58,34 +62,30 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
     }
   }
 
+  const handleCancelListing = async () => {
+    setProcessing(true)
+    const success = await cancelListing(card.id)
+    if (success) {
+      setStatus("Listing cancelled.")
+      setTimeout(() => { onAction?.(); onClose() }, 1000)
+    }
+    setProcessing(false)
+  }
+
   const handleBuy = async () => {
-    if (!isAuthenticated) { login(); return }
+    if (!isAuthenticated || !userId) { login(); return }
 
     setProcessing(true)
     setStatus("Processing purchase...")
 
     try {
-      // Record trade in Supabase
-      if (supabase && listingPrice) {
-        const fee = listingPrice * 0.05
-        const prizeContribution = fee * 0.5
-
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await (supabase.from("trades") as any).insert({
-          card_id: card.id,
-          seller_id: card.ownerId,
-          buyer_id: "current-user", // TODO: use real user ID from store
-          price: listingPrice,
-          platform_fee: fee,
-          prize_pool_contribution: prizeContribution,
-        })
+      const result = await buyCard(card.id, userId, card.ownerId, listingPrice!)
+      if (result.success) {
+        setStatus(`Purchased ${player.shortName}!`)
+        setTimeout(() => { onAction?.(); onClose() }, 1500)
+      } else {
+        setStatus("Purchase failed. Try again.")
       }
-
-      // TODO: Execute buy via Reservoir when configured
-      // const steps = await getBuyTransaction(orderId, buyerAddress)
-
-      setStatus(`Purchased ${player.shortName}!`)
-      setTimeout(() => { onAction?.(); onClose() }, 1500)
     } catch (err) {
       setStatus("Purchase failed. Try again.")
       console.error("Buy error:", err)
@@ -95,12 +95,37 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
   }
 
   const handleMakeOffer = async () => {
-    if (!isAuthenticated) { login(); return }
+    if (!isAuthenticated || !userId) { login(); return }
     if (!offerAmount || parseFloat(offerAmount) <= 0) return
 
-    setStatus(`Offer of $${offerAmount} sent for ${player.shortName}!`)
-    setOfferAmount("")
+    setProcessing(true)
+    const success = await makeOffer(card.id, card.playerId, userId, parseFloat(offerAmount))
+    if (success) {
+      setStatus(`Offer of $${offerAmount} sent!`)
+      setOfferAmount("")
+      loadOffers()
+    } else {
+      setStatus("Failed to send offer.")
+    }
+    setProcessing(false)
     setTimeout(() => setStatus(null), 2000)
+  }
+
+  const handleAcceptOffer = async (offer: OfferData) => {
+    if (!userId) return
+    setProcessing(true)
+    setStatus("Accepting offer...")
+    const success = await acceptOffer(offer.id, card.id, userId, offer.buyerId, offer.amount)
+    if (success) {
+      setStatus(`Sold ${player.shortName} for $${offer.amount}!`)
+      setTimeout(() => { onAction?.(); onClose() }, 1500)
+    }
+    setProcessing(false)
+  }
+
+  const handleDeclineOffer = async (offer: OfferData) => {
+    await declineOffer(offer.id)
+    loadOffers()
   }
 
   return (
@@ -250,9 +275,31 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
           {activeTab === "offers" && (
             <div>
               {isOwned ? (
-                <div className="text-center py-6">
-                  <p className="text-muted text-sm mb-2">No offers yet</p>
-                  <p className="text-muted text-xs">List your card to attract offers</p>
+                <div>
+                  {offers.length === 0 && !loadingOffers && (
+                    <div className="text-center py-6">
+                      <p className="text-muted text-sm mb-2">No offers yet</p>
+                      <p className="text-muted text-xs mb-4">List your card to attract offers</p>
+                      <Button size="sm" variant="outline" onClick={loadOffers}>Check for Offers</Button>
+                    </div>
+                  )}
+                  {loadingOffers && <p className="text-muted text-sm text-center py-6">Loading offers...</p>}
+                  {offers.length > 0 && (
+                    <div className="space-y-2">
+                      {offers.map((offer) => (
+                        <div key={offer.id} className="bg-background rounded-xl p-3 flex items-center justify-between">
+                          <div>
+                            <p className="text-white font-bold text-sm">${offer.amount.toFixed(2)}</p>
+                            <p className="text-muted text-xs">from {offer.buyerName}</p>
+                          </div>
+                          <div className="flex gap-2">
+                            <Button size="sm" onClick={() => handleAcceptOffer(offer)} disabled={processing}>Accept</Button>
+                            <Button size="sm" variant="ghost" onClick={() => handleDeclineOffer(offer)}>Decline</Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-4">

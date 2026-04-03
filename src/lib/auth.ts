@@ -5,9 +5,6 @@ import { usePrivy } from "@privy-io/react-auth"
 import { isPrivyConfigured } from "@/lib/env"
 import { useAppStore } from "@/lib/store"
 
-// Two separate hooks — components pick the right one based on config
-// This avoids conditional hook calls entirely
-
 export function useAuth() {
   if (isPrivyConfigured()) {
     // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -30,7 +27,7 @@ function useDemoAuth() {
 }
 
 function usePrivyAuth() {
-  const { ready, authenticated, login: privyLogin, logout: privyLogout } = usePrivy()
+  const { ready, authenticated, user, login: privyLogin, logout: privyLogout } = usePrivy()
   const store = useAppStore()
 
   const login = useCallback(() => {
@@ -42,14 +39,20 @@ function usePrivyAuth() {
     privyLogout()
   }, [privyLogout, store])
 
-  // isAuthenticated = Privy says authenticated AND store has been synced
-  // This ensures UI updates after AuthSyncProvider runs
+  // Derive display name from Privy user directly if store hasn't synced yet
+  const privyDisplayName = user
+    ? (user.email?.address?.split("@")[0] ||
+       user.google?.name ||
+       user.apple?.email?.split("@")[0] ||
+       `User-${user.id.slice(-6)}`)
+    : null
+
   return {
     isReady: ready,
-    isAuthenticated: authenticated || store.isAuthenticated,
+    isAuthenticated: authenticated,
     login,
     logout,
-    displayName: store.displayName,
+    displayName: store.displayName || privyDisplayName,
     isDemoMode: false,
   }
 }

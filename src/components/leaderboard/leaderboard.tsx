@@ -1,38 +1,99 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { cn } from "@/lib/utils"
+import { supabase, isDemoMode } from "@/lib/supabase"
+import { useAppStore } from "@/lib/store"
 
-// Mock leaderboard data
-const mockLeaderboard = Array.from({ length: 50 }, (_, i) => ({
-  rank: i + 1,
-  displayName: [
+interface LeaderboardEntry {
+  rank: number
+  displayName: string
+  totalPoints: number
+  groupStagePoints: number
+  knockoutPoints: number
+  weightedScore: number
+  userId: string
+}
+
+// Generate mock data for demo mode
+function generateMockLeaderboard(): LeaderboardEntry[] {
+  const names = [
     "FutbolKing", "GoalMachine", "TacticalGenius", "WorldCupDreamer", "FootyFanatic",
     "PackLuck", "EliteTrader", "SquadBuilder", "CleanSheet", "HattrickHero",
-    "MidfielMaestro", "DefenderWall", "GoldenBoot", "TopBins", "ThunderStrike",
+    "MidfieldMaestro", "DefenderWall", "GoldenBoot", "TopBins", "ThunderStrike",
     "PitchPerfect", "CardCollector", "TradeMaster", "FantasyPro", "CaptainPick",
-  ][i % 20] + (i > 19 ? Math.floor(i / 20 + 1) : ""),
-  totalPoints: Math.round((500 - i * 8 + Math.random() * 20) * 10) / 10,
-  groupStagePoints: Math.round((200 - i * 3 + Math.random() * 10) * 10) / 10,
-  knockoutPoints: Math.round((300 - i * 5 + Math.random() * 10) * 10) / 10,
-  weightedScore: 0,
-})).map((entry) => ({
-  ...entry,
-  weightedScore: Math.round((entry.groupStagePoints * 0.35 + entry.knockoutPoints * 0.65) * 10) / 10,
-}))
+  ]
+  return Array.from({ length: 50 }, (_, i) => ({
+    rank: i + 1,
+    userId: `mock-${i}`,
+    displayName: names[i % 20] + (i >= 20 ? `${Math.floor(i / 20) + 1}` : ""),
+    totalPoints: Math.round((500 - i * 8 + Math.random() * 20) * 10) / 10,
+    groupStagePoints: Math.round((200 - i * 3 + Math.random() * 10) * 10) / 10,
+    knockoutPoints: Math.round((300 - i * 5 + Math.random() * 10) * 10) / 10,
+    weightedScore: 0,
+  })).map((entry) => ({
+    ...entry,
+    weightedScore: Math.round((entry.groupStagePoints * 0.35 + entry.knockoutPoints * 0.65) * 10) / 10,
+  }))
+}
 
 type Tab = "overall" | "group" | "knockout"
 
 export function Leaderboard() {
   const [tab, setTab] = useState<Tab>("overall")
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>(generateMockLeaderboard())
+  const [isLive, setIsLive] = useState(false)
   const [highlightedRank, setHighlightedRank] = useState<number | null>(null)
+  const { userId } = useAppStore()
 
-  // Simulate "your" position
-  const yourRank = 42
-  const yourEntry = mockLeaderboard.find((e) => e.rank === yourRank)
+  // Fetch real leaderboard from Supabase
+  useEffect(() => {
+    if (isDemoMode() || !supabase) return
+
+    async function fetchLeaderboard() {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data, error } = await (supabase!.from("users") as any)
+        .select("id, display_name, total_points, group_stage_points, knockout_points, weighted_score")
+        .order("weighted_score", { ascending: false })
+        .limit(100)
+
+      if (data && data.length > 0) {
+        setIsLive(true)
+        setLeaderboard(
+          data.map((row: { id: string; display_name: string; total_points: number; group_stage_points: number; knockout_points: number; weighted_score: number }, i: number) => ({
+            rank: i + 1,
+            userId: row.id,
+            displayName: row.display_name,
+            totalPoints: row.total_points,
+            groupStagePoints: row.group_stage_points,
+            knockoutPoints: row.knockout_points,
+            weightedScore: row.weighted_score,
+          }))
+        )
+      }
+    }
+
+    fetchLeaderboard()
+
+    // Subscribe to realtime updates
+    const channel = supabase!
+      .channel("leaderboard")
+      .on(
+        "postgres_changes" as never,
+        { event: "UPDATE", schema: "public", table: "users" } as never,
+        () => { fetchLeaderboard() }
+      )
+      .subscribe()
+
+    return () => { supabase!.removeChannel(channel) }
+  }, [])
+
+  // Find current user's position
+  const yourEntry = leaderboard.find((e) => e.userId === userId)
+  const yourRank = yourEntry?.rank
 
   const getSortedData = () => {
-    const data = [...mockLeaderboard]
+    const data = [...leaderboard]
     switch (tab) {
       case "group": return data.sort((a, b) => b.groupStagePoints - a.groupStagePoints)
       case "knockout": return data.sort((a, b) => b.knockoutPoints - a.knockoutPoints)
@@ -40,7 +101,7 @@ export function Leaderboard() {
     }
   }
 
-  const getPointsDisplay = (entry: typeof mockLeaderboard[0]) => {
+  const getPointsDisplay = (entry: LeaderboardEntry) => {
     switch (tab) {
       case "group": return entry.groupStagePoints
       case "knockout": return entry.knockoutPoints
@@ -52,10 +113,12 @@ export function Leaderboard() {
 
   return (
     <div className="max-w-4xl mx-auto p-4">
-      {/* Header */}
       <div className="mb-8">
         <h2 className="text-3xl font-black text-white mb-2">Leaderboard</h2>
-        <p className="text-muted">Top performers win a share of the prize pool</p>
+        <p className="text-muted">
+          Top performers win a share of the prize pool
+          {isLive && <span className="text-primary ml-2">Live</span>}
+        </p>
       </div>
 
       {/* Your position card */}
@@ -68,7 +131,7 @@ export function Leaderboard() {
               </div>
               <div>
                 <p className="text-white font-bold">Your Position</p>
-                <p className="text-muted text-sm">Top {Math.round((yourRank / 50) * 100)}%</p>
+                <p className="text-muted text-sm">Top {Math.round(((yourRank || 50) / leaderboard.length) * 100)}%</p>
               </div>
             </div>
             <div className="text-right">
@@ -91,9 +154,7 @@ export function Leaderboard() {
             onClick={() => setTab(key)}
             className={cn(
               "flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all",
-              tab === key
-                ? "bg-primary text-white"
-                : "text-muted hover:text-white"
+              tab === key ? "bg-primary text-white" : "text-muted hover:text-white"
             )}
           >
             {label}
@@ -118,7 +179,6 @@ export function Leaderboard() {
 
       {/* Table */}
       <div className="bg-card border border-card-border rounded-2xl overflow-hidden">
-        {/* Header */}
         <div className="grid grid-cols-12 gap-2 px-4 py-3 bg-white/5 text-xs text-muted font-semibold uppercase tracking-wider">
           <div className="col-span-1">#</div>
           <div className="col-span-5">Player</div>
@@ -127,13 +187,12 @@ export function Leaderboard() {
           <div className="col-span-2 text-right">Total</div>
         </div>
 
-        {/* Rows */}
         {sorted.map((entry, i) => {
-          const isYou = entry.rank === yourRank
+          const isYou = entry.userId === userId
           const isTop3 = i < 3
           return (
             <div
-              key={entry.rank}
+              key={entry.userId}
               onMouseEnter={() => setHighlightedRank(entry.rank)}
               onMouseLeave={() => setHighlightedRank(null)}
               className={cn(
@@ -173,10 +232,7 @@ export function Leaderboard() {
                 {entry.knockoutPoints}
               </div>
               <div className="col-span-2 text-right">
-                <span className={cn(
-                  "font-bold text-sm",
-                  isTop3 ? "text-white" : "text-muted"
-                )}>
+                <span className={cn("font-bold text-sm", isTop3 ? "text-white" : "text-muted")}>
                   {getPointsDisplay(entry)}
                 </span>
               </div>

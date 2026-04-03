@@ -1,49 +1,49 @@
 "use client"
 
+import { useCallback } from "react"
 import { usePrivy } from "@privy-io/react-auth"
-import { isPrivyConfigured } from "./env"
+import { isPrivyConfigured } from "@/lib/env"
+import { useAppStore } from "@/lib/store"
 
-// Unified auth hook that works in both demo mode and with Privy
+// Unified auth hook for all components
+// Handles both Privy mode (real auth) and demo mode (no API key)
 export function useAuth() {
-  // If Privy is not configured, return demo mode state
+  const store = useAppStore()
+
   if (!isPrivyConfigured()) {
     return {
       isReady: true,
-      isAuthenticated: false,
-      user: null,
-      login: () => {
-        // In demo mode, simulate login via the app store
-        const { useDemoLogin } = require("@/lib/store")
-        useDemoLogin()
-      },
-      logout: () => {},
-      walletAddress: null,
+      isAuthenticated: store.isAuthenticated,
+      login: store.demoLogin,
+      logout: store.logout,
+      displayName: store.displayName,
       isDemoMode: true,
     }
   }
 
-  // This hook can only be called inside PrivyProvider
-  // which is guaranteed when isPrivyConfigured() is true
+  // eslint-disable-next-line react-hooks/rules-of-hooks
   return usePrivyAuth()
 }
 
-// Separate function to use the Privy hook (avoids conditional hook call)
 function usePrivyAuth() {
-  const { ready, authenticated, user, login, logout } = usePrivy()
+  const { ready, authenticated, user, login: privyLogin, logout: privyLogout } = usePrivy()
+  const store = useAppStore()
+
+  const login = useCallback(() => {
+    privyLogin()
+  }, [privyLogin])
+
+  const logout = useCallback(() => {
+    store.logout()
+    privyLogout()
+  }, [privyLogout, store])
 
   return {
     isReady: ready,
-    isAuthenticated: authenticated,
-    user: user
-      ? {
-          id: user.id,
-          email: user.email?.address || null,
-          walletAddress: user.wallet?.address || null,
-        }
-      : null,
+    isAuthenticated: authenticated && store.isAuthenticated,
     login,
     logout,
-    walletAddress: user?.wallet?.address || null,
+    displayName: store.displayName,
     isDemoMode: false,
   }
 }

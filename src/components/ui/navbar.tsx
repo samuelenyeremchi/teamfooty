@@ -4,7 +4,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { Button } from "./button"
-import { useAppStore } from "@/lib/store"
+import { useAuth } from "@/lib/auth"
 
 const navItems = [
   { href: "/", label: "Home", icon: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" },
@@ -16,7 +16,7 @@ const navItems = [
 
 export function Navbar() {
   const pathname = usePathname()
-  const { isAuthenticated, displayName, demoLogin, logout } = useAppStore()
+  const { isAuthenticated, displayName, login, logout } = useAuth()
 
   return (
     <>
@@ -24,7 +24,6 @@ export function Navbar() {
       <nav className="fixed top-0 left-0 right-0 z-40 bg-background/80 backdrop-blur-xl border-b border-card-border">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="flex items-center justify-between h-16">
-            {/* Logo */}
             <Link href="/" className="flex items-center gap-2">
               <span className="text-xl font-black text-white">
                 Team<span className="text-primary">Footy</span>
@@ -34,7 +33,6 @@ export function Navbar() {
               </span>
             </Link>
 
-            {/* Desktop nav */}
             <div className="hidden md:flex items-center gap-1">
               {navItems.map((item) => (
                 <Link
@@ -52,26 +50,25 @@ export function Navbar() {
               ))}
             </div>
 
-            {/* Auth */}
             <div className="flex items-center gap-3">
               {isAuthenticated ? (
                 <div className="flex items-center gap-3">
                   <span className="text-sm text-muted hidden sm:inline">
                     {displayName}
                   </span>
-                  <div className="w-8 h-8 bg-primary/20 rounded-full flex items-center justify-center">
-                    <Link href="/profile">
+                  <Link href="/profile">
+                    <div className="w-8 h-8 bg-primary/20 rounded-full flex items-center justify-center hover:bg-primary/30 transition-colors">
                       <span className="text-primary text-xs font-bold">
                         {(displayName || "U")[0].toUpperCase()}
                       </span>
-                    </Link>
-                  </div>
+                    </div>
+                  </Link>
                   <Button size="sm" variant="ghost" onClick={logout}>
                     Sign Out
                   </Button>
                 </div>
               ) : (
-                <Button size="sm" onClick={demoLogin}>
+                <Button size="sm" onClick={login}>
                   Sign In
                 </Button>
               )}

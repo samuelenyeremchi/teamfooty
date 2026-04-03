@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { useAppStore } from "@/lib/store"
+import { useAuth } from "@/lib/auth"
 import { PackOpening } from "@/components/pack/pack-opening"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Button } from "@/components/ui/button"
@@ -12,17 +13,8 @@ import { ShareCard } from "@/components/ui/share-card"
 
 export default function PackPage() {
   const router = useRouter()
-  const {
-    isAuthenticated,
-    displayName,
-    hasClaimed,
-    cards,
-    currentPack,
-    packOpened,
-    claimPack,
-    openPack,
-    demoLogin,
-  } = useAppStore()
+  const { isAuthenticated, login, displayName } = useAuth()
+  const { hasClaimed, cards, currentPack, packOpened, claimPack, openPack } = useAppStore()
 
   const [localPack, setLocalPack] = useState(currentPack)
   const [showOpening, setShowOpening] = useState(false)
@@ -31,15 +23,15 @@ export default function PackPage() {
 
   const handleClaim = async () => {
     if (claiming) return
+
+    // MUST be authenticated — opens Privy login modal if not
+    if (!isAuthenticated) {
+      login()
+      return // Stop here — user needs to complete login first
+    }
+
     setClaiming(true)
-
     try {
-      // Auto-login in demo mode if not authenticated
-      if (!isAuthenticated) {
-        demoLogin()
-      }
-
-      // Get total packs for rarity curve (from chain if deployed)
       let totalPacks = 1000
       if (areContractsDeployed()) {
         totalPacks = await getTotalPacksClaimed()
@@ -50,9 +42,7 @@ export default function PackPage() {
       setLocalPack(pack)
 
       if (areContractsDeployed()) {
-        setMintStatus("Cards will be minted to your wallet when you connect...")
-        // Note: actual on-chain minting requires admin wallet to call mintPack()
-        // This will be automated via a backend API in production
+        setMintStatus("Cards will be minted to your wallet...")
       }
 
       setShowOpening(true)
@@ -70,12 +60,12 @@ export default function PackPage() {
     setMintStatus(null)
   }
 
-  // Show pack opening overlay
+  // Pack opening animation
   if (showOpening && localPack) {
     return <PackOpening pack={localPack} onComplete={handleOpenComplete} />
   }
 
-  // Show opened cards
+  // Show opened cards (already claimed)
   if (hasClaimed && packOpened && cards.length > 0) {
     const eliteCount = cards.filter((c) => c.player.rarity === "elite").length
     return (
@@ -84,17 +74,10 @@ export default function PackPage() {
           <h2 className="text-3xl font-black text-white mb-2">Your Cards</h2>
           <p className="text-muted">
             {eliteCount > 0 && (
-              <span className="text-yellow-400 font-bold">
-                {eliteCount} Elite!{" "}
-              </span>
+              <span className="text-yellow-400 font-bold">{eliteCount} Elite! </span>
             )}
             You have {cards.length} player cards. Build your team or trade on the marketplace.
           </p>
-          {areContractsDeployed() && (
-            <p className="text-primary text-xs mt-2">
-              Cards minted on Base Sepolia
-            </p>
-          )}
         </div>
 
         <div className="flex flex-wrap justify-center gap-4 mb-8">
@@ -105,25 +88,16 @@ export default function PackPage() {
             })
             .map((card, i) => (
               <div key={card.id} className="card-reveal" style={{ animationDelay: `${i * 100}ms` }}>
-                <PlayerCardComponent
-                  player={card.player}
-                  card={card}
-                  size="md"
-                />
+                <PlayerCardComponent player={card.player} card={card} size="md" />
               </div>
             ))}
         </div>
 
         <div className="flex justify-center gap-4 mb-8">
-          <Button size="lg" onClick={() => router.push("/team")}>
-            Build Your Team
-          </Button>
-          <Button variant="secondary" size="lg" onClick={() => router.push("/marketplace")}>
-            Visit Marketplace
-          </Button>
+          <Button size="lg" onClick={() => router.push("/team")}>Build Your Team</Button>
+          <Button variant="secondary" size="lg" onClick={() => router.push("/marketplace")}>Visit Marketplace</Button>
         </div>
 
-        {/* Share card */}
         <div className="max-w-md mx-auto">
           <ShareCard type="pack" cards={cards} displayName={displayName || "Player"} />
         </div>
@@ -136,19 +110,13 @@ export default function PackPage() {
     <div className="max-w-2xl mx-auto p-4 pt-20 text-center">
       <div className="mb-8">
         <div className="text-6xl mb-6">&#9917;</div>
-        <h1 className="text-4xl font-black text-white mb-4">
-          Claim Your Free Pack
-        </h1>
-        <p className="text-muted text-lg mb-2">
-          Get 11 random player cards — enough to build a full team.
-        </p>
+        <h1 className="text-4xl font-black text-white mb-4">Claim Your Free Pack</h1>
+        <p className="text-muted text-lg mb-2">Get 11 random player cards — enough to build a full team.</p>
         <p className="text-muted text-sm">
-          Each pack includes at least 1 GK, 1 DEF, 1 MID, and 1 FWD.
-          Rare Elite cards have limited supply.
+          Each pack includes at least 1 GK, 1 DEF, 1 MID, and 1 FWD. Rare Elite cards have limited supply.
         </p>
       </div>
 
-      {/* Pack preview */}
       <div className="bg-card border border-card-border rounded-2xl p-6 mb-8">
         <div className="grid grid-cols-3 gap-4 text-center">
           <div>
@@ -176,13 +144,20 @@ export default function PackPage() {
         disabled={hasClaimed || claiming}
         className="text-lg px-12"
       >
-        {claiming ? "Generating..." : hasClaimed ? "Pack Already Claimed" : "Claim Free Pack"}
+        {claiming
+          ? "Generating..."
+          : hasClaimed
+          ? "Pack Already Claimed"
+          : isAuthenticated
+          ? "Claim Free Pack"
+          : "Sign In to Claim"}
       </Button>
 
       {!hasClaimed && (
         <p className="text-muted text-xs mt-4">
-          One free pack per user.
-          {areContractsDeployed() ? " Cards minted on Base." : " Pack opens automatically after 2 hours."}
+          {isAuthenticated
+            ? "One free pack per user."
+            : "Sign in with email, Google, or Apple to claim your free pack."}
         </p>
       )}
     </div>

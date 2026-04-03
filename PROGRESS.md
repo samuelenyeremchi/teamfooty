@@ -191,3 +191,12 @@
 - **Profile linked in navbar** — avatar click → profile page
 - Everything compiles clean (10 routes including API endpoint)
 - **Next session:** Burn mechanic, social share cards, Week 4 polish
+
+### Session 7 (April 3)
+- **Burn mechanic** (`src/lib/burn.ts`) — isEliminatedPlayer, getEliminatedCards, generateBurnRewardCards with rarity-weighted random from advancing teams. isBurnMechanicActive guard. Ready for post-group-stage activation.
+- **Game rules page** (`/rules`) — Complete scoring breakdown for all positions, point weighting formula, prize pool mechanics, card tiers, burn mechanic explanation. Clean card-based layout.
+- **Social share cards** (`src/components/ui/share-card.tsx`) — Shareable card visuals for pack reveals, team displays, rank achievements. Uses native Web Share API on mobile, clipboard fallback on desktop. Added to pack reveal page.
+- **Error boundary** (`src/components/ui/error-boundary.tsx`) — Catches React errors with friendly UI + retry button. Wraps all app routes.
+- **Footer links updated** — Rules & Scoring, Marketplace, Leaderboard (replaced dead links)
+- 11 routes total, everything compiles clean
+- **Next session:** Mobile responsiveness polish, stress-test scoring, final QA

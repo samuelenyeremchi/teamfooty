@@ -12,9 +12,9 @@ export function Footer() {
 
           <div className="flex items-center gap-6 text-sm text-muted">
             <a href="#how-it-works" className="hover:text-white transition-colors">How It Works</a>
-            <a href="#" className="hover:text-white transition-colors">Rules</a>
-            <a href="#" className="hover:text-white transition-colors">Scoring</a>
-            <a href="#" className="hover:text-white transition-colors">FAQ</a>
+            <a href="/rules" className="hover:text-white transition-colors">Rules & Scoring</a>
+            <a href="/marketplace" className="hover:text-white transition-colors">Marketplace</a>
+            <a href="/leaderboard" className="hover:text-white transition-colors">Leaderboard</a>
           </div>
 
           <div className="text-muted text-xs">

@@ -1,0 +1,179 @@
+import { cn } from "@/lib/utils"
+
+export default function RulesPage() {
+  return (
+    <div className="max-w-3xl mx-auto p-4 pt-8">
+      <h1 className="text-3xl font-black text-white mb-2">Game Rules</h1>
+      <p className="text-muted mb-8">Everything you need to know about TeamFooty: World Cup 2026</p>
+
+      {/* How It Works */}
+      <Section title="How It Works">
+        <ol className="space-y-3 text-sm text-muted">
+          <li className="flex gap-3"><span className="text-primary font-black">1.</span> Claim your free pack of 11 player cards</li>
+          <li className="flex gap-3"><span className="text-primary font-black">2.</span> Build a squad of 8 starters in 1-3-3-1 formation</li>
+          <li className="flex gap-3"><span className="text-primary font-black">3.</span> Choose a captain (earns 1.5x points)</li>
+          <li className="flex gap-3"><span className="text-primary font-black">4.</span> Trade cards on the marketplace to improve your team</li>
+          <li className="flex gap-3"><span className="text-primary font-black">5.</span> Earn fantasy points from real World Cup performances</li>
+          <li className="flex gap-3"><span className="text-primary font-black">6.</span> Top performers win a share of the prize pool</li>
+        </ol>
+      </Section>
+
+      {/* Formation */}
+      <Section title="Squad & Formation">
+        <div className="grid grid-cols-2 gap-4 text-sm">
+          <Stat label="Formation" value="1-3-3-1" />
+          <Stat label="Starters" value="8 players" />
+          <Stat label="Bench" value="3 reserves" />
+          <Stat label="Max cards per user" value="22" />
+        </div>
+        <p className="text-muted text-sm mt-4">
+          Only starters earn points. Bench players are reserves — swap them in between matches.
+          Defenders can only fill DEF slots, midfielders MID slots, etc.
+        </p>
+      </Section>
+
+      {/* Scoring */}
+      <Section title="Scoring System">
+        <h4 className="text-white font-bold text-sm mb-3">Universal (All Positions)</h4>
+        <div className="grid grid-cols-2 gap-2 text-sm mb-6">
+          <ScoreRow action="60+ minutes played" points="+2" />
+          <ScoreRow action="< 60 minutes played" points="+1" />
+          <ScoreRow action="Assist" points="+3" />
+          <ScoreRow action="Yellow card" points="-1" />
+          <ScoreRow action="Red card" points="-3" />
+          <ScoreRow action="Own goal" points="-2" />
+          <ScoreRow action="Man of the Match" points="+3" />
+        </div>
+
+        <h4 className="text-white font-bold text-sm mb-3">Goals (by position)</h4>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm mb-6">
+          <ScoreRow action="FWD goal" points="+4" />
+          <ScoreRow action="MID goal" points="+5" />
+          <ScoreRow action="DEF goal" points="+6" />
+          <ScoreRow action="GK goal" points="+10" />
+        </div>
+
+        <h4 className="text-white font-bold text-sm mb-3">Goalkeeper</h4>
+        <div className="grid grid-cols-2 gap-2 text-sm mb-6">
+          <ScoreRow action="Clean sheet" points="+4" />
+          <ScoreRow action="Every 3 saves" points="+1" />
+          <ScoreRow action="Penalty save" points="+5" />
+          <ScoreRow action="Every 2 goals conceded" points="-1" />
+        </div>
+
+        <h4 className="text-white font-bold text-sm mb-3">Defender</h4>
+        <div className="grid grid-cols-2 gap-2 text-sm mb-6">
+          <ScoreRow action="Clean sheet" points="+4" />
+          <ScoreRow action="Tackle won" points="+0.5" />
+          <ScoreRow action="Interception" points="+0.5" />
+          <ScoreRow action="Block" points="+0.5" />
+          <ScoreRow action="Clearance" points="+0.3" />
+          <ScoreRow action="Dribbled past" points="-0.5" />
+        </div>
+
+        <h4 className="text-white font-bold text-sm mb-3">Midfielder</h4>
+        <div className="grid grid-cols-2 gap-2 text-sm mb-6">
+          <ScoreRow action="Chance created" points="+1" />
+          <ScoreRow action="Key pass" points="+0.5" />
+          <ScoreRow action="Through ball" points="+1" />
+          <ScoreRow action="Dribble completed" points="+0.5" />
+          <ScoreRow action="90%+ pass completion" points="+1" />
+        </div>
+
+        <h4 className="text-white font-bold text-sm mb-3">Forward</h4>
+        <div className="grid grid-cols-2 gap-2 text-sm mb-6">
+          <ScoreRow action="Shot on target" points="+0.5" />
+          <ScoreRow action="Dribble completed" points="+0.5" />
+          <ScoreRow action="Chance created" points="+1" />
+          <ScoreRow action="Big chance missed" points="-1" />
+        </div>
+      </Section>
+
+      {/* Point Weighting */}
+      <Section title="Point Weighting">
+        <p className="text-muted text-sm mb-4">
+          Your final score is a weighted combination of group stage and knockout stage performance.
+          The knockout stage matters more.
+        </p>
+        <div className="bg-background rounded-xl p-4 text-center">
+          <p className="text-white font-mono text-lg font-bold">
+            Total = (Group × <span className="text-primary">0.35</span>) + (Knockout × <span className="text-primary">0.65</span>)
+          </p>
+        </div>
+      </Section>
+
+      {/* Prize Pool */}
+      <Section title="Prize Pool">
+        <div className="grid grid-cols-2 gap-4 text-sm mb-4">
+          <Stat label="Fee per trade" value="5%" />
+          <Stat label="Fee to prize pool" value="50%" />
+          <Stat label="After group stage" value="10% paid out" />
+          <Stat label="After final" value="90% paid out" />
+        </div>
+        <p className="text-muted text-sm">
+          The prize pool is funded by marketplace trading fees. 5% on every trade,
+          half goes to the pool. Fully transparent — pool size visible on-chain at all times.
+        </p>
+      </Section>
+
+      {/* Card Tiers */}
+      <Section title="Card Tiers">
+        <div className="space-y-3">
+          <TierRow tier="Elite" color="text-yellow-400" bg="bg-yellow-500/10" supply="500 per player" description="Top ~50 players (Mbappé, Haaland, Bellingham...)" />
+          <TierRow tier="Standard" color="text-slate-300" bg="bg-slate-400/10" supply="2,000-5,000 per player" description="Strong internationals, regular starters" />
+          <TierRow tier="Common" color="text-orange-700" bg="bg-orange-800/10" supply="Unlimited" description="Squad players across all 48 teams" />
+        </div>
+      </Section>
+
+      {/* Burn Mechanic */}
+      <Section title="Post-Group Burn Mechanic">
+        <p className="text-muted text-sm">
+          After the group stage ends, you can <strong className="text-white">burn</strong> player cards
+          from eliminated teams to receive the same number of cards from teams that advanced
+          to the knockout stage. Burns are irreversible — the eliminated card is destroyed permanently.
+          This gives dead cards a second life and helps users who can&apos;t trade on the marketplace.
+        </p>
+      </Section>
+    </div>
+  )
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="bg-card border border-card-border rounded-2xl p-6 mb-6">
+      <h3 className="text-lg font-bold text-white mb-4">{title}</h3>
+      {children}
+    </div>
+  )
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="bg-background rounded-xl p-3">
+      <p className="text-muted text-xs">{label}</p>
+      <p className="text-white font-bold">{value}</p>
+    </div>
+  )
+}
+
+function ScoreRow({ action, points }: { action: string; points: string }) {
+  const isNegative = points.startsWith("-")
+  return (
+    <div className="flex items-center justify-between bg-background rounded-lg px-3 py-2">
+      <span className="text-muted">{action}</span>
+      <span className={cn("font-bold", isNegative ? "text-red-400" : "text-primary")}>{points}</span>
+    </div>
+  )
+}
+
+function TierRow({ tier, color, bg, supply, description }: { tier: string; color: string; bg: string; supply: string; description: string }) {
+  return (
+    <div className={cn("rounded-xl p-4 flex items-center gap-4", bg)}>
+      <div className={cn("font-black text-lg w-16", color)}>{tier}</div>
+      <div className="flex-1">
+        <p className="text-white text-sm font-medium">{supply}</p>
+        <p className="text-muted text-xs">{description}</p>
+      </div>
+    </div>
+  )
+}

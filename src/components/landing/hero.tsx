@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Countdown } from "./countdown"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { ELITE_PLAYERS } from "@/data/players"
+import { cn } from "@/lib/utils"
 
 const showcaseCards = [ELITE_PLAYERS[20], ELITE_PLAYERS[10], ELITE_PLAYERS[22]] // Mbappé, Bellingham, Vinícius Jr
 
@@ -59,11 +60,11 @@ export function Hero() {
         </div>
 
         {/* Showcase cards */}
-        <div className="flex items-center justify-center gap-4 sm:gap-6">
+        <div className="flex items-center justify-center gap-2 sm:gap-6">
           {showcaseCards.map((player, i) => (
             <div
               key={player.id}
-              className="float-animation"
+              className={cn("float-animation", i !== 1 && "hidden sm:block")}
               style={{ animationDelay: `${i * 0.5}s` }}
             >
               <PlayerCardComponent

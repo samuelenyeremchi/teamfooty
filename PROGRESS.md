@@ -200,3 +200,10 @@
 - **Footer links updated** — Rules & Scoring, Marketplace, Leaderboard (replaced dead links)
 - 11 routes total, everything compiles clean
 - **Next session:** Mobile responsiveness polish, stress-test scoring, final QA
+
+### Session 8 (April 3)
+- **Mobile responsiveness** — Hero shows 1 card on mobile (3 on desktop), team builder slots scale down (w-20 h-28 on mobile), leaderboard hides Group/KO columns on mobile (shows Total only), marketplace grid gaps tightened, pitch padding/gaps reduced for small screens
+- **Player database expanded** — 30 Elite + 40 Standard + 88 Common = ~158 players from 35+ nations. Added Japan (Kubo, Mitoma, Kamada, Asano, Endō, Itakura), South Korea (Son, Kim Min-jae, Lee Kang-in, Hwang), Australia, Saudi Arabia, Senegal, Cameroon (Onana), Ghana (Kudus), Colombia (Luis Díaz, James), Ecuador (Caicedo, Estupiñán), Denmark (Eriksen, Højlund), Sweden (Isak, Gyökeres, Kulusevski), Poland (Lewandowski, Szczęsny), Serbia (Vlahović, SMS, Mitrović), Turkey (Çalhanoğlu, Güler, Yıldız), Tunisia, Iran (Taremi), Costa Rica (Navas), Qatar, Ukraine (Dovbyk, Mudryk, Zinchenko), Austria (Alaba, Sabitzer), Scotland (Robertson, McTominay), Wales, Paraguay (Almirón), Peru, Jamaica (Bailey)
+- **Scoring stress test** — 10/10 tests pass against reconstructed 2022 WC data. Mbappé final hat-trick = 21.5pts, Messi goal+assist = 16pts, GK penalty save = 7pts, defender clean sheet = 9.5pts, creative midfielder = 13.5pts, 15-min sub = 1pt, red card = -1.2pts, defender goal+CS = 20.3pts, GK 9 saves+CS+MOTM = 12pts, forward missing big chances = -1pt. Captain multiplier and weighted scoring verified.
+- Everything compiles clean
+- **MVP IS COMPLETE.** Feature-complete for launch. Remaining work is operational (API-Football key, mainnet deploy, beta testing).

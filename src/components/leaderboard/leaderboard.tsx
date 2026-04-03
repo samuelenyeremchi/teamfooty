@@ -181,10 +181,10 @@ export function Leaderboard() {
       <div className="bg-card border border-card-border rounded-2xl overflow-hidden">
         <div className="grid grid-cols-12 gap-2 px-4 py-3 bg-white/5 text-xs text-muted font-semibold uppercase tracking-wider">
           <div className="col-span-1">#</div>
-          <div className="col-span-5">Player</div>
-          <div className="col-span-2 text-right">Group</div>
-          <div className="col-span-2 text-right">KO</div>
-          <div className="col-span-2 text-right">Total</div>
+          <div className="col-span-5 sm:col-span-5">Player</div>
+          <div className="col-span-3 sm:col-span-2 text-right hidden sm:block">Group</div>
+          <div className="col-span-3 sm:col-span-2 text-right hidden sm:block">KO</div>
+          <div className="col-span-6 sm:col-span-2 text-right">Total</div>
         </div>
 
         {sorted.map((entry, i) => {
@@ -225,13 +225,13 @@ export function Leaderboard() {
                   {isYou && <span className="text-primary text-xs ml-1">(You)</span>}
                 </span>
               </div>
-              <div className="col-span-2 text-right text-sm text-muted">
+              <div className="col-span-2 text-right text-sm text-muted hidden sm:block">
                 {entry.groupStagePoints}
               </div>
-              <div className="col-span-2 text-right text-sm text-muted">
+              <div className="col-span-2 text-right text-sm text-muted hidden sm:block">
                 {entry.knockoutPoints}
               </div>
-              <div className="col-span-2 text-right">
+              <div className="col-span-6 sm:col-span-2 text-right">
                 <span className={cn("font-bold text-sm", isTop3 ? "text-white" : "text-muted")}>
                   {getPointsDisplay(entry)}
                 </span>

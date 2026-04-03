@@ -1,0 +1,189 @@
+"use client"
+
+import { useState } from "react"
+import { cn } from "@/lib/utils"
+
+// Mock leaderboard data
+const mockLeaderboard = Array.from({ length: 50 }, (_, i) => ({
+  rank: i + 1,
+  displayName: [
+    "FutbolKing", "GoalMachine", "TacticalGenius", "WorldCupDreamer", "FootyFanatic",
+    "PackLuck", "EliteTrader", "SquadBuilder", "CleanSheet", "HattrickHero",
+    "MidfielMaestro", "DefenderWall", "GoldenBoot", "TopBins", "ThunderStrike",
+    "PitchPerfect", "CardCollector", "TradeMaster", "FantasyPro", "CaptainPick",
+  ][i % 20] + (i > 19 ? Math.floor(i / 20 + 1) : ""),
+  totalPoints: Math.round((500 - i * 8 + Math.random() * 20) * 10) / 10,
+  groupStagePoints: Math.round((200 - i * 3 + Math.random() * 10) * 10) / 10,
+  knockoutPoints: Math.round((300 - i * 5 + Math.random() * 10) * 10) / 10,
+  weightedScore: 0,
+})).map((entry) => ({
+  ...entry,
+  weightedScore: Math.round((entry.groupStagePoints * 0.35 + entry.knockoutPoints * 0.65) * 10) / 10,
+}))
+
+type Tab = "overall" | "group" | "knockout"
+
+export function Leaderboard() {
+  const [tab, setTab] = useState<Tab>("overall")
+  const [highlightedRank, setHighlightedRank] = useState<number | null>(null)
+
+  // Simulate "your" position
+  const yourRank = 42
+  const yourEntry = mockLeaderboard.find((e) => e.rank === yourRank)
+
+  const getSortedData = () => {
+    const data = [...mockLeaderboard]
+    switch (tab) {
+      case "group": return data.sort((a, b) => b.groupStagePoints - a.groupStagePoints)
+      case "knockout": return data.sort((a, b) => b.knockoutPoints - a.knockoutPoints)
+      default: return data.sort((a, b) => b.weightedScore - a.weightedScore)
+    }
+  }
+
+  const getPointsDisplay = (entry: typeof mockLeaderboard[0]) => {
+    switch (tab) {
+      case "group": return entry.groupStagePoints
+      case "knockout": return entry.knockoutPoints
+      default: return entry.weightedScore
+    }
+  }
+
+  const sorted = getSortedData()
+
+  return (
+    <div className="max-w-4xl mx-auto p-4">
+      {/* Header */}
+      <div className="mb-8">
+        <h2 className="text-3xl font-black text-white mb-2">Leaderboard</h2>
+        <p className="text-muted">Top performers win a share of the prize pool</p>
+      </div>
+
+      {/* Your position card */}
+      {yourEntry && (
+        <div className="bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/30 rounded-2xl p-4 mb-6">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 bg-primary/20 rounded-full flex items-center justify-center">
+                <span className="text-primary font-black text-lg">#{yourRank}</span>
+              </div>
+              <div>
+                <p className="text-white font-bold">Your Position</p>
+                <p className="text-muted text-sm">Top {Math.round((yourRank / 50) * 100)}%</p>
+              </div>
+            </div>
+            <div className="text-right">
+              <p className="text-white font-black text-2xl">{yourEntry.weightedScore}</p>
+              <p className="text-muted text-xs">weighted pts</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tabs */}
+      <div className="flex gap-1 bg-card border border-card-border rounded-xl p-1 mb-6">
+        {([
+          { key: "overall", label: "Overall" },
+          { key: "group", label: "Group Stage (35%)" },
+          { key: "knockout", label: "Knockout (65%)" },
+        ] as const).map(({ key, label }) => (
+          <button
+            key={key}
+            onClick={() => setTab(key)}
+            className={cn(
+              "flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all",
+              tab === key
+                ? "bg-primary text-white"
+                : "text-muted hover:text-white"
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* Prize tiers */}
+      <div className="grid grid-cols-4 gap-2 mb-6">
+        {[
+          { tier: "Top 1%", color: "text-yellow-400", bg: "bg-yellow-500/10", border: "border-yellow-500/20" },
+          { tier: "Top 5%", color: "text-slate-300", bg: "bg-slate-400/10", border: "border-slate-400/20" },
+          { tier: "Top 15%", color: "text-orange-400", bg: "bg-orange-500/10", border: "border-orange-500/20" },
+          { tier: "Top 30%", color: "text-muted", bg: "bg-white/5", border: "border-white/10" },
+        ].map(({ tier, color, bg, border }) => (
+          <div key={tier} className={cn("rounded-xl p-3 text-center border", bg, border)}>
+            <p className={cn("text-xs font-bold", color)}>{tier}</p>
+            <p className="text-[10px] text-muted mt-0.5">Prize tier</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Table */}
+      <div className="bg-card border border-card-border rounded-2xl overflow-hidden">
+        {/* Header */}
+        <div className="grid grid-cols-12 gap-2 px-4 py-3 bg-white/5 text-xs text-muted font-semibold uppercase tracking-wider">
+          <div className="col-span-1">#</div>
+          <div className="col-span-5">Player</div>
+          <div className="col-span-2 text-right">Group</div>
+          <div className="col-span-2 text-right">KO</div>
+          <div className="col-span-2 text-right">Total</div>
+        </div>
+
+        {/* Rows */}
+        {sorted.map((entry, i) => {
+          const isYou = entry.rank === yourRank
+          const isTop3 = i < 3
+          return (
+            <div
+              key={entry.rank}
+              onMouseEnter={() => setHighlightedRank(entry.rank)}
+              onMouseLeave={() => setHighlightedRank(null)}
+              className={cn(
+                "grid grid-cols-12 gap-2 px-4 py-3 border-t border-card-border items-center transition-colors",
+                isYou && "bg-primary/5",
+                highlightedRank === entry.rank && "bg-white/5",
+              )}
+            >
+              <div className="col-span-1">
+                {isTop3 ? (
+                  <span className={cn(
+                    "font-black text-lg",
+                    i === 0 ? "text-yellow-400" : i === 1 ? "text-slate-300" : "text-orange-400"
+                  )}>
+                    {i + 1}
+                  </span>
+                ) : (
+                  <span className="text-muted text-sm">{i + 1}</span>
+                )}
+              </div>
+              <div className="col-span-5 flex items-center gap-2">
+                <div className={cn(
+                  "w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold",
+                  isYou ? "bg-primary text-white" : "bg-white/5 text-muted"
+                )}>
+                  {entry.displayName.substring(0, 2).toUpperCase()}
+                </div>
+                <span className={cn("font-medium text-sm", isYou ? "text-primary" : "text-white")}>
+                  {entry.displayName}
+                  {isYou && <span className="text-primary text-xs ml-1">(You)</span>}
+                </span>
+              </div>
+              <div className="col-span-2 text-right text-sm text-muted">
+                {entry.groupStagePoints}
+              </div>
+              <div className="col-span-2 text-right text-sm text-muted">
+                {entry.knockoutPoints}
+              </div>
+              <div className="col-span-2 text-right">
+                <span className={cn(
+                  "font-bold text-sm",
+                  isTop3 ? "text-white" : "text-muted"
+                )}>
+                  {getPointsDisplay(entry)}
+                </span>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,93 @@
+"use client"
+
+import { Button } from "@/components/ui/button"
+import { Countdown } from "./countdown"
+import { PlayerCardComponent } from "@/components/ui/player-card"
+import { ELITE_PLAYERS } from "@/data/players"
+
+const showcaseCards = [ELITE_PLAYERS[20], ELITE_PLAYERS[10], ELITE_PLAYERS[22]] // Mbappé, Bellingham, Vinícius Jr
+
+export function Hero() {
+  return (
+    <section className="relative min-h-screen flex items-center justify-center overflow-hidden">
+      {/* Background effects */}
+      <div className="absolute inset-0 bg-gradient-to-b from-green-950/30 via-background to-background" />
+      <div className="absolute inset-0 pitch-pattern opacity-30" />
+
+      {/* Radial glow */}
+      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-primary/10 rounded-full blur-[120px]" />
+
+      <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 py-20 text-center">
+        {/* Badge */}
+        <div className="inline-flex items-center gap-2 bg-primary/10 border border-primary/20 rounded-full px-4 py-1.5 mb-8">
+          <span className="w-2 h-2 bg-primary rounded-full animate-pulse" />
+          <span className="text-primary text-sm font-medium">FIFA World Cup 2026</span>
+        </div>
+
+        {/* Headline */}
+        <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black text-white mb-4 leading-tight">
+          Fantasy Football with{" "}
+          <span className="gradient-text">Tradeable Players</span>
+        </h1>
+
+        <p className="text-lg sm:text-xl text-muted max-w-2xl mx-auto mb-8 leading-relaxed">
+          Claim your free pack of player cards. Build your dream squad.
+          Trade on the marketplace. Compete for the prize pool.
+        </p>
+
+        {/* CTA Buttons */}
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-12">
+          <Button size="lg" className="w-full sm:w-auto text-lg">
+            Claim Your Free Pack
+          </Button>
+          <Button variant="outline" size="lg" className="w-full sm:w-auto text-lg">
+            How It Works
+          </Button>
+        </div>
+
+        {/* Countdown */}
+        <div className="mb-16">
+          <p className="text-muted text-sm mb-3 uppercase tracking-wider font-medium">Kickoff in</p>
+          <div className="flex justify-center">
+            <Countdown />
+          </div>
+        </div>
+
+        {/* Showcase cards */}
+        <div className="flex items-center justify-center gap-4 sm:gap-6">
+          {showcaseCards.map((player, i) => (
+            <div
+              key={player.id}
+              className="float-animation"
+              style={{ animationDelay: `${i * 0.5}s` }}
+            >
+              <PlayerCardComponent
+                player={player}
+                size={i === 1 ? "lg" : "md"}
+                className={i === 1 ? "z-10" : "opacity-80 sm:opacity-90"}
+              />
+            </div>
+          ))}
+        </div>
+
+        {/* Social proof */}
+        <div className="mt-16 flex flex-col sm:flex-row items-center justify-center gap-8 text-muted">
+          <div className="flex items-center gap-2">
+            <span className="text-2xl font-black text-white">FREE</span>
+            <span className="text-sm">to play</span>
+          </div>
+          <div className="hidden sm:block w-px h-8 bg-card-border" />
+          <div className="flex items-center gap-2">
+            <span className="text-2xl font-black text-white">11</span>
+            <span className="text-sm">cards per pack</span>
+          </div>
+          <div className="hidden sm:block w-px h-8 bg-card-border" />
+          <div className="flex items-center gap-2">
+            <span className="text-2xl font-black text-white">48</span>
+            <span className="text-sm">World Cup teams</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}

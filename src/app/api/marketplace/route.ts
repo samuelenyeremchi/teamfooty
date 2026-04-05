@@ -303,6 +303,111 @@ export async function POST(req: NextRequest) {
         })
       }
 
+      // ============================================
+      // OPEN OFFERS (player-level buy orders)
+      // "I want to buy ANY Mbappé card for $5"
+      // ============================================
+
+      case "create-open-offer": {
+        const { playerId, pricePerCard, quantity } = body
+        if (!playerId || !pricePerCard || pricePerCard < 0.01) return NextResponse.json({ error: "playerId and pricePerCard required" }, { status: 400 })
+        const qty = quantity || 1
+
+        const totalCost = pricePerCard * qty
+        const { data: buyerU } = await db.from("users").select("balance").eq("id", userId).single()
+        const buyerBal = Number(buyerU?.balance || 0)
+        if (buyerBal < totalCost) {
+          return NextResponse.json({ error: `Insufficient balance. Need $${totalCost.toFixed(2)}, have $${buyerBal.toFixed(2)}` }, { status: 400 })
+        }
+
+        const { data: existingOO } = await db.from("open_offers")
+          .select("id").eq("buyer_id", userId).eq("player_id", playerId).eq("status", "open").maybeSingle()
+        if (existingOO) return NextResponse.json({ error: "You already have an open offer on this player" }, { status: 400 })
+
+        await db.from("users").update({ balance: buyerBal - totalCost }).eq("id", userId)
+        await db.from("balance_transactions").insert({
+          user_id: userId, type: "trade_buy", amount: -totalCost,
+          description: `Reserved for open offer: ${qty}x ${playerId} @ $${pricePerCard}`,
+        })
+
+        await db.from("open_offers").insert({
+          buyer_id: userId, player_id: playerId, price_per_card: pricePerCard, quantity: qty,
+        })
+        return NextResponse.json({ success: true })
+      }
+
+      case "cancel-open-offer": {
+        const { offerId: ooId } = body
+        const { data: oo } = await db.from("open_offers").select("*").eq("id", ooId).single()
+        if (!oo) return NextResponse.json({ error: "Offer not found" }, { status: 404 })
+        if (oo.buyer_id !== userId) return NextResponse.json({ error: "Not your offer" }, { status: 403 })
+        if (oo.status !== "open") return NextResponse.json({ error: "Offer already closed" }, { status: 400 })
+
+        const refund = (oo.quantity - oo.filled) * Number(oo.price_per_card)
+        const { data: buyerRefund } = await db.from("users").select("balance").eq("id", userId).single()
+        await db.from("users").update({ balance: Number(buyerRefund?.balance || 0) + refund }).eq("id", userId)
+        await db.from("balance_transactions").insert({
+          user_id: userId, type: "trade_buy", amount: refund, description: `Refund: cancelled open offer`,
+        })
+        await db.from("open_offers").update({ status: "cancelled" }).eq("id", ooId)
+        return NextResponse.json({ success: true })
+      }
+
+      case "fill-open-offer": {
+        const { offerId: fillId, cardId: fillCardId } = body
+        const { data: oo } = await db.from("open_offers").select("*").eq("id", fillId).single()
+        if (!oo || oo.status !== "open" || oo.filled >= oo.quantity) return NextResponse.json({ error: "Offer not available" }, { status: 400 })
+
+        const { data: fillCard } = await db.from("player_cards").select("id, player_id, owner_id").eq("id", fillCardId).single()
+        if (!fillCard || fillCard.owner_id !== userId) return NextResponse.json({ error: "Not your card" }, { status: 403 })
+        if (fillCard.player_id !== oo.player_id) return NextResponse.json({ error: "Card doesn't match offer player" }, { status: 400 })
+
+        const fillPrice = Number(oo.price_per_card)
+        const fillFee = Math.round(fillPrice * 0.05 * 100) / 100
+        const fillPrize = Math.round(fillFee * 0.5 * 100) / 100
+        const fillSellerCredit = fillPrice - fillFee
+
+        await db.from("trades").insert({
+          card_id: fillCardId, seller_id: userId, buyer_id: oo.buyer_id,
+          price: fillPrice, platform_fee: fillFee, prize_pool_contribution: fillPrize,
+        })
+        await db.from("player_cards").update({
+          owner_id: oo.buyer_id, is_listed: false, list_price: null, acquired_at: new Date().toISOString(),
+        }).eq("id", fillCardId)
+
+        const { data: fillSeller } = await db.from("users").select("balance").eq("id", userId).single()
+        await db.from("users").update({ balance: Number(fillSeller?.balance || 0) + fillSellerCredit }).eq("id", userId)
+        await db.from("balance_transactions").insert({
+          user_id: userId, type: "trade_sell", amount: fillSellerCredit, description: `Sold card via open offer`,
+        })
+
+        const newFilled = oo.filled + 1
+        await db.from("open_offers").update({ filled: newFilled, status: newFilled >= oo.quantity ? "filled" : "open" }).eq("id", fillId)
+
+        const fillPlayer = getPlayerById(oo.player_id)
+        notifyCardSold(userId, fillPlayer?.shortName || "card", fillPrice).catch(() => {})
+        notifyCardBought(oo.buyer_id, fillPlayer?.shortName || "card", fillPrice).catch(() => {})
+        return NextResponse.json({ success: true })
+      }
+
+      case "get-open-offers": {
+        const { playerId: ooPlayerId } = body
+        let ooQuery = db.from("open_offers").select("*").eq("status", "open")
+        if (ooPlayerId) ooQuery = ooQuery.eq("player_id", ooPlayerId)
+        const { data: openOffers } = await ooQuery.order("price_per_card", { ascending: false }).limit(50)
+
+        const ooBuyerIds = [...new Set((openOffers || []).map((o: { buyer_id: string }) => o.buyer_id))]
+        const { data: ooBuyers } = ooBuyerIds.length > 0
+          ? await db.from("users").select("id, display_name").in("id", ooBuyerIds) : { data: [] }
+        const ooBuyerMap = new Map(ooBuyers?.map((b: { id: string; display_name: string }) => [b.id, b.display_name]) || [])
+
+        return NextResponse.json({
+          offers: (openOffers || []).map((o: { buyer_id: string; quantity: number; filled: number }) => ({
+            ...o, buyerName: ooBuyerMap.get(o.buyer_id) || "Unknown", remaining: o.quantity - o.filled,
+          })),
+        })
+      }
+
       default:
         return NextResponse.json({ error: "Unknown action" }, { status: 400 })
     }

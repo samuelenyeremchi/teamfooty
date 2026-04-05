@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
     const pack = generatePack(userId, totalPacks || 0)
 
     // Insert cards — let Supabase generate UUIDs
-    const cardRows = pack.cards.map((card) => ({
+    const cardRows = pack.cards.map((card: { playerId: string; mintNumber: number }) => ({
       player_id: card.playerId,
       owner_id: userId,
       mint_number: card.mintNumber,

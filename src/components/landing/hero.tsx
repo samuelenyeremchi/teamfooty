@@ -4,10 +4,10 @@ import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Countdown } from "./countdown"
 import { PlayerCardComponent } from "@/components/ui/player-card"
-import { ELITE_PLAYERS } from "@/data/players"
+import { WORLD_CLASS_PLAYERS } from "@/data/players"
 import { cn } from "@/lib/utils"
 
-const showcaseCards = [ELITE_PLAYERS[20], ELITE_PLAYERS[10], ELITE_PLAYERS[22]] // Mbappé, Bellingham, Vinícius Jr
+const showcaseCards = [WORLD_CLASS_PLAYERS[20], WORLD_CLASS_PLAYERS[10], WORLD_CLASS_PLAYERS[22]] // Mbappé, Bellingham, Vinícius Jr
 
 export function Hero() {
   return (

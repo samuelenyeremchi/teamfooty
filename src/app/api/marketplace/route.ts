@@ -47,7 +47,7 @@ export async function GET(req: NextRequest) {
         sellerName: userMap.get(c.owner_id) || "Unknown",
         price: Number(c.list_price), mintNumber: c.mint_number,
         offerCount: oi?.count || 0, highestOffer: oi?.highest || null,
-        player: { name: player.name, shortName: player.shortName, nationality: player.nationality, nationalityCode: player.nationalityCode, position: player.position, rarity: player.rarity, rating: player.rating, maxSupply: player.maxSupply, stats: player.stats },
+        player: { name: player.name, shortName: player.shortName, nationality: player.nationality, nationalityCode: player.nationalityCode, position: player.position, rarity: player.rank, rating: player.rating, stats: player.stats },
       }
     }).filter(Boolean)
 

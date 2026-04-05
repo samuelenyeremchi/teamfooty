@@ -84,7 +84,7 @@ export default function BurnPage() {
       id: `burn-reward-${Date.now()}-${i}`,
       playerId: player.id,
       player,
-      mintNumber: Math.floor(Math.random() * player.maxSupply) + 1,
+      mintNumber: Math.floor(Math.random() * 5000) + 1,
       ownerId: userId || "",
       isListed: false,
       acquiredAt: new Date(),

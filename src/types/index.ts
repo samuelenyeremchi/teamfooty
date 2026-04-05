@@ -1,6 +1,29 @@
 export type Position = "GK" | "DEF" | "MID" | "FWD"
-export type Rarity = "elite" | "standard" | "common"
-export type CardTier = "elite" | "standard" | "common"
+
+// V2: Ranks replace rarities — reflect real-world player quality, change over time
+export type PlayerRank = "world-class" | "elite" | "first-team" | "squad-player"
+
+// Pull rates per card slot (no hard supply caps)
+export const RANK_PULL_RATES: Record<PlayerRank, number> = {
+  "world-class": 0.02,   // 2% chance per card slot
+  "elite": 0.08,         // 8%
+  "first-team": 0.25,    // 25%
+  "squad-player": 0.65,  // 65%
+}
+
+export const RANK_LABELS: Record<PlayerRank, string> = {
+  "world-class": "World Class",
+  "elite": "Elite",
+  "first-team": "First Team",
+  "squad-player": "Squad Player",
+}
+
+export const RANK_COLORS: Record<PlayerRank, { text: string; bg: string; border: string; gradient: string }> = {
+  "world-class": { text: "text-yellow-400", bg: "bg-yellow-500/10", border: "border-yellow-500/30", gradient: "from-amber-400 via-yellow-300 to-amber-500" },
+  "elite": { text: "text-purple-400", bg: "bg-purple-500/10", border: "border-purple-500/30", gradient: "from-purple-400 via-violet-300 to-purple-500" },
+  "first-team": { text: "text-blue-400", bg: "bg-blue-500/10", border: "border-blue-500/30", gradient: "from-blue-400 via-sky-300 to-blue-500" },
+  "squad-player": { text: "text-slate-400", bg: "bg-slate-500/10", border: "border-slate-500/30", gradient: "from-slate-400 via-gray-300 to-slate-500" },
+}
 
 export interface Player {
   id: string
@@ -9,10 +32,8 @@ export interface Player {
   nationality: string
   nationalityCode: string // ISO 3166-1 alpha-2
   position: Position
-  rarity: Rarity
-  rating: number // 1-99 overall rating
-  maxSupply: number // 500 for elite, 2000-5000 for standard, unlimited for common
-  currentSupply: number
+  rank: PlayerRank        // V2: replaces "rarity"
+  rating: number          // 1-99 overall rating
   imageUrl?: string
   stats: PlayerStats
 }
@@ -26,15 +47,23 @@ export interface PlayerStats {
   physical: number
 }
 
+export interface RankHistoryEntry {
+  season: string          // e.g. "World Cup 2026", "2026/27 Season"
+  rank: PlayerRank
+  date: string            // ISO date
+}
+
 export interface PlayerCard {
-  id: string // unique card ID (token ID)
+  id: string              // Supabase UUID
   playerId: string
   player: Player
-  mintNumber: number // e.g., #42 of 500
+  mintNumber: number
   ownerId: string
   isListed: boolean
-  listPrice?: number
+  listPrice?: number | null
   acquiredAt: Date
+  listableAfter?: Date    // V2: 48-hour marketplace lockout
+  rankHistory?: RankHistoryEntry[]
 }
 
 export interface Pack {
@@ -68,11 +97,13 @@ export interface User {
   displayName: string
   walletAddress: string
   hasClaimed: boolean
+  hasPlayedMatchday: boolean   // V2: must play 1 matchday before selling
   totalPoints: number
   groupStagePoints: number
   knockoutPoints: number
   weightedScore: number
   rank: number
+  balance: number
   squad?: Squad
   cards: PlayerCard[]
 }
@@ -106,7 +137,7 @@ export interface MatchScoring {
   manOfTheMatch: boolean
   totalPoints: number
   isCaptain: boolean
-  finalPoints: number // after captain multiplier
+  finalPoints: number
 }
 
 export interface LeaderboardEntry {
@@ -134,4 +165,14 @@ export interface MarketplaceOffer {
   createdAt: Date
   expiresAt: Date
   status: "pending" | "accepted" | "declined" | "expired"
+}
+
+// V2: Burn types
+export type BurnType = "upward" | "downward" | "retirement" | "elimination"
+
+export interface BurnResult {
+  type: BurnType
+  inputCards: PlayerCard[]
+  outputCards: PlayerCard[]
+  burnedAt: Date
 }

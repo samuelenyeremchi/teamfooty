@@ -109,23 +109,39 @@ export function calculateWeightedScore(
   return Math.round((groupStagePoints * 0.35 + knockoutPoints * 0.65) * 10) / 10
 }
 
-export function getRarityColor(rarity: string): string {
-  switch (rarity) {
-    case "elite": return "from-amber-400 via-yellow-300 to-amber-500"
-    case "standard": return "from-slate-300 via-gray-200 to-slate-400"
-    case "common": return "from-orange-700 via-amber-800 to-orange-900"
+export function getRankGradient(rank: string): string {
+  switch (rank) {
+    case "world-class": return "from-amber-400 via-yellow-300 to-amber-500"
+    case "elite": return "from-purple-400 via-violet-300 to-purple-500"
+    case "first-team": return "from-blue-400 via-sky-300 to-blue-500"
+    case "squad-player": return "from-slate-400 via-gray-300 to-slate-500"
     default: return "from-gray-500 to-gray-600"
   }
 }
 
-export function getRarityBorderColor(rarity: string): string {
-  switch (rarity) {
-    case "elite": return "border-yellow-400 shadow-yellow-400/30"
-    case "standard": return "border-slate-300 shadow-slate-300/20"
-    case "common": return "border-orange-800 shadow-orange-800/10"
+export function getRankBorderColor(rank: string): string {
+  switch (rank) {
+    case "world-class": return "border-yellow-400 shadow-yellow-400/30"
+    case "elite": return "border-purple-400 shadow-purple-400/20"
+    case "first-team": return "border-blue-400 shadow-blue-400/10"
+    case "squad-player": return "border-slate-400 shadow-slate-400/10"
     default: return "border-gray-500"
   }
 }
+
+export function getRankTextColor(rank: string): string {
+  switch (rank) {
+    case "world-class": return "text-yellow-400"
+    case "elite": return "text-purple-400"
+    case "first-team": return "text-blue-400"
+    case "squad-player": return "text-slate-400"
+    default: return "text-gray-400"
+  }
+}
+
+// Keep old names as aliases for backward compatibility during migration
+export const getRarityColor = getRankGradient
+export const getRarityBorderColor = getRankBorderColor
 
 export function getPositionColor(position: Position): string {
   switch (position) {

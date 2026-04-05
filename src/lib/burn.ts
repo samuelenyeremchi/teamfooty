@@ -58,13 +58,13 @@ export function generateBurnRewardCards(
     const roll = Math.random()
     let pool = available
     if (roll < 0.1) {
-      pool = available.filter((p) => p.rarity === "elite")
+      pool = available.filter((p) => p.rank === "elite")
       if (pool.length === 0) pool = available
     } else if (roll < 0.35) {
-      pool = available.filter((p) => p.rarity === "standard")
+      pool = available.filter((p) => p.rank === "elite")
       if (pool.length === 0) pool = available
     } else {
-      pool = available.filter((p) => p.rarity === "common")
+      pool = available.filter((p) => p.rank === "squad-player")
       if (pool.length === 0) pool = available
     }
 

@@ -56,7 +56,7 @@ export function PlayerCardComponent({
         "relative rounded-xl overflow-hidden cursor-pointer transition-all duration-300 hover:scale-105 group",
         sizeClasses[size],
         selected && "ring-2 ring-primary scale-105",
-        player.rarity === "elite" && "elite-glow",
+        player.rank === "world-class" && "elite-glow",
         onClick && "cursor-pointer",
         className
       )}
@@ -64,7 +64,7 @@ export function PlayerCardComponent({
       {/* Card background gradient */}
       <div className={cn(
         "absolute inset-0 bg-gradient-to-br",
-        getRarityColor(player.rarity)
+        getRarityColor(player.rank)
       )} />
 
       {/* Inner card content */}
@@ -75,7 +75,7 @@ export function PlayerCardComponent({
             <span className={cn(
               "font-black leading-none",
               size === "sm" ? "text-lg" : size === "md" ? "text-2xl" : "text-3xl",
-              player.rarity === "elite" ? "text-yellow-400" : player.rarity === "standard" ? "text-slate-300" : "text-orange-700"
+              player.rank === "world-class" ? "text-yellow-400" : player.rank === "elite" ? "text-slate-300" : "text-orange-700"
             )}>
               {player.rating}
             </span>
@@ -93,7 +93,7 @@ export function PlayerCardComponent({
             </div>
             {card && (
               <div className="text-[9px] text-muted mt-0.5">
-                #{card.mintNumber}/{player.maxSupply === 99999 ? "∞" : player.maxSupply}
+                #{card.mintNumber}/{player.rank.toUpperCase()}
               </div>
             )}
           </div>
@@ -173,7 +173,7 @@ export function PlayerCardComponent({
       <div className="absolute inset-0 bg-white/0 group-hover:bg-white/5 transition-colors duration-200" />
 
       {/* Rarity label */}
-      {player.rarity === "elite" && (
+      {player.rank === "world-class" && (
         <div className="absolute top-1 left-1/2 -translate-x-1/2">
           <span className="text-[8px] font-black uppercase tracking-wider text-yellow-400/80">
             Elite

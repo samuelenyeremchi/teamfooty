@@ -60,7 +60,7 @@ export default function PackPage() {
 
   // Show opened cards (already claimed)
   if (hasClaimed && packOpened && cards.length > 0) {
-    const eliteCount = cards.filter((c) => c.player.rarity === "elite").length
+    const eliteCount = cards.filter((c) => c.player.rank === "world-class").length
     return (
       <div className="max-w-6xl mx-auto p-4 pt-8">
         <div className="text-center mb-8">
@@ -76,8 +76,8 @@ export default function PackPage() {
         <div className="flex flex-wrap justify-center gap-4 mb-8">
           {[...cards]
             .sort((a, b) => {
-              const order = { elite: 0, standard: 1, common: 2 }
-              return order[a.player.rarity] - order[b.player.rarity]
+              const order = { "world-class": 0, "elite": 1, "first-team": 2, "squad-player": 3 }
+              return order[a.player.rank] - order[b.player.rank]
             })
             .map((card, i) => (
               <div key={card.id} className="card-reveal" style={{ animationDelay: `${i * 100}ms` }}>

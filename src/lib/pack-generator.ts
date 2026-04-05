@@ -1,5 +1,5 @@
-import { Player, PlayerCard, Pack, Position, Rarity } from "@/types"
-import { ELITE_PLAYERS, STANDARD_PLAYERS, COMMON_PLAYERS } from "@/data/players"
+import { type Player, type PlayerRank, type Position, type PlayerCard, type Pack } from "@/types"
+import { WORLD_CLASS_PLAYERS, ELITE_PLAYERS, SQUAD_PLAYERS } from "@/data/players"
 
 // Pack generation algorithm
 // Guarantees: 1 GK, 1 DEF, 1 MID, 1 FWD minimum
@@ -36,7 +36,7 @@ function generateCardId(): string {
 interface PackConstraints {
   nationalityCounts: Record<string, number>
   positionCounts: Record<Position, number>
-  rarityCounts: Record<Rarity, number>
+  rankCounts: Record<PlayerRank, number>
   selectedPlayerIds: Set<string>
 }
 
@@ -53,7 +53,7 @@ function canAddPlayer(player: Player, constraints: PackConstraints): boolean {
 function addToConstraints(player: Player, constraints: PackConstraints): void {
   constraints.nationalityCounts[player.nationalityCode] = (constraints.nationalityCounts[player.nationalityCode] || 0) + 1
   constraints.positionCounts[player.position] = (constraints.positionCounts[player.position] || 0) + 1
-  constraints.rarityCounts[player.rarity] = (constraints.rarityCounts[player.rarity] || 0) + 1
+  constraints.rankCounts[player.rank] = (constraints.rankCounts[player.rank] || 0) + 1
   constraints.selectedPlayerIds.add(player.id)
 }
 
@@ -74,7 +74,7 @@ export function generatePack(userId: string, totalPacksClaimed: number = 0): Pac
   const constraints: PackConstraints = {
     nationalityCounts: {},
     positionCounts: { GK: 0, DEF: 0, MID: 0, FWD: 0 },
-    rarityCounts: { elite: 0, standard: 0, common: 0 },
+    rankCounts: { "world-class": 0, "elite": 0, "first-team": 0, "squad-player": 0 },
     selectedPlayerIds: new Set(),
   }
 
@@ -84,7 +84,7 @@ export function generatePack(userId: string, totalPacksClaimed: number = 0): Pac
   // These guaranteed picks are from Common pool to ensure min 6 Common
   const guaranteedPositions: Position[] = ["GK", "DEF", "MID", "FWD"]
   for (const pos of guaranteedPositions) {
-    const player = pickPlayerFromPool(COMMON_PLAYERS, pos, constraints)
+    const player = pickPlayerFromPool(SQUAD_PLAYERS, pos, constraints)
     if (player) {
       selectedPlayers.push(player)
       addToConstraints(player, constraints)
@@ -99,7 +99,7 @@ export function generatePack(userId: string, totalPacksClaimed: number = 0): Pac
 
   // Step 3: Add Elite player(s) if lucky
   if (hasElite) {
-    const elite = pickPlayerFromPool(ELITE_PLAYERS, null, constraints)
+    const elite = pickPlayerFromPool(WORLD_CLASS_PLAYERS, null, constraints)
     if (elite) {
       selectedPlayers.push(elite)
       addToConstraints(elite, constraints)
@@ -108,7 +108,7 @@ export function generatePack(userId: string, totalPacksClaimed: number = 0): Pac
 
   // Step 4: Add Standard players
   for (let i = 0; i < standardCount && selectedPlayers.length < 11; i++) {
-    const standard = pickPlayerFromPool(STANDARD_PLAYERS, null, constraints)
+    const standard = pickPlayerFromPool(ELITE_PLAYERS, null, constraints)
     if (standard) {
       selectedPlayers.push(standard)
       addToConstraints(standard, constraints)
@@ -117,7 +117,7 @@ export function generatePack(userId: string, totalPacksClaimed: number = 0): Pac
 
   // Step 5: Fill remaining slots with Common players
   while (selectedPlayers.length < 11) {
-    const common = pickPlayerFromPool(COMMON_PLAYERS, null, constraints)
+    const common = pickPlayerFromPool(SQUAD_PLAYERS, null, constraints)
     if (common) {
       selectedPlayers.push(common)
       addToConstraints(common, constraints)
@@ -137,12 +137,12 @@ export function generatePack(userId: string, totalPacksClaimed: number = 0): Pac
     for (let i = 0; i < needed; i++) {
       // Find a swappable common (not in a required position)
       const swapIdx = selectedPlayers.findIndex(
-        (p) => p.rarity === "common" && p.position !== "GK" && p.position !== "DEF" &&
+        (p) => p.rank === "squad-player" && p.position !== "GK" && p.position !== "DEF" &&
           posCount[p.position] > (p.position === "MID" ? 3 : p.position === "FWD" ? 1 : 1)
       )
       if (swapIdx >= 0) {
         posCount[selectedPlayers[swapIdx].position]--
-        const def = pickPlayerFromPool(COMMON_PLAYERS, "DEF", constraints)
+        const def = pickPlayerFromPool(SQUAD_PLAYERS, "DEF", constraints)
         if (def) {
           constraints.selectedPlayerIds.delete(selectedPlayers[swapIdx].id)
           selectedPlayers[swapIdx] = def
@@ -157,12 +157,12 @@ export function generatePack(userId: string, totalPacksClaimed: number = 0): Pac
     const needed = 3 - posCount.MID
     for (let i = 0; i < needed; i++) {
       const swapIdx = selectedPlayers.findIndex(
-        (p) => p.rarity === "common" && p.position !== "GK" && p.position !== "MID" &&
+        (p) => p.rank === "squad-player" && p.position !== "GK" && p.position !== "MID" &&
           posCount[p.position] > (p.position === "DEF" ? 3 : p.position === "FWD" ? 1 : 1)
       )
       if (swapIdx >= 0) {
         posCount[selectedPlayers[swapIdx].position]--
-        const mid = pickPlayerFromPool(COMMON_PLAYERS, "MID", constraints)
+        const mid = pickPlayerFromPool(SQUAD_PLAYERS, "MID", constraints)
         if (mid) {
           constraints.selectedPlayerIds.delete(selectedPlayers[swapIdx].id)
           selectedPlayers[swapIdx] = mid
@@ -178,7 +178,7 @@ export function generatePack(userId: string, totalPacksClaimed: number = 0): Pac
     id: generateCardId(),
     playerId: player.id,
     player,
-    mintNumber: Math.floor(Math.random() * (player.maxSupply - 1)) + 1,
+    mintNumber: Math.floor(Math.random() * (5000)) + 1,
     ownerId: userId,
     isListed: false,
     acquiredAt: new Date(),
@@ -203,12 +203,12 @@ function calculateEliteChance(totalPacksClaimed: number): number {
   return 0.65 + Math.min(0.05, (totalPacksClaimed - 20000) / 600000)
 }
 
-export function calculatePackValue(pack: Pack): { eliteCount: number; standardCount: number; commonCount: number } {
-  let eliteCount = 0, standardCount = 0, commonCount = 0
+export function calculatePackValue(pack: Pack): { worldClassCount: number; eliteCount: number; firstTeamCount: number; squadPlayerCount: number } {
+  let worldClassCount = 0, eliteCount = 0, firstTeamCount = 0, squadPlayerCount = 0
   pack.cards.forEach((card) => {
-    if (card.player.rarity === "elite") eliteCount++
-    else if (card.player.rarity === "standard") standardCount++
-    else commonCount++
+    if (card.player.rank === "world-class") worldClassCount++
+    else if (card.player.rank === "elite") eliteCount++
+    else if (card.player.rank === "first-team") firstTeamCount++; else squadPlayerCount++
   })
-  return { eliteCount, standardCount, commonCount }
+  return { worldClassCount, eliteCount, firstTeamCount, squadPlayerCount }
 }

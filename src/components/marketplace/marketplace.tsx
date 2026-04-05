@@ -10,7 +10,9 @@ import { cn } from "@/lib/utils"
 import { ALL_PLAYERS } from "@/data/players"
 import { useAppStore } from "@/lib/store"
 import { useAuth } from "@/lib/auth"
-import { fetchListings, ListingData } from "@/lib/marketplace"
+import { fetchListings, ListingData, createOpenOffer, getOpenOffers, fillOpenOffer, cancelOpenOffer, type OpenOffer } from "@/lib/marketplace"
+import { useAuthFetch } from "@/lib/auth-fetch"
+import { getPlayerById } from "@/data/players"
 
 // Generate mock listings as fallback when no real listings exist
 function generateMockListings(): ListingData[] {
@@ -57,7 +59,19 @@ export function Marketplace() {
   const [isLive, setIsLive] = useState(false)
   const { isAuthenticated } = useAuth()
   const { cards, userId } = useAppStore()
-  const [tab, setTab] = useState<"browse" | "my-cards">("browse")
+  const [tab, setTab] = useState<"browse" | "my-cards" | "open-offers">("browse")
+  const authFetch = useAuthFetch()
+  const [openOffers, setOpenOffers] = useState<OpenOffer[]>([])
+  const [offerSearch, setOfferSearch] = useState("")
+  const [offerPlayer, setOfferPlayer] = useState<string | null>(null)
+  const [offerPrice, setOfferPrice] = useState("")
+  const [offerQty, setOfferQty] = useState("1")
+  const [offerStatus, setOfferStatus] = useState<string | null>(null)
+
+  const loadOpenOffers = async (playerId?: string) => {
+    const offers = await getOpenOffers(authFetch, playerId, userId || undefined)
+    setOpenOffers(offers)
+  }
 
   // Load real listings from API
   useEffect(() => {
@@ -145,6 +159,9 @@ export function Marketplace() {
         <button onClick={() => setTab("my-cards")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", tab === "my-cards" ? "bg-primary text-white" : "text-muted hover:text-white")}>
           My Cards ({cards.length})
         </button>
+        <button onClick={() => { setTab("open-offers"); loadOpenOffers() }} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", tab === "open-offers" ? "bg-primary text-white" : "text-muted hover:text-white")}>
+          Buy Orders
+        </button>
       </div>
 
       {tab === "my-cards" ? (
@@ -179,6 +196,112 @@ export function Marketplace() {
               </div>
             </div>
           )}
+        </div>
+      ) : tab === "open-offers" ? (
+        <div>
+          <div className="bg-card border border-card-border rounded-2xl p-5 mb-6">
+            <h3 className="text-lg font-bold text-white mb-3">Place a Buy Order</h3>
+            <p className="text-muted text-sm mb-4">Search for any player and make an offer. Anyone who owns that card can accept.</p>
+
+            {/* Player search */}
+            <div className="mb-4">
+              <input
+                type="text"
+                placeholder="Search player name..."
+                value={offerSearch}
+                onChange={(e) => { setOfferSearch(e.target.value); setOfferPlayer(null) }}
+                className="w-full bg-background border border-card-border rounded-xl px-4 py-2.5 text-white text-sm placeholder:text-muted focus:outline-none focus:border-primary"
+              />
+              {offerSearch.length >= 2 && !offerPlayer && (
+                <div className="mt-2 bg-background border border-card-border rounded-xl max-h-48 overflow-y-auto">
+                  {ALL_PLAYERS.filter((p) => p.name.toLowerCase().includes(offerSearch.toLowerCase()) || p.shortName.toLowerCase().includes(offerSearch.toLowerCase())).slice(0, 10).map((p) => (
+                    <button
+                      key={p.id}
+                      onClick={() => { setOfferPlayer(p.id); setOfferSearch(p.shortName); loadOpenOffers(p.id) }}
+                      className="w-full text-left px-4 py-2 hover:bg-white/5 flex items-center gap-3 text-sm"
+                    >
+                      <span className={cn("text-[10px] font-bold px-1.5 py-0.5 rounded text-white", p.position === "GK" ? "bg-yellow-500" : p.position === "DEF" ? "bg-blue-500" : p.position === "MID" ? "bg-green-500" : "bg-red-500")}>{p.position}</span>
+                      <span className="text-white">{p.shortName}</span>
+                      <span className="text-muted text-xs">{p.nationality}</span>
+                      <span className={cn("text-xs ml-auto", p.rarity === "elite" ? "text-yellow-400" : p.rarity === "standard" ? "text-slate-300" : "text-orange-400")}>{p.rarity}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Offer form */}
+            {offerPlayer && (
+              <div className="flex gap-3 items-end">
+                <div className="flex-1">
+                  <label className="text-muted text-xs block mb-1">Price per card ($)</label>
+                  <input type="number" step="0.01" min="0.01" value={offerPrice} onChange={(e) => setOfferPrice(e.target.value)} placeholder="5.00"
+                    className="w-full bg-background border border-card-border rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-primary" />
+                </div>
+                <div className="w-20">
+                  <label className="text-muted text-xs block mb-1">Qty</label>
+                  <input type="number" min="1" max="5" value={offerQty} onChange={(e) => setOfferQty(e.target.value)}
+                    className="w-full bg-background border border-card-border rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-primary" />
+                </div>
+                <Button size="sm" onClick={async () => {
+                  if (!userId || !offerPrice) return
+                  setOfferStatus("Placing order...")
+                  const result = await createOpenOffer(authFetch, offerPlayer, parseFloat(offerPrice), parseInt(offerQty) || 1, userId)
+                  setOfferStatus(result.success ? "Buy order placed!" : (result.error || "Failed"))
+                  if (result.success) { setOfferPrice(""); setOfferQty("1"); loadOpenOffers(offerPlayer) }
+                  setTimeout(() => setOfferStatus(null), 3000)
+                }}>
+                  Place Order
+                </Button>
+              </div>
+            )}
+            {offerPlayer && offerPrice && (
+              <p className="text-muted text-xs mt-2">Total: ${(parseFloat(offerPrice || "0") * parseInt(offerQty || "1")).toFixed(2)} (reserved from balance)</p>
+            )}
+            {offerStatus && <p className="text-primary text-sm mt-2">{offerStatus}</p>}
+          </div>
+
+          {/* Active buy orders */}
+          <div className="bg-card border border-card-border rounded-2xl p-5">
+            <h3 className="text-lg font-bold text-white mb-4">{offerPlayer ? `Buy Orders for ${offerSearch}` : "All Open Buy Orders"}</h3>
+            {openOffers.length === 0 ? (
+              <p className="text-muted text-sm text-center py-8">No open buy orders{offerPlayer ? " for this player" : ""}. Be the first!</p>
+            ) : (
+              <div className="space-y-2">
+                {openOffers.map((oo) => {
+                  const player = getPlayerById(oo.player_id)
+                  const isMyOffer = oo.buyer_id === userId
+                  const myCardForPlayer = cards.find((c) => c.playerId === oo.player_id)
+                  return (
+                    <div key={oo.id} className={cn("bg-background rounded-xl px-4 py-3 flex items-center justify-between", isMyOffer && "border border-primary/20")}>
+                      <div className="flex items-center gap-3">
+                        <div>
+                          <p className="text-white text-sm font-bold">{player?.shortName || oo.player_id}</p>
+                          <p className="text-muted text-xs">{oo.buyerName} wants {oo.remaining}x @ ${Number(oo.price_per_card).toFixed(2)}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-primary font-bold text-sm">${(Number(oo.price_per_card) * oo.remaining).toFixed(2)}</span>
+                        {isMyOffer ? (
+                          <Button size="sm" variant="outline" onClick={async () => {
+                            await cancelOpenOffer(authFetch, oo.id, userId!)
+                            loadOpenOffers(offerPlayer || undefined)
+                          }}>Cancel</Button>
+                        ) : myCardForPlayer ? (
+                          <Button size="sm" onClick={async () => {
+                            const result = await fillOpenOffer(authFetch, oo.id, myCardForPlayer.id, userId!)
+                            if (result.success) { setOfferStatus("Card sold!"); loadOpenOffers(offerPlayer || undefined) }
+                            else setOfferStatus(result.error || "Failed")
+                            setTimeout(() => setOfferStatus(null), 3000)
+                          }}>Sell Card</Button>
+                        ) : null}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
         </div>
       ) : (
         <>

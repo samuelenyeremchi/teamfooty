@@ -157,3 +157,45 @@ export async function refreshUserCards(userId: string): Promise<PlayerCard[]> {
     return []
   }
 }
+
+// ============================================
+// OPEN OFFERS (player-level buy orders)
+// ============================================
+
+export interface OpenOffer {
+  id: string
+  buyer_id: string
+  buyerName: string
+  player_id: string
+  price_per_card: number
+  quantity: number
+  filled: number
+  remaining: number
+  status: string
+  created_at: string
+}
+
+export async function createOpenOffer(authFetch: AuthFetch, playerId: string, pricePerCard: number, quantity: number, userId: string) {
+  return marketplaceAction(authFetch, { action: "create-open-offer", playerId, pricePerCard, quantity, userId })
+}
+
+export async function cancelOpenOffer(authFetch: AuthFetch, offerId: string, userId: string) {
+  return marketplaceAction(authFetch, { action: "cancel-open-offer", offerId, userId })
+}
+
+export async function fillOpenOffer(authFetch: AuthFetch, offerId: string, cardId: string, userId: string) {
+  return marketplaceAction(authFetch, { action: "fill-open-offer", offerId, cardId, userId })
+}
+
+export async function getOpenOffers(authFetch: AuthFetch, playerId?: string, userId?: string): Promise<OpenOffer[]> {
+  try {
+    const res = await authFetch("/api/marketplace", {
+      method: "POST",
+      body: JSON.stringify({ action: "get-open-offers", playerId, userId: userId || "anon" }),
+    })
+    const data = await res.json()
+    return data.offers || []
+  } catch {
+    return []
+  }
+}

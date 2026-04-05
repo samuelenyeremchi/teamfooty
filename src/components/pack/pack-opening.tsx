@@ -17,7 +17,7 @@ type Phase = "sealed" | "opening" | "revealing" | "complete"
 export function PackOpening({ pack, onComplete }: PackOpeningProps) {
   const [phase, setPhase] = useState<Phase>("sealed")
   const [revealedCount, setRevealedCount] = useState(0)
-  const { eliteCount, standardCount } = calculatePackValue(pack)
+  const { worldClassCount, eliteCount } = calculatePackValue(pack)
 
   const handleOpen = () => {
     setPhase("opening")
@@ -131,11 +131,11 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
               </h2>
               {phase === "complete" && (
                 <p className="text-muted mb-4 text-sm">
-                  {eliteCount > 0 && <span className="text-yellow-400 font-bold">{eliteCount} Elite</span>}
-                  {eliteCount > 0 && standardCount > 0 && " · "}
-                  {standardCount > 0 && <span className="text-slate-300 font-bold">{standardCount} Standard</span>}
-                  {(eliteCount > 0 || standardCount > 0) && " · "}
-                  <span className="text-orange-700">{pack.cards.length - eliteCount - standardCount} Common</span>
+                  {worldClassCount > 0 && <span className="text-yellow-400 font-bold">{worldClassCount} World Class</span>}
+                  {worldClassCount > 0 && worldClassCount > 0 && " · "}
+                  {worldClassCount > 0 && <span className="text-slate-300 font-bold">{eliteCount} Standard</span>}
+                  {(worldClassCount > 0 || worldClassCount > 0) && " · "}
+                  <span className="text-orange-700">{pack.cards.length - eliteCount - eliteCount} Common</span>
                 </p>
               )}
 

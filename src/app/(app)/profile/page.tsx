@@ -61,9 +61,9 @@ export default function ProfilePage() {
 
   const starterSlots = ["gk", "def1", "def2", "def3", "mid1", "mid2", "mid3", "fwd1"] as const
   const startersAssigned = starterSlots.filter((s) => squad[s] !== null).length
-  const eliteCount = cards.filter((c) => c.player.rarity === "elite").length
-  const standardCount = cards.filter((c) => c.player.rarity === "standard").length
-  const commonCount = cards.filter((c) => c.player.rarity === "common").length
+  const eliteCount = cards.filter((c) => c.player.rank === "world-class").length
+  const standardCount = cards.filter((c) => c.player.rank === "elite").length
+  const commonCount = cards.filter((c) => c.player.rank === "squad-player").length
 
   return (
     <div className="max-w-4xl mx-auto p-4 pt-8">
@@ -146,8 +146,8 @@ export default function ProfilePage() {
           <div className="flex flex-wrap gap-3">
             {[...cards]
               .sort((a, b) => {
-                const order = { elite: 0, standard: 1, common: 2 }
-                return order[a.player.rarity] - order[b.player.rarity]
+                const order = { "world-class": 0, "elite": 1, "first-team": 2, "squad-player": 3 }
+                return order[a.player.rank] - order[b.player.rank]
               })
               .map((card) => (
                 <PlayerCardComponent

@@ -6,7 +6,7 @@ import { useAuth } from "@/lib/auth"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Button } from "@/components/ui/button"
 import { usePrizePool } from "@/lib/use-prize-pool"
-import { ELITE_PLAYERS, STANDARD_PLAYERS, ALL_PLAYERS } from "@/data/players"
+import { WORLD_CLASS_PLAYERS, ELITE_PLAYERS, ALL_PLAYERS } from "@/data/players"
 import { cn } from "@/lib/utils"
 import { Countdown } from "@/components/landing/countdown"
 
@@ -39,9 +39,9 @@ const HOT_BY_POSITION: { position: string; label: string; color: string; players
   },
 ]
 
-const RECENT_SALES = [...ELITE_PLAYERS.slice(0, 3), ...STANDARD_PLAYERS.slice(0, 4)].map((p, i) => ({
+const RECENT_SALES = [...WORLD_CLASS_PLAYERS.slice(0, 3), ...ELITE_PLAYERS.slice(0, 4)].map((p, i) => ({
   player: p,
-  price: p.rarity === "elite"
+  price: p.rank === "elite"
     ? Math.round((20 + Math.random() * 60) * 100) / 100
     : Math.round((2 + Math.random() * 12) * 100) / 100,
   buyer: ["FootyFan", "GoalKing", "EliteTrader", "PackLuck", "SquadBoss", "CardShark", "TopBins"][i],
@@ -181,8 +181,8 @@ export function Dashboard() {
                   <div className="flex items-center gap-3">
                     <div className={cn(
                       "w-8 h-8 rounded-lg flex items-center justify-center text-[10px] font-black",
-                      sale.player.rarity === "elite" ? "bg-yellow-500/20 text-yellow-400" :
-                      sale.player.rarity === "standard" ? "bg-slate-400/20 text-slate-300" :
+                      sale.player.rank === "world-class" ? "bg-yellow-500/20 text-yellow-400" :
+                      sale.player.rank === "elite" ? "bg-slate-400/20 text-slate-300" :
                       "bg-orange-800/20 text-orange-400"
                     )}>
                       {sale.player.rating}
@@ -207,8 +207,8 @@ export function Dashboard() {
               <div className="flex gap-3 overflow-x-auto pb-2">
                 {[...cards]
                   .sort((a, b) => {
-                    const order = { elite: 0, standard: 1, common: 2 }
-                    return order[a.player.rarity] - order[b.player.rarity]
+                    const order = { "world-class": 0, "elite": 1, "first-team": 2, "squad-player": 3 }
+                    return order[a.player.rank] - order[b.player.rank]
                   })
                   .slice(0, 6)
                   .map((card) => (

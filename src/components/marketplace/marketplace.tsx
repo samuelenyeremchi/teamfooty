@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { PlayerCard, Position, Rarity } from "@/types"
+import { type Position, type PlayerRank, RANK_LABELS } from "@/types"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { CardDetailModal } from "@/components/ui/card-detail-modal"
 import { usePrizePool } from "@/lib/use-prize-pool"
@@ -23,9 +23,9 @@ function generateMockListings(): ListingData[] {
       playerId: player.id,
       sellerId: `seller-${i}`,
       sellerName: ["FootyFan", "GoalKing", "EliteTrader", "PackLuck", "SquadBoss", "CardShark", "TopBins", "MidMaestro"][i % 8],
-      price: player.rarity === "elite"
+      price: player.rank === "world-class"
         ? Math.round((15 + Math.random() * 85) * 100) / 100
-        : player.rarity === "standard"
+        : player.rank === "elite"
         ? Math.round((2 + Math.random() * 18) * 100) / 100
         : Math.round((0.1 + Math.random() * 2) * 100) / 100,
       mintNumber: Math.floor(Math.random() * 500) + 1,
@@ -50,7 +50,7 @@ type SortBy = "price-high" | "price-low" | "rating" | "recent"
 export function Marketplace() {
   const [search, setSearch] = useState("")
   const [posFilter, setPosFilter] = useState<Position | "ALL">("ALL")
-  const [rarityFilter, setRarityFilter] = useState<Rarity | "ALL">("ALL")
+  const [rarityFilter, setRarityFilter] = useState<PlayerRank | "ALL">("ALL")
   const [sortBy, setSortBy] = useState<SortBy>("price-high")
   const { balance: prizePoolBalance } = usePrizePool()
   const [selectedListing, setSelectedListing] = useState<ListingData | null>(null)
@@ -96,7 +96,7 @@ export function Marketplace() {
     if (search && !l.card.player.name.toLowerCase().includes(search.toLowerCase()) &&
         !l.card.player.nationality.toLowerCase().includes(search.toLowerCase())) return false
     if (posFilter !== "ALL" && l.card.player.position !== posFilter) return false
-    if (rarityFilter !== "ALL" && l.card.player.rarity !== rarityFilter) return false
+    if (rarityFilter !== "ALL" && l.card.player.rank !== rarityFilter) return false
     return true
   })
 
@@ -110,7 +110,7 @@ export function Marketplace() {
   })
 
   const trending = listings
-    .filter((l) => l.card.player.rarity === "elite")
+    .filter((l) => l.card.player.rank === "world-class")
     .slice(0, 6)
 
   const handleAction = () => {
@@ -223,7 +223,7 @@ export function Marketplace() {
                       <span className={cn("text-[10px] font-bold px-1.5 py-0.5 rounded text-white", p.position === "GK" ? "bg-yellow-500" : p.position === "DEF" ? "bg-blue-500" : p.position === "MID" ? "bg-green-500" : "bg-red-500")}>{p.position}</span>
                       <span className="text-white">{p.shortName}</span>
                       <span className="text-muted text-xs">{p.nationality}</span>
-                      <span className={cn("text-xs ml-auto", p.rarity === "elite" ? "text-yellow-400" : p.rarity === "standard" ? "text-slate-300" : "text-orange-400")}>{p.rarity}</span>
+                      <span className={cn("text-xs ml-auto", p.rank === "world-class" ? "text-yellow-400" : p.rank === "elite" ? "text-purple-400" : p.rank === "first-team" ? "text-blue-400" : "text-slate-400")}>{RANK_LABELS[p.rank]}</span>
                     </button>
                   ))}
                 </div>
@@ -335,8 +335,8 @@ export function Marketplace() {
                 ))}
               </div>
               <div className="flex gap-1">
-                {(["ALL", "elite", "standard", "common"] as const).map((r) => (
-                  <button key={r} onClick={() => setRarityFilter(r)} className={cn("px-3 py-2 rounded-lg text-xs font-bold capitalize transition-colors", rarityFilter === r ? r === "elite" ? "bg-yellow-500 text-black" : r === "standard" ? "bg-slate-400 text-black" : r === "common" ? "bg-orange-700 text-white" : "bg-primary text-white" : "bg-white/5 text-muted hover:bg-white/10")}>{r === "ALL" ? "All" : r}</button>
+                {(["ALL", "world-class", "elite", "first-team", "squad-player"] as const).map((r) => (
+                  <button key={r} onClick={() => setRarityFilter(r)} className={cn("px-3 py-2 rounded-lg text-xs font-bold capitalize transition-colors", rarityFilter === r ? r === "world-class" ? "bg-yellow-500 text-black" : r === "elite" ? "bg-purple-500 text-white" : r === "first-team" ? "bg-blue-500 text-white" : r === "squad-player" ? "bg-slate-500 text-white" : "bg-primary text-white" : "bg-white/5 text-muted hover:bg-white/10")}>{r === "ALL" ? "All" : RANK_LABELS[r] || r}</button>
                 ))}
               </div>
               <select value={sortBy} onChange={(e) => setSortBy(e.target.value as SortBy)} className="bg-background border border-card-border rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-primary">

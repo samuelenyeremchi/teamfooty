@@ -42,7 +42,7 @@ export function ShareCard({ type, cards, displayName, rank, totalPoints }: Share
   const getShareText = () => {
     switch (type) {
       case "pack": {
-        const elites = cards?.filter((c) => c.player.rarity === "elite").length || 0
+        const elites = cards?.filter((c) => c.player.rank === "world-class").length || 0
         return elites > 0
           ? `I pulled ${elites} Elite card${elites > 1 ? "s" : ""} in my TeamFooty pack! #TeamFooty #WorldCup2026`
           : "Just opened my TeamFooty pack! Building my World Cup squad. #TeamFooty #WorldCup2026"
@@ -85,8 +85,8 @@ export function ShareCard({ type, cards, displayName, rank, totalPoints }: Share
               <div className="flex flex-wrap gap-2 justify-center">
                 {cards
                   .sort((a, b) => {
-                    const order = { elite: 0, standard: 1, common: 2 }
-                    return order[a.player.rarity] - order[b.player.rarity]
+                    const order = { "world-class": 0, "elite": 1, "first-team": 2, "squad-player": 3 }
+                    return order[a.player.rank] - order[b.player.rank]
                   })
                   .slice(0, 5)
                   .map((card) => (

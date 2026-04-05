@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/scoring",
+      "schedule": "0 */4 * * *"
+    }
+  ]
+}

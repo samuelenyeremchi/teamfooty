@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient, getAnonClient } from "@/lib/supabase-server"
 import { getPlayerById } from "@/data/players"
 import { verifyAuth, checkRateLimit } from "@/lib/api-auth"
+import { notifyCardSold, notifyCardBought, notifyOfferReceived, notifyOfferAccepted } from "@/lib/notifications"
 
 // ============================================
 // GET /api/marketplace — fetch active listings (public)
@@ -133,7 +134,7 @@ export async function POST(req: NextRequest) {
 
         // Verify card exists, is listed, at the right price, by the right seller
         const { data: card } = await db.from("player_cards")
-          .select("id, owner_id, is_listed, list_price")
+          .select("id, player_id, owner_id, is_listed, list_price")
           .eq("id", cardId)
           .single()
 
@@ -168,6 +169,12 @@ export async function POST(req: NextRequest) {
         // Expire pending offers
         await db.from("offers").update({ status: "expired" }).eq("card_id", cardId).eq("status", "pending")
 
+        // Notify both parties
+        const boughtPlayer = getPlayerById(card.player_id || "")
+        const playerName = boughtPlayer?.shortName || "card"
+        notifyCardSold(sellerId, playerName, price).catch(() => {})
+        notifyCardBought(userId, playerName, price).catch(() => {})
+
         return NextResponse.json({ success: true })
       }
 
@@ -188,6 +195,11 @@ export async function POST(req: NextRequest) {
         await db.from("offers").insert({
           card_id: cardId, player_id: playerId || "", buyer_id: userId, amount,
         })
+
+        // Notify card owner
+        const offeredPlayer = getPlayerById(playerId || "")
+        notifyOfferReceived(card.owner_id, offeredPlayer?.shortName || "card", amount).catch(() => {})
+
         return NextResponse.json({ success: true })
       }
 
@@ -196,7 +208,7 @@ export async function POST(req: NextRequest) {
         if (!offerId || !cardId || !buyerId || !amount) return NextResponse.json({ error: "Missing fields" }, { status: 400 })
 
         // Verify caller owns the card
-        const { data: card } = await db.from("player_cards").select("owner_id").eq("id", cardId).single()
+        const { data: card } = await db.from("player_cards").select("player_id, owner_id").eq("id", cardId).single()
         if (!card || card.owner_id !== userId) return NextResponse.json({ error: "Not your card" }, { status: 403 })
 
         // Verify offer is still pending
@@ -228,6 +240,11 @@ export async function POST(req: NextRequest) {
         // Mark this offer accepted, expire others
         await db.from("offers").update({ status: "accepted" }).eq("id", offerId)
         await db.from("offers").update({ status: "expired" }).eq("card_id", cardId).eq("status", "pending").neq("id", offerId)
+
+        // Notify buyer their offer was accepted
+        const acceptedPlayer = getPlayerById(card.player_id || "")
+        notifyOfferAccepted(buyerId, acceptedPlayer?.shortName || "card", amount).catch(() => {})
+        notifyCardSold(userId, acceptedPlayer?.shortName || "card", amount).catch(() => {})
 
         return NextResponse.json({ success: true })
       }

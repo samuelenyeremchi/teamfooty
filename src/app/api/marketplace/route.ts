@@ -103,6 +103,12 @@ export async function POST(req: NextRequest) {
         const { cardId, price } = body
         if (!cardId || !price || price < 0.01) return NextResponse.json({ error: "cardId and price (min $0.01) required" }, { status: 400 })
 
+        // Check 1-matchday requirement
+        const { data: userCheck } = await db.from("users").select("has_played_matchday").eq("id", userId).single()
+        if (userCheck && !userCheck.has_played_matchday) {
+          return NextResponse.json({ error: "You must play at least 1 scored matchday before listing cards for sale. Build your squad and wait for a match!" }, { status: 403 })
+        }
+
         // Verify caller owns this card
         const { data: card } = await db.from("player_cards").select("owner_id, is_listed, listable_after").eq("id", cardId).single()
         if (!card) return NextResponse.json({ error: "Card not found" }, { status: 404 })

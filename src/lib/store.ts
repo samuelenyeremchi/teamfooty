@@ -175,9 +175,6 @@ export const useAppStore = create<AppState>()(
         }
       },
 
-        return pack
-      },
-
       openPack: () => {
         set({ packOpened: true })
       },

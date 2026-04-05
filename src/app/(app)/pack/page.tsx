@@ -37,9 +37,13 @@ export default function PackPage() {
       setLocalPack(pack)
       setMintStatus(null)
       setShowOpening(true)
-    } catch (err) {
+    } catch (err: unknown) {
       console.error("Failed to claim pack:", err)
-      const msg = err instanceof Error ? err.message : String(err)
+      let msg: string
+      if (err instanceof Error) msg = err.message
+      else if (typeof err === "string") msg = err
+      else { try { msg = JSON.stringify(err) } catch { msg = "Unknown error" } }
+      console.error("Error message:", msg)
       if (msg.includes("already")) setMintStatus("Pack already claimed!")
       else if (msg.includes("not configured") || msg.includes("SERVICE_ROLE")) setMintStatus("Server error: database not configured.")
       else if (msg.includes("userId")) setMintStatus("Not signed in properly. Try signing out and back in.")

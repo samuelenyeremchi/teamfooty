@@ -111,7 +111,12 @@ export const useAppStore = create<AppState>()(
           body: JSON.stringify({ userId }),
         })
 
-        const data = await res.json()
+        let data: Record<string, unknown>
+        try {
+          data = await res.json()
+        } catch {
+          throw new Error(`Server returned ${res.status}: ${res.statusText}. Not valid JSON.`)
+        }
 
         if (!res.ok || !data.success) {
           const errorMsg = typeof data.error === "string" ? data.error : JSON.stringify(data)
@@ -119,8 +124,13 @@ export const useAppStore = create<AppState>()(
         }
 
         // Reconstruct full card objects from server response
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const packData = data as any
+        if (!packData.pack || !packData.pack.cards || !Array.isArray(packData.pack.cards)) {
+          throw new Error(`Server returned unexpected format: ${JSON.stringify(data).slice(0, 200)}`)
+        }
         const { getPlayerById } = await import("@/data/players")
-        const serverCards = data.pack.cards.map((c: { id: string; playerId: string; mintNumber: number }) => {
+        const serverCards = packData.pack.cards.map((c: { id: string; playerId: string; mintNumber: number }) => {
           const player = getPlayerById(c.playerId)
           if (!player) return null
           return {
@@ -141,7 +151,7 @@ export const useAppStore = create<AppState>()(
 
         // Build pack object for the opening animation
         const pack: Pack = {
-          id: data.pack.id || `pack-${Date.now()}`,
+          id: packData.pack.id || `pack-${Date.now()}`,
           userId,
           cards,
           claimedAt: new Date(),

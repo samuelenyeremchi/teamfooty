@@ -287,6 +287,7 @@ async function updateSingleUserScore(squad: {
       group_stage_points: Math.round(groupPoints * 10) / 10,
       knockout_points: Math.round(knockoutPoints * 10) / 10,
       weighted_score: weightedScore,
+      has_played_matchday: totalPoints > 0, // V2: unlock marketplace selling
       updated_at: new Date().toISOString(),
     })
     .eq("id", squad.user_id)

@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from "react"
-import { PlayerCard ,RANK_LABELS } from "@/types"
+import { useState, useEffect } from "react"
+import { type PlayerCard, type PlayerRank, RANK_LABELS, RANK_COLORS } from "@/types"
 import { PlayerCardComponent } from "./player-card"
 import { Button } from "./button"
 import { cn } from "@/lib/utils"
@@ -28,6 +28,16 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
   const { userId } = useAppStore()
   const authFetch = useAuthFetch()
   const [activeTab, setActiveTab] = useState<"details" | "list" | "offers">("details")
+  const [priceHistory, setPriceHistory] = useState<{ price: number; date: string }[]>([])
+  const [priceStats, setPriceStats] = useState<{ current: number; low: number; high: number; avg: number; trades: number } | null>(null)
+
+  // Load price history on mount
+  useEffect(() => {
+    fetch(`/api/price-history?playerId=${card.playerId}`)
+      .then((r) => r.json())
+      .then((d) => { setPriceHistory(d.history || []); setPriceStats(d.stats || null) })
+      .catch(() => {})
+  }, [card.playerId])
   const [listPrice, setListPrice] = useState("")
   const [offerAmount, setOfferAmount] = useState("")
   const [processing, setProcessing] = useState(false)
@@ -220,7 +230,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                   <p className="text-white font-bold">{player.rating}</p>
                 </div>
                 <div className="bg-background rounded-xl p-3 text-center">
-                  <p className="text-muted text-[10px] uppercase">Supply</p>
+                  <p className="text-muted text-[10px] uppercase">Rank</p>
                   <p className="text-white font-bold">{RANK_LABELS[player.rank] || player.rank}</p>
                 </div>
                 <div className="bg-background rounded-xl p-3 text-center">
@@ -231,7 +241,52 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                 </div>
               </div>
 
-              {/* Buy section for marketplace listings */}
+              {/* Evolution History */}
+              <div className="bg-background rounded-xl p-4">
+                <p className="text-muted text-[10px] uppercase mb-2">Evolution History</p>
+                <div className="space-y-1">
+                  {card.rankHistory && card.rankHistory.length > 0 ? (
+                    card.rankHistory.map((entry, i) => (
+                      <div key={i} className="flex items-center justify-between text-xs">
+                        <span className="text-muted">{entry.season}</span>
+                        <span className={RANK_COLORS[entry.rank]?.text || "text-muted"}>{RANK_LABELS[entry.rank]}</span>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-muted">World Cup 2026</span>
+                      <span className={RANK_COLORS[player.rank]?.text || "text-muted"}>{RANK_LABELS[player.rank]}</span>
+                    </div>
+                  )}
+                </div>
+                <p className="text-muted text-[9px] mt-2">Card opened: {card.acquiredAt ? new Date(card.acquiredAt).toLocaleDateString() : "Unknown"}</p>
+              </div>
+
+              {/* Price History */}
+              {priceStats && (
+                <div className="bg-background rounded-xl p-4">
+                  <p className="text-muted text-[10px] uppercase mb-2">Price History ({priceStats.trades} trades)</p>
+                  <div className="grid grid-cols-4 gap-2 text-center">
+                    <div><p className="text-white font-bold text-sm">${priceStats.current.toFixed(2)}</p><p className="text-muted text-[9px]">Last</p></div>
+                    <div><p className="text-green-400 font-bold text-sm">${priceStats.high.toFixed(2)}</p><p className="text-muted text-[9px]">High</p></div>
+                    <div><p className="text-red-400 font-bold text-sm">${priceStats.low.toFixed(2)}</p><p className="text-muted text-[9px]">Low</p></div>
+                    <div><p className="text-muted font-bold text-sm">${priceStats.avg.toFixed(2)}</p><p className="text-muted text-[9px]">Avg</p></div>
+                  </div>
+                  {/* Mini sparkline */}
+                  {priceHistory.length >= 2 && (
+                    <div className="mt-3 h-8 flex items-end gap-px">
+                      {priceHistory.slice(-20).map((p, i) => {
+                        const min = Math.min(...priceHistory.map((h) => h.price))
+                        const max = Math.max(...priceHistory.map((h) => h.price))
+                        const range = max - min || 1
+                        const height = ((p.price - min) / range) * 100
+                        return <div key={i} className="flex-1 bg-primary/40 rounded-t-sm" style={{ height: `${Math.max(10, height)}%` }} />
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {!isOwned && listingPrice && (
                 <div>
                   <div className="bg-background rounded-xl p-4 mb-3">

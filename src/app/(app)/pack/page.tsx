@@ -39,11 +39,12 @@ export default function PackPage() {
       setShowOpening(true)
     } catch (err) {
       console.error("Failed to claim pack:", err)
-      const msg = String(err)
+      const msg = err instanceof Error ? err.message : String(err)
       if (msg.includes("already")) setMintStatus("Pack already claimed!")
-      else if (msg.includes("Database not configured")) setMintStatus("Server error: database not configured. Check env vars.")
-      else if (msg.includes("userId required")) setMintStatus("Error: not signed in properly. Try signing out and back in.")
-      else setMintStatus(`Failed to claim: ${msg.slice(0, 100)}`)
+      else if (msg.includes("not configured") || msg.includes("SERVICE_ROLE")) setMintStatus("Server error: database not configured.")
+      else if (msg.includes("userId")) setMintStatus("Not signed in properly. Try signing out and back in.")
+      else if (msg.includes("not found")) setMintStatus("User account not found. Try signing out and back in.")
+      else setMintStatus(`Failed: ${msg.slice(0, 150)}`)
     } finally {
       setClaiming(false)
     }

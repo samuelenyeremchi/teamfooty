@@ -17,13 +17,16 @@ export async function POST(req: NextRequest) {
     if (!userId) return NextResponse.json({ error: `userId required. Received: ${JSON.stringify(body)}` }, { status: 400 })
 
     // Check if already claimed
-    const { data: user } = await db
+    const { data: user, error: userErr } = await db
       .from("users")
       .select("id, has_claimed_pack")
       .eq("id", userId)
       .single()
 
-    if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 })
+    if (userErr) {
+      return NextResponse.json({ error: `User lookup failed: ${userErr.message}. userId=${userId}` }, { status: 500 })
+    }
+    if (!user) return NextResponse.json({ error: `User not found for id=${userId}` }, { status: 404 })
     if (user.has_claimed_pack) return NextResponse.json({ error: "Pack already claimed" }, { status: 400 })
 
     // Get total packs for rarity curve
@@ -47,7 +50,9 @@ export async function POST(req: NextRequest) {
     }))
 
     const { error: insertErr } = await db.from("player_cards").insert(cardRows)
-    if (insertErr) throw insertErr
+    if (insertErr) {
+      return NextResponse.json({ error: `Failed to insert cards: ${insertErr.message || JSON.stringify(insertErr)}` }, { status: 500 })
+    }
 
     // Mark user as claimed
     await db.from("users").update({ has_claimed_pack: true, updated_at: new Date().toISOString() }).eq("id", userId)
@@ -64,9 +69,13 @@ export async function POST(req: NextRequest) {
         })),
       },
     })
-  } catch (err) {
+  } catch (err: unknown) {
     console.error("Pack claim error:", err)
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    const message = err instanceof Error ? err.message
+      : typeof err === "object" && err !== null && "message" in err ? String((err as { message: unknown }).message)
+      : typeof err === "object" ? JSON.stringify(err)
+      : String(err)
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }
 

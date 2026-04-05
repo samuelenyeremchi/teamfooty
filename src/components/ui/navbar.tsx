@@ -2,9 +2,11 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { useState, useEffect } from "react"
 import { cn } from "@/lib/utils"
 import { Button } from "./button"
 import { useAuth } from "@/lib/auth"
+import { useAppStore } from "@/lib/store"
 
 const navItems = [
   { href: "/", label: "Home", icon: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" },
@@ -14,9 +16,50 @@ const navItems = [
   { href: "/leaderboard", label: "Ranks", icon: "M16.5 18.75h-9m9 0a3 3 0 013 3h-15a3 3 0 013-3m9 0v-3.375c0-.621-.503-1.125-1.125-1.125h-.871M7.5 18.75v-3.375c0-.621.504-1.125 1.125-1.125h.872m5.007 0H9.497" },
 ]
 
+interface Notification {
+  id: string
+  type: string
+  title: string
+  message: string
+  read: boolean
+  created_at: string
+}
+
 export function Navbar() {
   const pathname = usePathname()
   const { isAuthenticated, displayName, login, logout } = useAuth()
+  const { userId } = useAppStore()
+  const [notifications, setNotifications] = useState<Notification[]>([])
+  const [showNotifications, setShowNotifications] = useState(false)
+
+  const unreadCount = notifications.filter((n) => !n.read).length
+
+  // Fetch notifications
+  useEffect(() => {
+    if (!userId) return
+
+    async function fetchNotifs() {
+      try {
+        const res = await fetch(`/api/notifications?userId=${userId}`)
+        const data = await res.json()
+        setNotifications(data.notifications || [])
+      } catch {}
+    }
+
+    fetchNotifs()
+    const interval = setInterval(fetchNotifs, 30000) // Poll every 30s
+    return () => clearInterval(interval)
+  }, [userId])
+
+  const markAllRead = async () => {
+    if (!userId) return
+    await fetch("/api/notifications", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "mark-all-read", userId }),
+    })
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
+  }
 
   return (
     <>
@@ -50,12 +93,69 @@ export function Navbar() {
               ))}
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
               {isAuthenticated ? (
-                <div className="flex items-center gap-3">
-                  <span className="text-sm text-muted hidden sm:inline">
-                    {displayName}
-                  </span>
+                <>
+                  {/* Notification bell */}
+                  <div className="relative">
+                    <button
+                      onClick={() => setShowNotifications(!showNotifications)}
+                      className="relative w-9 h-9 flex items-center justify-center rounded-lg hover:bg-white/5 transition-colors"
+                    >
+                      <svg className="w-5 h-5 text-muted" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
+                      </svg>
+                      {unreadCount > 0 && (
+                        <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-500 rounded-full text-[9px] font-bold text-white flex items-center justify-center">
+                          {unreadCount > 9 ? "9+" : unreadCount}
+                        </span>
+                      )}
+                    </button>
+
+                    {/* Notification dropdown */}
+                    {showNotifications && (
+                      <>
+                        <div className="fixed inset-0 z-40" onClick={() => setShowNotifications(false)} />
+                        <div className="absolute right-0 top-12 w-80 bg-card border border-card-border rounded-2xl shadow-2xl z-50 overflow-hidden">
+                          <div className="flex items-center justify-between px-4 py-3 border-b border-card-border">
+                            <h3 className="text-white font-bold text-sm">Notifications</h3>
+                            {unreadCount > 0 && (
+                              <button onClick={markAllRead} className="text-primary text-xs font-medium hover:underline">
+                                Mark all read
+                              </button>
+                            )}
+                          </div>
+                          <div className="max-h-80 overflow-y-auto">
+                            {notifications.length === 0 ? (
+                              <p className="text-muted text-sm text-center py-8">No notifications yet</p>
+                            ) : (
+                              notifications.slice(0, 20).map((notif) => (
+                                <div
+                                  key={notif.id}
+                                  className={cn(
+                                    "px-4 py-3 border-b border-card-border/50 hover:bg-white/5 transition-colors",
+                                    !notif.read && "bg-primary/5"
+                                  )}
+                                >
+                                  <div className="flex items-start gap-2">
+                                    {!notif.read && <span className="w-1.5 h-1.5 bg-primary rounded-full mt-1.5 flex-shrink-0" />}
+                                    <div className="flex-1 min-w-0">
+                                      <p className="text-white text-sm font-medium">{notif.title}</p>
+                                      <p className="text-muted text-xs truncate">{notif.message}</p>
+                                      <p className="text-muted text-[10px] mt-0.5">
+                                        {new Date(notif.created_at).toLocaleDateString()}
+                                      </p>
+                                    </div>
+                                  </div>
+                                </div>
+                              ))
+                            )}
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </div>
+
                   <Link href="/profile">
                     <div className="w-8 h-8 bg-primary/20 rounded-full flex items-center justify-center hover:bg-primary/30 transition-colors">
                       <span className="text-primary text-xs font-bold">
@@ -63,14 +163,12 @@ export function Navbar() {
                       </span>
                     </div>
                   </Link>
-                  <Button size="sm" variant="ghost" onClick={logout}>
+                  <Button size="sm" variant="ghost" onClick={logout} className="hidden sm:flex">
                     Sign Out
                   </Button>
-                </div>
+                </>
               ) : (
-                <Button size="sm" onClick={login}>
-                  Sign In
-                </Button>
+                <Button size="sm" onClick={login}>Sign In</Button>
               )}
             </div>
           </div>
@@ -86,9 +184,7 @@ export function Navbar() {
               href={item.href}
               className={cn(
                 "flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-lg transition-colors min-w-[56px]",
-                pathname === item.href
-                  ? "text-primary"
-                  : "text-muted"
+                pathname === item.href ? "text-primary" : "text-muted"
               )}
             >
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">

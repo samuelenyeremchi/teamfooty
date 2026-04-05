@@ -162,6 +162,17 @@ export const useAppStore = create<AppState>()(
           cards,
         })
 
+        // Queue on-chain minting in background (non-blocking)
+        fetch("/api/mint", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userId,
+            cardIds: cards.map((c) => c.id),
+            walletAddress: "pending", // Will be set when wallet is created
+          }),
+        }).catch(() => {}) // Silent — minting is optional for MVP
+
         return pack
       },
 

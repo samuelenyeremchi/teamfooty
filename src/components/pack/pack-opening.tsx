@@ -132,10 +132,10 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
               {phase === "complete" && (
                 <p className="text-muted mb-4 text-sm">
                   {worldClassCount > 0 && <span className="text-yellow-400 font-bold">{worldClassCount} World Class</span>}
-                  {worldClassCount > 0 && worldClassCount > 0 && " · "}
-                  {worldClassCount > 0 && <span className="text-slate-300 font-bold">{eliteCount} Standard</span>}
-                  {(worldClassCount > 0 || worldClassCount > 0) && " · "}
-                  <span className="text-orange-700">{pack.cards.length - eliteCount - eliteCount} Common</span>
+                  {worldClassCount > 0 && eliteCount > 0 && " · "}
+                  {eliteCount > 0 && <span className="text-purple-400 font-bold">{eliteCount} Elite</span>}
+                  {(worldClassCount > 0 || eliteCount > 0) && " · "}
+                  <span className="text-slate-400">{pack.cards.length - worldClassCount - eliteCount} Others</span>
                 </p>
               )}
 

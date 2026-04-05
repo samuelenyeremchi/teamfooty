@@ -54,14 +54,17 @@ export function generateBurnRewardCards(
     const available = advancingPlayers.filter((p) => !used.has(p.id))
     if (available.length === 0) break
 
-    // Weight toward common/standard (same rarity odds as normal packs)
+    // Weight by rank pull rates
     const roll = Math.random()
     let pool = available
-    if (roll < 0.1) {
+    if (roll < 0.02) {
+      pool = available.filter((p) => p.rank === "world-class")
+      if (pool.length === 0) pool = available
+    } else if (roll < 0.10) {
       pool = available.filter((p) => p.rank === "elite")
       if (pool.length === 0) pool = available
     } else if (roll < 0.35) {
-      pool = available.filter((p) => p.rank === "elite")
+      pool = available.filter((p) => p.rank === "first-team")
       if (pool.length === 0) pool = available
     } else {
       pool = available.filter((p) => p.rank === "squad-player")

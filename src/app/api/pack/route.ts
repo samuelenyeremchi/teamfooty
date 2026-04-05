@@ -38,9 +38,8 @@ export async function POST(req: NextRequest) {
     // Generate pack
     const pack = generatePack(userId, totalPacks || 0)
 
-    // Insert cards
+    // Insert cards — let Supabase generate UUIDs
     const cardRows = pack.cards.map((card) => ({
-      id: card.id,
       player_id: card.playerId,
       owner_id: userId,
       mint_number: card.mintNumber,
@@ -49,23 +48,31 @@ export async function POST(req: NextRequest) {
       token_id: null,
     }))
 
-    const { error: insertErr } = await db.from("player_cards").insert(cardRows)
+    const { data: insertedCards, error: insertErr } = await db
+      .from("player_cards")
+      .insert(cardRows)
+      .select("id, player_id, mint_number")
+
     if (insertErr) {
       return NextResponse.json({ error: `Failed to insert cards: ${insertErr.message || JSON.stringify(insertErr)}` }, { status: 500 })
+    }
+
+    if (!insertedCards || insertedCards.length === 0) {
+      return NextResponse.json({ error: "Cards inserted but no data returned" }, { status: 500 })
     }
 
     // Mark user as claimed
     await db.from("users").update({ has_claimed_pack: true, updated_at: new Date().toISOString() }).eq("id", userId)
 
-    // Return the pack data (client uses this to populate store)
+    // Return the pack data with REAL Supabase UUIDs
     return NextResponse.json({
       success: true,
       pack: {
         id: pack.id,
-        cards: pack.cards.map((c) => ({
-          id: c.id,
-          playerId: c.playerId,
-          mintNumber: c.mintNumber,
+        cards: insertedCards.map((c) => ({
+          id: c.id,              // Real Supabase UUID
+          playerId: c.player_id,
+          mintNumber: c.mint_number,
         })),
       },
     })

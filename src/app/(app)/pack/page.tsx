@@ -32,23 +32,16 @@ export default function PackPage() {
     setMintStatus("Generating your pack...")
 
     try {
-      // Server-first: waits for server to create cards with real IDs
-      const pack = await claimPack()
-      setLocalPack(pack)
-      setMintStatus(null)
-      setShowOpening(true)
-    } catch (err: unknown) {
-      console.error("Failed to claim pack:", err)
-      let msg: string
-      if (err instanceof Error) msg = err.message
-      else if (typeof err === "string") msg = err
-      else { try { msg = JSON.stringify(err) } catch { msg = "Unknown error" } }
-      console.error("Error message:", msg)
-      if (msg.includes("already")) setMintStatus("Pack already claimed!")
-      else if (msg.includes("not configured") || msg.includes("SERVICE_ROLE")) setMintStatus("Server error: database not configured.")
-      else if (msg.includes("userId")) setMintStatus("Not signed in properly. Try signing out and back in.")
-      else if (msg.includes("not found")) setMintStatus("User account not found. Try signing out and back in.")
-      else setMintStatus(`Failed: ${msg.slice(0, 150)}`)
+      const result = await claimPack()
+      if (result.success && result.pack) {
+        setLocalPack(result.pack)
+        setMintStatus(null)
+        setShowOpening(true)
+      } else {
+        setMintStatus(`Failed: ${result.error || "Unknown error"}`)
+      }
+    } catch (err) {
+      setMintStatus(`Unexpected error: ${err instanceof Error ? err.message : String(err)}`)
     } finally {
       setClaiming(false)
     }

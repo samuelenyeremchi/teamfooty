@@ -149,8 +149,26 @@ export async function POST(req: NextRequest) {
           .eq("owner_id", userId)
         if ((buyerCardCount || 0) >= 22) return NextResponse.json({ error: "Max 22 cards per user" }, { status: 400 })
 
+        // Check buyer has enough balance
+        const { data: buyer } = await db.from("users").select("balance").eq("id", userId).single()
+        const buyerBalance = Number(buyer?.balance || 0)
+        if (buyerBalance < price) {
+          return NextResponse.json({ error: `Insufficient balance. You have $${buyerBalance.toFixed(2)} but need $${price.toFixed(2)}. Claim from faucet on your profile.` }, { status: 400 })
+        }
+
         const platformFee = Math.round(price * 0.05 * 100) / 100
         const prizeContribution = Math.round(platformFee * 0.5 * 100) / 100
+
+        // Deduct from buyer
+        await db.from("users").update({ balance: buyerBalance - price }).eq("id", userId)
+        await db.from("balance_transactions").insert({ user_id: userId, type: "trade_buy", amount: -price, description: `Bought card` })
+
+        // Credit seller (minus fee)
+        const sellerCredit = price - platformFee
+        const { data: seller } = await db.from("users").select("balance").eq("id", sellerId).single()
+        const sellerBalance = Number(seller?.balance || 0)
+        await db.from("users").update({ balance: sellerBalance + sellerCredit }).eq("id", sellerId)
+        await db.from("balance_transactions").insert({ user_id: sellerId, type: "trade_sell", amount: sellerCredit, description: `Sold card` })
 
         // Execute trade atomically via RPC or sequential with checks
         // Record trade

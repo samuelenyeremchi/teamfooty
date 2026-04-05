@@ -7,14 +7,45 @@ import { CardDetailModal } from "@/components/ui/card-detail-modal"
 import { ShareCard } from "@/components/ui/share-card"
 import { Button } from "@/components/ui/button"
 import { useRouter } from "next/navigation"
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { PlayerCard } from "@/types"
 
 export default function ProfilePage() {
   const router = useRouter()
   const { isAuthenticated, login, logout, displayName, isDemoMode } = useAuth()
-  const { hasClaimed, cards, squad, userPoints } = useAppStore()
+  const { hasClaimed, cards, squad, userPoints, userId } = useAppStore()
   const [selectedCard, setSelectedCard] = useState<PlayerCard | null>(null)
+  const [balance, setBalance] = useState(0)
+  const [claimingFaucet, setClaimingFaucet] = useState(false)
+  const [faucetMsg, setFaucetMsg] = useState<string | null>(null)
+
+  // Fetch balance
+  useEffect(() => {
+    if (!userId) return
+    fetch(`/api/balance?userId=${userId}`).then((r) => r.json()).then((d) => setBalance(d.balance || 0)).catch(() => {})
+  }, [userId])
+
+  const handleClaimFaucet = async () => {
+    if (!userId) return
+    setClaimingFaucet(true)
+    setFaucetMsg(null)
+    try {
+      const res = await fetch("/api/balance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "faucet", userId }),
+      })
+      const data = await res.json()
+      if (data.success) {
+        setBalance(data.balance)
+        setFaucetMsg("$100 claimed!")
+      } else {
+        setFaucetMsg(data.error || "Failed to claim")
+      }
+    } catch { setFaucetMsg("Network error") }
+    setClaimingFaucet(false)
+    setTimeout(() => setFaucetMsg(null), 3000)
+  }
 
   if (!isAuthenticated) {
     return (
@@ -66,6 +97,18 @@ export default function ProfilePage() {
           <Stat label="Elite" value={eliteCount} color="text-yellow-400" />
           <Stat label="Squad Filled" value={`${startersAssigned}/8`} color="text-white" />
           <Stat label="Total Points" value={userPoints.total || 0} color="text-primary" />
+          <div className="bg-background rounded-xl p-4 text-center col-span-2 sm:col-span-4">
+            <div className="flex items-center justify-center gap-4">
+              <div>
+                <p className="text-2xl font-black text-green-400">${balance.toFixed(2)}</p>
+                <p className="text-muted text-xs">Balance (mock USDC)</p>
+              </div>
+              <Button size="sm" onClick={handleClaimFaucet} disabled={claimingFaucet} variant="outline">
+                {claimingFaucet ? "Claiming..." : "Claim $100"}
+              </Button>
+            </div>
+            {faucetMsg && <p className="text-primary text-xs mt-2">{faucetMsg}</p>}
+          </div>
         </div>
       </div>
 

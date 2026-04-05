@@ -59,7 +59,7 @@ export function Marketplace() {
   const [isLive, setIsLive] = useState(false)
   const { isAuthenticated } = useAuth()
   const { cards, userId } = useAppStore()
-  const [tab, setTab] = useState<"browse" | "my-cards" | "open-offers">("browse")
+  const [tab, setTab] = useState<"browse" | "my-cards" | "open-offers" | "barter">("browse")
   const authFetch = useAuthFetch()
   const [openOffers, setOpenOffers] = useState<OpenOffer[]>([])
   const [offerSearch, setOfferSearch] = useState("")
@@ -161,6 +161,9 @@ export function Marketplace() {
         </button>
         <button onClick={() => { setTab("open-offers"); loadOpenOffers() }} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", tab === "open-offers" ? "bg-primary text-white" : "text-muted hover:text-white")}>
           Buy Orders
+        </button>
+        <button onClick={() => setTab("barter")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", tab === "barter" ? "bg-primary text-white" : "text-muted hover:text-white")}>
+          Barter
         </button>
       </div>
 
@@ -301,6 +304,35 @@ export function Marketplace() {
                 })}
               </div>
             )}
+          </div>
+        </div>
+      ) : tab === "barter" ? (
+        <div>
+          <div className="bg-card border border-card-border rounded-2xl p-5 mb-6">
+            <h3 className="text-lg font-bold text-white mb-2">Barter Trading</h3>
+            <p className="text-muted text-sm mb-4">
+              Trade cards directly with other users — no fees. Browse the marketplace, click a card you want, and propose a trade with your own cards.
+            </p>
+            <div className="grid grid-cols-2 gap-4 text-sm">
+              <div className="bg-background rounded-xl p-4 text-center">
+                <p className="text-primary font-black text-2xl">0%</p>
+                <p className="text-muted text-xs">Platform fee</p>
+              </div>
+              <div className="bg-background rounded-xl p-4 text-center">
+                <p className="text-white font-black text-2xl">1:N</p>
+                <p className="text-muted text-xs">Any ratio</p>
+              </div>
+            </div>
+          </div>
+          <div className="bg-card border border-card-border rounded-2xl p-5">
+            <h3 className="text-white font-bold mb-3">How Barter Works</h3>
+            <ol className="space-y-2 text-sm text-muted">
+              <li className="flex gap-3"><span className="text-primary font-bold">1.</span> Browse marketplace listings</li>
+              <li className="flex gap-3"><span className="text-primary font-bold">2.</span> Click a card you want and select Propose Barter</li>
+              <li className="flex gap-3"><span className="text-primary font-bold">3.</span> Select 1+ of your cards to offer in exchange</li>
+              <li className="flex gap-3"><span className="text-primary font-bold">4.</span> Card owner reviews — accepts, declines, or counters</li>
+              <li className="flex gap-3"><span className="text-primary font-bold">5.</span> If accepted, cards swap instantly. No fees.</li>
+            </ol>
           </div>
         </div>
       ) : (

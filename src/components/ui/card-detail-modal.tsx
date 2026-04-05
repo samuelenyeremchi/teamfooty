@@ -153,7 +153,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
           <h3 className="text-xl font-bold text-white">{player.name}</h3>
           <p className="text-muted text-sm">
             {player.position} / {player.nationality} / <span className={cn(
-              player.rank === "world-class" ? "text-yellow-400" : player.rank === "elite" ? "text-slate-300" : "text-orange-400"
+              player.rank === "world-class" ? "text-yellow-400" : player.rank === "elite" ? "text-purple-400" : player.rank === "first-team" ? "text-blue-400" : "text-slate-400"
             )}>{player.rank.toUpperCase()}</span>
           </p>
           {card.mintNumber && (
@@ -221,7 +221,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                 </div>
                 <div className="bg-background rounded-xl p-3 text-center">
                   <p className="text-muted text-[10px] uppercase">Supply</p>
-                  <p className="text-white font-bold">RANK_LABELS[player.rank] || player.rank</p>
+                  <p className="text-white font-bold">{RANK_LABELS[player.rank] || player.rank}</p>
                 </div>
                 <div className="bg-background rounded-xl p-3 text-center">
                   <p className="text-muted text-[10px] uppercase">Status</p>

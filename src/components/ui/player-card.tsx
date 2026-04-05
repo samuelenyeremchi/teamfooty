@@ -75,7 +75,7 @@ export function PlayerCardComponent({
             <span className={cn(
               "font-black leading-none",
               size === "sm" ? "text-lg" : size === "md" ? "text-2xl" : "text-3xl",
-              player.rank === "world-class" ? "text-yellow-400" : player.rank === "elite" ? "text-slate-300" : "text-orange-700"
+              player.rank === "world-class" ? "text-yellow-400" : player.rank === "elite" ? "text-purple-400" : player.rank === "first-team" ? "text-blue-400" : "text-slate-400"
             )}>
               {player.rating}
             </span>
@@ -172,11 +172,11 @@ export function PlayerCardComponent({
       {/* Hover overlay */}
       <div className="absolute inset-0 bg-white/0 group-hover:bg-white/5 transition-colors duration-200" />
 
-      {/* Rarity label */}
+      {/* Rank label */}
       {player.rank === "world-class" && (
         <div className="absolute top-1 left-1/2 -translate-x-1/2">
           <span className="text-[8px] font-black uppercase tracking-wider text-yellow-400/80">
-            Elite
+            World Class
           </span>
         </div>
       )}

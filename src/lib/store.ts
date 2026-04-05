@@ -1,7 +1,6 @@
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
 import { PlayerCard, Squad, Pack } from "@/types"
-import { generatePack } from "./pack-generator"
 
 interface AppState {
   // User
@@ -40,11 +39,11 @@ interface AppState {
   demoLogin: () => void
   logout: () => void
   setUser: (userId: string, displayName: string) => void
-  claimPack: () => Pack
+  claimPack: () => Promise<Pack>
   openPack: () => void
   setSquadSlot: (slot: string, cardId: string | null) => void
   setCaptain: (cardId: string | null) => void
-  saveSquad: () => Promise<void>
+  saveSquad: () => Promise<{ success: boolean; error?: string }>
   getCardById: (id: string) => PlayerCard | undefined
   getStarterCards: () => PlayerCard[]
 }
@@ -104,51 +103,64 @@ export const useAppStore = create<AppState>()(
         set({ userId, displayName, isAuthenticated: true })
       },
 
-      claimPack: () => {
+      claimPack: async () => {
         const state = get()
         if (state.hasClaimed) throw new Error("Pack already claimed")
 
-        const userId = state.userId || "anonymous"
-        const pack = generatePack(userId, 1000)
+        const userId = state.userId
+        if (!userId) throw new Error("Must be signed in to claim")
 
-        // Save to local state immediately (fast UX)
+        // SERVER-FIRST: Call API to generate pack and persist cards
+        // This ensures card IDs are real Supabase UUIDs from the start
+        const res = await fetch("/api/pack", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userId }),
+        })
+
+        const data = await res.json()
+
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || "Failed to claim pack")
+        }
+
+        // Reconstruct full card objects from server response
+        const { getPlayerById } = await import("@/data/players")
+        const serverCards = data.pack.cards.map((c: { id: string; playerId: string; mintNumber: number }) => {
+          const player = getPlayerById(c.playerId)
+          if (!player) return null
+          return {
+            id: c.id,          // Real Supabase UUID
+            playerId: c.playerId,
+            player,
+            mintNumber: c.mintNumber,
+            ownerId: userId,
+            isListed: false,
+            acquiredAt: new Date(),
+          }
+        }).filter(Boolean) as PlayerCard[]
+
+        if (serverCards.length === 0) {
+          throw new Error("Server returned no cards. Please try again.")
+        }
+        const cards = serverCards
+
+        // Build pack object for the opening animation
+        const pack: Pack = {
+          id: data.pack.id || `pack-${Date.now()}`,
+          userId,
+          cards,
+          claimedAt: new Date(),
+          isOpened: false,
+        }
+
+        // Update store with server-generated card IDs
         set({
           currentPack: pack,
           packOpened: false,
           hasClaimed: true,
-          cards: pack.cards,
+          cards,
         })
-
-        // Persist to server in background
-        if (state.userId) {
-          fetch("/api/pack", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ userId: state.userId }),
-          }).then(async (res) => {
-            const data = await res.json()
-            if (data.success && data.pack?.cards) {
-              // Update card IDs from server (they have real UUIDs)
-              const { getPlayerById } = await import("@/data/players")
-              const serverCards = data.pack.cards.map((c: { id: string; playerId: string; mintNumber: number }) => {
-                const player = getPlayerById(c.playerId)
-                if (!player) return null
-                return {
-                  id: c.id,
-                  playerId: c.playerId,
-                  player,
-                  mintNumber: c.mintNumber,
-                  ownerId: state.userId,
-                  isListed: false,
-                  acquiredAt: new Date(),
-                }
-              }).filter(Boolean)
-              if (serverCards.length > 0) {
-                set({ cards: serverCards })
-              }
-            }
-          }).catch(console.error)
-        }
 
         return pack
       },
@@ -175,16 +187,20 @@ export const useAppStore = create<AppState>()(
 
       saveSquad: async () => {
         const state = get()
-        if (!state.userId) return
+        if (!state.userId) return { success: false, error: "Not signed in" }
 
         try {
-          await fetch("/api/squad", {
+          const res = await fetch("/api/squad", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ userId: state.userId, squad: state.squad }),
           })
+          const data = await res.json()
+          if (!res.ok) return { success: false, error: data.error || "Failed to save" }
+          return { success: true }
         } catch (err) {
           console.error("Failed to save squad:", err)
+          return { success: false, error: "Network error" }
         }
       },
 

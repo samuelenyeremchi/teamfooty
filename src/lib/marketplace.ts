@@ -1,5 +1,6 @@
-// Marketplace client — calls our API routes
-// No direct Supabase calls from client (avoids RLS issues with Privy auth)
+// Marketplace client
+// All functions accept an `authFetch` parameter — the authenticated fetch
+// from useAuthFetch(). This ensures Privy tokens are always included.
 
 import { PlayerCard } from "@/types"
 import { getPlayerById } from "@/data/players"
@@ -21,6 +22,7 @@ export interface OfferData {
   cardId: string
   playerId: string
   buyerId: string
+  buyerName?: string
   amount: number
   status: string
   expiresAt: string
@@ -34,8 +36,10 @@ export interface MarketplaceStats {
   prizePool: number
 }
 
+type AuthFetch = (url: string, options?: RequestInit) => Promise<Response>
+
 // ============================================
-// FETCH LISTINGS
+// FETCH LISTINGS (public, no auth needed)
 // ============================================
 
 export async function fetchListings(): Promise<{ listings: ListingData[]; stats: MarketplaceStats }> {
@@ -43,10 +47,8 @@ export async function fetchListings(): Promise<{ listings: ListingData[]; stats:
     const res = await fetch("/api/marketplace")
     const data = await res.json()
 
-    // Reconstruct full PlayerCard objects from API response
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const listings: ListingData[] = (data.listings || []).map((l: any) => {
-      const player = getPlayerById(l.playerId)
+    const listings: ListingData[] = (data.listings || []).map((l: Record<string, unknown>) => {
+      const player = getPlayerById(l.playerId as string)
       if (!player) return null
       return {
         ...l,
@@ -63,96 +65,94 @@ export async function fetchListings(): Promise<{ listings: ListingData[]; stats:
       }
     }).filter(Boolean)
 
-    return { listings, stats: data.stats || { totalListings: 0, totalVolume: 0, totalTrades: 0, prizePool: 0 } }
+    return {
+      listings,
+      stats: data.stats || { totalListings: 0, totalVolume: 0, totalTrades: 0, prizePool: 0 },
+    }
   } catch {
     return { listings: [], stats: { totalListings: 0, totalVolume: 0, totalTrades: 0, prizePool: 0 } }
   }
 }
 
 // ============================================
-// ACTIONS (all call POST /api/marketplace)
+// AUTHENTICATED ACTIONS
 // ============================================
 
-// Get Privy auth token from cookies/storage for API calls
-function getAuthToken(): string | null {
-  if (typeof window === "undefined") return null
-  // Privy stores the token — we need to access it
-  // The token is passed via the privy-token cookie or localStorage
+async function marketplaceAction(
+  authFetch: AuthFetch,
+  body: Record<string, unknown>
+): Promise<{ success: boolean; error?: string }> {
   try {
-    const privyToken = document.cookie
-      .split("; ")
-      .find((row) => row.startsWith("privy-token="))
-      ?.split("=")[1]
-    return privyToken || null
-  } catch {
-    return null
-  }
-}
-
-async function marketplaceAction(body: Record<string, unknown>): Promise<{ success: boolean; error?: string }> {
-  try {
-    const token = getAuthToken()
-    const headers: Record<string, string> = { "Content-Type": "application/json" }
-    if (token) headers["Authorization"] = `Bearer ${token}`
-
-    const res = await fetch("/api/marketplace", {
+    const res = await authFetch("/api/marketplace", {
       method: "POST",
-      headers,
       body: JSON.stringify(body),
     })
     const data = await res.json()
-    if (!res.ok) {
-      return { success: false, error: data.error || "Request failed" }
-    }
-    return data
-  } catch {
-    return { success: false, error: "Network error" }
+    if (!res.ok) return { success: false, error: data.error || `HTTP ${res.status}` }
+    return { success: true, ...data }
+  } catch (err) {
+    return { success: false, error: String(err) }
   }
 }
 
-export async function listCard(cardId: string, price: number, userId: string): Promise<boolean> {
-  const result = await marketplaceAction({ action: "list", cardId, price, userId })
-  return result.success
+export async function listCard(authFetch: AuthFetch, cardId: string, price: number, userId: string) {
+  return marketplaceAction(authFetch, { action: "list", cardId, price, userId })
 }
 
-export async function cancelListing(cardId: string, userId: string): Promise<boolean> {
-  const result = await marketplaceAction({ action: "cancel", cardId, userId })
-  return result.success
+export async function cancelListing(authFetch: AuthFetch, cardId: string, userId: string) {
+  return marketplaceAction(authFetch, { action: "cancel", cardId, userId })
 }
 
-export async function buyCard(cardId: string, sellerId: string, price: number, userId: string): Promise<boolean> {
-  const result = await marketplaceAction({ action: "buy", cardId, sellerId, price, userId })
-  return result.success
+export async function buyCard(authFetch: AuthFetch, cardId: string, sellerId: string, price: number, userId: string) {
+  return marketplaceAction(authFetch, { action: "buy", cardId, sellerId, price, userId })
 }
 
-export async function makeOffer(cardId: string, playerId: string, amount: number, userId: string): Promise<boolean> {
-  const result = await marketplaceAction({ action: "offer", cardId, playerId, amount, userId })
-  return result.success
+export async function makeOffer(authFetch: AuthFetch, cardId: string, playerId: string, amount: number, userId: string) {
+  return marketplaceAction(authFetch, { action: "offer", cardId, playerId, amount, userId })
 }
 
-export async function acceptOffer(offerId: string, cardId: string, buyerId: string, amount: number, userId: string): Promise<boolean> {
-  const result = await marketplaceAction({ action: "accept-offer", offerId, cardId, buyerId, amount, userId })
-  return result.success
+export async function acceptOffer(authFetch: AuthFetch, offerId: string, cardId: string, buyerId: string, amount: number, userId: string) {
+  return marketplaceAction(authFetch, { action: "accept-offer", offerId, cardId, buyerId, amount, userId })
 }
 
-export async function declineOffer(offerId: string, userId: string): Promise<boolean> {
-  const result = await marketplaceAction({ action: "decline-offer", offerId, userId })
-  return result.success
+export async function declineOffer(authFetch: AuthFetch, offerId: string, userId: string) {
+  return marketplaceAction(authFetch, { action: "decline-offer", offerId, userId })
 }
 
-export async function getOffersForCard(cardId: string, userId: string): Promise<OfferData[]> {
+export async function getOffersForCard(authFetch: AuthFetch, cardId: string, userId: string): Promise<OfferData[]> {
   try {
-    const token = getAuthToken()
-    const headers: Record<string, string> = { "Content-Type": "application/json" }
-    if (token) headers["Authorization"] = `Bearer ${token}`
-
-    const res = await fetch("/api/marketplace", {
+    const res = await authFetch("/api/marketplace", {
       method: "POST",
-      headers,
       body: JSON.stringify({ action: "get-offers", cardId, userId }),
     })
     const data = await res.json()
     return data.offers || []
+  } catch {
+    return []
+  }
+}
+
+// Refresh user's cards from server
+export async function refreshUserCards(userId: string): Promise<PlayerCard[]> {
+  try {
+    const res = await fetch(`/api/pack?userId=${userId}`)
+    const data = await res.json()
+    if (!data.cards) return []
+
+    return data.cards.map((c: { id: string; player_id: string; mint_number: number; is_listed: boolean; list_price: number | null; acquired_at: string }) => {
+      const player = getPlayerById(c.player_id)
+      if (!player) return null
+      return {
+        id: c.id,
+        playerId: c.player_id,
+        player,
+        mintNumber: c.mint_number,
+        ownerId: userId,
+        isListed: c.is_listed,
+        listPrice: c.list_price,
+        acquiredAt: new Date(c.acquired_at),
+      }
+    }).filter(Boolean)
   } catch {
     return []
   }

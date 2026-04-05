@@ -6,11 +6,15 @@ import { generatePack } from "@/lib/pack-generator"
 // Creates 11 player_cards rows in Supabase
 export async function POST(req: NextRequest) {
   const db = getServiceClient()
-  if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
+  if (!db) {
+    console.error("Pack API: getServiceClient() returned null. Check SUPABASE_SERVICE_ROLE_KEY env var.")
+    return NextResponse.json({ error: "Database not configured. Missing SUPABASE_SERVICE_ROLE_KEY." }, { status: 500 })
+  }
 
   try {
-    const { userId } = await req.json()
-    if (!userId) return NextResponse.json({ error: "userId required" }, { status: 400 })
+    const body = await req.json()
+    const userId = body?.userId
+    if (!userId) return NextResponse.json({ error: `userId required. Received: ${JSON.stringify(body)}` }, { status: 400 })
 
     // Check if already claimed
     const { data: user } = await db

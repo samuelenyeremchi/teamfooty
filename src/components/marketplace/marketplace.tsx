@@ -56,7 +56,7 @@ export function Marketplace() {
   const [stats, setStats] = useState({ totalListings: 0, totalVolume: 0, totalTrades: 0, prizePool: 0 })
   const [isLive, setIsLive] = useState(false)
   const { isAuthenticated } = useAuth()
-  const { cards } = useAppStore()
+  const { cards, userId } = useAppStore()
   const [tab, setTab] = useState<"browse" | "my-cards">("browse")
 
   // Load real listings from API
@@ -257,9 +257,9 @@ export function Marketplace() {
         <CardDetailModal
           card={selectedListing.card}
           onClose={() => setSelectedListing(null)}
-          isOwned={selectedListing.sellerName === "You"}
-          listingPrice={selectedListing.sellerName !== "You" ? selectedListing.price : undefined}
-          sellerName={selectedListing.sellerName !== "You" ? selectedListing.sellerName : undefined}
+          isOwned={selectedListing.sellerId === userId || selectedListing.sellerName === "You"}
+          listingPrice={selectedListing.sellerId !== userId && selectedListing.sellerName !== "You" ? selectedListing.price : undefined}
+          sellerName={selectedListing.sellerId !== userId && selectedListing.sellerName !== "You" ? selectedListing.sellerName : undefined}
           onAction={handleAction}
         />
       )}

@@ -114,7 +114,8 @@ export const useAppStore = create<AppState>()(
         const data = await res.json()
 
         if (!res.ok || !data.success) {
-          throw new Error(data.error || "Failed to claim pack")
+          const errorMsg = typeof data.error === "string" ? data.error : JSON.stringify(data)
+          throw new Error(errorMsg || `Server error ${res.status}`)
         }
 
         // Reconstruct full card objects from server response

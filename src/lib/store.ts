@@ -36,7 +36,7 @@ interface AppState {
   demoLogin: () => void
   logout: () => void
   setUser: (userId: string, displayName: string) => void
-  claimPack: () => Promise<Pack>
+  claimPack: () => Promise<{ success: boolean; error?: string; pack?: Pack }>
   openPack: () => void
   setSquadSlot: (slot: string, cardId: string | null) => void
   setCaptain: (cardId: string | null) => void
@@ -97,85 +97,83 @@ export const useAppStore = create<AppState>()(
       },
 
       claimPack: async () => {
-        const state = get()
-        if (state.hasClaimed) throw new Error("Pack already claimed")
-
-        const userId = state.userId
-        if (!userId) throw new Error("Must be signed in to claim")
-
-        // SERVER-FIRST: Call API to generate pack and persist cards
-        // This ensures card IDs are real Supabase UUIDs from the start
-        const res = await fetch("/api/pack", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ userId }),
-        })
-
-        let data: Record<string, unknown>
         try {
-          data = await res.json()
-        } catch {
-          throw new Error(`Server returned ${res.status}: ${res.statusText}. Not valid JSON.`)
-        }
+          const state = get()
+          if (state.hasClaimed) return { success: false, error: "Pack already claimed" }
 
-        if (!res.ok || !data.success) {
-          const errorMsg = typeof data.error === "string" ? data.error : JSON.stringify(data)
-          throw new Error(errorMsg || `Server error ${res.status}`)
-        }
+          const userId = state.userId
+          if (!userId) return { success: false, error: "Must be signed in to claim" }
 
-        // Reconstruct full card objects from server response
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const packData = data as any
-        if (!packData.pack || !packData.pack.cards || !Array.isArray(packData.pack.cards)) {
-          throw new Error(`Server returned unexpected format: ${JSON.stringify(data).slice(0, 200)}`)
-        }
-        const { getPlayerById } = await import("@/data/players")
-        const serverCards = packData.pack.cards.map((c: { id: string; playerId: string; mintNumber: number }) => {
-          const player = getPlayerById(c.playerId)
-          if (!player) return null
-          return {
-            id: c.id,          // Real Supabase UUID
-            playerId: c.playerId,
-            player,
-            mintNumber: c.mintNumber,
-            ownerId: userId,
-            isListed: false,
-            acquiredAt: new Date(),
+          const res = await fetch("/api/pack", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ userId }),
+          })
+
+          let data: Record<string, unknown>
+          try {
+            data = await res.json()
+          } catch {
+            return { success: false, error: `Server returned ${res.status}: not valid JSON` }
           }
-        }).filter(Boolean) as PlayerCard[]
 
-        if (serverCards.length === 0) {
-          throw new Error("Server returned no cards. Please try again.")
-        }
-        const cards = serverCards
+          if (!res.ok || !data.success) {
+            const errorMsg = typeof data.error === "string" ? data.error : JSON.stringify(data)
+            return { success: false, error: errorMsg || `Server error ${res.status}` }
+          }
 
-        // Build pack object for the opening animation
-        const pack: Pack = {
-          id: packData.pack.id || `pack-${Date.now()}`,
-          userId,
-          cards,
-          claimedAt: new Date(),
-          isOpened: false,
-        }
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const packData = data as any
+          if (!packData.pack?.cards?.length) {
+            return { success: false, error: `Unexpected server response: ${JSON.stringify(data).slice(0, 200)}` }
+          }
 
-        // Update store with server-generated card IDs
-        set({
-          currentPack: pack,
-          packOpened: false,
-          hasClaimed: true,
-          cards,
-        })
+          const { getPlayerById } = await import("@/data/players")
+          const serverCards = packData.pack.cards.map((c: { id: string; playerId: string; mintNumber: number }) => {
+            const player = getPlayerById(c.playerId)
+            if (!player) return null
+            return {
+              id: c.id,
+              playerId: c.playerId,
+              player,
+              mintNumber: c.mintNumber,
+              ownerId: userId,
+              isListed: false,
+              acquiredAt: new Date(),
+            }
+          }).filter(Boolean) as PlayerCard[]
 
-        // Queue on-chain minting in background (non-blocking)
-        fetch("/api/mint", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+          if (serverCards.length === 0) {
+            return { success: false, error: "No valid cards returned from server" }
+          }
+
+          const pack: Pack = {
+            id: packData.pack.id || `pack-${Date.now()}`,
             userId,
-            cardIds: cards.map((c) => c.id),
-            walletAddress: "pending", // Will be set when wallet is created
-          }),
-        }).catch(() => {}) // Silent — minting is optional for MVP
+            cards: serverCards,
+            claimedAt: new Date(),
+            isOpened: false,
+          }
+
+          set({
+            currentPack: pack,
+            packOpened: false,
+            hasClaimed: true,
+            cards: serverCards,
+          })
+
+          // Queue minting in background
+          fetch("/api/mint", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ userId, cardIds: serverCards.map((c) => c.id), walletAddress: "pending" }),
+          }).catch(() => {})
+
+          return { success: true, pack }
+        } catch (err) {
+          return { success: false, error: err instanceof Error ? err.message : String(err) }
+        }
+      },
 
         return pack
       },

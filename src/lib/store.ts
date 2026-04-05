@@ -32,9 +32,6 @@ interface AppState {
   currentPack: Pack | null
   packOpened: boolean
 
-  // Prize pool (read from contract/db)
-  prizePool: number
-
   // Actions
   demoLogin: () => void
   logout: () => void
@@ -44,8 +41,6 @@ interface AppState {
   setSquadSlot: (slot: string, cardId: string | null) => void
   setCaptain: (cardId: string | null) => void
   saveSquad: () => Promise<{ success: boolean; error?: string }>
-  getCardById: (id: string) => PlayerCard | undefined
-  getStarterCards: () => PlayerCard[]
 }
 
 export const useAppStore = create<AppState>()(
@@ -67,8 +62,6 @@ export const useAppStore = create<AppState>()(
       },
       currentPack: null,
       packOpened: false,
-      prizePool: 0,
-
       // Demo login (when Privy is not configured)
       demoLogin: () => {
         const demoId = `demo-${Date.now()}`
@@ -215,20 +208,6 @@ export const useAppStore = create<AppState>()(
         }
       },
 
-      getCardById: (id) => {
-        return get().cards.find((c) => c.id === id)
-      },
-
-      getStarterCards: () => {
-        const state = get()
-        const slotKeys = ["gk", "def1", "def2", "def3", "mid1", "mid2", "mid3", "fwd1"] as const
-        return slotKeys
-          .map((key) => {
-            const cardId = state.squad[key]
-            return cardId ? state.cards.find((c) => c.id === cardId) : undefined
-          })
-          .filter(Boolean) as PlayerCard[]
-      },
     }),
     {
       name: "teamfooty-storage",

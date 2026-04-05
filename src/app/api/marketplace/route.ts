@@ -104,9 +104,13 @@ export async function POST(req: NextRequest) {
         if (!cardId || !price || price < 0.01) return NextResponse.json({ error: "cardId and price (min $0.01) required" }, { status: 400 })
 
         // Verify caller owns this card
-        const { data: card } = await db.from("player_cards").select("owner_id, is_listed").eq("id", cardId).single()
+        const { data: card } = await db.from("player_cards").select("owner_id, is_listed, listable_after").eq("id", cardId).single()
         if (!card) return NextResponse.json({ error: "Card not found" }, { status: 404 })
         if (card.owner_id !== userId) return NextResponse.json({ error: "You don't own this card" }, { status: 403 })
+        if (card.listable_after && new Date(card.listable_after) > new Date()) {
+          const hoursLeft = Math.ceil((new Date(card.listable_after).getTime() - Date.now()) / (1000 * 60 * 60))
+          return NextResponse.json({ error: `Card locked for ${hoursLeft} more hours (48hr new pack cooldown)` }, { status: 400 })
+        }
         if (card.is_listed) return NextResponse.json({ error: "Card already listed" }, { status: 400 })
 
         await db.from("player_cards").update({ is_listed: true, list_price: price }).eq("id", cardId)
@@ -143,11 +147,11 @@ export async function POST(req: NextRequest) {
         if (card.owner_id !== sellerId) return NextResponse.json({ error: "Seller mismatch" }, { status: 400 })
         if (Number(card.list_price) !== price) return NextResponse.json({ error: "Price has changed" }, { status: 409 })
 
-        // Check buyer card limit (max 22)
+        // Check buyer card limit (max 30)
         const { count: buyerCardCount } = await db.from("player_cards")
           .select("id", { count: "exact", head: true })
           .eq("owner_id", userId)
-        if ((buyerCardCount || 0) >= 22) return NextResponse.json({ error: "Max 22 cards per user" }, { status: 400 })
+        if ((buyerCardCount || 0) >= 30) return NextResponse.json({ error: "Max 30 cards per user" }, { status: 400 })
 
         // Check buyer has enough balance
         const { data: buyer } = await db.from("users").select("balance").eq("id", userId).single()
@@ -238,7 +242,7 @@ export async function POST(req: NextRequest) {
         const { count: buyerCards } = await db.from("player_cards")
           .select("id", { count: "exact", head: true })
           .eq("owner_id", buyerId)
-        if ((buyerCards || 0) >= 22) return NextResponse.json({ error: "Buyer at max cards" }, { status: 400 })
+        if ((buyerCards || 0) >= 30) return NextResponse.json({ error: "Buyer at max cards" }, { status: 400 })
 
         const platformFee = Math.round(amount * 0.05 * 100) / 100
         const prizeContribution = Math.round(platformFee * 0.5 * 100) / 100

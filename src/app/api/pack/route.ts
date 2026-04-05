@@ -39,6 +39,9 @@ export async function POST(req: NextRequest) {
     const pack = generatePack(userId, totalPacks || 0)
 
     // Insert cards — let Supabase generate UUIDs
+    // 48-hour marketplace lockout on new cards
+    const lockoutUntil = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString()
+
     const cardRows = pack.cards.map((card: { playerId: string; mintNumber: number }) => ({
       player_id: card.playerId,
       owner_id: userId,
@@ -46,6 +49,7 @@ export async function POST(req: NextRequest) {
       is_listed: false,
       list_price: null,
       token_id: null,
+      listable_after: lockoutUntil,
     }))
 
     const { data: insertedCards, error: insertErr } = await db

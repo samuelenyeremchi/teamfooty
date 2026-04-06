@@ -43,9 +43,9 @@ export function PlayerCardComponent({
   animationDelay = 0,
 }: PlayerCardProps) {
   const sizeClasses = {
-    sm: "w-28 h-40",
-    md: "w-40 h-56",
-    lg: "w-52 h-72",
+    sm: "w-24 h-36 sm:w-28 sm:h-40",
+    md: "w-36 h-52 sm:w-40 sm:h-56",
+    lg: "w-48 h-68 sm:w-52 sm:h-72",
   }
 
   return (

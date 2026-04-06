@@ -53,17 +53,20 @@ export async function POST(req: NextRequest) {
         const inputRank = inputRanks[0] as PlayerRank
         if (!inputRanks.every((r) => r === inputRank)) return NextResponse.json({ error: "All cards must be the same rank for upward burn" }, { status: 400 })
 
+        if (inputRank === "world-class") return NextResponse.json({ error: "Cannot combine World Class cards" }, { status: 400 })
+        if (cards.length < 2 || cards.length > 10) return NextResponse.json({ error: "Combine requires 2-10 cards" }, { status: 400 })
+
+        // More cards = better odds. Base odds adjusted by count.
         const config = UPWARD_BURN_ODDS[inputRank]
-        if (!config) return NextResponse.json({ error: `Cannot upward burn ${inputRank} cards` }, { status: 400 })
-        if (cards.length < config.input) return NextResponse.json({ error: `Need ${config.input} ${inputRank} cards, got ${cards.length}` }, { status: 400 })
+        if (!config) return NextResponse.json({ error: `Cannot combine ${inputRank} cards` }, { status: 400 })
 
         // Roll result
         const resultRank = rollUpwardBurnResult(inputRank)
         const resultPlayerId = pickRandomPlayerOfRank(resultRank, existingPlayerIds)
         if (!resultPlayerId) return NextResponse.json({ error: "No eligible players for result rank" }, { status: 500 })
 
-        // Delete input cards
-        await db.from("player_cards").delete().in("id", cardIds.slice(0, config.input))
+        // Delete ALL input cards
+        await db.from("player_cards").delete().in("id", cardIds)
 
         // Create output card
         const resultPlayer = getPlayerById(resultPlayerId)

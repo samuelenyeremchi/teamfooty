@@ -88,7 +88,10 @@ async function marketplaceAction(
       body: JSON.stringify(body),
     })
     const data = await res.json()
-    if (!res.ok) return { success: false, error: data.error || `HTTP ${res.status}` }
+    if (!res.ok) {
+      const errMsg = typeof data.error === "string" ? data.error : JSON.stringify(data.error || data)
+      return { success: false, error: errMsg || `HTTP ${res.status}` }
+    }
     return { success: true, ...data }
   } catch (err) {
     return { success: false, error: String(err) }

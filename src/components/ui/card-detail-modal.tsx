@@ -166,11 +166,6 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
               player.rank === "world-class" ? "text-yellow-400" : player.rank === "elite" ? "text-purple-400" : player.rank === "first-team" ? "text-blue-400" : "text-slate-400"
             )}>{player.rank.toUpperCase()}</span>
           </p>
-          {card.mintNumber && (
-            <p className="text-muted text-xs mt-1">
-              Mint #{card.mintNumber} of {RANK_LABELS[player.rank]}
-            </p>
-          )}
         </div>
 
         {/* Stats */}

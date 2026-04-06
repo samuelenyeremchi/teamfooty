@@ -160,7 +160,7 @@ export function Marketplace() {
           My Cards ({cards.length})
         </button>
         <button onClick={() => { setTab("open-offers"); loadOpenOffers() }} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", tab === "open-offers" ? "bg-primary text-white" : "text-muted hover:text-white")}>
-          Buy Orders
+          Make Offer
         </button>
         <button onClick={() => setTab("barter")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", tab === "barter" ? "bg-primary text-white" : "text-muted hover:text-white")}>
           Barter
@@ -203,7 +203,7 @@ export function Marketplace() {
       ) : tab === "open-offers" ? (
         <div>
           <div className="bg-card border border-card-border rounded-2xl p-5 mb-6">
-            <h3 className="text-lg font-bold text-white mb-3">Place a Buy Order</h3>
+            <h3 className="text-lg font-bold text-white mb-3">Make an Offer</h3>
             <p className="text-muted text-sm mb-4">Search for any player and make an offer. Anyone who owns that card can accept.</p>
 
             {/* Player search */}
@@ -233,6 +233,23 @@ export function Marketplace() {
               )}
             </div>
 
+            {/* Selected player preview */}
+            {offerPlayer && (() => {
+              const selectedPlayer = ALL_PLAYERS.find((p) => p.id === offerPlayer)
+              return selectedPlayer ? (
+                <div className="flex items-center gap-4 mb-4 bg-background rounded-xl p-3">
+                  <PlayerCardComponent player={selectedPlayer} size="sm" />
+                  <div>
+                    <p className="text-white font-bold">{selectedPlayer.name}</p>
+                    <p className="text-muted text-sm">{selectedPlayer.position} / {selectedPlayer.nationality}</p>
+                    <p className={cn("text-xs font-bold", selectedPlayer.rank === "world-class" ? "text-yellow-400" : selectedPlayer.rank === "elite" ? "text-purple-400" : selectedPlayer.rank === "first-team" ? "text-blue-400" : "text-slate-400")}>
+                      {RANK_LABELS[selectedPlayer.rank]}
+                    </p>
+                  </div>
+                </div>
+              ) : null
+            })()}
+
             {/* Offer form */}
             {offerPlayer && (
               <div className="flex gap-3 items-end">
@@ -250,11 +267,11 @@ export function Marketplace() {
                   if (!userId || !offerPrice) return
                   setOfferStatus("Placing order...")
                   const result = await createOpenOffer(authFetch, offerPlayer, parseFloat(offerPrice), parseInt(offerQty) || 1, userId)
-                  setOfferStatus(result.success ? "Buy order placed!" : (result.error || "Failed"))
+                  setOfferStatus(result.success ? "Offer placed!" : (result.error || "Failed"))
                   if (result.success) { setOfferPrice(""); setOfferQty("1"); loadOpenOffers(offerPlayer) }
                   setTimeout(() => setOfferStatus(null), 3000)
                 }}>
-                  Place Order
+                  Make Offer
                 </Button>
               </div>
             )}
@@ -264,11 +281,11 @@ export function Marketplace() {
             {offerStatus && <p className="text-primary text-sm mt-2">{offerStatus}</p>}
           </div>
 
-          {/* Active buy orders */}
+          {/* Active offers */}
           <div className="bg-card border border-card-border rounded-2xl p-5">
-            <h3 className="text-lg font-bold text-white mb-4">{offerPlayer ? `Buy Orders for ${offerSearch}` : "All Open Buy Orders"}</h3>
+            <h3 className="text-lg font-bold text-white mb-4">{offerPlayer ? `Offers for ${offerSearch}` : "All Open Offers"}</h3>
             {openOffers.length === 0 ? (
-              <p className="text-muted text-sm text-center py-8">No open buy orders{offerPlayer ? " for this player" : ""}. Be the first!</p>
+              <p className="text-muted text-sm text-center py-8">No open offers{offerPlayer ? " for this player" : ""}. Be the first!</p>
             ) : (
               <div className="space-y-2">
                 {openOffers.map((oo) => {

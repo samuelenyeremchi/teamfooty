@@ -16,6 +16,7 @@ interface AppState {
 
   // Squad
   squad: {
+    formationId: string   // V2: persist selected formation
     gk: string | null
     def1: string | null
     def2: string | null
@@ -24,6 +25,11 @@ interface AppState {
     mid2: string | null
     mid3: string | null
     fwd1: string | null
+    // V2 additional slots for flexible formations
+    def4: string | null
+    mid4: string | null
+    fwd2: string | null
+    fwd3: string | null
     bench: (string | null)[]
     captainCardId: string | null
   }
@@ -55,8 +61,10 @@ export const useAppStore = create<AppState>()(
       userPoints: { total: 0, group: 0, knockout: 0, weighted: 0 },
       cards: [],
       squad: {
-        gk: null, def1: null, def2: null, def3: null,
-        mid1: null, mid2: null, mid3: null, fwd1: null,
+        formationId: "1-3-3-1",
+        gk: null, def1: null, def2: null, def3: null, def4: null,
+        mid1: null, mid2: null, mid3: null, mid4: null,
+        fwd1: null, fwd2: null, fwd3: null,
         bench: [null, null, null],
         captainCardId: null,
       },
@@ -82,8 +90,10 @@ export const useAppStore = create<AppState>()(
           userPoints: { total: 0, group: 0, knockout: 0, weighted: 0 },
           cards: [],
           squad: {
-            gk: null, def1: null, def2: null, def3: null,
-            mid1: null, mid2: null, mid3: null, fwd1: null,
+            formationId: "1-3-3-1",
+            gk: null, def1: null, def2: null, def3: null, def4: null,
+            mid1: null, mid2: null, mid3: null, mid4: null,
+            fwd1: null, fwd2: null, fwd3: null,
             bench: [null, null, null],
             captainCardId: null,
           },

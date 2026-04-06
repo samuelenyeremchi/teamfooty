@@ -382,25 +382,18 @@ export function Marketplace() {
                 {barterSelected.size > 0 && (
                   <Button className="w-full" onClick={async () => {
                     // Find a card of the wanted player from any user's listed cards
-                    // For now, create an open barter request via the API
-                    if (!userId) return
-                    setOfferStatus("Proposing barter...")
+                    if (!userId || !offerPlayer) return
+                    setOfferStatus("Creating barter offer...")
                     try {
-                      // Search for a listed card of this player to barter for
-                      const targetListing = listings.find((l) => l.playerId === offerPlayer && l.sellerId !== userId)
-                      if (targetListing) {
-                        const res = await authFetch("/api/barter", {
-                          method: "POST",
-                          body: JSON.stringify({ action: "propose", userId, targetCardId: targetListing.cardId, offeredCardIds: [...barterSelected] }),
-                        })
-                        const data = await res.json()
-                        setOfferStatus(data.success ? "Barter proposed! Waiting for response." : (data.error || "Failed"))
-                      } else {
-                        setOfferStatus("No listed cards of this player found. Try making a monetary offer instead.")
-                      }
-                    } catch { setOfferStatus("Failed to propose barter") }
+                      const res = await authFetch("/api/barter", {
+                        method: "POST",
+                        body: JSON.stringify({ action: "create-open-barter", userId, wantedPlayerId: offerPlayer, offeredCardIds: [...barterSelected] }),
+                      })
+                      const data = await res.json()
+                      setOfferStatus(data.success ? "Barter offer posted! Anyone with this card can accept." : (data.error || "Failed"))
+                    } catch { setOfferStatus("Failed to create barter offer") }
                     setBarterSelected(new Set())
-                    setTimeout(() => setOfferStatus(null), 3000)
+                    setTimeout(() => setOfferStatus(null), 4000)
                   }}>
                     Propose Barter ({barterSelected.size} card{barterSelected.size > 1 ? "s" : ""})
                   </Button>

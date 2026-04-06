@@ -227,6 +227,20 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: "teamfooty-storage",
+      // Migrate old localStorage schema to new V2 schema
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      merge: (persisted: any, current: any) => {
+        const merged = { ...current, ...(persisted || {}) }
+        // Ensure squad has all V2 fields
+        if (merged.squad) {
+          if (!merged.squad.formationId) merged.squad.formationId = "1-3-3-1"
+          if (merged.squad.def4 === undefined) merged.squad.def4 = null
+          if (merged.squad.mid4 === undefined) merged.squad.mid4 = null
+          if (merged.squad.fwd2 === undefined) merged.squad.fwd2 = null
+          if (merged.squad.fwd3 === undefined) merged.squad.fwd3 = null
+        }
+        return merged as AppState
+      },
       partialize: (state) => ({
         userId: state.userId,
         privyId: state.privyId,

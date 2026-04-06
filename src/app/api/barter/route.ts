@@ -111,6 +111,76 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ offers: result })
       }
 
+      // ============================================
+      // OPEN BARTER OFFERS (player-level)
+      // ============================================
+
+      case "create-open-barter": {
+        const { wantedPlayerId, offeredCardIds } = body
+        if (!wantedPlayerId || !offeredCardIds?.length) return NextResponse.json({ error: "wantedPlayerId and offeredCardIds required" }, { status: 400 })
+
+        // Verify ownership of offered cards
+        const { data: owned } = await db.from("player_cards").select("id").in("id", offeredCardIds).eq("owner_id", userId)
+        if (!owned || owned.length !== offeredCardIds.length) return NextResponse.json({ error: "You don't own all offered cards" }, { status: 403 })
+
+        await db.from("open_barter_offers").insert({
+          proposer_id: userId, wanted_player_id: wantedPlayerId, offered_card_ids: offeredCardIds,
+        })
+        return NextResponse.json({ success: true })
+      }
+
+      case "get-open-barters": {
+        const { playerId: barterPlayerId } = body
+        let query = db.from("open_barter_offers").select("*").eq("status", "open")
+        if (barterPlayerId) query = query.eq("wanted_player_id", barterPlayerId)
+        const { data: barters } = await query.order("created_at", { ascending: false }).limit(20)
+
+        // Get proposer names + resolve offered card details
+        const proposerIds = [...new Set((barters || []).map((b: { proposer_id: string }) => b.proposer_id))]
+        const { data: proposers } = proposerIds.length > 0
+          ? await db.from("users").select("id, display_name").in("id", proposerIds) : { data: [] }
+        const proposerMap = new Map(proposers?.map((p: { id: string; display_name: string }) => [p.id, p.display_name]) || [])
+
+        return NextResponse.json({
+          offers: (barters || []).map((b: { proposer_id: string; offered_card_ids: string[] }) => ({
+            ...b,
+            proposerName: proposerMap.get(b.proposer_id) || "Unknown",
+            offeredCount: b.offered_card_ids?.length || 0,
+          })),
+        })
+      }
+
+      case "accept-open-barter": {
+        const { offerId: barterId, cardId: myCardId } = body
+
+        const { data: barter } = await db.from("open_barter_offers").select("*").eq("id", barterId).single()
+        if (!barter || barter.status !== "open") return NextResponse.json({ error: "Offer not available" }, { status: 400 })
+
+        // Verify acceptor owns a card of the wanted player
+        const { data: myCard } = await db.from("player_cards").select("id, player_id, owner_id").eq("id", myCardId).single()
+        if (!myCard || myCard.owner_id !== userId) return NextResponse.json({ error: "Not your card" }, { status: 403 })
+        if (myCard.player_id !== barter.wanted_player_id) return NextResponse.json({ error: "Card doesn't match wanted player" }, { status: 400 })
+
+        // Swap: my card → proposer, offered cards → me
+        await db.from("player_cards").update({ owner_id: barter.proposer_id, acquired_at: new Date().toISOString() }).eq("id", myCardId)
+        for (const offeredId of barter.offered_card_ids) {
+          await db.from("player_cards").update({ owner_id: userId, acquired_at: new Date().toISOString() }).eq("id", offeredId)
+        }
+
+        await db.from("open_barter_offers").update({ status: "accepted", accepted_by: userId, accepted_card_id: myCardId }).eq("id", barterId)
+
+        notifyUser(barter.proposer_id, "offer_accepted", "Barter Accepted!", `Your barter offer was accepted!`).catch(() => {})
+        return NextResponse.json({ success: true })
+      }
+
+      case "cancel-open-barter": {
+        const { offerId: cancelBarterId } = body
+        const { data: barter } = await db.from("open_barter_offers").select("proposer_id").eq("id", cancelBarterId).single()
+        if (!barter || barter.proposer_id !== userId) return NextResponse.json({ error: "Not your offer" }, { status: 403 })
+        await db.from("open_barter_offers").update({ status: "cancelled" }).eq("id", cancelBarterId)
+        return NextResponse.json({ success: true })
+      }
+
       default:
         return NextResponse.json({ error: "Unknown action" }, { status: 400 })
     }

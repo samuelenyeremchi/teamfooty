@@ -106,23 +106,27 @@ export default function PackPage() {
         <h1 className="text-4xl font-black text-white mb-4">Claim Your Free Pack</h1>
         <p className="text-muted text-lg mb-2">Get 11 random player cards — enough to build a full team.</p>
         <p className="text-muted text-sm">
-          Each pack includes at least 1 GK, 1 DEF, 1 MID, and 1 FWD. Rare Elite cards have limited supply.
+          Each pack includes at least 1 GK, 1 DEF, 1 MID, and 1 FWD. Higher-ranked cards are rarer.
         </p>
       </div>
 
       <div className="bg-card border border-card-border rounded-2xl p-6 mb-8">
-        <div className="grid grid-cols-3 gap-4 text-center">
+        <div className="grid grid-cols-4 gap-3 text-center">
           <div>
-            <p className="text-yellow-400 font-bold text-2xl">0-1</p>
-            <p className="text-muted text-xs">Elite Cards</p>
+            <p className="text-yellow-400 font-bold text-xl">2%</p>
+            <p className="text-muted text-[10px]">World Class</p>
           </div>
           <div>
-            <p className="text-slate-300 font-bold text-2xl">2-3</p>
-            <p className="text-muted text-xs">Standard Cards</p>
+            <p className="text-purple-400 font-bold text-xl">8%</p>
+            <p className="text-muted text-[10px]">Elite</p>
           </div>
           <div>
-            <p className="text-orange-700 font-bold text-2xl">7-9</p>
-            <p className="text-muted text-xs">Common Cards</p>
+            <p className="text-blue-400 font-bold text-xl">25%</p>
+            <p className="text-muted text-[10px]">First Team</p>
+          </div>
+          <div>
+            <p className="text-slate-400 font-bold text-xl">65%</p>
+            <p className="text-muted text-[10px]">Squad Player</p>
           </div>
         </div>
       </div>

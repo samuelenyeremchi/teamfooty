@@ -191,19 +191,60 @@ export default function RulesPage() {
       {/* Card Tiers */}
       <Section title="Card Tiers">
         <div className="space-y-3">
-          <TierRow tier="Elite" color="text-yellow-400" bg="bg-yellow-500/10" supply="500 per player" description="Top ~50 players (Mbappé, Haaland, Bellingham...)" />
-          <TierRow tier="Standard" color="text-slate-300" bg="bg-slate-400/10" supply="2,000-5,000 per player" description="Strong internationals, regular starters" />
-          <TierRow tier="Common" color="text-orange-700" bg="bg-orange-800/10" supply="Unlimited" description="Squad players across all 48 teams" />
+          <TierRow tier="World Class" color="text-yellow-400" bg="bg-yellow-500/10" supply="~2% pull rate" description="Top ~30-50 players (Mbappé, Haaland, Bellingham, Vinícius Jr...)" />
+          <TierRow tier="Elite" color="text-purple-400" bg="bg-purple-500/10" supply="~8% pull rate" description="Key players for strong teams (Rodri, Salah, Son, Pedri...)" />
+          <TierRow tier="First Team" color="text-blue-400" bg="bg-blue-500/10" supply="~25% pull rate" description="Regular starters for competitive national teams" />
+          <TierRow tier="Squad Player" color="text-slate-400" bg="bg-slate-500/10" supply="~65% pull rate" description="Bench options, squad depth, rotation players" />
         </div>
       </Section>
 
-      {/* Burn Mechanic */}
-      <Section title="Post-Group Burn Mechanic">
+      {/* Card Forge (Burns) */}
+      <Section title="Card Forge">
+        <p className="text-muted text-sm mb-4">
+          Burns permanently destroy cards to create new ones. Access the Card Forge from your Profile page.
+        </p>
+
+        <h4 className="text-white font-bold text-sm mb-3">Upward Burn (Combine)</h4>
+        <div className="space-y-2 mb-4 text-sm">
+          <ScoreRow action="5 Squad Player → 1 card" points="75% FT / 20% E / 5% WC" />
+          <ScoreRow action="5 First Team → 1 card" points="75% Elite / 25% WC" />
+          <ScoreRow action="3 Elite → 1 card" points="60% WC / 40% Elite" />
+        </div>
+
+        <h4 className="text-white font-bold text-sm mb-3">Downward Burn (Split)</h4>
+        <div className="space-y-2 mb-4 text-sm">
+          <ScoreRow action="1 World Class → 2 Elite" points="Guaranteed" />
+          <ScoreRow action="1 Elite → 2 First Team" points="Guaranteed" />
+          <ScoreRow action="1 First Team → 2 Squad Player" points="Guaranteed" />
+        </div>
+
+        <h4 className="text-white font-bold text-sm mb-3">Retirement Burn (Replace)</h4>
+        <p className="text-muted text-sm">Burn 1 inactive/unwanted card → receive 1 random card of the same rank.</p>
+      </Section>
+
+      {/* Barter Trading */}
+      <Section title="Barter Trading">
+        <p className="text-muted text-sm mb-3">
+          Trade cards directly with other users — <strong className="text-primary">no fees</strong>. Barter trades do not contribute to the prize pool.
+        </p>
+        <div className="grid grid-cols-2 gap-3 text-sm">
+          <div className="bg-background rounded-xl p-3 text-center">
+            <p className="text-primary font-bold text-lg">0%</p>
+            <p className="text-muted text-xs">Platform fee</p>
+          </div>
+          <div className="bg-background rounded-xl p-3 text-center">
+            <p className="text-white font-bold text-lg">Any ratio</p>
+            <p className="text-muted text-xs">1:1, 2:1, 3:1, etc.</p>
+          </div>
+        </div>
+      </Section>
+
+      {/* Post-Group Stage */}
+      <Section title="Post-Group Burn">
         <p className="text-muted text-sm">
           After the group stage ends, you can <strong className="text-white">burn</strong> player cards
-          from eliminated teams to receive the same number of cards from teams that advanced
-          to the knockout stage. Burns are irreversible — the eliminated card is destroyed permanently.
-          This gives dead cards a second life and helps users who can&apos;t trade on the marketplace.
+          from eliminated teams to receive cards from teams that advanced to the knockout stage.
+          Burns are irreversible — the card is destroyed permanently.
         </p>
       </Section>
     </div>

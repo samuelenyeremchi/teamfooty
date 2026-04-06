@@ -181,16 +181,19 @@ export async function POST(req: NextRequest) {
           card_id: cardId, seller_id: sellerId, buyer_id: userId,
           price, platform_fee: platformFee, prize_pool_contribution: prizeContribution,
         })
-        if (tradeErr) throw tradeErr
+        if (tradeErr) return NextResponse.json({ error: `Trade recording failed: ${tradeErr.message}` }, { status: 500 })
 
         // Transfer ownership + delist
-        await db.from("player_cards").update({
+        const { error: transferErr } = await db.from("player_cards").update({
           owner_id: userId, is_listed: false, list_price: null,
           acquired_at: new Date().toISOString(),
         }).eq("id", cardId)
+        if (transferErr) {
+          return NextResponse.json({ error: `Card transfer failed: ${transferErr.message}` }, { status: 500 })
+        }
 
-        // Expire pending offers
-        await db.from("offers").update({ status: "expired" }).eq("card_id", cardId).eq("status", "pending")
+        // Expire pending offers (ignore errors — table might not exist yet)
+        try { await db.from("offers").update({ status: "expired" }).eq("card_id", cardId).eq("status", "pending") } catch {}
 
         // Notify both parties
         const boughtPlayer = getPlayerById(card.player_id || "")

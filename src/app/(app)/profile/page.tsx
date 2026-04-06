@@ -8,7 +8,10 @@ import { ShareCard } from "@/components/ui/share-card"
 import { Button } from "@/components/ui/button"
 import { useRouter } from "next/navigation"
 import { useState, useEffect } from "react"
-import { PlayerCard } from "@/types"
+import { PlayerCard, RANK_LABELS, type PlayerRank } from "@/types"
+import { useAuthFetch } from "@/lib/auth-fetch"
+import { refreshUserCards } from "@/lib/marketplace"
+import { cn } from "@/lib/utils"
 
 export default function ProfilePage() {
   const router = useRouter()
@@ -45,6 +48,58 @@ export default function ProfilePage() {
     } catch { setFaucetMsg("Network error") }
     setClaimingFaucet(false)
     setTimeout(() => setFaucetMsg(null), 3000)
+  }
+
+  const [profileTab, setProfileTab] = useState<"collection" | "forge">("collection")
+  const authFetch = useAuthFetch()
+
+  // Burn state
+  const [burnMode, setBurnMode] = useState<"upward" | "downward" | "retirement">("upward")
+  const [burnSelected, setBurnSelected] = useState<Set<string>>(new Set())
+  const [burnProcessing, setBurnProcessing] = useState(false)
+  const [burnResult, setBurnResult] = useState<any>(null)
+  const [burnError, setBurnError] = useState<string | null>(null)
+  const [burnConfirm, setBurnConfirm] = useState(false)
+
+  const UPWARD_REQ: Record<string, number> = { "squad-player": 5, "first-team": 5, "elite": 3 }
+
+  const toggleBurnCard = (id: string) => {
+    const next = new Set(burnSelected)
+    next.has(id) ? next.delete(id) : next.add(id)
+    setBurnSelected(next)
+  }
+
+  const burnSelectedCards = cards.filter((c) => burnSelected.has(c.id))
+  const burnSelectedRank = burnSelectedCards[0]?.player.rank || null
+  const burnAllSameRank = burnSelectedCards.every((c) => c.player.rank === burnSelectedRank)
+
+  const canBurn = () => {
+    if (burnSelected.size === 0) return false
+    if (burnMode === "upward") return burnAllSameRank && burnSelectedRank && burnSelected.size >= (UPWARD_REQ[burnSelectedRank] || 999)
+    if (burnMode === "downward") return burnSelected.size === 1 && burnSelectedRank !== "squad-player"
+    if (burnMode === "retirement") return burnSelected.size === 1
+    return false
+  }
+
+  const handleBurn = async () => {
+    if (!userId || !canBurn()) return
+    setBurnProcessing(true)
+    setBurnError(null)
+    setBurnResult(null)
+    setBurnConfirm(false)
+    try {
+      const res = await authFetch("/api/burn", { method: "POST", body: JSON.stringify({ action: burnMode, userId, cardIds: [...burnSelected] }) })
+      const data = await res.json()
+      if (data.success) {
+        setBurnResult(data)
+        setBurnSelected(new Set())
+        const fresh = await refreshUserCards(userId)
+        if (fresh.length > 0) useAppStore.setState({ cards: fresh })
+      } else {
+        setBurnError(data.error || "Burn failed")
+      }
+    } catch (err) { setBurnError(String(err)) }
+    setBurnProcessing(false)
   }
 
   if (!isAuthenticated) {
@@ -122,8 +177,20 @@ export default function ProfilePage() {
         </div>
       )}
 
-      {/* Collection */}
+      {/* Tab switcher */}
       {cards.length > 0 && (
+        <div className="flex gap-1 bg-card border border-card-border rounded-xl p-1 mb-6">
+          <button onClick={() => setProfileTab("collection")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", profileTab === "collection" ? "bg-primary text-white" : "text-muted hover:text-white")}>
+            Collection
+          </button>
+          <button onClick={() => setProfileTab("forge")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", profileTab === "forge" ? "bg-red-600 text-white" : "text-muted hover:text-white")}>
+            Card Forge
+          </button>
+        </div>
+      )}
+
+      {/* Collection tab */}
+      {profileTab === "collection" && cards.length > 0 && (
         <div className="mb-8">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-bold text-white">Your Collection</h3>
@@ -173,6 +240,80 @@ export default function ProfilePage() {
           <div className="mt-6 max-w-md mx-auto">
             <ShareCard type="pack" cards={cards} displayName={displayName || "Player"} />
           </div>
+        </div>
+      )}
+
+      {/* Card Forge tab */}
+      {profileTab === "forge" && cards.length > 0 && (
+        <div className="mb-8">
+          {/* Burn mode selector */}
+          <div className="flex gap-1 bg-card border border-card-border rounded-xl p-1 mb-4">
+            {([
+              { key: "upward" as const, label: "Upward (5→1)" },
+              { key: "downward" as const, label: "Downward (1→2)" },
+              { key: "retirement" as const, label: "Replace (1→1)" },
+            ]).map(({ key, label }) => (
+              <button key={key} onClick={() => { setBurnMode(key); setBurnSelected(new Set()); setBurnResult(null); setBurnError(null) }}
+                className={cn("flex-1 px-3 py-2 rounded-lg text-xs font-semibold transition-all", burnMode === key ? "bg-red-600 text-white" : "text-muted hover:text-white")}>
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {/* Result */}
+          {burnResult && (
+            <div className="bg-gradient-to-r from-primary/10 to-accent/10 border border-primary/30 rounded-2xl p-4 mb-4 text-center">
+              <p className="text-white font-bold">Forge Complete!</p>
+              {burnResult.result && <p className="text-primary">{burnResult.result.playerName} — {RANK_LABELS[burnResult.result.rank as PlayerRank]}</p>}
+              {burnResult.results && burnResult.results.map((r: { playerName: string; rank: string }, i: number) => (
+                <p key={i} className="text-primary">{r.playerName} — {RANK_LABELS[r.rank as PlayerRank]}</p>
+              ))}
+            </div>
+          )}
+          {burnError && <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-3 mb-4 text-center"><p className="text-red-400 text-sm">{burnError}</p></div>}
+
+          {/* Confirmation modal */}
+          {burnConfirm && (
+            <div className="bg-red-500/10 border border-red-500/30 rounded-2xl p-5 mb-4">
+              <h4 className="text-red-400 font-bold mb-2">Confirm Burn</h4>
+              <p className="text-muted text-sm mb-4">
+                This is <strong className="text-white">permanent</strong>. {burnSelected.size} card{burnSelected.size > 1 ? "s" : ""} will be destroyed forever.
+                {burnMode === "upward" && " You will receive 1 card of a potentially higher rank."}
+                {burnMode === "downward" && " You will receive 2 cards of the next rank down."}
+                {burnMode === "retirement" && " You will receive 1 card of the same rank."}
+              </p>
+              <div className="flex gap-3 justify-center">
+                <Button variant="outline" size="sm" onClick={() => setBurnConfirm(false)}>Cancel</Button>
+                <Button size="sm" onClick={handleBurn} disabled={burnProcessing} className="bg-red-600 hover:bg-red-700">
+                  {burnProcessing ? "Forging..." : "Confirm Burn"}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Card selection */}
+          <p className="text-muted text-sm mb-3">Select cards to burn ({burnSelected.size} selected)</p>
+          <div className="flex flex-wrap gap-3 mb-4">
+            {cards.map((card) => (
+              <div key={card.id} className="relative">
+                <PlayerCardComponent player={card.player} card={card} size="sm"
+                  selected={burnSelected.has(card.id)} onClick={() => toggleBurnCard(card.id)} />
+                {burnSelected.has(card.id) && (
+                  <div className="absolute inset-0 bg-red-500/20 rounded-xl border-2 border-red-500 flex items-center justify-center pointer-events-none">
+                    <span className="text-xl">&#128293;</span>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {burnSelected.size > 0 && !burnConfirm && (
+            <div className="text-center">
+              <Button onClick={() => setBurnConfirm(true)} disabled={!canBurn()} className={cn(canBurn() ? "bg-red-600 hover:bg-red-700" : "opacity-50")}>
+                {canBurn() ? `Burn ${burnSelected.size} Card${burnSelected.size > 1 ? "s" : ""}` : burnMode === "upward" && burnSelectedRank ? `Need ${UPWARD_REQ[burnSelectedRank]} ${RANK_LABELS[burnSelectedRank as PlayerRank]}` : "Select cards"}
+              </Button>
+            </div>
+          )}
         </div>
       )}
 

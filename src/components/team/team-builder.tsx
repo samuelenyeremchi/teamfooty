@@ -9,6 +9,11 @@ import { cn } from "@/lib/utils"
 interface TeamBuilderProps {
   cards: PlayerCard[]
   onSave: (squad: Squad) => void
+  initialSquad?: {
+    starters: Record<string, PlayerCard | null>
+    bench: (PlayerCard | null)[]
+    captainCardId: string | null
+  }
 }
 
 // All supported formations: GK is always 1, total outfield = 7
@@ -87,11 +92,11 @@ function buildSlots(formation: FormationConfig): Slot[] {
 // All possible slot keys across all formations
 type SlotKey = string
 
-export function TeamBuilder({ cards, onSave }: TeamBuilderProps) {
+export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
   const [formation, setFormation] = useState<FormationConfig>(FORMATIONS[0])
-  const [starters, setStarters] = useState<Record<string, PlayerCard | null>>({})
-  const [bench, setBench] = useState<(PlayerCard | null)[]>([null, null, null])
-  const [captainId, setCaptainId] = useState<string | null>(null)
+  const [starters, setStarters] = useState<Record<string, PlayerCard | null>>(initialSquad?.starters || {})
+  const [bench, setBench] = useState<(PlayerCard | null)[]>(initialSquad?.bench || [null, null, null])
+  const [captainId, setCaptainId] = useState<string | null>(initialSquad?.captainCardId || null)
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null)
 
   const slots = useMemo(() => buildSlots(formation), [formation])

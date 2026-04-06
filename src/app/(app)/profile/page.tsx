@@ -61,9 +61,10 @@ export default function ProfilePage() {
 
   const starterSlots = ["gk", "def1", "def2", "def3", "mid1", "mid2", "mid3", "fwd1"] as const
   const startersAssigned = starterSlots.filter((s) => squad[s] !== null).length
-  const eliteCount = cards.filter((c) => c.player.rank === "world-class").length
-  const standardCount = cards.filter((c) => c.player.rank === "elite").length
-  const commonCount = cards.filter((c) => c.player.rank === "squad-player").length
+  const worldClassCount = cards.filter((c) => c.player.rank === "world-class").length
+  const eliteCount = cards.filter((c) => c.player.rank === "elite").length
+  const firstTeamCount = cards.filter((c) => c.player.rank === "first-team").length
+  const squadPlayerCount = cards.filter((c) => c.player.rank === "squad-player").length
 
   return (
     <div className="max-w-4xl mx-auto p-4 pt-8">
@@ -94,7 +95,7 @@ export default function ProfilePage() {
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <Stat label="Total Cards" value={cards.length} color="text-white" />
-          <Stat label="Elite" value={eliteCount} color="text-yellow-400" />
+          <Stat label="World Class" value={worldClassCount} color="text-yellow-400" />
           <Stat label="Squad Filled" value={`${startersAssigned}/8`} color="text-white" />
           <Stat label="Total Points" value={userPoints.total || 0} color="text-primary" />
           <div className="bg-background rounded-xl p-4 text-center col-span-2 sm:col-span-4">
@@ -126,20 +127,27 @@ export default function ProfilePage() {
         <div className="mb-8">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-bold text-white">Your Collection</h3>
-            <div className="flex gap-2 text-xs">
-              {eliteCount > 0 && (
+            <div className="flex gap-2 text-xs flex-wrap">
+              {worldClassCount > 0 && (
                 <span className="bg-yellow-500/10 text-yellow-400 px-2 py-1 rounded-lg font-bold">
+                  {worldClassCount} World Class
+                </span>
+              )}
+              {eliteCount > 0 && (
+                <span className="bg-purple-500/10 text-purple-400 px-2 py-1 rounded-lg font-bold">
                   {eliteCount} Elite
                 </span>
               )}
-              {standardCount > 0 && (
-                <span className="bg-slate-400/10 text-slate-300 px-2 py-1 rounded-lg font-bold">
-                  {standardCount} Standard
+              {firstTeamCount > 0 && (
+                <span className="bg-blue-500/10 text-blue-400 px-2 py-1 rounded-lg font-bold">
+                  {firstTeamCount} First Team
                 </span>
               )}
-              <span className="bg-orange-800/10 text-orange-400 px-2 py-1 rounded-lg font-bold">
-                {commonCount} Common
-              </span>
+              {squadPlayerCount > 0 && (
+                <span className="bg-slate-500/10 text-slate-400 px-2 py-1 rounded-lg font-bold">
+                  {squadPlayerCount} Squad Player
+                </span>
+              )}
             </div>
           </div>
 

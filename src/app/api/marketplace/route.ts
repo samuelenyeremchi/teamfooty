@@ -103,20 +103,15 @@ export async function POST(req: NextRequest) {
         const { cardId, price } = body
         if (!cardId || !price || price < 0.01) return NextResponse.json({ error: "cardId and price (min $0.01) required" }, { status: 400 })
 
-        // Check 1-matchday requirement
-        const { data: userCheck } = await db.from("users").select("has_played_matchday").eq("id", userId).single()
-        if (userCheck && !userCheck.has_played_matchday) {
-          return NextResponse.json({ error: "You must play at least 1 scored matchday before listing cards for sale. Build your squad and wait for a match!" }, { status: 403 })
-        }
+        // TODO: Re-enable for production:
+        // - 1-matchday requirement (has_played_matchday check)
+        // - 48-hour lockout (listable_after check)
+        // Disabled for testing
 
         // Verify caller owns this card
-        const { data: card } = await db.from("player_cards").select("owner_id, is_listed, listable_after").eq("id", cardId).single()
+        const { data: card } = await db.from("player_cards").select("owner_id, is_listed").eq("id", cardId).single()
         if (!card) return NextResponse.json({ error: "Card not found" }, { status: 404 })
         if (card.owner_id !== userId) return NextResponse.json({ error: "You don't own this card" }, { status: 403 })
-        if (card.listable_after && new Date(card.listable_after) > new Date()) {
-          const hoursLeft = Math.ceil((new Date(card.listable_after).getTime() - Date.now()) / (1000 * 60 * 60))
-          return NextResponse.json({ error: `Card locked for ${hoursLeft} more hours (48hr new pack cooldown)` }, { status: 400 })
-        }
         if (card.is_listed) return NextResponse.json({ error: "Card already listed" }, { status: 400 })
 
         await db.from("player_cards").update({ is_listed: true, list_price: price }).eq("id", cardId)

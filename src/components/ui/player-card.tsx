@@ -85,17 +85,18 @@ export function PlayerCardComponent({
             )}>
               {player.position}
             </span>
+            <span className={cn(
+              "text-[8px] font-bold mt-0.5 uppercase tracking-wider",
+              player.rank === "world-class" ? "text-yellow-400" : player.rank === "elite" ? "text-purple-400" : player.rank === "first-team" ? "text-blue-400" : "text-slate-400"
+            )}>
+              {player.rank === "world-class" ? "WC" : player.rank === "elite" ? "ELT" : player.rank === "first-team" ? "FT" : "SP"}
+            </span>
           </div>
 
           <div className="text-right">
             <div className={cn(size === "sm" ? "text-lg" : "text-2xl")}>
               {getFlagEmoji(player.nationalityCode)}
             </div>
-            {card && (
-              <div className="text-[9px] text-muted mt-0.5">
-                #{card.mintNumber}/{player.rank.toUpperCase()}
-              </div>
-            )}
           </div>
         </div>
 

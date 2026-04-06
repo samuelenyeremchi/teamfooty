@@ -61,7 +61,9 @@ export default function ProfilePage() {
   const [burnError, setBurnError] = useState<string | null>(null)
   const [burnConfirm, setBurnConfirm] = useState(false)
 
-  const UPWARD_REQ: Record<string, number> = { "squad-player": 5, "first-team": 5, "elite": 3 }
+  // Combine: 2-10 cards of any non-World Class rank → chance at higher
+  // Burn: 1 non-Squad Player card → 2-4 lower rank cards
+  // Replace: 1 card → 1 same rank replacement
 
   const toggleBurnCard = (id: string) => {
     const next = new Set(burnSelected)
@@ -75,11 +77,18 @@ export default function ProfilePage() {
 
   const canBurn = () => {
     if (burnSelected.size === 0) return false
-    if (burnMode === "upward") return burnAllSameRank && burnSelectedRank && burnSelected.size >= (UPWARD_REQ[burnSelectedRank] || 999)
+    if (burnMode === "upward") return burnAllSameRank && burnSelectedRank && burnSelectedRank !== "world-class" && burnSelected.size >= 2 && burnSelected.size <= 10
     if (burnMode === "downward") return burnSelected.size === 1 && burnSelectedRank !== "squad-player"
     if (burnMode === "retirement") return burnSelected.size === 1
     return false
   }
+
+  // Filter cards by eligible rank for each mode
+  const eligibleCards = cards.filter((c) => {
+    if (burnMode === "upward") return c.player.rank !== "world-class" // Can't combine World Class
+    if (burnMode === "downward") return c.player.rank !== "squad-player" // Can't burn down Squad Player
+    return true // Replace: any card
+  })
 
   const handleBurn = async () => {
     if (!userId || !canBurn()) return
@@ -246,16 +255,17 @@ export default function ProfilePage() {
       {/* Card Forge tab */}
       {profileTab === "forge" && cards.length > 0 && (
         <div className="mb-8">
-          {/* Burn mode selector */}
+          {/* Forge mode selector */}
           <div className="flex gap-1 bg-card border border-card-border rounded-xl p-1 mb-4">
             {([
-              { key: "upward" as const, label: "Upward (5→1)" },
-              { key: "downward" as const, label: "Downward (1→2)" },
-              { key: "retirement" as const, label: "Replace (1→1)" },
-            ]).map(({ key, label }) => (
+              { key: "upward" as const, label: "Combine", desc: "Merge 2-10 cards for a chance at a higher tier" },
+              { key: "downward" as const, label: "Burn", desc: "Sacrifice a high-rank card for 2 lower-rank cards" },
+              { key: "retirement" as const, label: "Replace", desc: "Swap a retiring/unsupported player for same tier" },
+            ]).map(({ key, label, desc }) => (
               <button key={key} onClick={() => { setBurnMode(key); setBurnSelected(new Set()); setBurnResult(null); setBurnError(null) }}
-                className={cn("flex-1 px-3 py-2 rounded-lg text-xs font-semibold transition-all", burnMode === key ? "bg-red-600 text-white" : "text-muted hover:text-white")}>
-                {label}
+                className={cn("flex-1 px-3 py-2.5 rounded-lg text-center transition-all", burnMode === key ? "bg-red-600 text-white" : "text-muted hover:text-white")}>
+                <span className="block text-sm font-bold">{label}</span>
+                <span className={cn("text-[9px] block", burnMode === key ? "text-white/70" : "text-muted")}>{desc}</span>
               </button>
             ))}
           </div>
@@ -292,9 +302,14 @@ export default function ProfilePage() {
           )}
 
           {/* Card selection */}
-          <p className="text-muted text-sm mb-3">Select cards to burn ({burnSelected.size} selected)</p>
+          <p className="text-muted text-sm mb-3">
+            Select cards ({burnSelected.size} selected)
+            {burnMode === "upward" && <span className="text-muted text-xs ml-2">(min 2, max 10 — same rank, excludes World Class)</span>}
+            {burnMode === "downward" && <span className="text-muted text-xs ml-2">(select 1 — excludes Squad Player)</span>}
+            {burnMode === "retirement" && <span className="text-muted text-xs ml-2">(select 1 card to replace)</span>}
+          </p>
           <div className="flex flex-wrap gap-3 mb-4">
-            {cards.map((card) => (
+            {eligibleCards.map((card) => (
               <div key={card.id} className="relative">
                 <PlayerCardComponent player={card.player} card={card} size="sm"
                   selected={burnSelected.has(card.id)} onClick={() => toggleBurnCard(card.id)} />
@@ -310,7 +325,9 @@ export default function ProfilePage() {
           {burnSelected.size > 0 && !burnConfirm && (
             <div className="text-center">
               <Button onClick={() => setBurnConfirm(true)} disabled={!canBurn()} className={cn(canBurn() ? "bg-red-600 hover:bg-red-700" : "opacity-50")}>
-                {canBurn() ? `Burn ${burnSelected.size} Card${burnSelected.size > 1 ? "s" : ""}` : burnMode === "upward" && burnSelectedRank ? `Need ${UPWARD_REQ[burnSelectedRank]} ${RANK_LABELS[burnSelectedRank as PlayerRank]}` : "Select cards"}
+                {canBurn()
+                  ? burnMode === "upward" ? `Combine ${burnSelected.size} Cards` : burnMode === "downward" ? "Burn Card" : "Replace Card"
+                  : burnMode === "upward" ? `Select 2-10 same-rank cards` : "Select a card"}
               </Button>
             </div>
           )}

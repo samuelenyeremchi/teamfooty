@@ -12,11 +12,14 @@ export default function TeamPage() {
   const { cards, hasClaimed, squad, setSquadSlot, setCaptain, saveSquad } = useAppStore()
   const [saved, setSaved] = useState(false)
 
-  // Build initial starters from saved squad
+  // Build initial starters from saved squad (all possible slots)
+  const allSlots = ["gk", "def1", "def2", "def3", "def4", "mid1", "mid2", "mid3", "mid4", "fwd1", "fwd2", "fwd3"] as const
   const initialSquad = {
+    formationId: squad.formationId || "1-3-3-1",
     starters: Object.fromEntries(
-      (["gk", "def1", "def2", "def3", "mid1", "mid2", "mid3", "fwd1"] as const).map((slot) => {
-        const cardId = squad[slot]
+      allSlots.map((slot) => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const cardId = (squad as any)[slot] as string | null
         const card = cardId ? cards.find((c) => c.id === cardId) : null
         return [slot, card || null]
       })
@@ -43,11 +46,17 @@ export default function TeamPage() {
 
   const handleSave = async (squad: Squad) => {
     // Persist each slot to the store
-    const starterSlots = ["gk", "def1", "def2", "def3", "mid1", "mid2", "mid3", "fwd1"] as const
-    for (const slot of starterSlots) {
-      const card = squad.starters[slot]
+    // Save all possible slots (formation determines which are used)
+    const allSlotKeys = ["gk", "def1", "def2", "def3", "def4", "mid1", "mid2", "mid3", "mid4", "fwd1", "fwd2", "fwd3"]
+    for (const slot of allSlotKeys) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const card = (squad.starters as any)[slot]
       setSquadSlot(slot, card?.id || null)
     }
+    // Save formation ID
+    useAppStore.setState((state) => ({
+      squad: { ...state.squad, formationId: (squad as unknown as { formationId?: string }).formationId || "1-3-3-1" }
+    }))
 
     // Bench
     squad.bench.forEach((card, i) => {

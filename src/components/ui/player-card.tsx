@@ -85,12 +85,6 @@ export function PlayerCardComponent({
             )}>
               {player.position}
             </span>
-            <span className={cn(
-              "text-[8px] font-bold mt-0.5 uppercase tracking-wider",
-              player.rank === "world-class" ? "text-yellow-400" : player.rank === "elite" ? "text-purple-400" : player.rank === "first-team" ? "text-blue-400" : "text-slate-400"
-            )}>
-              {player.rank === "world-class" ? "WC" : player.rank === "elite" ? "ELT" : player.rank === "first-team" ? "FT" : "SP"}
-            </span>
           </div>
 
           <div className="text-right">
@@ -173,14 +167,6 @@ export function PlayerCardComponent({
       {/* Hover overlay */}
       <div className="absolute inset-0 bg-white/0 group-hover:bg-white/5 transition-colors duration-200" />
 
-      {/* Rank label */}
-      {player.rank === "world-class" && (
-        <div className="absolute top-1 left-1/2 -translate-x-1/2">
-          <span className="text-[8px] font-black uppercase tracking-wider text-yellow-400/80">
-            World Class
-          </span>
-        </div>
-      )}
     </div>
   )
 }

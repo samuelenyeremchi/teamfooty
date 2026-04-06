@@ -10,6 +10,7 @@ interface TeamBuilderProps {
   cards: PlayerCard[]
   onSave: (squad: Squad) => void
   initialSquad?: {
+    formationId?: string
     starters: Record<string, PlayerCard | null>
     bench: (PlayerCard | null)[]
     captainCardId: string | null
@@ -93,7 +94,10 @@ function buildSlots(formation: FormationConfig): Slot[] {
 type SlotKey = string
 
 export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
-  const [formation, setFormation] = useState<FormationConfig>(FORMATIONS[0])
+  const savedFormation = initialSquad?.formationId
+    ? FORMATIONS.find((f) => f.id === initialSquad.formationId) || FORMATIONS[0]
+    : FORMATIONS[0]
+  const [formation, setFormation] = useState<FormationConfig>(savedFormation)
   const [starters, setStarters] = useState<Record<string, PlayerCard | null>>(initialSquad?.starters || {})
   const [bench, setBench] = useState<(PlayerCard | null)[]>(initialSquad?.bench || [null, null, null])
   const [captainId, setCaptainId] = useState<string | null>(initialSquad?.captainCardId || null)
@@ -164,10 +168,10 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
 
   const handleSave = () => {
     if (!isSquadComplete) return
-    // Map to Squad type — fill missing slots with null for compatibility
     onSave({
       id: `squad-${Date.now()}`,
       userId: "",
+      formationId: formation.id,
       starters: {
         gk: starters.gk || null,
         def1: starters.def1 || null,

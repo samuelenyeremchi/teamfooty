@@ -78,6 +78,7 @@ export interface Pack {
 export interface Squad {
   id: string
   userId: string
+  formationId?: string
   starters: {
     gk: PlayerCard | null
     def1: PlayerCard | null
@@ -87,6 +88,7 @@ export interface Squad {
     mid2: PlayerCard | null
     mid3: PlayerCard | null
     fwd1: PlayerCard | null
+    [key: string]: PlayerCard | null  // Allow dynamic slot names
   }
   bench: (PlayerCard | null)[]
   captainCardId: string | null

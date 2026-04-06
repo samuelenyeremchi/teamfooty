@@ -9,8 +9,21 @@ import { useRouter } from "next/navigation"
 
 export default function TeamPage() {
   const router = useRouter()
-  const { cards, hasClaimed, setSquadSlot, setCaptain, saveSquad } = useAppStore()
+  const { cards, hasClaimed, squad, setSquadSlot, setCaptain, saveSquad } = useAppStore()
   const [saved, setSaved] = useState(false)
+
+  // Build initial starters from saved squad
+  const initialSquad = {
+    starters: Object.fromEntries(
+      (["gk", "def1", "def2", "def3", "mid1", "mid2", "mid3", "fwd1"] as const).map((slot) => {
+        const cardId = squad[slot]
+        const card = cardId ? cards.find((c) => c.id === cardId) : null
+        return [slot, card || null]
+      })
+    ),
+    bench: squad.bench.map((id) => id ? cards.find((c) => c.id === id) || null : null),
+    captainCardId: squad.captainCardId,
+  }
 
   // If user hasn't claimed a pack yet, redirect them
   if (!hasClaimed || cards.length === 0) {
@@ -75,5 +88,5 @@ export default function TeamPage() {
     )
   }
 
-  return <TeamBuilder cards={cards} onSave={handleSave} />
+  return <TeamBuilder cards={cards} onSave={handleSave} initialSquad={initialSquad} />
 }

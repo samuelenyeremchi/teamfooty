@@ -102,8 +102,9 @@ export default function ProfilePage() {
       if (data.success) {
         setBurnResult(data)
         setBurnSelected(new Set())
+        // Force refresh cards from server — always update, even if fewer cards
         const fresh = await refreshUserCards(userId)
-        if (fresh.length > 0) useAppStore.setState({ cards: fresh })
+        useAppStore.setState({ cards: fresh })
       } else {
         setBurnError(data.error || "Burn failed")
       }

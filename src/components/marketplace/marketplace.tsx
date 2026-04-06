@@ -67,6 +67,7 @@ export function Marketplace() {
   const [offerPrice, setOfferPrice] = useState("")
   const [offerQty, setOfferQty] = useState("1")
   const [offerStatus, setOfferStatus] = useState<string | null>(null)
+  const [barterSelected, setBarterSelected] = useState<Set<string>>(new Set())
 
   const loadOpenOffers = async (playerId?: string) => {
     const offers = await getOpenOffers(authFetch, playerId, userId || undefined)
@@ -326,30 +327,87 @@ export function Marketplace() {
       ) : tab === "barter" ? (
         <div>
           <div className="bg-card border border-card-border rounded-2xl p-5 mb-6">
-            <h3 className="text-lg font-bold text-white mb-2">Barter Trading</h3>
-            <p className="text-muted text-sm mb-4">
-              Trade cards directly with other users — no fees. Browse the marketplace, click a card you want, and propose a trade with your own cards.
-            </p>
-            <div className="grid grid-cols-2 gap-4 text-sm">
-              <div className="bg-background rounded-xl p-4 text-center">
-                <p className="text-primary font-black text-2xl">0%</p>
-                <p className="text-muted text-xs">Platform fee</p>
-              </div>
-              <div className="bg-background rounded-xl p-4 text-center">
-                <p className="text-white font-black text-2xl">1:N</p>
-                <p className="text-muted text-xs">Any ratio</p>
-              </div>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-lg font-bold text-white">Barter Trading</h3>
+              <span className="text-primary text-xs font-bold bg-primary/10 px-2 py-1 rounded-lg">0% Fee</span>
             </div>
-          </div>
-          <div className="bg-card border border-card-border rounded-2xl p-5">
-            <h3 className="text-white font-bold mb-3">How Barter Works</h3>
-            <ol className="space-y-2 text-sm text-muted">
-              <li className="flex gap-3"><span className="text-primary font-bold">1.</span> Browse marketplace listings</li>
-              <li className="flex gap-3"><span className="text-primary font-bold">2.</span> Click a card you want and select Propose Barter</li>
-              <li className="flex gap-3"><span className="text-primary font-bold">3.</span> Select 1+ of your cards to offer in exchange</li>
-              <li className="flex gap-3"><span className="text-primary font-bold">4.</span> Card owner reviews — accepts, declines, or counters</li>
-              <li className="flex gap-3"><span className="text-primary font-bold">5.</span> If accepted, cards swap instantly. No fees.</li>
-            </ol>
+            <p className="text-muted text-sm mb-4">Search for a player you want. Specify what cards you&apos;ll trade. Anyone with that card can accept.</p>
+
+            {/* Search for wanted player */}
+            <div className="mb-4">
+              <label className="text-muted text-xs block mb-1">I want this player:</label>
+              <input type="text" placeholder="Search player name..." value={offerSearch}
+                onChange={(e) => { setOfferSearch(e.target.value); setOfferPlayer(null) }}
+                className="w-full bg-background border border-card-border rounded-xl px-4 py-2.5 text-white text-sm placeholder:text-muted focus:outline-none focus:border-primary" />
+              {offerSearch.length >= 2 && !offerPlayer && (
+                <div className="mt-2 bg-background border border-card-border rounded-xl max-h-48 overflow-y-auto">
+                  {ALL_PLAYERS.filter((p) => p.name.toLowerCase().includes(offerSearch.toLowerCase()) || p.shortName.toLowerCase().includes(offerSearch.toLowerCase())).slice(0, 8).map((p) => (
+                    <button key={p.id} onClick={() => { setOfferPlayer(p.id); setOfferSearch(p.shortName) }}
+                      className="w-full text-left px-4 py-2 hover:bg-white/5 flex items-center gap-3 text-sm">
+                      <span className={cn("text-[10px] font-bold px-1.5 py-0.5 rounded text-white", p.position === "GK" ? "bg-yellow-500" : p.position === "DEF" ? "bg-blue-500" : p.position === "MID" ? "bg-green-500" : "bg-red-500")}>{p.position}</span>
+                      <span className="text-white">{p.shortName}</span>
+                      <span className="text-muted text-xs">{p.nationality}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Show wanted player card */}
+            {offerPlayer && (() => {
+              const wantedPlayer = ALL_PLAYERS.find((p) => p.id === offerPlayer)
+              return wantedPlayer ? (
+                <div className="flex items-center gap-4 mb-4 bg-background rounded-xl p-3">
+                  <PlayerCardComponent player={wantedPlayer} size="sm" />
+                  <div>
+                    <p className="text-white font-bold">{wantedPlayer.name}</p>
+                    <p className="text-muted text-sm">{wantedPlayer.position} / {RANK_LABELS[wantedPlayer.rank]}</p>
+                  </div>
+                </div>
+              ) : null
+            })()}
+
+            {/* Select cards to offer in exchange */}
+            {offerPlayer && (
+              <div>
+                <label className="text-muted text-xs block mb-2">I&apos;ll trade these cards:</label>
+                <div className="flex flex-wrap gap-2 mb-4">
+                  {cards.map((card) => (
+                    <div key={card.id} className={cn("cursor-pointer", barterSelected.has(card.id) && "ring-2 ring-primary rounded-xl")}
+                      onClick={() => { const next = new Set(barterSelected); next.has(card.id) ? next.delete(card.id) : next.add(card.id); setBarterSelected(next) }}>
+                      <PlayerCardComponent player={card.player} card={card} size="sm" selected={barterSelected.has(card.id)} />
+                    </div>
+                  ))}
+                </div>
+                {barterSelected.size > 0 && (
+                  <Button className="w-full" onClick={async () => {
+                    // Find a card of the wanted player from any user's listed cards
+                    // For now, create an open barter request via the API
+                    if (!userId) return
+                    setOfferStatus("Proposing barter...")
+                    try {
+                      // Search for a listed card of this player to barter for
+                      const targetListing = listings.find((l) => l.playerId === offerPlayer && l.sellerId !== userId)
+                      if (targetListing) {
+                        const res = await authFetch("/api/barter", {
+                          method: "POST",
+                          body: JSON.stringify({ action: "propose", userId, targetCardId: targetListing.cardId, offeredCardIds: [...barterSelected] }),
+                        })
+                        const data = await res.json()
+                        setOfferStatus(data.success ? "Barter proposed! Waiting for response." : (data.error || "Failed"))
+                      } else {
+                        setOfferStatus("No listed cards of this player found. Try making a monetary offer instead.")
+                      }
+                    } catch { setOfferStatus("Failed to propose barter") }
+                    setBarterSelected(new Set())
+                    setTimeout(() => setOfferStatus(null), 3000)
+                  }}>
+                    Propose Barter ({barterSelected.size} card{barterSelected.size > 1 ? "s" : ""})
+                  </Button>
+                )}
+                {offerStatus && <p className="text-primary text-sm mt-2 text-center">{offerStatus}</p>}
+              </div>
+            )}
           </div>
         </div>
       ) : (

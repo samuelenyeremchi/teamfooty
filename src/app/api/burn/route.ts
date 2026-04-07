@@ -125,6 +125,22 @@ export async function POST(req: NextRequest) {
     const inputRanks = cards.map((c) => getPlayerById(c.player_id)?.rank || "squad-player")
     const existingPlayerIds = new Set(cards.map((c) => c.player_id))
 
+    // Helper: clear any squad references to these cards before deleting
+    async function clearSquadRefs(cardIdsToRemove: string[]) {
+      const slotColumns = [
+        "gk_card_id", "def1_card_id", "def2_card_id", "def3_card_id", "def4_card_id",
+        "mid1_card_id", "mid2_card_id", "mid3_card_id", "mid4_card_id",
+        "fwd1_card_id", "fwd2_card_id", "fwd3_card_id",
+        "bench1_card_id", "bench2_card_id", "bench3_card_id", "captain_card_id",
+      ]
+      // For each card being burned, null out any squad slot referencing it
+      for (const cardId of cardIdsToRemove) {
+        for (const col of slotColumns) {
+          await db!.from("squads").update({ [col]: null }).eq(col, cardId)
+        }
+      }
+    }
+
     switch (action) {
       case "upward": {
         // COMBINE: 2-10 same-rank cards (not world-class) → 1 card based on weight
@@ -139,7 +155,9 @@ export async function POST(req: NextRequest) {
         if (!resultPlayerId) return NextResponse.json({ error: "No eligible player found" }, { status: 500 })
 
         // Delete input cards
-        await db.from("player_cards").delete().in("id", cardIds)
+        await clearSquadRefs(cardIds)
+        const { error: delErr } = await db.from("player_cards").delete().in("id", cardIds)
+        if (delErr) return NextResponse.json({ error: `Delete failed: ${delErr.message}` }, { status: 500 })
 
         // Create output
         const resultPlayer = getPlayerById(resultPlayerId)
@@ -172,7 +190,9 @@ export async function POST(req: NextRequest) {
         if (outputs.length === 0) return NextResponse.json({ error: "Cannot burn this rank" }, { status: 400 })
 
         // Delete input
-        await db.from("player_cards").delete().in("id", cardIds)
+        await clearSquadRefs(cardIds)
+        const { error: delErr2 } = await db.from("player_cards").delete().in("id", cardIds)
+        if (delErr2) return NextResponse.json({ error: `Delete failed: ${delErr2.message}` }, { status: 500 })
 
         // Create outputs
         const results: { cardId: string; playerId: string; playerName: string; rank: PlayerRank }[] = []
@@ -215,7 +235,9 @@ export async function POST(req: NextRequest) {
         const replacementId = pickRandomPlayerOfRank(inputRank, existingPlayerIds)
         if (!replacementId) return NextResponse.json({ error: "No eligible replacement" }, { status: 500 })
 
-        await db.from("player_cards").delete().in("id", cardIds)
+        await clearSquadRefs(cardIds)
+        const { error: delErr3 } = await db.from("player_cards").delete().in("id", cardIds)
+        if (delErr3) return NextResponse.json({ error: `Delete failed: ${delErr3.message}` }, { status: 500 })
 
         const { data: newCard } = await db.from("player_cards").insert({
           player_id: replacementId, owner_id: userId, mint_number: Math.floor(Math.random() * 5000) + 1,

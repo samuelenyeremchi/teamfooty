@@ -259,8 +259,8 @@ export default function ProfilePage() {
           {/* Forge mode selector */}
           <div className="flex gap-1 bg-card border border-card-border rounded-xl p-1 mb-4">
             {([
-              { key: "upward" as const, label: "Combine", desc: "Merge 2-10 cards for a chance at a higher tier" },
-              { key: "downward" as const, label: "Burn", desc: "Sacrifice a high-rank card for 2 lower-rank cards" },
+              { key: "upward" as const, label: "Combine", desc: "Merge 2-10 cards — more cards + higher rank = better odds" },
+              { key: "downward" as const, label: "Burn", desc: "Sacrifice a card for 2-4 lower cards (guaranteed minimums)" },
               { key: "retirement" as const, label: "Replace", desc: "Swap a retiring/unsupported player for same tier" },
             ]).map(({ key, label, desc }) => (
               <button key={key} onClick={() => { setBurnMode(key); setBurnSelected(new Set()); setBurnResult(null); setBurnError(null) }}
@@ -289,8 +289,10 @@ export default function ProfilePage() {
               <h4 className="text-red-400 font-bold mb-2">Confirm Burn</h4>
               <p className="text-muted text-sm mb-4">
                 This is <strong className="text-white">permanent</strong>. {burnSelected.size} card{burnSelected.size > 1 ? "s" : ""} will be destroyed forever.
-                {burnMode === "upward" && " You will receive 1 card of a potentially higher rank."}
-                {burnMode === "downward" && " You will receive 2 cards of the next rank down."}
+                {burnMode === "upward" && " You will receive 1 card. Higher total weight = better odds at a higher rank."}
+                {burnMode === "downward" && burnSelectedRank === "world-class" && " You will receive 2-4 cards (guaranteed at least 1 Elite)."}
+                {burnMode === "downward" && burnSelectedRank === "elite" && " You will receive 2-3 cards (guaranteed at least 1 First Team)."}
+                {burnMode === "downward" && burnSelectedRank === "first-team" && " You will receive 2 Squad Player cards."}
                 {burnMode === "retirement" && " You will receive 1 card of the same rank."}
               </p>
               <div className="flex gap-3 justify-center">

@@ -204,22 +204,27 @@ export default function RulesPage() {
           Burns permanently destroy cards to create new ones. Access the Card Forge from your Profile page.
         </p>
 
-        <h4 className="text-white font-bold text-sm mb-3">Upward Burn (Combine)</h4>
+        <h4 className="text-white font-bold text-sm mb-3">Combine (2-10 cards → 1 card)</h4>
+        <p className="text-muted text-sm mb-2">
+          Merge 2-10 same-rank cards. More cards + higher rank = better odds.
+          Uses a weight system: Squad Player = 1, First Team = 3, Elite = 8.
+        </p>
         <div className="space-y-2 mb-4 text-sm">
-          <ScoreRow action="5 Squad Player → 1 card" points="75% FT / 20% E / 5% WC" />
-          <ScoreRow action="5 First Team → 1 card" points="75% Elite / 25% WC" />
-          <ScoreRow action="3 Elite → 1 card" points="60% WC / 40% Elite" />
+          <ScoreRow action="Low weight (2-3 SPs)" points="~2% WC, 12% E, 50% FT" />
+          <ScoreRow action="Medium weight (5 SPs or 3 FTs)" points="~5% WC, 30% E, 65% FT" />
+          <ScoreRow action="High weight (3+ Elites)" points="~10% WC, 50% E, 40% FT" />
+          <ScoreRow action="Max weight (5+ Elites)" points="~25% WC, 45% E, 30% FT" />
         </div>
 
-        <h4 className="text-white font-bold text-sm mb-3">Downward Burn (Split)</h4>
+        <h4 className="text-white font-bold text-sm mb-3">Burn (1 card → 2-4 cards)</h4>
         <div className="space-y-2 mb-4 text-sm">
-          <ScoreRow action="1 World Class → 2 Elite" points="Guaranteed" />
-          <ScoreRow action="1 Elite → 2 First Team" points="Guaranteed" />
-          <ScoreRow action="1 First Team → 2 Squad Player" points="Guaranteed" />
+          <ScoreRow action="World Class → 2-4 cards" points="Guaranteed 1 Elite + mix" />
+          <ScoreRow action="Elite → 2-3 cards" points="Guaranteed 1 First Team + mix" />
+          <ScoreRow action="First Team → 2 cards" points="2 Squad Player (always)" />
         </div>
 
-        <h4 className="text-white font-bold text-sm mb-3">Retirement Burn (Replace)</h4>
-        <p className="text-muted text-sm">Burn 1 inactive/unwanted card → receive 1 random card of the same rank.</p>
+        <h4 className="text-white font-bold text-sm mb-3">Replace (1 → 1, same rank)</h4>
+        <p className="text-muted text-sm">Swap a retiring or unsupported-league player for a random active player of the same rank.</p>
       </Section>
 
       {/* Barter Trading */}

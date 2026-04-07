@@ -1,8 +1,21 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
-import { verifyAuth, checkRateLimit } from "@/lib/api-auth"
+import { checkRateLimit } from "@/lib/api-auth"
 import { notifyUser } from "@/lib/notifications"
 import { getPlayerById } from "@/data/players"
+import { RANK_LABELS, type PlayerRank } from "@/types"
+
+// Perceived value score for sorting offers
+const RANK_VALUE: Record<string, number> = {
+  "world-class": 100, "elite": 40, "first-team": 15, "squad-player": 5,
+}
+
+function calculateOfferValue(cardPlayerIds: string[]): number {
+  return cardPlayerIds.reduce((total, pid) => {
+    const player = getPlayerById(pid)
+    return total + (player ? (RANK_VALUE[player.rank] || 5) : 5)
+  }, 0)
+}
 
 export async function POST(req: NextRequest) {
   const rateCheck = checkRateLimit(req)
@@ -17,240 +30,245 @@ export async function POST(req: NextRequest) {
     if (!userId) return NextResponse.json({ error: "userId required" }, { status: 400 })
 
     switch (action) {
-      case "propose": {
-        // Propose a barter: offer your cards for someone else's card
-        const { targetCardId, offeredCardIds } = body
-        if (!targetCardId || !offeredCardIds?.length) return NextResponse.json({ error: "targetCardId and offeredCardIds required" }, { status: 400 })
-
-        // Verify target card exists and isn't yours
-        const { data: target } = await db.from("player_cards").select("id, owner_id, player_id").eq("id", targetCardId).single()
-        if (!target) return NextResponse.json({ error: "Target card not found" }, { status: 404 })
-        if (target.owner_id === userId) return NextResponse.json({ error: "Can't barter with yourself" }, { status: 400 })
-
-        // Verify you own all offered cards
-        const { data: owned } = await db.from("player_cards").select("id").in("id", offeredCardIds).eq("owner_id", userId)
-        if (!owned || owned.length !== offeredCardIds.length) return NextResponse.json({ error: "You don't own all offered cards" }, { status: 403 })
-
-        // Create barter offer
-        const { data: offer, error: offerErr } = await db.from("barter_offers").insert({
-          proposer_id: userId, target_card_id: targetCardId,
-        }).select("id").single()
-        if (offerErr) return NextResponse.json({ error: offerErr.message }, { status: 500 })
-
-        // Insert offered cards
-        await db.from("barter_offer_cards").insert(
-          offeredCardIds.map((cardId: string) => ({ barter_offer_id: offer.id, card_id: cardId }))
-        )
-
-        // Notify card owner
-        const player = getPlayerById(target.player_id)
-        notifyUser(target.owner_id, "offer_received", "Barter Offer", `Someone wants to trade ${offeredCardIds.length} card(s) for your ${player?.shortName || "card"}`).catch(() => {})
-
-        return NextResponse.json({ success: true, offerId: offer.id })
-      }
-
-      case "accept": {
-        const { offerId } = body
-        const { data: offer } = await db.from("barter_offers").select("*").eq("id", offerId).single()
-        if (!offer || offer.status !== "pending") return NextResponse.json({ error: "Offer not available" }, { status: 400 })
-
-        // Verify caller owns the target card
-        const { data: target } = await db.from("player_cards").select("owner_id").eq("id", offer.target_card_id).single()
-        if (!target || target.owner_id !== userId) return NextResponse.json({ error: "Not your card" }, { status: 403 })
-
-        // Get offered cards
-        const { data: offeredCards } = await db.from("barter_offer_cards").select("card_id").eq("barter_offer_id", offerId)
-        if (!offeredCards?.length) return NextResponse.json({ error: "No cards in offer" }, { status: 400 })
-
-        // Swap ownership: target card → proposer, offered cards → acceptor
-        await db.from("player_cards").update({ owner_id: offer.proposer_id, acquired_at: new Date().toISOString() }).eq("id", offer.target_card_id)
-        for (const oc of offeredCards) {
-          await db.from("player_cards").update({ owner_id: userId, acquired_at: new Date().toISOString() }).eq("id", oc.card_id)
-        }
-
-        await db.from("barter_offers").update({ status: "accepted" }).eq("id", offerId)
-
-        notifyUser(offer.proposer_id, "offer_accepted", "Barter Accepted!", "Your barter offer was accepted!").catch(() => {})
-        return NextResponse.json({ success: true })
-      }
-
-      case "decline": {
-        const { offerId } = body
-        const { data: offer } = await db.from("barter_offers").select("target_card_id").eq("id", offerId).single()
-        if (!offer) return NextResponse.json({ error: "Offer not found" }, { status: 404 })
-
-        const { data: target } = await db.from("player_cards").select("owner_id").eq("id", offer.target_card_id).single()
-        if (!target || target.owner_id !== userId) return NextResponse.json({ error: "Not your card" }, { status: 403 })
-
-        await db.from("barter_offers").update({ status: "declined" }).eq("id", offerId)
-        return NextResponse.json({ success: true })
-      }
-
-      case "cancel": {
-        const { offerId } = body
-        const { data: offer } = await db.from("barter_offers").select("proposer_id").eq("id", offerId).single()
-        if (!offer || offer.proposer_id !== userId) return NextResponse.json({ error: "Not your offer" }, { status: 403 })
-        await db.from("barter_offers").update({ status: "cancelled" }).eq("id", offerId)
-        return NextResponse.json({ success: true })
-      }
-
-      case "get-offers": {
-        const { cardId } = body
-        const { data: offers } = await db.from("barter_offers")
-          .select("id, proposer_id, target_card_id, status, created_at, expires_at")
-          .eq("target_card_id", cardId).eq("status", "pending")
-          .order("created_at", { ascending: false })
-
-        // Get offered cards for each offer
-        const result = []
-        for (const offer of offers || []) {
-          const { data: cards } = await db.from("barter_offer_cards").select("card_id").eq("barter_offer_id", offer.id)
-          const { data: proposer } = await db.from("users").select("display_name").eq("id", offer.proposer_id).single()
-          result.push({ ...offer, proposerName: proposer?.display_name || "Unknown", offeredCardIds: cards?.map((c) => c.card_id) || [] })
-        }
-        return NextResponse.json({ offers: result })
-      }
 
       // ============================================
-      // OPEN BARTER OFFERS (player-level)
+      // CREATE open barter offer
       // ============================================
-
       case "create-open-barter": {
         const { wantedPlayerId, offeredCardIds } = body
         if (!wantedPlayerId || !offeredCardIds?.length) return NextResponse.json({ error: "wantedPlayerId and offeredCardIds required" }, { status: 400 })
 
-        // Verify ownership of offered cards
-        const { data: owned } = await db.from("player_cards").select("id").in("id", offeredCardIds).eq("owner_id", userId)
+        const { data: owned } = await db.from("player_cards").select("id, player_id").in("id", offeredCardIds).eq("owner_id", userId)
         if (!owned || owned.length !== offeredCardIds.length) return NextResponse.json({ error: "You don't own all offered cards" }, { status: 403 })
 
-        await db.from("open_barter_offers").insert({
+        const { data: offer, error: err } = await db.from("open_barter_offers").insert({
           proposer_id: userId, wanted_player_id: wantedPlayerId, offered_card_ids: offeredCardIds,
+        }).select("id").single()
+        if (err) return NextResponse.json({ error: err.message }, { status: 500 })
+
+        // Log initial message in thread
+        await db.from("barter_messages").insert({
+          barter_offer_id: offer.id, sender_id: userId, message_type: "initial", offered_card_ids: offeredCardIds,
         })
-        return NextResponse.json({ success: true })
+
+        return NextResponse.json({ success: true, offerId: offer.id })
       }
 
+      // ============================================
+      // GET open barter offers for a player
+      // ============================================
       case "get-open-barters": {
         const { playerId: barterPlayerId } = body
         let query = db.from("open_barter_offers").select("*").eq("status", "open")
         if (barterPlayerId) query = query.eq("wanted_player_id", barterPlayerId)
         const { data: barters } = await query.order("created_at", { ascending: false }).limit(20)
 
-        // Get proposer names + resolve offered card details
+        // Get proposer names + calculate value
         const proposerIds = [...new Set((barters || []).map((b: { proposer_id: string }) => b.proposer_id))]
         const { data: proposers } = proposerIds.length > 0
           ? await db.from("users").select("id, display_name").in("id", proposerIds) : { data: [] }
         const proposerMap = new Map(proposers?.map((p: { id: string; display_name: string }) => [p.id, p.display_name]) || [])
 
-        return NextResponse.json({
-          offers: (barters || []).map((b: { proposer_id: string; offered_card_ids: string[] }) => ({
+        // Resolve offered card player_ids for value calculation
+        const allCardIds = (barters || []).flatMap((b: { offered_card_ids: string[] }) => b.offered_card_ids || [])
+        const { data: cardDetails } = allCardIds.length > 0
+          ? await db.from("player_cards").select("id, player_id").in("id", allCardIds) : { data: [] }
+        const cardPlayerMap = new Map(cardDetails?.map((c: { id: string; player_id: string }) => [c.id, c.player_id]) || [])
+
+        const enriched = (barters || []).map((b: { proposer_id: string; offered_card_ids: string[]; counter_status?: string }) => {
+          const cardPlayerIds = (b.offered_card_ids || []).map((id: string) => cardPlayerMap.get(id)).filter(Boolean) as string[]
+          return {
             ...b,
             proposerName: proposerMap.get(b.proposer_id) || "Unknown",
             offeredCount: b.offered_card_ids?.length || 0,
-          })),
+            perceivedValue: calculateOfferValue(cardPlayerIds),
+          }
         })
+
+        // Sort by perceived value (highest first)
+        enriched.sort((a: { perceivedValue: number }, b: { perceivedValue: number }) => b.perceivedValue - a.perceivedValue)
+
+        return NextResponse.json({ offers: enriched })
       }
 
+      // ============================================
+      // ACCEPT barter offer directly
+      // ============================================
       case "accept-open-barter": {
-        const { offerId: barterId, cardId: myCardId } = body
+        const { offerId: acceptId, cardId: myCardId } = body
 
-        const { data: barter } = await db.from("open_barter_offers").select("*").eq("id", barterId).single()
+        const { data: barter } = await db.from("open_barter_offers").select("*").eq("id", acceptId).single()
         if (!barter || barter.status !== "open") return NextResponse.json({ error: "Offer not available" }, { status: 400 })
 
-        // Verify acceptor owns a card of the wanted player
         const { data: myCard } = await db.from("player_cards").select("id, player_id, owner_id").eq("id", myCardId).single()
         if (!myCard || myCard.owner_id !== userId) return NextResponse.json({ error: "Not your card" }, { status: 403 })
         if (myCard.player_id !== barter.wanted_player_id) return NextResponse.json({ error: "Card doesn't match wanted player" }, { status: 400 })
 
-        // Swap: my card → proposer, offered cards → me
+        // Swap cards
         await db.from("player_cards").update({ owner_id: barter.proposer_id, acquired_at: new Date().toISOString() }).eq("id", myCardId)
         for (const offeredId of barter.offered_card_ids) {
           await db.from("player_cards").update({ owner_id: userId, acquired_at: new Date().toISOString() }).eq("id", offeredId)
         }
 
-        await db.from("open_barter_offers").update({ status: "accepted", accepted_by: userId, accepted_card_id: myCardId }).eq("id", barterId)
+        await db.from("open_barter_offers").update({ status: "accepted", accepted_by: userId, accepted_card_id: myCardId }).eq("id", acceptId)
+        await db.from("barter_messages").insert({ barter_offer_id: acceptId, sender_id: userId, message_type: "accept" })
 
-        notifyUser(barter.proposer_id, "offer_accepted", "Barter Accepted!", `Your barter offer was accepted!`).catch(() => {})
-        return NextResponse.json({ success: true })
-      }
-
-      case "cancel-open-barter": {
-        const { offerId: cancelBarterId } = body
-        const { data: barter } = await db.from("open_barter_offers").select("proposer_id").eq("id", cancelBarterId).single()
-        if (!barter || barter.proposer_id !== userId) return NextResponse.json({ error: "Not your offer" }, { status: 403 })
-        await db.from("open_barter_offers").update({ status: "cancelled" }).eq("id", cancelBarterId)
+        const wantedPlayer = getPlayerById(barter.wanted_player_id)
+        notifyUser(barter.proposer_id, "offer_accepted", "Barter Accepted!", `Your barter for ${wantedPlayer?.shortName || "a card"} was accepted!`).catch(() => {})
         return NextResponse.json({ success: true })
       }
 
       // ============================================
-      // NEGOTIATION: Counter-offers
+      // NEGOTIATE: Send a counter-offer (either party)
       // ============================================
+      case "negotiate": {
+        const { offerId: negId, offeredCardIds: counterCards, message } = body
+        if (!negId || !counterCards?.length) return NextResponse.json({ error: "offerId and offeredCardIds required" }, { status: 400 })
 
-      case "counter-offer": {
-        // Card owner doesn't like the offered cards, proposes different ones
-        const { offerId: counterOfferId, wantedCardIds, message } = body
-        if (!counterOfferId || !wantedCardIds?.length) return NextResponse.json({ error: "offerId and wantedCardIds required" }, { status: 400 })
-
-        const { data: barter } = await db.from("open_barter_offers").select("*").eq("id", counterOfferId).single()
+        const { data: barter } = await db.from("open_barter_offers").select("*").eq("id", negId).single()
         if (!barter || barter.status !== "open") return NextResponse.json({ error: "Offer not available" }, { status: 400 })
 
-        // Verify counter-offerer owns a card of the wanted player
-        const { data: myCards } = await db.from("player_cards").select("id, player_id").eq("owner_id", userId)
-        const hasWantedPlayer = myCards?.some((c) => c.player_id === barter.wanted_player_id)
-        if (!hasWantedPlayer) return NextResponse.json({ error: "You don't own the wanted player card" }, { status: 403 })
+        // Either party can negotiate
+        const isProposer = barter.proposer_id === userId
+        const isCounterParty = barter.counter_by === userId || barter.accepted_by === userId
 
-        // Verify the wanted cards belong to the proposer
-        const { data: proposerCards } = await db.from("player_cards").select("id").in("id", wantedCardIds).eq("owner_id", barter.proposer_id)
-        if (!proposerCards || proposerCards.length !== wantedCardIds.length) {
-          return NextResponse.json({ error: "Some requested cards don't belong to the proposer" }, { status: 400 })
+        // If neither party, check if user owns the wanted card (new respondent)
+        if (!isProposer && !isCounterParty) {
+          const { data: ownsCard } = await db.from("player_cards").select("id")
+            .eq("owner_id", userId).eq("player_id", barter.wanted_player_id).limit(1)
+          if (!ownsCard?.length) return NextResponse.json({ error: "You're not part of this negotiation" }, { status: 403 })
         }
 
-        // Save counter-offer
+        // Verify sender owns the offered cards
+        const { data: ownedCards } = await db.from("player_cards").select("id").in("id", counterCards).eq("owner_id", userId)
+        if (!ownedCards || ownedCards.length !== counterCards.length) {
+          return NextResponse.json({ error: "You don't own all these cards" }, { status: 403 })
+        }
+
+        // Update barter with latest counter
         await db.from("open_barter_offers").update({
           counter_by: userId,
-          counter_card_ids: wantedCardIds,
+          counter_card_ids: counterCards,
           counter_message: message || null,
           counter_status: "pending",
-        }).eq("id", counterOfferId)
+          // If proposer is countering, update offered_card_ids
+          ...(isProposer ? { offered_card_ids: counterCards } : {}),
+        }).eq("id", negId)
 
-        notifyUser(barter.proposer_id, "offer_received", "Counter Offer!", `Someone wants different cards for your barter. Check your offers.`).catch(() => {})
+        // Log in thread
+        await db.from("barter_messages").insert({
+          barter_offer_id: negId, sender_id: userId, message_type: "counter",
+          offered_card_ids: counterCards, message: message || null,
+        })
+
+        // Notify the other party
+        const otherUserId = isProposer ? barter.counter_by : barter.proposer_id
+        if (otherUserId) {
+          notifyUser(otherUserId, "offer_received", "Counter Offer", "New counter-offer on your barter. Check your offers!").catch(() => {})
+        }
+
         return NextResponse.json({ success: true })
       }
 
+      // ============================================
+      // ACCEPT the latest counter-offer
+      // ============================================
       case "accept-counter": {
-        // Original proposer accepts the counter-offer
-        const { offerId: acceptCounterId } = body
+        const { offerId: acceptCounterId, cardId: acceptCardId } = body
 
         const { data: barter } = await db.from("open_barter_offers").select("*").eq("id", acceptCounterId).single()
         if (!barter) return NextResponse.json({ error: "Offer not found" }, { status: 404 })
-        if (barter.proposer_id !== userId) return NextResponse.json({ error: "Not your offer to accept counter on" }, { status: 403 })
-        if (barter.counter_status !== "pending") return NextResponse.json({ error: "No pending counter-offer" }, { status: 400 })
+        if (barter.counter_status !== "pending") return NextResponse.json({ error: "No pending counter" }, { status: 400 })
 
-        // Find the counter-offerer's card of the wanted player
-        const { data: counterCards } = await db.from("player_cards")
-          .select("id, player_id")
-          .eq("owner_id", barter.counter_by)
-          .eq("player_id", barter.wanted_player_id)
-          .limit(1)
-        if (!counterCards?.length) return NextResponse.json({ error: "Counter-offerer no longer has the wanted card" }, { status: 400 })
+        // Determine who is accepting and what gets swapped
+        const acceptorIsProposer = barter.proposer_id === userId
+        const otherParty = acceptorIsProposer ? barter.counter_by : barter.proposer_id
 
-        const theirCardId = counterCards[0].id
+        if (acceptorIsProposer) {
+          // Proposer accepts counter: give offered_card_ids, get wanted card from counter_by
+          const { data: counterCard } = await db.from("player_cards").select("id")
+            .eq("owner_id", barter.counter_by).eq("player_id", barter.wanted_player_id).limit(1).single()
+          if (!counterCard) return NextResponse.json({ error: "Counter-offerer no longer has the wanted card" }, { status: 400 })
 
-        // Swap: their wanted player card → proposer, counter_card_ids → counter-offerer
-        await db.from("player_cards").update({ owner_id: userId, acquired_at: new Date().toISOString() }).eq("id", theirCardId)
-        for (const cardId of barter.counter_card_ids) {
-          await db.from("player_cards").update({ owner_id: barter.counter_by, acquired_at: new Date().toISOString() }).eq("id", cardId)
+          // Swap: wanted card → proposer, counter's requested cards → counter_by
+          await db.from("player_cards").update({ owner_id: userId, acquired_at: new Date().toISOString() }).eq("id", counterCard.id)
+          for (const cid of barter.counter_card_ids || []) {
+            await db.from("player_cards").update({ owner_id: barter.counter_by, acquired_at: new Date().toISOString() }).eq("id", cid)
+          }
+        } else {
+          // Counter-party accepts: they give the wanted card, get proposer's offered cards
+          if (!acceptCardId) return NextResponse.json({ error: "cardId required" }, { status: 400 })
+          await db.from("player_cards").update({ owner_id: barter.proposer_id, acquired_at: new Date().toISOString() }).eq("id", acceptCardId)
+          for (const oid of barter.offered_card_ids || []) {
+            await db.from("player_cards").update({ owner_id: userId, acquired_at: new Date().toISOString() }).eq("id", oid)
+          }
         }
 
         await db.from("open_barter_offers").update({ status: "accepted", counter_status: "accepted" }).eq("id", acceptCounterId)
-        notifyUser(barter.counter_by, "offer_accepted", "Counter Accepted!", "Your counter-offer was accepted! Cards swapped.").catch(() => {})
+        await db.from("barter_messages").insert({ barter_offer_id: acceptCounterId, sender_id: userId, message_type: "accept" })
+
+        if (otherParty) notifyUser(otherParty, "offer_accepted", "Barter Complete!", "Your barter negotiation concluded. Cards swapped!").catch(() => {})
         return NextResponse.json({ success: true })
       }
 
-      case "decline-counter": {
-        const { offerId: declineCounterId } = body
-        const { data: barter } = await db.from("open_barter_offers").select("proposer_id").eq("id", declineCounterId).single()
+      // ============================================
+      // GET negotiation thread
+      // ============================================
+      case "get-thread": {
+        const { offerId: threadId } = body
+        const { data: messages } = await db.from("barter_messages")
+          .select("*").eq("barter_offer_id", threadId).order("created_at", { ascending: true })
+
+        const senderIds = [...new Set((messages || []).map((m: { sender_id: string }) => m.sender_id))]
+        const { data: senders } = senderIds.length > 0
+          ? await db.from("users").select("id, display_name").in("id", senderIds) : { data: [] }
+        const senderMap = new Map(senders?.map((s: { id: string; display_name: string }) => [s.id, s.display_name]) || [])
+
+        return NextResponse.json({
+          messages: (messages || []).map((m: { sender_id: string }) => ({
+            ...m, senderName: senderMap.get(m.sender_id) || "Unknown",
+          })),
+        })
+      }
+
+      // ============================================
+      // CANCEL barter offer
+      // ============================================
+      case "cancel-open-barter": {
+        const { offerId: cancelId } = body
+        const { data: barter } = await db.from("open_barter_offers").select("proposer_id").eq("id", cancelId).single()
         if (!barter || barter.proposer_id !== userId) return NextResponse.json({ error: "Not your offer" }, { status: 403 })
-        await db.from("open_barter_offers").update({ counter_status: "declined", counter_by: null, counter_card_ids: null }).eq("id", declineCounterId)
+        await db.from("open_barter_offers").update({ status: "cancelled" }).eq("id", cancelId)
+        await db.from("barter_messages").insert({ barter_offer_id: cancelId, sender_id: userId, message_type: "cancel" })
+        return NextResponse.json({ success: true })
+      }
+
+      // ============================================
+      // LEGACY: Direct card-for-card barter (kept for backward compat)
+      // ============================================
+      case "propose": {
+        const { targetCardId, offeredCardIds } = body
+        if (!targetCardId || !offeredCardIds?.length) return NextResponse.json({ error: "targetCardId and offeredCardIds required" }, { status: 400 })
+
+        const { data: target } = await db.from("player_cards").select("id, owner_id, player_id").eq("id", targetCardId).single()
+        if (!target) return NextResponse.json({ error: "Target card not found" }, { status: 404 })
+        if (target.owner_id === userId) return NextResponse.json({ error: "Can't barter with yourself" }, { status: 400 })
+
+        const { data: owned } = await db.from("player_cards").select("id").in("id", offeredCardIds).eq("owner_id", userId)
+        if (!owned || owned.length !== offeredCardIds.length) return NextResponse.json({ error: "You don't own all offered cards" }, { status: 403 })
+
+        const { data: offer } = await db.from("barter_offers").insert({
+          proposer_id: userId, target_card_id: targetCardId,
+        }).select("id").single()
+
+        if (offer) {
+          await db.from("barter_offer_cards").insert(
+            offeredCardIds.map((cardId: string) => ({ barter_offer_id: offer.id, card_id: cardId }))
+          )
+          const player = getPlayerById(target.player_id)
+          notifyUser(target.owner_id, "offer_received", "Barter Offer", `Someone wants to trade for your ${player?.shortName || "card"}`).catch(() => {})
+        }
+
         return NextResponse.json({ success: true })
       }
 

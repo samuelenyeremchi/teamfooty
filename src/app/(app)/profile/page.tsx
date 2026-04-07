@@ -77,7 +77,7 @@ export default function ProfilePage() {
 
   const canBurn = () => {
     if (burnSelected.size === 0) return false
-    if (burnMode === "upward") return burnAllSameRank && burnSelectedRank && burnSelectedRank !== "world-class" && burnSelected.size >= 2 && burnSelected.size <= 10
+    if (burnMode === "upward") return burnSelected.size >= 2 && burnSelected.size <= 10 && !burnSelectedCards.some((c) => c.player.rank === "world-class")
     if (burnMode === "downward") return burnSelected.size === 1 && burnSelectedRank !== "squad-player"
     if (burnMode === "retirement") return burnSelected.size === 1
     return false
@@ -308,7 +308,7 @@ export default function ProfilePage() {
           {/* Card selection */}
           <p className="text-muted text-sm mb-3">
             Select cards ({burnSelected.size} selected)
-            {burnMode === "upward" && <span className="text-muted text-xs ml-2">(min 2, max 10 — same rank, excludes World Class)</span>}
+            {burnMode === "upward" && <span className="text-muted text-xs ml-2">(min 2, max 10 — any rank except World Class, can mix)</span>}
             {burnMode === "downward" && <span className="text-muted text-xs ml-2">(select 1 — excludes Squad Player)</span>}
             {burnMode === "retirement" && <span className="text-muted text-xs ml-2">(select 1 card to replace)</span>}
           </p>
@@ -331,7 +331,7 @@ export default function ProfilePage() {
               <Button onClick={() => setBurnConfirm(true)} disabled={!canBurn()} className={cn(canBurn() ? "bg-red-600 hover:bg-red-700" : "opacity-50")}>
                 {canBurn()
                   ? burnMode === "upward" ? `Combine ${burnSelected.size} Cards` : burnMode === "downward" ? "Burn Card" : "Replace Card"
-                  : burnMode === "upward" ? `Select 2-10 same-rank cards` : "Select a card"}
+                  : burnMode === "upward" ? `Select 2-10 cards (no World Class)` : "Select a card"}
               </Button>
             </div>
           )}

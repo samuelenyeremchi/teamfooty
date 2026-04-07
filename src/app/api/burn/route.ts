@@ -125,37 +125,43 @@ export async function POST(req: NextRequest) {
     const inputRanks = cards.map((c) => getPlayerById(c.player_id)?.rank || "squad-player")
     const existingPlayerIds = new Set(cards.map((c) => c.player_id))
 
-    // Helper: clear any squad references to these cards before deleting
-    async function clearSquadRefs(cardIdsToRemove: string[]) {
-      const slotColumns = [
-        "gk_card_id", "def1_card_id", "def2_card_id", "def3_card_id", "def4_card_id",
-        "mid1_card_id", "mid2_card_id", "mid3_card_id", "mid4_card_id",
-        "fwd1_card_id", "fwd2_card_id", "fwd3_card_id",
-        "bench1_card_id", "bench2_card_id", "bench3_card_id", "captain_card_id",
-      ]
-      // For each card being burned, null out any squad slot referencing it
+    // Helper: clear ALL FK references to these cards before deleting
+    async function clearCardRefs(cardIdsToRemove: string[]) {
       for (const cardId of cardIdsToRemove) {
+        // Clear squad references
+        const slotColumns = [
+          "gk_card_id", "def1_card_id", "def2_card_id", "def3_card_id", "def4_card_id",
+          "mid1_card_id", "mid2_card_id", "mid3_card_id", "mid4_card_id",
+          "fwd1_card_id", "fwd2_card_id", "fwd3_card_id",
+          "bench1_card_id", "bench2_card_id", "bench3_card_id", "captain_card_id",
+        ]
         for (const col of slotColumns) {
           await db!.from("squads").update({ [col]: null }).eq(col, cardId)
         }
+        // Delete trade references (trade history for burned cards)
+        await db!.from("trades").delete().eq("card_id", cardId)
+        // Delete offers referencing this card
+        try { await db!.from("offers").delete().eq("card_id", cardId) } catch {}
+        // Delete barter offer cards
+        try { await db!.from("barter_offer_cards").delete().eq("card_id", cardId) } catch {}
       }
     }
 
     switch (action) {
       case "upward": {
-        // COMBINE: 2-10 same-rank cards (not world-class) → 1 card based on weight
-        const inputRank = inputRanks[0] as PlayerRank
-        if (!inputRanks.every((r) => r === inputRank)) return NextResponse.json({ error: "All cards must be the same rank" }, { status: 400 })
-        if (inputRank === "world-class") return NextResponse.json({ error: "Cannot combine World Class cards" }, { status: 400 })
+        // COMBINE: 2-10 cards of any non-World Class rank → 1 card based on total weight
+        // Different ranks CAN be mixed — weight determines probability
+        if (inputRanks.includes("world-class")) return NextResponse.json({ error: "Cannot combine World Class cards" }, { status: 400 })
         if (cards.length < 2 || cards.length > 10) return NextResponse.json({ error: "Combine requires 2-10 cards" }, { status: 400 })
 
-        const totalWeight = cards.length * (RANK_WEIGHT[inputRank] || 1)
+        // Calculate total weight from ALL cards (supports mixed ranks)
+        const totalWeight = inputRanks.reduce((sum, rank) => sum + (RANK_WEIGHT[rank as PlayerRank] || 1), 0)
         const resultRank = calculateCombineResult(totalWeight, cards.length)
         const resultPlayerId = pickRandomPlayerOfRank(resultRank, existingPlayerIds)
         if (!resultPlayerId) return NextResponse.json({ error: "No eligible player found" }, { status: 500 })
 
         // Delete input cards
-        await clearSquadRefs(cardIds)
+        await clearCardRefs(cardIds)
         const { error: delErr } = await db.from("player_cards").delete().in("id", cardIds)
         if (delErr) return NextResponse.json({ error: `Delete failed: ${delErr.message}` }, { status: 500 })
 
@@ -190,7 +196,7 @@ export async function POST(req: NextRequest) {
         if (outputs.length === 0) return NextResponse.json({ error: "Cannot burn this rank" }, { status: 400 })
 
         // Delete input
-        await clearSquadRefs(cardIds)
+        await clearCardRefs(cardIds)
         const { error: delErr2 } = await db.from("player_cards").delete().in("id", cardIds)
         if (delErr2) return NextResponse.json({ error: `Delete failed: ${delErr2.message}` }, { status: 500 })
 
@@ -235,7 +241,7 @@ export async function POST(req: NextRequest) {
         const replacementId = pickRandomPlayerOfRank(inputRank, existingPlayerIds)
         if (!replacementId) return NextResponse.json({ error: "No eligible replacement" }, { status: 500 })
 
-        await clearSquadRefs(cardIds)
+        await clearCardRefs(cardIds)
         const { error: delErr3 } = await db.from("player_cards").delete().in("id", cardIds)
         if (delErr3) return NextResponse.json({ error: `Delete failed: ${delErr3.message}` }, { status: 500 })
 

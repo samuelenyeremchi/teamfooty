@@ -139,10 +139,13 @@ export async function POST(req: NextRequest) {
           if (!ownsCard?.length) return NextResponse.json({ error: "You're not part of this negotiation" }, { status: 403 })
         }
 
-        // Verify sender owns the offered cards
-        const { data: ownedCards } = await db.from("player_cards").select("id").in("id", counterCards).eq("owner_id", userId)
+        // Verify card ownership:
+        // - If I'm the proposer, I'm offering MY cards → cards should be mine
+        // - If I'm the card owner, I'm requesting THEIR cards → cards should be the proposer's
+        const expectedOwner = isProposer ? userId : barter.proposer_id
+        const { data: ownedCards } = await db.from("player_cards").select("id").in("id", counterCards).eq("owner_id", expectedOwner)
         if (!ownedCards || ownedCards.length !== counterCards.length) {
-          return NextResponse.json({ error: "You don't own all these cards" }, { status: 403 })
+          return NextResponse.json({ error: `Cards don't belong to ${isProposer ? "you" : "the proposer"}` }, { status: 403 })
         }
 
         // Update barter with latest counter

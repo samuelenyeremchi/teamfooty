@@ -414,12 +414,11 @@ export function Marketplace() {
             )}
           </div>
 
-          {/* Existing barter offers for this player */}
-          {offerPlayer && (
-            <div className="bg-card border border-card-border rounded-2xl p-5">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-white font-bold">Barter Offers for {offerSearch}</h3>
-                <Button size="sm" variant="outline" onClick={() => loadBarterOffers(offerPlayer)}>Refresh</Button>
+          {/* Existing barter offers */}
+          <div className="bg-card border border-card-border rounded-2xl p-5">
+            <div className="flex items-center justify-between mb-3">
+                <h3 className="text-white font-bold">Barter Offers{offerSearch ? ` for ${offerSearch}` : ""}</h3>
+                <Button size="sm" variant="outline" onClick={() => loadBarterOffers(offerPlayer || undefined)}>Refresh</Button>
               </div>
               {barterOffers.length === 0 ? (
                 <p className="text-muted text-sm text-center py-4">No barter offers yet. Be the first!</p>
@@ -437,10 +436,15 @@ export function Marketplace() {
                         </div>
                         <div className="flex gap-2">
                           {isMyOffer ? (
-                            <Button size="sm" variant="outline" onClick={async () => {
-                              await authFetch("/api/barter", { method: "POST", body: JSON.stringify({ action: "cancel-open-barter", userId, offerId: bo.id }) })
-                              loadBarterOffers(offerPlayer)
-                            }}>Cancel</Button>
+                            <>
+                              <Button size="sm" variant="outline" onClick={() => setNegotiateOffer(bo)}>
+                                {bo.counter_status === "pending" ? "View Counter" : "View"}
+                              </Button>
+                              <Button size="sm" variant="outline" onClick={async () => {
+                                await authFetch("/api/barter", { method: "POST", body: JSON.stringify({ action: "cancel-open-barter", userId, offerId: bo.id }) })
+                                loadBarterOffers(offerPlayer || undefined)
+                              }}>Cancel</Button>
+                            </>
                           ) : iHaveWantedCard ? (
                             <>
                               <Button size="sm" variant="outline" onClick={() => setNegotiateOffer(bo)}>Negotiate</Button>
@@ -450,7 +454,7 @@ export function Marketplace() {
                                 const res = await authFetch("/api/barter", { method: "POST", body: JSON.stringify({ action: "accept-open-barter", userId, offerId: bo.id, cardId: myCard.id }) })
                                 const data = await res.json()
                                 setOfferStatus(data.success ? "Trade complete!" : (data.error || "Failed"))
-                                loadBarterOffers(offerPlayer)
+                                loadBarterOffers(offerPlayer || undefined)
                               }}>Accept</Button>
                             </>
                           ) : null}
@@ -461,7 +465,6 @@ export function Marketplace() {
                 </div>
               )}
             </div>
-          )}
 
           {/* Negotiation modal */}
           {negotiateOffer && (

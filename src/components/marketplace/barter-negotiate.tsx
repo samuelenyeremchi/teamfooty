@@ -51,7 +51,10 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
       setLoading(true)
 
       // Load the other party's collection
-      const targetUserId = isProposer ? null : offer.proposer_id
+      // Load the other party's collection
+      // Card owner → load proposer's cards (to counter-offer)
+      // Proposer → load counter-offerer's cards (if any counter exists)
+      const targetUserId = isProposer ? (offer as any).counter_by : offer.proposer_id
       if (targetUserId) {
         const res = await fetch(`/api/collection?userId=${targetUserId}`)
         const data = await res.json()

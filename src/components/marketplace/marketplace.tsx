@@ -172,9 +172,9 @@ export function Marketplace() {
           My Cards ({cards.length})
         </button>
         <button onClick={() => { setTab("open-offers"); loadOpenOffers() }} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", tab === "open-offers" ? "bg-primary text-white" : "text-muted hover:text-white")}>
-          Make Offer
+          Offers
         </button>
-        <button onClick={() => setTab("barter")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", tab === "barter" ? "bg-primary text-white" : "text-muted hover:text-white")}>
+        <button onClick={() => { setTab("barter"); loadBarterOffers() }} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", tab === "barter" ? "bg-primary text-white" : "text-muted hover:text-white")}>
           Barter
         </button>
       </div>

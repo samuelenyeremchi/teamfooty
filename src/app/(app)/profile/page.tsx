@@ -102,7 +102,8 @@ export default function ProfilePage() {
       if (data.success) {
         setBurnResult(data)
         setBurnSelected(new Set())
-        // Force refresh cards from server — always update, even if fewer cards
+        // Wait a moment for DB to commit, then refresh
+        await new Promise((r) => setTimeout(r, 300))
         const fresh = await refreshUserCards(userId)
         useAppStore.setState({ cards: fresh })
       } else {

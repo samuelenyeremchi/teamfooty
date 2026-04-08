@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Button } from "@/components/ui/button"
+import { ConfirmModal } from "@/components/ui/confirm-modal"
 import { cn } from "@/lib/utils"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { useAppStore } from "@/lib/store"
@@ -69,13 +70,15 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
     load()
   }, [offer.id])
 
-  const confirmAndExecute = async (message: string, action: () => Promise<void>) => {
-    if (!confirm(message)) return
-    await action()
+  const [pendingConfirm, setPendingConfirm] = useState<{ title: string; message: string; action: () => Promise<void> } | null>(null)
+
+  const confirmAndExecute = (title: string, message: string, action: () => Promise<void>) => {
+    setPendingConfirm({ title, message, action })
   }
 
-  const handleAccept = async () => {
-    await confirmAndExecute(
+  const handleAccept = () => {
+    confirmAndExecute(
+      "Accept Trade",
       isProposer
         ? "Accept the counter-offer? Your cards will be traded. This cannot be undone."
         : `Accept this trade? You will give your ${wantedPlayer?.shortName || "card"} and receive ${currentOffer.length} cards. This cannot be undone.`,
@@ -97,9 +100,10 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
     )
   }
 
-  const handleNegotiate = async () => {
+  const handleNegotiate = () => {
     if (!userId || selectedCards.size === 0) return
-    await confirmAndExecute(
+    confirmAndExecute(
+      isProposer ? "Update Offer" : "Send Counter",
       isProposer
         ? `Update your offer to ${selectedCards.size} cards? This replaces your previous offer.`
         : `Send counter-offer requesting ${selectedCards.size} cards from their collection?`,
@@ -123,8 +127,9 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
     )
   }
 
-  const handleCancel = async () => {
-    await confirmAndExecute(
+  const handleCancel = () => {
+    confirmAndExecute(
+      "Cancel Offer",
       "Cancel this barter offer? This cannot be undone.",
       async () => {
         await authFetch("/api/barter", { method: "POST", body: JSON.stringify({ action: "cancel-open-barter", userId, offerId: offer.id }) })
@@ -329,6 +334,17 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
         <button onClick={onClose} className="w-full py-3 text-muted text-sm hover:text-white transition-colors border-t border-card-border">
           Close
         </button>
+
+        {/* Custom confirmation modal */}
+        {pendingConfirm && (
+          <ConfirmModal
+            title={pendingConfirm.title}
+            message={pendingConfirm.message}
+            confirmText="Yes, proceed"
+            onConfirm={async () => { setPendingConfirm(null); await pendingConfirm.action() }}
+            onCancel={() => setPendingConfirm(null)}
+          />
+        )}
       </div>
     </div>
   )

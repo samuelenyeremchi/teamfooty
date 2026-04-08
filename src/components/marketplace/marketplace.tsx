@@ -14,6 +14,7 @@ import { fetchListings, ListingData, createOpenOffer, getOpenOffers, fillOpenOff
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { getPlayerById } from "@/data/players"
 import { BarterNegotiate } from "./barter-negotiate"
+import { ConfirmModal } from "@/components/ui/confirm-modal"
 
 // Generate mock listings as fallback when no real listings exist
 function generateMockListings(): ListingData[] {
@@ -70,6 +71,8 @@ export function Marketplace() {
   const [offerPrice, setOfferPrice] = useState("")
   const [offerQty, setOfferQty] = useState("1")
   const [offerStatus, setOfferStatus] = useState<string | null>(null)
+  const [barterDetailPlayer, setBarterDetailPlayer] = useState<string | null>(null) // player ID to show offers modal
+  const [confirmAction, setConfirmAction] = useState<{ title: string; message: string; action: () => void } | null>(null)
   const [barterSelected, setBarterSelected] = useState<Set<string>>(new Set())
   const [barterOffers, setBarterOffers] = useState<any[]>([])
   const [negotiateOffer, setNegotiateOffer] = useState<any>(null)
@@ -238,10 +241,11 @@ export function Marketplace() {
                           <p className="text-muted text-xs">${Number(oo.price_per_card).toFixed(2)} × {oo.remaining || oo.quantity}</p>
                         </div>
                         <div className="flex gap-2">
-                          <Button size="sm" variant="outline" onClick={async () => {
-                            if (!confirm("Cancel this offer? Your reserved balance will be refunded.")) return
-                            await cancelOpenOffer(authFetch, oo.id, userId!)
-                            loadOpenOffers()
+                          <Button size="sm" variant="outline" onClick={() => {
+                            setConfirmAction({ title: "Cancel Offer", message: "Cancel this offer? Your reserved balance will be refunded.", action: async () => {
+                              await cancelOpenOffer(authFetch, oo.id, userId!)
+                              loadOpenOffers()
+                            }})
                           }}>Cancel</Button>
                         </div>
                       </div>
@@ -403,10 +407,11 @@ export function Marketplace() {
                             <Button size="sm" variant="outline" onClick={() => setNegotiateOffer(bo)}>
                               {bo.counter_status === "pending" ? "View Counter" : "View"}
                             </Button>
-                            <Button size="sm" variant="outline" onClick={async () => {
-                              if (!confirm("Cancel this barter offer? This cannot be undone.")) return
-                              await authFetch("/api/barter", { method: "POST", body: JSON.stringify({ action: "cancel-open-barter", userId, offerId: bo.id }) })
-                              loadBarterOffers()
+                            <Button size="sm" variant="outline" onClick={() => {
+                              setConfirmAction({ title: "Cancel Barter", message: "Cancel this barter offer? This cannot be undone.", action: async () => {
+                                await authFetch("/api/barter", { method: "POST", body: JSON.stringify({ action: "cancel-open-barter", userId, offerId: bo.id }) })
+                                loadBarterOffers()
+                              }})
                             }}>Cancel</Button>
                           </div>
                         </div>
@@ -518,7 +523,7 @@ export function Marketplace() {
                     return (
                       <button
                         key={playerId}
-                        onClick={() => { setOfferPlayer(playerId); setOfferSearch(player?.shortName || playerId); loadBarterOffers(playerId) }}
+                        onClick={() => setBarterDetailPlayer(playerId)}
                         className="w-full bg-background rounded-xl px-4 py-3 flex items-center justify-between hover:bg-white/5 transition-colors text-left"
                       >
                         <div className="flex items-center gap-3">
@@ -629,6 +634,82 @@ export function Marketplace() {
           listingPrice={selectedListing.sellerId !== userId && selectedListing.sellerName !== "You" ? selectedListing.price : undefined}
           sellerName={selectedListing.sellerId !== userId && selectedListing.sellerName !== "You" ? selectedListing.sellerName : undefined}
           onAction={handleAction}
+        />
+      )}
+
+      {/* Barter player detail modal — shows all offers for a player */}
+      {barterDetailPlayer && (() => {
+        const detailPlayer = getPlayerById(barterDetailPlayer)
+        const playerOffers = barterOffers.filter((bo: any) => bo.wanted_player_id === barterDetailPlayer)
+        const iOwnThisCard = cards.some((c) => c.playerId === barterDetailPlayer)
+        return (
+          <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4" onClick={() => setBarterDetailPlayer(null)}>
+            <div className="bg-card border border-card-border rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+              <div className="p-6 border-b border-card-border flex items-center gap-4">
+                {detailPlayer && <PlayerCardComponent player={detailPlayer} size="sm" />}
+                <div>
+                  <h3 className="text-xl font-bold text-white">{detailPlayer?.name || barterDetailPlayer}</h3>
+                  <p className="text-muted text-sm">{playerOffers.length} barter offer{playerOffers.length !== 1 ? "s" : ""}</p>
+                </div>
+              </div>
+
+              <div className="p-6 space-y-3">
+                {playerOffers.length === 0 && <p className="text-muted text-sm text-center py-4">No offers for this player yet.</p>}
+                {playerOffers.map((bo: any) => {
+                  const isMyOffer = bo.proposer_id === userId
+                  return (
+                    <div key={bo.id} className={cn("bg-background rounded-xl p-4", isMyOffer && "border border-primary/20")}>
+                      <div className="flex items-center justify-between mb-2">
+                        <div>
+                          <p className="text-white text-sm font-bold">{isMyOffer ? "Your Offer" : bo.proposerName}</p>
+                          <p className="text-muted text-xs">{bo.offeredCount} cards offered</p>
+                          {bo.counter_status === "pending" && <span className="text-amber-400 text-[10px]">Counter-offer pending</span>}
+                        </div>
+                        <div className="flex gap-2">
+                          {isMyOffer && (
+                            <Button size="sm" variant="outline" onClick={() => { setBarterDetailPlayer(null); setNegotiateOffer(bo) }}>
+                              {bo.counter_status === "pending" ? "View Counter" : "View"}
+                            </Button>
+                          )}
+                          {!isMyOffer && iOwnThisCard && (
+                            <>
+                              <Button size="sm" variant="outline" onClick={() => { setBarterDetailPlayer(null); setNegotiateOffer(bo) }}>Negotiate</Button>
+                              <Button size="sm" onClick={() => {
+                                setConfirmAction({ title: "Accept Trade", message: `Accept this barter? You will trade your ${detailPlayer?.shortName} for ${bo.offeredCount} cards.`, action: async () => {
+                                  const myCard = cards.find((c) => c.playerId === barterDetailPlayer)
+                                  if (!myCard || !userId) return
+                                  await authFetch("/api/barter", { method: "POST", body: JSON.stringify({ action: "accept-open-barter", userId, offerId: bo.id, cardId: myCard.id }) })
+                                  setBarterDetailPlayer(null)
+                                  loadBarterOffers()
+                                }})
+                              }}>Accept</Button>
+                            </>
+                          )}
+                          {!isMyOffer && !iOwnThisCard && (
+                            <Button size="sm" variant="outline" onClick={() => { setBarterDetailPlayer(null); setOfferPlayer(barterDetailPlayer); setOfferSearch(detailPlayer?.shortName || "") }}>
+                              Make Offer
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+
+              <button onClick={() => setBarterDetailPlayer(null)} className="w-full py-3 text-muted text-sm hover:text-white transition-colors border-t border-card-border">Close</button>
+            </div>
+          </div>
+        )
+      })()}
+
+      {/* Custom confirmation modal */}
+      {confirmAction && (
+        <ConfirmModal
+          title={confirmAction.title}
+          message={confirmAction.message}
+          onConfirm={async () => { const action = confirmAction.action; setConfirmAction(null); await action() }}
+          onCancel={() => setConfirmAction(null)}
         />
       )}
     </div>

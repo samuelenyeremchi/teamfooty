@@ -60,43 +60,54 @@ export function Features() {
         {/* Card Tiers */}
         <div className="mt-20">
           <h3 className="text-2xl sm:text-3xl font-black text-white text-center mb-12">
-            Card Tiers
+            Player Ranks
           </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-            {/* Elite */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {/* World Class */}
             <div className="relative bg-gradient-to-b from-yellow-500/10 to-card border border-yellow-500/30 rounded-2xl p-6 text-center overflow-hidden">
               <div className="absolute inset-0 card-shimmer" />
               <div className="relative z-10">
                 <div className="w-12 h-12 bg-yellow-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <span className="text-yellow-400 font-black text-lg">E</span>
+                  <span className="text-yellow-400 font-black text-lg">WC</span>
                 </div>
-                <h4 className="text-yellow-400 font-bold text-lg mb-1">Elite</h4>
-                <p className="text-muted text-sm mb-3">Top ~50 players in the tournament</p>
-                <p className="text-white font-semibold text-sm">500 cards per player</p>
-                <p className="text-muted text-xs mt-1">Mbappé, Haaland, Bellingham, Vinícius Jr...</p>
+                <h4 className="text-yellow-400 font-bold text-lg mb-1">World Class</h4>
+                <p className="text-muted text-sm mb-3">Top ~30-50 players</p>
+                <p className="text-white font-semibold text-sm">2% pull rate</p>
+                <p className="text-muted text-xs mt-1">Mbappé, Haaland, Bellingham...</p>
               </div>
             </div>
 
-            {/* Standard */}
-            <div className="bg-gradient-to-b from-slate-400/10 to-card border border-slate-400/30 rounded-2xl p-6 text-center">
-              <div className="w-12 h-12 bg-slate-400/20 rounded-full flex items-center justify-center mx-auto mb-4">
-                <span className="text-slate-300 font-black text-lg">S</span>
+            {/* Elite */}
+            <div className="bg-gradient-to-b from-purple-500/10 to-card border border-purple-500/30 rounded-2xl p-6 text-center">
+              <div className="w-12 h-12 bg-purple-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
+                <span className="text-purple-400 font-black text-lg">E</span>
               </div>
-              <h4 className="text-slate-300 font-bold text-lg mb-1">Standard</h4>
-              <p className="text-muted text-sm mb-3">Strong internationals, regular starters</p>
-              <p className="text-white font-semibold text-sm">2,000-5,000 cards per player</p>
-              <p className="text-muted text-xs mt-1">Rice, Rodrygo, Osimhen, Barella...</p>
+              <h4 className="text-purple-400 font-bold text-lg mb-1">Elite</h4>
+              <p className="text-muted text-sm mb-3">Key international performers</p>
+              <p className="text-white font-semibold text-sm">8% pull rate</p>
+              <p className="text-muted text-xs mt-1">Rodri, Salah, Son, Pedri...</p>
             </div>
 
-            {/* Common */}
-            <div className="bg-gradient-to-b from-orange-800/10 to-card border border-orange-800/30 rounded-2xl p-6 text-center">
-              <div className="w-12 h-12 bg-orange-800/20 rounded-full flex items-center justify-center mx-auto mb-4">
-                <span className="text-orange-700 font-black text-lg">C</span>
+            {/* First Team */}
+            <div className="bg-gradient-to-b from-blue-500/10 to-card border border-blue-500/30 rounded-2xl p-6 text-center">
+              <div className="w-12 h-12 bg-blue-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
+                <span className="text-blue-400 font-black text-lg">FT</span>
               </div>
-              <h4 className="text-orange-700 font-bold text-lg mb-1">Common</h4>
-              <p className="text-muted text-sm mb-3">Squad players, bench options</p>
-              <p className="text-white font-semibold text-sm">Unlimited supply</p>
-              <p className="text-muted text-xs mt-1">Every player across all 48 teams</p>
+              <h4 className="text-blue-400 font-bold text-lg mb-1">First Team</h4>
+              <p className="text-muted text-sm mb-3">Regular starters</p>
+              <p className="text-white font-semibold text-sm">25% pull rate</p>
+              <p className="text-muted text-xs mt-1">Strong national team players</p>
+            </div>
+
+            {/* Squad Player */}
+            <div className="bg-gradient-to-b from-slate-500/10 to-card border border-slate-500/30 rounded-2xl p-6 text-center">
+              <div className="w-12 h-12 bg-slate-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
+                <span className="text-slate-400 font-black text-lg">SP</span>
+              </div>
+              <h4 className="text-slate-400 font-bold text-lg mb-1">Squad Player</h4>
+              <p className="text-muted text-sm mb-3">Bench options, squad depth</p>
+              <p className="text-white font-semibold text-sm">65% pull rate</p>
+              <p className="text-muted text-xs mt-1">Rotation players across all teams</p>
             </div>
           </div>
         </div>

@@ -222,15 +222,42 @@ export async function POST(req: NextRequest) {
         const { data: messages } = await db.from("barter_messages")
           .select("*").eq("barter_offer_id", threadId).order("created_at", { ascending: true })
 
+        // Also get the barter offer itself for context
+        const { data: offerData } = await db.from("open_barter_offers").select("*").eq("id", threadId).single()
+
         const senderIds = [...new Set((messages || []).map((m: { sender_id: string }) => m.sender_id))]
         const { data: senders } = senderIds.length > 0
           ? await db.from("users").select("id, display_name").in("id", senderIds) : { data: [] }
         const senderMap = new Map(senders?.map((s: { id: string; display_name: string }) => [s.id, s.display_name]) || [])
 
+        // Resolve all card IDs from messages to player details
+        const allCardIds = (messages || []).flatMap((m: { offered_card_ids?: string[] }) => m.offered_card_ids || [])
+        // Also include the barter offer's current offered_card_ids and counter_card_ids
+        if (offerData?.offered_card_ids) allCardIds.push(...offerData.offered_card_ids)
+        if (offerData?.counter_card_ids) allCardIds.push(...offerData.counter_card_ids)
+
+        const uniqueCardIds = [...new Set(allCardIds)]
+        const { data: cardDetails } = uniqueCardIds.length > 0
+          ? await db.from("player_cards").select("id, player_id, owner_id").in("id", uniqueCardIds) : { data: [] }
+
+        const cardMap: Record<string, { playerId: string; playerName: string; rank: string; position: string; rating: number }> = {}
+        for (const cd of cardDetails || []) {
+          const player = getPlayerById(cd.player_id)
+          if (player) {
+            cardMap[cd.id] = { playerId: cd.player_id, playerName: player.shortName, rank: player.rank, position: player.position, rating: player.rating }
+          }
+        }
+
         return NextResponse.json({
-          messages: (messages || []).map((m: { sender_id: string }) => ({
-            ...m, senderName: senderMap.get(m.sender_id) || "Unknown",
+          offer: offerData,
+          messages: (messages || []).map((m: { sender_id: string; offered_card_ids?: string[] }) => ({
+            ...m,
+            senderName: senderMap.get(m.sender_id) || "Unknown",
+            cards: (m.offered_card_ids || []).map((id: string) => cardMap[id] || null).filter(Boolean),
           })),
+          cardMap,
+          currentOffer: (offerData?.offered_card_ids || []).map((id: string) => cardMap[id] || null).filter(Boolean),
+          counterOffer: (offerData?.counter_card_ids || []).map((id: string) => cardMap[id] || null).filter(Boolean),
         })
       }
 

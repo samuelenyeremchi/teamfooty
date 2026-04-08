@@ -75,6 +75,13 @@ export async function POST(req: NextRequest) {
           ? await db.from("player_cards").select("id, player_id").in("id", allCardIds) : { data: [] }
         const cardPlayerMap = new Map(cardDetails?.map((c: { id: string; player_id: string }) => [c.id, c.player_id]) || [])
 
+        // Build card detail map for rendering
+        const cardDetailMap: Record<string, { playerId: string; playerName: string; rank: string; position: string; rating: number }> = {}
+        for (const cd of cardDetails || []) {
+          const p = getPlayerById(cd.player_id)
+          if (p) cardDetailMap[cd.id] = { playerId: cd.player_id, playerName: p.shortName, rank: p.rank, position: p.position, rating: p.rating }
+        }
+
         const enriched = (barters || []).map((b: { proposer_id: string; offered_card_ids: string[]; counter_status?: string }) => {
           const cardPlayerIds = (b.offered_card_ids || []).map((id: string) => cardPlayerMap.get(id)).filter(Boolean) as string[]
           return {
@@ -82,6 +89,7 @@ export async function POST(req: NextRequest) {
             proposerName: proposerMap.get(b.proposer_id) || "Unknown",
             offeredCount: b.offered_card_ids?.length || 0,
             perceivedValue: calculateOfferValue(cardPlayerIds),
+            offeredCards: (b.offered_card_ids || []).map((id: string) => cardDetailMap[id]).filter(Boolean),
           }
         })
 

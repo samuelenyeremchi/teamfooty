@@ -239,6 +239,7 @@ export function Marketplace() {
                         </div>
                         <div className="flex gap-2">
                           <Button size="sm" variant="outline" onClick={async () => {
+                            if (!confirm("Cancel this offer? Your reserved balance will be refunded.")) return
                             await cancelOpenOffer(authFetch, oo.id, userId!)
                             loadOpenOffers()
                           }}>Cancel</Button>
@@ -403,6 +404,7 @@ export function Marketplace() {
                               {bo.counter_status === "pending" ? "View Counter" : "View"}
                             </Button>
                             <Button size="sm" variant="outline" onClick={async () => {
+                              if (!confirm("Cancel this barter offer? This cannot be undone.")) return
                               await authFetch("/api/barter", { method: "POST", body: JSON.stringify({ action: "cancel-open-barter", userId, offerId: bo.id }) })
                               loadBarterOffers()
                             }}>Cancel</Button>

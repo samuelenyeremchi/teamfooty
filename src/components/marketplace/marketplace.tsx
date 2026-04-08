@@ -493,56 +493,46 @@ export function Marketplace() {
             )}
           </div>
 
-          {/* Existing barter offers */}
+          {/* Barter offers — grouped by player */}
           <div className="bg-card border border-card-border rounded-2xl p-5">
             <div className="flex items-center justify-between mb-3">
-                <h3 className="text-white font-bold">Barter Offers{offerSearch ? ` for ${offerSearch}` : ""}</h3>
-                <Button size="sm" variant="outline" onClick={() => loadBarterOffers(offerPlayer || undefined)}>Refresh</Button>
-              </div>
-              {barterOffers.length === 0 ? (
-                <p className="text-muted text-sm text-center py-4">No barter offers yet. Be the first!</p>
-              ) : (
+              <h3 className="text-white font-bold">Barter Offers</h3>
+              <Button size="sm" variant="outline" onClick={() => loadBarterOffers(offerPlayer || undefined)}>Refresh</Button>
+            </div>
+            {barterOffers.length === 0 ? (
+              <p className="text-muted text-sm text-center py-4">No barter offers yet. Be the first!</p>
+            ) : (() => {
+              // Group offers by wanted player
+              const grouped = new Map<string, any[]>()
+              for (const bo of barterOffers) {
+                const key = bo.wanted_player_id
+                if (!grouped.has(key)) grouped.set(key, [])
+                grouped.get(key)!.push(bo)
+              }
+              return (
                 <div className="space-y-2">
-                  {barterOffers.map((bo: any) => {
-                    const isMyOffer = bo.proposer_id === userId
-                    const iHaveWantedCard = cards.some((c) => c.playerId === bo.wanted_player_id)
+                  {[...grouped.entries()].map(([playerId, offers]) => {
+                    const player = getPlayerById(playerId)
                     return (
-                      <div key={bo.id} className={cn("bg-background rounded-xl px-4 py-3 flex items-center justify-between", isMyOffer && "border border-primary/20")}>
-                        <div>
-                          <p className="text-white text-sm font-bold">{bo.proposerName}</p>
-                          <p className="text-muted text-xs">Offering {bo.offeredCount} card{bo.offeredCount > 1 ? "s" : ""}</p>
-                          {bo.counter_status === "pending" && <span className="text-amber-400 text-[10px]">Counter-offer pending</span>}
+                      <button
+                        key={playerId}
+                        onClick={() => { setOfferPlayer(playerId); setOfferSearch(player?.shortName || playerId); loadBarterOffers(playerId) }}
+                        className="w-full bg-background rounded-xl px-4 py-3 flex items-center justify-between hover:bg-white/5 transition-colors text-left"
+                      >
+                        <div className="flex items-center gap-3">
+                          {player && <PlayerCardComponent player={player} size="sm" />}
+                          <div>
+                            <p className="text-white text-sm font-bold">{player?.shortName || playerId}</p>
+                            <p className="text-muted text-xs">{offers.length} offer{offers.length > 1 ? "s" : ""}</p>
+                          </div>
                         </div>
-                        <div className="flex gap-2">
-                          {isMyOffer ? (
-                            <>
-                              <Button size="sm" variant="outline" onClick={() => setNegotiateOffer(bo)}>
-                                {bo.counter_status === "pending" ? "View Counter" : "View"}
-                              </Button>
-                              <Button size="sm" variant="outline" onClick={async () => {
-                                await authFetch("/api/barter", { method: "POST", body: JSON.stringify({ action: "cancel-open-barter", userId, offerId: bo.id }) })
-                                loadBarterOffers(offerPlayer || undefined)
-                              }}>Cancel</Button>
-                            </>
-                          ) : iHaveWantedCard ? (
-                            <>
-                              <Button size="sm" variant="outline" onClick={() => setNegotiateOffer(bo)}>Negotiate</Button>
-                              <Button size="sm" onClick={async () => {
-                                const myCard = cards.find((c) => c.playerId === bo.wanted_player_id)
-                                if (!myCard || !userId) return
-                                const res = await authFetch("/api/barter", { method: "POST", body: JSON.stringify({ action: "accept-open-barter", userId, offerId: bo.id, cardId: myCard.id }) })
-                                const data = await res.json()
-                                setOfferStatus(data.success ? "Trade complete!" : (data.error || "Failed"))
-                                loadBarterOffers(offerPlayer || undefined)
-                              }}>Accept</Button>
-                            </>
-                          ) : null}
-                        </div>
-                      </div>
+                        <span className="text-muted text-xs">View &rarr;</span>
+                      </button>
                     )
                   })}
                 </div>
-              )}
+              )
+            })()}
             </div>
           </>
           )}

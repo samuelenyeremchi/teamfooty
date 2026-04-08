@@ -148,15 +148,25 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ error: `Cards don't belong to ${isProposer ? "you" : "the proposer"}` }, { status: 403 })
         }
 
-        // Update barter with latest counter
-        await db.from("open_barter_offers").update({
-          counter_by: userId,
-          counter_card_ids: counterCards,
-          counter_message: message || null,
-          counter_status: "pending",
-          // If proposer is countering, update offered_card_ids
-          ...(isProposer ? { offered_card_ids: counterCards } : {}),
-        }).eq("id", negId)
+        // Update barter state based on who is negotiating
+        if (isProposer) {
+          // Proposer is updating their offer — clear the counter-offer, set to waiting
+          await db.from("open_barter_offers").update({
+            offered_card_ids: counterCards,
+            counter_card_ids: null,
+            counter_by: null,
+            counter_message: null,
+            counter_status: null, // Waiting for owner's response
+          }).eq("id", negId)
+        } else {
+          // Card owner is counter-offering — set what they want from proposer
+          await db.from("open_barter_offers").update({
+            counter_by: userId,
+            counter_card_ids: counterCards,
+            counter_message: message || null,
+            counter_status: "pending",
+          }).eq("id", negId)
+        }
 
         // Log in thread
         await db.from("barter_messages").insert({

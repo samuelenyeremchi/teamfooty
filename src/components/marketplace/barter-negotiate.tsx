@@ -200,10 +200,17 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
                   </div>
                 )}
 
+                {counterOffer.length === 0 && thread.length > 1 && (
+                  <div className="mb-4 bg-blue-500/5 border border-blue-500/20 rounded-xl p-4 text-center">
+                    <p className="text-blue-400 text-sm">Waiting for their response to your updated offer...</p>
+                  </div>
+                )}
+
                 {counterOffer.length === 0 && (
                   <div className="flex gap-3">
                     <Button variant="outline" onClick={() => setShowNegotiate(true)}>Edit Offer</Button>
                     <Button variant="outline" onClick={async () => {
+                      if (!confirm("Are you sure you want to cancel this barter offer? This cannot be undone.")) return
                       await authFetch("/api/barter", { method: "POST", body: JSON.stringify({ action: "cancel-open-barter", userId, offerId: offer.id }) })
                       onAction(); onClose()
                     }}>Cancel Offer</Button>

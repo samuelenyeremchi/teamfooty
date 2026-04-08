@@ -10,7 +10,7 @@ import { getPlayerById } from "@/data/players"
 import { RANK_LABELS, type PlayerRank } from "@/types"
 
 interface Props {
-  offer: { id: string; proposer_id: string; proposerName: string; wanted_player_id: string; offered_card_ids: string[]; counter_status?: string }
+  offer: { id: string; proposer_id: string; proposerName: string; wanted_player_id: string; offered_card_ids: string[]; counter_status?: string | null }
   onClose: () => void
   onAction: () => void
 }
@@ -37,21 +37,23 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
   const myCardOfWantedPlayer = cards.find((c) => c.playerId === offer.wanted_player_id)
   const isProposer = offer.proposer_id === userId
 
+  const reload = async () => {
+    try {
+      const res = await authFetch("/api/barter", {
+        method: "POST",
+        body: JSON.stringify({ action: "get-thread", userId: userId || "anon", offerId: offer.id }),
+      })
+      const data = await res.json()
+      setThread(data.messages || [])
+      setCurrentOffer(data.currentOffer || [])
+      setCounterOffer(data.counterOffer || [])
+    } catch {}
+  }
+
   useEffect(() => {
     async function load() {
       setLoading(true)
-
-      // Load thread with card details
-      try {
-        const res = await authFetch("/api/barter", {
-          method: "POST",
-          body: JSON.stringify({ action: "get-thread", userId: userId || "anon", offerId: offer.id }),
-        })
-        const data = await res.json()
-        setThread(data.messages || [])
-        setCurrentOffer(data.currentOffer || [])
-        setCounterOffer(data.counterOffer || [])
-      } catch {}
+      await reload()
 
       // Load other party's collection for counter-offering
       const targetId = isProposer ? (offer as any).counter_by : offer.proposer_id
@@ -62,56 +64,77 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
           setOtherCards(data.cards || [])
         } catch {}
       }
-
       setLoading(false)
     }
     load()
   }, [offer.id])
 
+  const confirmAndExecute = async (message: string, action: () => Promise<void>) => {
+    if (!confirm(message)) return
+    await action()
+  }
+
   const handleAccept = async () => {
-    if (!userId) return
-    setProcessing(true)
-    let res
-    if (!isProposer && myCardOfWantedPlayer) {
-      res = await authFetch("/api/barter", { method: "POST", body: JSON.stringify({ action: "accept-open-barter", userId, offerId: offer.id, cardId: myCardOfWantedPlayer.id }) })
-    } else if (isProposer) {
-      res = await authFetch("/api/barter", { method: "POST", body: JSON.stringify({ action: "accept-counter", userId, offerId: offer.id }) })
-    }
-    if (res) {
-      const data = await res.json()
-      setStatus(data.success ? "Trade complete! Cards swapped." : (data.error || "Failed"))
-      if (data.success) setTimeout(() => { onAction(); onClose() }, 1500)
-    }
-    setProcessing(false)
+    await confirmAndExecute(
+      isProposer
+        ? "Accept the counter-offer? Your cards will be traded. This cannot be undone."
+        : `Accept this trade? You will give your ${wantedPlayer?.shortName || "card"} and receive ${currentOffer.length} cards. This cannot be undone.`,
+      async () => {
+        setProcessing(true)
+        let res
+        if (!isProposer && myCardOfWantedPlayer) {
+          res = await authFetch("/api/barter", { method: "POST", body: JSON.stringify({ action: "accept-open-barter", userId, offerId: offer.id, cardId: myCardOfWantedPlayer.id }) })
+        } else if (isProposer) {
+          res = await authFetch("/api/barter", { method: "POST", body: JSON.stringify({ action: "accept-counter", userId, offerId: offer.id }) })
+        }
+        if (res) {
+          const data = await res.json()
+          setStatus(data.success ? "Trade complete! Cards swapped." : (data.error || "Failed"))
+          if (data.success) setTimeout(() => { onAction(); onClose() }, 1500)
+        }
+        setProcessing(false)
+      }
+    )
   }
 
   const handleNegotiate = async () => {
     if (!userId || selectedCards.size === 0) return
-    setProcessing(true)
-    const res = await authFetch("/api/barter", {
-      method: "POST",
-      body: JSON.stringify({ action: "negotiate", userId, offerId: offer.id, offeredCardIds: [...selectedCards], message: counterMessage || undefined }),
-    })
-    const data = await res.json()
-    if (data.success) {
-      setStatus("Counter-offer sent!")
-      setSelectedCards(new Set())
-      setCounterMessage("")
-      setShowNegotiate(false)
-      // Reload thread
-      const threadRes = await authFetch("/api/barter", { method: "POST", body: JSON.stringify({ action: "get-thread", userId, offerId: offer.id }) })
-      const threadData = await threadRes.json()
-      setThread(threadData.messages || [])
-      setCurrentOffer(threadData.currentOffer || [])
-      setCounterOffer(threadData.counterOffer || [])
-    } else { setStatus(data.error || "Failed") }
-    setProcessing(false)
-    setTimeout(() => setStatus(null), 3000)
+    await confirmAndExecute(
+      isProposer
+        ? `Update your offer to ${selectedCards.size} cards? This replaces your previous offer.`
+        : `Send counter-offer requesting ${selectedCards.size} cards from their collection?`,
+      async () => {
+        setProcessing(true)
+        const res = await authFetch("/api/barter", {
+          method: "POST",
+          body: JSON.stringify({ action: "negotiate", userId, offerId: offer.id, offeredCardIds: [...selectedCards], message: counterMessage || undefined }),
+        })
+        const data = await res.json()
+        if (data.success) {
+          setStatus(isProposer ? "Offer updated! Waiting for their response." : "Counter-offer sent!")
+          setSelectedCards(new Set())
+          setCounterMessage("")
+          setShowNegotiate(false)
+          await reload()
+        } else { setStatus(data.error || "Failed") }
+        setProcessing(false)
+        setTimeout(() => setStatus(null), 3000)
+      }
+    )
+  }
+
+  const handleCancel = async () => {
+    await confirmAndExecute(
+      "Cancel this barter offer? This cannot be undone.",
+      async () => {
+        await authFetch("/api/barter", { method: "POST", body: JSON.stringify({ action: "cancel-open-barter", userId, offerId: offer.id }) })
+        onAction(); onClose()
+      }
+    )
   }
 
   const toggleCard = (id: string) => { const n = new Set(selectedCards); n.has(id) ? n.delete(id) : n.add(id); setSelectedCards(n) }
 
-  // Render a mini card row
   const renderCards = (cardInfos: CardInfo[]) => (
     <div className="flex flex-wrap gap-2 mt-2">
       {cardInfos.map((c, i) => {
@@ -123,51 +146,59 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
     </div>
   )
 
+  const hasCounterPending = counterOffer.length > 0
+  const isWaitingForResponse = !hasCounterPending && thread.length > 1
+
   return (
     <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4" onClick={onClose}>
       <div className="bg-card border border-card-border rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        {/* Header */}
         <div className="p-6 border-b border-card-border">
-          <h3 className="text-xl font-bold text-white">Barter Negotiation</h3>
-          <p className="text-muted text-sm">
-            {isProposer ? `You want ${wantedPlayer?.shortName || "a card"}` : `${offer.proposerName} wants your ${wantedPlayer?.shortName || "card"}`}
-          </p>
+          <div className="flex items-center gap-4">
+            {wantedPlayer && <PlayerCardComponent player={wantedPlayer} size="sm" />}
+            <div>
+              <h3 className="text-xl font-bold text-white">
+                {isProposer ? `You want ${wantedPlayer?.shortName}` : `${offer.proposerName} wants your ${wantedPlayer?.shortName}`}
+              </h3>
+              <p className="text-muted text-sm">Barter Negotiation</p>
+            </div>
+          </div>
         </div>
 
         <div className="p-6 space-y-5">
+          {/* Status */}
           {status && (
-            <div className={cn("rounded-xl p-3 text-center", status.includes("complete") || status.includes("sent") ? "bg-primary/10 text-primary" : "bg-red-500/10 text-red-400")}>
+            <div className={cn("rounded-xl p-3 text-center", status.includes("complete") || status.includes("sent") || status.includes("updated") ? "bg-primary/10 text-primary" : "bg-red-500/10 text-red-400")}>
               <p className="text-sm font-medium">{status}</p>
             </div>
           )}
 
-          {/* Negotiation History — clickable to reveal cards */}
+          {/* Negotiation History — scrollable, clickable entries */}
           {thread.length > 0 && (
             <div>
               <h4 className="text-white font-bold text-sm mb-2">Negotiation History</h4>
-              <div className="space-y-2 max-h-80 overflow-y-auto">
+              <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
                 {thread.map((msg) => (
                   <div key={msg.id}>
                     <button
                       onClick={() => setExpandedMsg(expandedMsg === msg.id ? null : msg.id)}
-                      className={cn("w-full text-left rounded-lg px-3 py-2 text-sm hover:bg-white/5 transition-colors",
-                        msg.sender_id === userId ? "bg-primary/10 ml-4" : "bg-background mr-4")}
+                      className={cn("w-full text-left rounded-lg px-3 py-2 text-xs hover:bg-white/5 transition-colors",
+                        msg.sender_id === userId ? "bg-primary/5 border-l-2 border-primary" : "bg-background border-l-2 border-muted")}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-bold text-white text-xs">{msg.senderName}</span>
-                        <span className="text-muted text-[10px]">{new Date(msg.created_at).toLocaleString()}</span>
+                        <span className="font-bold text-white">{msg.sender_id === userId ? "You" : msg.senderName}</span>
+                        <span className="text-muted text-[9px]">{new Date(msg.created_at).toLocaleString()}</span>
                       </div>
-                      <p className="text-muted text-xs">
-                        {msg.message_type === "initial" && `Posted barter offer (${msg.cards.length} cards) — tap to view`}
-                        {msg.message_type === "counter" && `Counter-offer: ${msg.cards.length} cards${msg.message ? ` — "${msg.message}"` : ""} — tap to view`}
-                        {msg.message_type === "accept" && "Accepted the trade!"}
-                        {msg.message_type === "cancel" && "Cancelled the offer"}
+                      <p className="text-muted">
+                        {msg.message_type === "initial" && `Offered ${msg.cards.length} cards`}
+                        {msg.message_type === "counter" && `${msg.sender_id === userId ? "Updated offer" : "Counter-offered"}: ${msg.cards.length} cards${msg.message ? ` — "${msg.message}"` : ""}`}
+                        {msg.message_type === "accept" && "Accepted!"}
+                        {msg.message_type === "cancel" && "Cancelled"}
+                        {msg.cards.length > 0 && " ▼"}
                       </p>
                     </button>
-                    {/* Expanded card view */}
                     {expandedMsg === msg.id && msg.cards.length > 0 && (
-                      <div className="mt-1 ml-4 bg-background/50 rounded-lg p-3">
-                        {renderCards(msg.cards)}
-                      </div>
+                      <div className="ml-3 mt-1 bg-background/50 rounded-lg p-2">{renderCards(msg.cards)}</div>
                     )}
                   </div>
                 ))}
@@ -175,18 +206,18 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
             </div>
           )}
 
-          {/* Current state: Your Offer / Their Offer + Counter */}
-          <div className="border-t border-card-border pt-4">
+          {/* Current State */}
+          <div className="border-t border-card-border pt-4 space-y-4">
             {isProposer ? (
               <>
-                {/* Proposer view */}
-                <div className="mb-4">
+                {/* PROPOSER VIEW */}
+                <div>
                   <h4 className="text-white font-bold text-sm mb-1">Your Current Offer ({currentOffer.length} cards)</h4>
                   {renderCards(currentOffer)}
                 </div>
 
-                {counterOffer.length > 0 && (
-                  <div className="mb-4 bg-amber-500/5 border border-amber-500/20 rounded-xl p-4">
+                {hasCounterPending && (
+                  <div className="bg-amber-500/5 border border-amber-500/20 rounded-xl p-4">
                     <h4 className="text-amber-400 font-bold text-sm mb-1">Counter-Offer — they want these instead:</h4>
                     {renderCards(counterOffer)}
                     <div className="flex gap-3 mt-3">
@@ -200,35 +231,29 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
                   </div>
                 )}
 
-                {counterOffer.length === 0 && thread.length > 1 && (
-                  <div className="mb-4 bg-blue-500/5 border border-blue-500/20 rounded-xl p-4 text-center">
-                    <p className="text-blue-400 text-sm">Waiting for their response to your updated offer...</p>
+                {isWaitingForResponse && (
+                  <div className="bg-blue-500/5 border border-blue-500/20 rounded-xl p-3 text-center">
+                    <p className="text-blue-400 text-sm">Waiting for their response...</p>
                   </div>
                 )}
 
-                {counterOffer.length === 0 && (
-                  <div className="flex gap-3">
-                    <Button variant="outline" onClick={() => setShowNegotiate(true)}>Edit Offer</Button>
-                    <Button variant="outline" onClick={async () => {
-                      if (!confirm("Are you sure you want to cancel this barter offer? This cannot be undone.")) return
-                      await authFetch("/api/barter", { method: "POST", body: JSON.stringify({ action: "cancel-open-barter", userId, offerId: offer.id }) })
-                      onAction(); onClose()
-                    }}>Cancel Offer</Button>
-                  </div>
-                )}
+                <div className="flex gap-3">
+                  {!hasCounterPending && <Button variant="outline" size="sm" onClick={() => setShowNegotiate(true)}>Edit Offer</Button>}
+                  <Button variant="outline" size="sm" onClick={handleCancel}>Cancel Offer</Button>
+                </div>
               </>
             ) : (
               <>
-                {/* Card owner view */}
-                <div className="mb-4">
+                {/* CARD OWNER VIEW */}
+                <div>
                   <h4 className="text-white font-bold text-sm mb-1">Their Offer ({currentOffer.length} cards)</h4>
                   {renderCards(currentOffer)}
                 </div>
 
                 {myCardOfWantedPlayer && (
-                  <div className="flex gap-3 mb-4">
+                  <div className="flex gap-3">
                     <Button className="flex-1" onClick={handleAccept} disabled={processing}>
-                      {processing ? "Processing..." : `Accept (give ${wantedPlayer?.shortName}, get ${currentOffer.length} cards)`}
+                      {processing ? "Processing..." : `Accept (trade your ${wantedPlayer?.shortName})`}
                     </Button>
                     <Button variant="outline" className="flex-1" onClick={() => setShowNegotiate(true)}>
                       Negotiate
@@ -236,40 +261,38 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
                   </div>
                 )}
 
+                {!myCardOfWantedPlayer && (
+                  <p className="text-muted text-sm text-center py-2">You don&apos;t own {wantedPlayer?.shortName}. You can make your own barter offer for this player from the Barter tab.</p>
+                )}
+
                 {counterOffer.length > 0 && (
-                  <div className="mb-4">
+                  <div className="bg-background rounded-xl p-3">
                     <h4 className="text-muted font-bold text-sm mb-1">Your Counter-Offer:</h4>
                     {renderCards(counterOffer)}
-                    <div className="flex gap-2 mt-2">
-                      <Button size="sm" variant="outline" onClick={() => setShowNegotiate(true)}>Edit</Button>
-                    </div>
+                    <Button size="sm" variant="outline" className="mt-2" onClick={() => setShowNegotiate(true)}>Edit Counter</Button>
                   </div>
                 )}
               </>
             )}
           </div>
 
-          {/* Negotiate section — select cards */}
+          {/* Negotiate / Counter-offer section */}
           {showNegotiate && (
             <div className="border-t border-card-border pt-4">
               <h4 className="text-white font-bold text-sm mb-2">
-                {isProposer ? "Update your offer" : `Pick cards you want from ${offer.proposerName}`}
+                {isProposer ? "Update your offer" : `Pick cards you want from ${offer.proposerName}'s collection`}
               </h4>
-              <p className="text-muted text-xs mb-3">
-                {isProposer ? "Select cards from your collection to offer" : "Browse their collection and select what you'd prefer"}
-              </p>
 
               <div className="flex flex-wrap gap-2 mb-4 max-h-60 overflow-y-auto">
                 {isProposer ? (
-                  cards.map((card) => {
-                    const player = card.player
-                    return (
-                      <div key={card.id} className={cn("cursor-pointer", selectedCards.has(card.id) && "ring-2 ring-primary rounded-xl")}
-                        onClick={() => toggleCard(card.id)}>
-                        <PlayerCardComponent player={player} card={card} size="sm" selected={selectedCards.has(card.id)} />
-                      </div>
-                    )
-                  })
+                  cards.map((card) => (
+                    <div key={card.id} className={cn("cursor-pointer", selectedCards.has(card.id) && "ring-2 ring-primary rounded-xl")}
+                      onClick={() => toggleCard(card.id)}>
+                      <PlayerCardComponent player={card.player} card={card} size="sm" selected={selectedCards.has(card.id)} />
+                    </div>
+                  ))
+                ) : loading ? (
+                  <p className="text-muted text-sm">Loading their collection...</p>
                 ) : (
                   otherCards.map((c: any) => {
                     const player = getPlayerById(c.playerId)
@@ -291,7 +314,7 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
                     className="w-full bg-background border border-card-border rounded-xl px-4 py-2 text-white text-sm placeholder:text-muted focus:outline-none focus:border-primary mb-3" />
                   <div className="flex gap-3">
                     <Button className="flex-1" onClick={handleNegotiate} disabled={processing}>
-                      {processing ? "Sending..." : `Send ${isProposer ? "Updated Offer" : "Counter"} (${selectedCards.size} cards)`}
+                      {processing ? "Sending..." : isProposer ? `Update Offer (${selectedCards.size} cards)` : `Send Counter (${selectedCards.size} cards)`}
                     </Button>
                     <Button variant="outline" onClick={() => { setShowNegotiate(false); setSelectedCards(new Set()) }}>
                       Cancel

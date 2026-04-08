@@ -687,6 +687,7 @@ export function Marketplace() {
                     }})
                   }}
                   onMakeOffer={() => { setBarterDetailPlayer(null); setOfferPlayer(barterDetailPlayer); setOfferSearch(detailPlayer?.shortName || "") }}
+                  hasMyOffer={playerOffers.some((bo: any) => bo.proposer_id === userId)}
                 />
               )}
 
@@ -710,7 +711,7 @@ export function Marketplace() {
 }
 
 // Carousel sub-component for barter offer detail modal
-function BarterCarousel({ offers, iOwnThisCard, userId, cards, detailPlayer, barterDetailPlayer, onNegotiate, onAccept, onMakeOffer }: {
+function BarterCarousel({ offers, iOwnThisCard, userId, cards, detailPlayer, barterDetailPlayer, onNegotiate, onAccept, onMakeOffer, hasMyOffer }: {
   offers: any[]
   iOwnThisCard: boolean
   userId: string | null
@@ -720,6 +721,7 @@ function BarterCarousel({ offers, iOwnThisCard, userId, cards, detailPlayer, bar
   onNegotiate: (bo: any) => void
   onAccept: (bo: any) => void
   onMakeOffer: () => void
+  hasMyOffer: boolean
 }) {
   const [idx, setIdx] = useState(0)
   const offer = offers[idx]
@@ -765,17 +767,21 @@ function BarterCarousel({ offers, iOwnThisCard, userId, cards, detailPlayer, bar
       {/* Action buttons */}
       <div className="mt-4">
         {isMyOffer ? (
-          <div className="flex gap-3">
-            <Button variant="outline" className="flex-1" onClick={() => onNegotiate(offer)}>
-              {offer.counter_status === "pending" ? "View Counter" : "View / Edit"}
-            </Button>
-          </div>
+          // My own offer — always show View / Edit
+          <Button variant="outline" className="w-full" onClick={() => onNegotiate(offer)}>
+            View / Edit
+          </Button>
         ) : iOwnThisCard ? (
+          // I own the wanted card — Accept or Negotiate this specific offer
           <div className="flex gap-3">
             <Button className="flex-1" onClick={() => onAccept(offer)}>Accept</Button>
             <Button variant="outline" className="flex-1" onClick={() => onNegotiate(offer)}>Negotiate</Button>
           </div>
+        ) : hasMyOffer ? (
+          // I already have my own offer for this player — show nothing
+          null
         ) : (
+          // Neutral viewer — can make their own offer
           <Button variant="outline" className="w-full" onClick={onMakeOffer}>
             Make Barter Offer for {detailPlayer?.shortName}
           </Button>

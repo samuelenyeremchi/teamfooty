@@ -164,7 +164,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
           <p className="text-muted text-sm">
             {player.position} / {player.nationality} / <span className={cn(
               player.rank === "world-class" ? "text-yellow-400" : player.rank === "elite" ? "text-purple-400" : player.rank === "first-team" ? "text-blue-400" : "text-slate-400"
-            )}>{player.rank.toUpperCase()}</span>
+            )}>{RANK_LABELS[player.rank] || player.rank}</span>
           </p>
         </div>
 

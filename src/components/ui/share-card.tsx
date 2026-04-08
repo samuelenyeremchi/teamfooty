@@ -44,7 +44,7 @@ export function ShareCard({ type, cards, displayName, rank, totalPoints }: Share
       case "pack": {
         const elites = cards?.filter((c) => c.player.rank === "world-class").length || 0
         return elites > 0
-          ? `I pulled ${elites} Elite card${elites > 1 ? "s" : ""} in my TeamFooty pack! #TeamFooty #WorldCup2026`
+          ? `I pulled ${elites} World Class card${elites > 1 ? "s" : ""} in my TeamFooty pack! #TeamFooty #WorldCup2026`
           : "Just opened my TeamFooty pack! Building my World Cup squad. #TeamFooty #WorldCup2026"
       }
       case "team":

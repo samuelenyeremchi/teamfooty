@@ -62,6 +62,8 @@ export function Marketplace() {
   const { cards, userId } = useAppStore()
   const [tab, setTab] = useState<"browse" | "my-cards" | "open-offers" | "barter">("browse")
   const authFetch = useAuthFetch()
+  const [offersSubTab, setOffersSubTab] = useState<"all" | "mine">("all")
+  const [barterSubTab, setBarterSubTab] = useState<"all" | "mine">("all")
   const [openOffers, setOpenOffers] = useState<OpenOffer[]>([])
   const [offerSearch, setOfferSearch] = useState("")
   const [offerPlayer, setOfferPlayer] = useState<string | null>(null)
@@ -214,6 +216,41 @@ export function Marketplace() {
         </div>
       ) : tab === "open-offers" ? (
         <div>
+          {/* Sub-tabs: All Offers vs My Offers */}
+          <div className="flex gap-1 bg-background rounded-lg p-1 mb-4">
+            <button onClick={() => setOffersSubTab("all")} className={cn("flex-1 py-1.5 rounded-md text-xs font-semibold", offersSubTab === "all" ? "bg-card text-white" : "text-muted")}>All Offers</button>
+            <button onClick={() => setOffersSubTab("mine")} className={cn("flex-1 py-1.5 rounded-md text-xs font-semibold", offersSubTab === "mine" ? "bg-card text-white" : "text-muted")}>My Offers</button>
+          </div>
+
+          {offersSubTab === "mine" ? (
+            <div className="bg-card border border-card-border rounded-2xl p-5">
+              <h3 className="text-white font-bold mb-3">Your Active Offers</h3>
+              {openOffers.filter((o: any) => o.buyer_id === userId).length === 0 ? (
+                <p className="text-muted text-sm text-center py-4">No active offers. Search for a player above to make one.</p>
+              ) : (
+                <div className="space-y-2">
+                  {openOffers.filter((o: any) => o.buyer_id === userId).map((oo: any) => {
+                    const player = getPlayerById(oo.player_id)
+                    return (
+                      <div key={oo.id} className="bg-background rounded-xl px-4 py-3 flex items-center justify-between border border-primary/20">
+                        <div>
+                          <p className="text-white text-sm font-bold">{player?.shortName || oo.player_id}</p>
+                          <p className="text-muted text-xs">${Number(oo.price_per_card).toFixed(2)} × {oo.remaining || oo.quantity}</p>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button size="sm" variant="outline" onClick={async () => {
+                            await cancelOpenOffer(authFetch, oo.id, userId!)
+                            loadOpenOffers()
+                          }}>Cancel</Button>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          ) : (
+          <>
           <div className="bg-card border border-card-border rounded-2xl p-5 mb-6">
             <h3 className="text-lg font-bold text-white mb-3">Make an Offer</h3>
             <p className="text-muted text-sm mb-4">Search for any player and make an offer. Anyone who owns that card can accept.</p>
@@ -292,7 +329,6 @@ export function Marketplace() {
             )}
             {offerStatus && <p className="text-primary text-sm mt-2">{offerStatus}</p>}
           </div>
-
           {/* Active offers */}
           <div className="bg-card border border-card-border rounded-2xl p-5">
             <h3 className="text-lg font-bold text-white mb-4">{offerPlayer ? `Offers for ${offerSearch}` : "All Open Offers"}</h3>
@@ -334,9 +370,52 @@ export function Marketplace() {
               </div>
             )}
           </div>
+          </>
+          )}
         </div>
       ) : tab === "barter" ? (
         <div>
+          {/* Sub-tabs */}
+          <div className="flex gap-1 bg-background rounded-lg p-1 mb-4">
+            <button onClick={() => setBarterSubTab("all")} className={cn("flex-1 py-1.5 rounded-md text-xs font-semibold", barterSubTab === "all" ? "bg-card text-white" : "text-muted")}>All Barters</button>
+            <button onClick={() => setBarterSubTab("mine")} className={cn("flex-1 py-1.5 rounded-md text-xs font-semibold", barterSubTab === "mine" ? "bg-card text-white" : "text-muted")}>My Barters</button>
+          </div>
+
+          {barterSubTab === "mine" ? (
+            <div className="bg-card border border-card-border rounded-2xl p-5">
+              <h3 className="text-white font-bold mb-3">Your Active Barter Offers</h3>
+              {barterOffers.filter((b: any) => b.proposer_id === userId).length === 0 ? (
+                <p className="text-muted text-sm text-center py-4">No active barter offers.</p>
+              ) : (
+                <div className="space-y-2">
+                  {barterOffers.filter((b: any) => b.proposer_id === userId).map((bo: any) => {
+                    const player = getPlayerById(bo.wanted_player_id)
+                    return (
+                      <div key={bo.id} className="bg-background rounded-xl px-4 py-3 border border-primary/20">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className="text-white text-sm font-bold">Want: {player?.shortName || bo.wanted_player_id}</p>
+                            <p className="text-muted text-xs">Offering {bo.offeredCount} cards</p>
+                            {bo.counter_status === "pending" && <span className="text-amber-400 text-[10px]">Counter-offer received!</span>}
+                          </div>
+                          <div className="flex gap-2">
+                            <Button size="sm" variant="outline" onClick={() => setNegotiateOffer(bo)}>
+                              {bo.counter_status === "pending" ? "View Counter" : "View"}
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={async () => {
+                              await authFetch("/api/barter", { method: "POST", body: JSON.stringify({ action: "cancel-open-barter", userId, offerId: bo.id }) })
+                              loadBarterOffers()
+                            }}>Cancel</Button>
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          ) : (
+          <>
           <div className="bg-card border border-card-border rounded-2xl p-5 mb-6">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-lg font-bold text-white">Barter Trading</h3>
@@ -465,6 +544,8 @@ export function Marketplace() {
                 </div>
               )}
             </div>
+          </>
+          )}
 
           {/* Negotiation modal */}
           {negotiateOffer && (

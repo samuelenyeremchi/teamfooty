@@ -73,6 +73,7 @@ export function Marketplace() {
   const [offerStatus, setOfferStatus] = useState<string | null>(null)
   const [barterDetailPlayer, setBarterDetailPlayer] = useState<string | null>(null) // player ID to show offers modal
   const [confirmAction, setConfirmAction] = useState<{ title: string; message: string; action: () => void } | null>(null)
+  const [offerDetailPlayer, setOfferDetailPlayer] = useState<string | null>(null)
   const [barterSelected, setBarterSelected] = useState<Set<string>>(new Set())
   const [barterOffers, setBarterOffers] = useState<any[]>([])
   const [negotiateOffer, setNegotiateOffer] = useState<any>(null)
@@ -334,46 +335,44 @@ export function Marketplace() {
             )}
             {offerStatus && <p className="text-primary text-sm mt-2">{offerStatus}</p>}
           </div>
-          {/* Active offers */}
+          {/* Active offers — grouped by player */}
           <div className="bg-card border border-card-border rounded-2xl p-5">
-            <h3 className="text-lg font-bold text-white mb-4">{offerPlayer ? `Offers for ${offerSearch}` : "All Open Offers"}</h3>
+            <h3 className="text-lg font-bold text-white mb-4">All Open Offers</h3>
             {openOffers.length === 0 ? (
-              <p className="text-muted text-sm text-center py-8">No open offers{offerPlayer ? " for this player" : ""}. Be the first!</p>
-            ) : (
-              <div className="space-y-2">
-                {openOffers.map((oo) => {
-                  const player = getPlayerById(oo.player_id)
-                  const isMyOffer = oo.buyer_id === userId
-                  const myCardForPlayer = cards.find((c) => c.playerId === oo.player_id)
-                  return (
-                    <div key={oo.id} className={cn("bg-background rounded-xl px-4 py-3 flex items-center justify-between", isMyOffer && "border border-primary/20")}>
-                      <div className="flex items-center gap-3">
-                        <div>
-                          <p className="text-white text-sm font-bold">{player?.shortName || oo.player_id}</p>
-                          <p className="text-muted text-xs">{oo.buyerName} wants {oo.remaining}x @ ${Number(oo.price_per_card).toFixed(2)}</p>
+              <p className="text-muted text-sm text-center py-8">No open offers yet. Be the first!</p>
+            ) : (() => {
+              // Group by player
+              const grouped = new Map<string, typeof openOffers>()
+              for (const oo of openOffers) {
+                const key = oo.player_id
+                if (!grouped.has(key)) grouped.set(key, [])
+                grouped.get(key)!.push(oo)
+              }
+              return (
+                <div className="space-y-2">
+                  {[...grouped.entries()].map(([playerId, offers]) => {
+                    const player = getPlayerById(playerId)
+                    const topOffer = offers.reduce((max, o) => Number(o.price_per_card) > Number(max.price_per_card) ? o : max, offers[0])
+                    return (
+                      <button key={playerId} onClick={() => { setOfferDetailPlayer(playerId); setOfferPlayer(playerId) }}
+                        className="w-full bg-background rounded-xl px-4 py-3 flex items-center justify-between hover:bg-white/5 transition-colors text-left">
+                        <div className="flex items-center gap-3">
+                          {player && <PlayerCardComponent player={player} size="sm" />}
+                          <div>
+                            <p className="text-white text-sm font-bold">{player?.shortName || playerId}</p>
+                            <p className="text-muted text-xs">{offers.length} offer{offers.length > 1 ? "s" : ""}</p>
+                          </div>
                         </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-primary font-bold text-sm">${(Number(oo.price_per_card) * oo.remaining).toFixed(2)}</span>
-                        {isMyOffer ? (
-                          <Button size="sm" variant="outline" onClick={async () => {
-                            await cancelOpenOffer(authFetch, oo.id, userId!)
-                            loadOpenOffers(offerPlayer || undefined)
-                          }}>Cancel</Button>
-                        ) : myCardForPlayer ? (
-                          <Button size="sm" onClick={async () => {
-                            const result = await fillOpenOffer(authFetch, oo.id, myCardForPlayer.id, userId!)
-                            if (result.success) { setOfferStatus("Card sold!"); loadOpenOffers(offerPlayer || undefined) }
-                            else setOfferStatus(result.error || "Failed")
-                            setTimeout(() => setOfferStatus(null), 3000)
-                          }}>Sell Card</Button>
-                        ) : null}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
+                        <div className="text-right">
+                          <p className="text-primary font-bold text-sm">Top: ${Number(topOffer.price_per_card).toFixed(2)}</p>
+                          <p className="text-muted text-[10px]">per card</p>
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              )
+            })()}
           </div>
           </>
           )}
@@ -638,6 +637,66 @@ export function Marketplace() {
       )}
 
       {/* Barter player detail modal — swap layout with carousel */}
+      {/* Offer detail modal — shows all monetary offers for a player */}
+      {offerDetailPlayer && (() => {
+        const detailPlayer = getPlayerById(offerDetailPlayer)
+        const playerOffers = openOffers
+          .filter((oo) => oo.player_id === offerDetailPlayer)
+          .sort((a, b) => Number(b.price_per_card) - Number(a.price_per_card))
+        const iOwnThisCard = cards.some((c) => c.playerId === offerDetailPlayer)
+        const myOffer = playerOffers.find((oo) => oo.buyer_id === userId)
+        const [offerPage, setOfferPage] = [0, () => {}] // handled by sub-component
+
+        return (
+          <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4" onClick={() => setOfferDetailPlayer(null)}>
+            <div className="bg-card border border-card-border rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+              {/* Player card centered */}
+              <div className="pt-6 text-center">
+                <h3 className="text-lg font-bold text-white mb-3">{detailPlayer?.name}</h3>
+                <div className="flex justify-center">
+                  {detailPlayer && <PlayerCardComponent player={detailPlayer} size="md" />}
+                </div>
+              </div>
+
+              {/* Swap arrows */}
+              <div className="flex items-center justify-between px-12 py-2">
+                <span className="text-2xl text-primary">&#8595;</span>
+                <span className="text-muted text-xs font-bold uppercase tracking-wider">offers</span>
+                <span className="text-2xl text-primary">&#8593;</span>
+              </div>
+
+              {/* Offer rows */}
+              <OfferRowsCarousel
+                offers={playerOffers}
+                iOwnThisCard={iOwnThisCard}
+                userId={userId}
+                cards={cards}
+                myOffer={myOffer}
+                onAccept={(oo) => {
+                  setConfirmAction({ title: "Sell Card", message: `Sell your ${detailPlayer?.shortName} for $${Number(oo.price_per_card).toFixed(2)}?`, action: async () => {
+                    const myCard = cards.find((c: any) => c.playerId === offerDetailPlayer)
+                    if (!myCard || !userId) return
+                    const result = await fillOpenOffer(authFetch, oo.id, myCard.id, userId)
+                    if (result.success) { setOfferDetailPlayer(null); loadOpenOffers() }
+                  }})
+                }}
+                onEdit={(oo) => {
+                  // TODO: edit offer modal
+                  setOfferDetailPlayer(null)
+                }}
+                onMakeOffer={() => {
+                  setOfferDetailPlayer(null)
+                  setOfferPlayer(offerDetailPlayer)
+                  setOfferSearch(detailPlayer?.shortName || "")
+                }}
+              />
+
+              <button onClick={() => setOfferDetailPlayer(null)} className="w-full py-3 text-muted text-sm hover:text-white transition-colors border-t border-card-border">Close</button>
+            </div>
+          </div>
+        )
+      })()}
+
       {barterDetailPlayer && (() => {
         const detailPlayer = getPlayerById(barterDetailPlayer)
         const playerOffers = barterOffers
@@ -791,6 +850,83 @@ function BarterCarousel({ offers, iOwnThisCard, userId, cards, detailPlayer, bar
       {/* Offer counter */}
       {offers.length > 1 && (
         <p className="text-center text-muted text-[10px] mt-3">Offer {idx + 1} of {offers.length} (sorted by value)</p>
+      )}
+    </div>
+  )
+}
+
+// Offer rows carousel — shows monetary offers in pages of 5
+function OfferRowsCarousel({ offers, iOwnThisCard, userId, cards, myOffer, onAccept, onEdit, onMakeOffer }: {
+  offers: any[]
+  iOwnThisCard: boolean
+  userId: string | null
+  cards: any[]
+  myOffer: any
+  onAccept: (oo: any) => void
+  onEdit: (oo: any) => void
+  onMakeOffer: () => void
+}) {
+  const [page, setPage] = useState(0)
+  const pageSize = 5
+  const totalPages = Math.ceil(offers.length / pageSize)
+  const pageOffers = offers.slice(page * pageSize, (page + 1) * pageSize)
+
+  return (
+    <div className="px-6 pb-4">
+      {/* Page navigation */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between mb-3">
+          <button onClick={() => setPage(Math.max(0, page - 1))} disabled={page === 0}
+            className={cn("text-2xl px-2", page === 0 ? "text-muted/30" : "text-white hover:text-primary")}>&#8249;</button>
+          <div className="flex gap-1.5">
+            {Array.from({ length: totalPages }, (_, i) => (
+              <button key={i} onClick={() => setPage(i)}
+                className={cn("w-2 h-2 rounded-full transition-all", i === page ? "bg-primary w-4" : "bg-muted/30")} />
+            ))}
+          </div>
+          <button onClick={() => setPage(Math.min(totalPages - 1, page + 1))} disabled={page === totalPages - 1}
+            className={cn("text-2xl px-2", page === totalPages - 1 ? "text-muted/30" : "text-white hover:text-primary")}>&#8250;</button>
+        </div>
+      )}
+
+      {/* Offer rows */}
+      <div className="bg-background rounded-xl overflow-hidden">
+        {pageOffers.map((oo: any) => {
+          const isMyOffer = oo.buyer_id === userId
+          return (
+            <div key={oo.id} className={cn("flex items-center justify-between px-4 py-2.5 border-b border-card-border/50 last:border-0", isMyOffer && "bg-primary/5")}>
+              <div className="flex-1">
+                <span className="text-white text-sm font-medium">{isMyOffer ? "You" : oo.buyerName}</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-primary font-bold text-sm">${Number(oo.price_per_card).toFixed(2)}</span>
+                <span className="text-muted text-xs">x{oo.remaining || oo.quantity}</span>
+                {iOwnThisCard && !isMyOffer && (
+                  <Button size="sm" onClick={() => onAccept(oo)}>Accept</Button>
+                )}
+                {isMyOffer && (
+                  <Button size="sm" variant="outline" onClick={() => onEdit(oo)}>Edit</Button>
+                )}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+
+      {/* Bottom action */}
+      <div className="mt-4">
+        {myOffer && !pageOffers.some((oo: any) => oo.id === myOffer.id) ? (
+          // My offer is on a different page — show View/Edit shortcut
+          <Button variant="outline" className="w-full" onClick={() => onEdit(myOffer)}>
+            View / Edit Your Offer (${Number(myOffer.price_per_card).toFixed(2)})
+          </Button>
+        ) : !myOffer && !iOwnThisCard ? (
+          <Button variant="outline" className="w-full" onClick={onMakeOffer}>Make Offer</Button>
+        ) : null}
+      </div>
+
+      {offers.length > pageSize && (
+        <p className="text-center text-muted text-[10px] mt-2">Page {page + 1} of {totalPages} ({offers.length} total offers)</p>
       )}
     </div>
   )

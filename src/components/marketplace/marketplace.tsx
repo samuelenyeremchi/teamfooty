@@ -243,6 +243,11 @@ export function Marketplace() {
                         </div>
                         <div className="flex gap-2">
                           <Button size="sm" variant="outline" onClick={() => {
+                            // Open the detail modal for this player to edit
+                            setOfferDetailPlayer(oo.player_id)
+                            setOffersSubTab("all")
+                          }}>Edit</Button>
+                          <Button size="sm" variant="outline" onClick={() => {
                             setConfirmAction({ title: "Cancel Offer", message: "Cancel this offer? Your reserved balance will be refunded.", action: async () => {
                               await cancelOpenOffer(authFetch, oo.id, userId!)
                               loadOpenOffers()
@@ -354,7 +359,7 @@ export function Marketplace() {
                     const player = getPlayerById(playerId)
                     const topOffer = offers.reduce((max, o) => Number(o.price_per_card) > Number(max.price_per_card) ? o : max, offers[0])
                     return (
-                      <button key={playerId} onClick={() => { setOfferDetailPlayer(playerId); setOfferPlayer(playerId) }}
+                      <button key={playerId} onClick={() => setOfferDetailPlayer(playerId)}
                         className="w-full bg-background rounded-xl px-4 py-3 flex items-center justify-between hover:bg-white/5 transition-colors text-left">
                         <div className="flex items-center gap-3">
                           {player && <PlayerCardComponent player={player} size="sm" />}

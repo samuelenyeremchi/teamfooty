@@ -14,15 +14,21 @@ export const metadata: Metadata = {
     "FIFA",
     "fantasy sports",
   ],
+  metadataBase: new URL("https://teamfooty.vercel.app"),
+  icons: {
+    icon: "/icon.svg",
+  },
   openGraph: {
-    title: "TeamFooty | Fantasy Football with Tradeable Players",
+    title: "TeamFooty | Fantasy Football World Cup 2026",
     description:
-      "Claim your free pack. Build. Trade. Win. FIFA World Cup 2026.",
+      "Claim your free pack. Build your squad. Trade on the marketplace. Win the prize pool.",
     type: "website",
+    siteName: "TeamFooty",
+    url: "https://teamfooty.vercel.app",
   },
   twitter: {
     card: "summary_large_image",
-    title: "TeamFooty | Fantasy Football with Tradeable Players",
+    title: "TeamFooty | Fantasy Football World Cup 2026",
     description:
       "Claim your free pack. Build. Trade. Win. FIFA World Cup 2026.",
   },

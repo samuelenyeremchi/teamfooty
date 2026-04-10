@@ -6,6 +6,7 @@ import { PlayerCardComponent } from "@/components/ui/player-card"
 import { CardDetailModal } from "@/components/ui/card-detail-modal"
 import { usePrizePool } from "@/lib/use-prize-pool"
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 import { ALL_PLAYERS } from "@/data/players"
 import { useAppStore } from "@/lib/store"
@@ -59,6 +60,7 @@ export function Marketplace() {
   const [listings, setListings] = useState<ListingData[]>(generateMockListings())
   const [stats, setStats] = useState({ totalListings: 0, totalVolume: 0, totalTrades: 0, prizePool: 0 })
   const [isLive, setIsLive] = useState(false)
+  const [isLoading, setIsLoading] = useState(true)
   const { isAuthenticated } = useAuth()
   const { cards, userId } = useAppStore()
   const [tab, setTab] = useState<"browse" | "my-cards" | "open-offers" | "barter">("browse")
@@ -94,13 +96,17 @@ export function Marketplace() {
   // Load real listings from API
   useEffect(() => {
     async function loadData() {
-      const result = await fetchListings()
-      if (result.listings.length > 0) {
-        setListings(result.listings)
-        setIsLive(true)
-      }
-      if (result.stats.totalTrades > 0 || result.stats.totalListings > 0) {
-        setStats(result.stats)
+      try {
+        const result = await fetchListings()
+        if (result.listings.length > 0) {
+          setListings(result.listings)
+          setIsLive(true)
+        }
+        if (result.stats.totalTrades > 0 || result.stats.totalListings > 0) {
+          setStats(result.stats)
+        }
+      } finally {
+        setIsLoading(false)
       }
     }
 
@@ -597,31 +603,48 @@ export function Marketplace() {
             </div>
           </div>
 
-          <p className="text-muted text-sm mb-4">{filtered.length} results</p>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 sm:gap-4">
-            {filtered.slice(0, 36).map((listing) => (
-              <div key={listing.cardId} className="group">
-                <PlayerCardComponent
-                  player={listing.card.player}
-                  card={listing.card}
-                  size="sm"
-                  showPrice
-                  price={listing.price}
-                  onClick={() => setSelectedListing(listing)}
-                />
-                {listing.offerCount > 0 && (
-                  <p className="text-accent text-[10px] text-center mt-1">{listing.offerCount} offer{listing.offerCount > 1 ? "s" : ""}</p>
-                )}
+          {isLoading ? (
+            <>
+              <Skeleton className="h-4 w-24 mb-4" />
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 sm:gap-4">
+                {Array.from({ length: 8 }).map((_, i) => (
+                  <div key={i} className="space-y-2">
+                    <Skeleton className="aspect-[3/4] w-full rounded-xl" />
+                    <Skeleton className="h-3 w-3/4 mx-auto" />
+                    <Skeleton className="h-3 w-1/2 mx-auto" />
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            </>
+          ) : (
+            <>
+              <p className="text-muted text-sm mb-4">{filtered.length} results</p>
 
-          {filtered.length === 0 && (
-            <div className="text-center py-16">
-              <p className="text-muted text-lg">No listings found</p>
-              <p className="text-muted text-sm mt-1">Try adjusting your filters</p>
-            </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 sm:gap-4">
+                {filtered.slice(0, 36).map((listing) => (
+                  <div key={listing.cardId} className="group">
+                    <PlayerCardComponent
+                      player={listing.card.player}
+                      card={listing.card}
+                      size="sm"
+                      showPrice
+                      price={listing.price}
+                      onClick={() => setSelectedListing(listing)}
+                    />
+                    {listing.offerCount > 0 && (
+                      <p className="text-accent text-[10px] text-center mt-1">{listing.offerCount} offer{listing.offerCount > 1 ? "s" : ""}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {filtered.length === 0 && (
+                <div className="text-center py-16">
+                  <p className="text-muted text-lg">No listings found</p>
+                  <p className="text-muted text-sm mt-1">Try adjusting your filters</p>
+                </div>
+              )}
+            </>
           )}
         </>
       )}

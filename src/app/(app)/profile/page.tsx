@@ -130,8 +130,11 @@ export default function ProfilePage() {
     )
   }
 
-  const starterSlots = ["gk", "def1", "def2", "def3", "mid1", "mid2", "mid3", "fwd1"] as const
-  const startersAssigned = starterSlots.filter((s) => squad[s] !== null).length
+  const starterSlots = getStarterSlots(squad.formationId as string || "1-3-3-1")
+  const squadAny = squad as Record<string, unknown>
+  const startersAssigned = starterSlots.filter((s) => squadAny[s] !== null && squadAny[s] !== undefined).length
+  const benchSlots = squad.bench as (string | null)[] || []
+  const benchFilled = benchSlots.filter(Boolean).length
   const worldClassCount = cards.filter((c) => c.player.rank === "world-class").length
   const eliteCount = cards.filter((c) => c.player.rank === "elite").length
   const firstTeamCount = cards.filter((c) => c.player.rank === "first-team").length
@@ -424,7 +427,23 @@ export default function ProfilePage() {
   )
 }
 
-type TodoItem = { type: string; title: string; desc: string; link: string; priority: "urgent" | "high" | "low" }
+// Derive starter slot keys from formation
+function getStarterSlots(formationId: string): string[] {
+  const formations: Record<string, { def: number; mid: number; fwd: number }> = {
+    "1-3-3-1": { def: 3, mid: 3, fwd: 1 },
+    "1-3-2-2": { def: 3, mid: 2, fwd: 2 },
+    "1-2-3-2": { def: 2, mid: 3, fwd: 2 },
+    "1-2-2-3": { def: 2, mid: 2, fwd: 3 },
+  }
+  const f = formations[formationId] || formations["1-3-3-1"]
+  const slots: string[] = ["gk"]
+  for (let i = 1; i <= f.def; i++) slots.push(`def${i}`)
+  for (let i = 1; i <= f.mid; i++) slots.push(`mid${i}`)
+  for (let i = 1; i <= f.fwd; i++) slots.push(`fwd${i}`)
+  return slots
+}
+
+type TodoItem = { id: string; title: string; desc: string; link: string; priority: "urgent" | "high" | "low" }
 
 function ProfileTodoList({ userId, cards, squad, hasClaimed, authFetch }: {
   userId: string | null
@@ -441,28 +460,65 @@ function ProfileTodoList({ userId, cards, squad, hasClaimed, authFetch }: {
 
       // 1. Claim pack
       if (!hasClaimed) {
-        items.push({ type: "pack", title: "Claim Your Free Pack", desc: "Get 11 player cards to start playing", link: "/pack", priority: "high" })
+        items.push({ id: "pack", title: "Claim Your Free Pack", desc: "Get 11 player cards to start playing", link: "/pack", priority: "high" })
       }
 
-      // 2. Build squad (empty starters)
       if (cards.length > 0) {
-        const starterSlots = ["gk", "def1", "def2", "def3", "mid1", "mid2", "mid3", "fwd1"]
+        const formationId = (squad.formationId as string) || "1-3-3-1"
+        const starterSlots = getStarterSlots(formationId)
         const emptyStarters = starterSlots.filter((s) => !squad[s])
+        const benchSlots = (squad.bench as (string | null)[]) || []
+        const benchFilled = benchSlots.filter(Boolean).length
+
+        // 2. Incomplete starters
         if (emptyStarters.length > 0) {
           items.push({
-            type: "squad", title: "Complete Your Squad",
-            desc: `${emptyStarters.length} of 8 starter slots are empty`,
+            id: "squad", title: "Complete Your Starting Lineup",
+            desc: `${emptyStarters.length} of ${starterSlots.length} starter slots empty (${formationId})`,
             link: "/team", priority: "high",
+          })
+        }
+
+        // 3. Select captain
+        if (!squad.captainCardId) {
+          items.push({ id: "captain", title: "Select a Captain", desc: "Your captain earns 1.5x points — pick wisely!", link: "/team", priority: "high" })
+        }
+
+        // 4. Bench incomplete
+        if (benchFilled < 3) {
+          items.push({
+            id: "bench", title: "Fill Your Bench",
+            desc: `${benchFilled}/3 bench slots filled — subs protect you from injuries`,
+            link: "/team", priority: "low",
+          })
+        }
+
+        // 5. Check if assigned squad cards are still owned
+        // (card might have been sold/burned but squad slot still references it)
+        const myCardIds = new Set(cards.map((c) => c.id))
+        const missingStarters = starterSlots.filter((s) => {
+          const cardId = squad[s] as string | null
+          return cardId && !myCardIds.has(cardId)
+        })
+        if (missingStarters.length > 0) {
+          items.push({
+            id: "missing-starter", title: "Replace Missing Starters",
+            desc: `${missingStarters.length} starter${missingStarters.length > 1 ? "s" : ""} no longer in your collection`,
+            link: "/team", priority: "urgent",
+          })
+        }
+
+        const missingBench = benchSlots.filter((id) => id && !myCardIds.has(id))
+        if (missingBench.length > 0) {
+          items.push({
+            id: "missing-bench", title: "Replace Missing Bench Players",
+            desc: `${missingBench.length} bench player${missingBench.length > 1 ? "s" : ""} no longer in your collection`,
+            link: "/team", priority: "urgent",
           })
         }
       }
 
-      // 3. Select captain
-      if (cards.length > 0 && !squad.captainCardId) {
-        items.push({ type: "captain", title: "Select a Captain", desc: "Your captain earns 1.5x points — pick wisely!", link: "/team", priority: "high" })
-      }
-
-      // 4. Check barter offers for missing cards
+      // 6. Check barter offers for missing cards
       if (userId && cards.length > 0) {
         try {
           const res = await authFetch("/api/barter", {
@@ -475,12 +531,11 @@ function ProfileTodoList({ userId, cards, squad, hasClaimed, authFetch }: {
           let staleCount = 0
           for (const offer of myOffers) {
             const offeredIds: string[] = offer.offered_card_ids || []
-            const missing = offeredIds.filter((id) => !myCardIds.has(id))
-            if (missing.length > 0) staleCount++
+            if (offeredIds.some((id) => !myCardIds.has(id))) staleCount++
           }
           if (staleCount > 0) {
             items.push({
-              type: "barter", title: "Update Barter Offers",
+              id: "barter", title: "Update Barter Offers",
               desc: `${staleCount} offer${staleCount > 1 ? "s" : ""} reference cards you no longer own`,
               link: "/marketplace", priority: "urgent",
             })
@@ -506,17 +561,21 @@ function ProfileTodoList({ userId, cards, squad, hasClaimed, authFetch }: {
       <div className="space-y-2">
         {todos.map((todo) => (
           <a
-            key={todo.type}
+            key={todo.id}
             href={todo.link}
             className={cn(
               "flex items-center justify-between rounded-xl px-4 py-3 transition-colors",
               todo.priority === "urgent"
                 ? "bg-red-500/10 border border-red-500/20 hover:bg-red-500/15"
+                : todo.priority === "low"
+                ? "bg-background/50 hover:bg-white/5"
                 : "bg-background hover:bg-white/5"
             )}
           >
             <div>
-              <p className={cn("text-sm font-bold", todo.priority === "urgent" ? "text-red-400" : "text-white")}>
+              <p className={cn("text-sm font-bold",
+                todo.priority === "urgent" ? "text-red-400" : todo.priority === "low" ? "text-muted" : "text-white"
+              )}>
                 {todo.title}
               </p>
               <p className="text-muted text-xs">{todo.desc}</p>

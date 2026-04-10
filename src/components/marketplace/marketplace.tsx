@@ -242,11 +242,7 @@ export function Marketplace() {
                           <p className="text-muted text-xs">${Number(oo.price_per_card).toFixed(2)} × {oo.remaining || oo.quantity}</p>
                         </div>
                         <div className="flex gap-2">
-                          <Button size="sm" variant="outline" onClick={() => {
-                            // Open the detail modal for this player to edit
-                            setOfferDetailPlayer(oo.player_id)
-                            setOffersSubTab("all")
-                          }}>Edit</Button>
+                          <Button size="sm" variant="outline" onClick={() => setOfferDetailPlayer(oo.player_id)}>Edit</Button>
                           <Button size="sm" variant="outline" onClick={() => {
                             setConfirmAction({ title: "Cancel Offer", message: "Cancel this offer? Your reserved balance will be refunded.", action: async () => {
                               await cancelOpenOffer(authFetch, oo.id, userId!)
@@ -328,7 +324,7 @@ export function Marketplace() {
                   setOfferStatus("Placing order...")
                   const result = await createOpenOffer(authFetch, offerPlayer, parseFloat(offerPrice), parseInt(offerQty) || 1, userId)
                   setOfferStatus(result.success ? "Offer placed!" : (result.error || "Failed"))
-                  if (result.success) { setOfferPrice(""); setOfferQty("1"); loadOpenOffers(offerPlayer) }
+                  if (result.success) { setOfferPrice(""); setOfferQty("1"); setOfferPlayer(null); setOfferSearch(""); loadOpenOffers() }
                   setTimeout(() => setOfferStatus(null), 3000)
                 }}>
                   Make Offer
@@ -641,66 +637,18 @@ export function Marketplace() {
         />
       )}
 
-      {/* Barter player detail modal — swap layout with carousel */}
-      {/* Offer detail modal — shows all monetary offers for a player */}
-      {offerDetailPlayer && (() => {
-        const detailPlayer = getPlayerById(offerDetailPlayer)
-        const playerOffers = openOffers
-          .filter((oo) => oo.player_id === offerDetailPlayer)
-          .sort((a, b) => Number(b.price_per_card) - Number(a.price_per_card))
-        const iOwnThisCard = cards.some((c) => c.playerId === offerDetailPlayer)
-        const myOffer = playerOffers.find((oo) => oo.buyer_id === userId)
-        const [offerPage, setOfferPage] = [0, () => {}] // handled by sub-component
-
-        return (
-          <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4" onClick={() => setOfferDetailPlayer(null)}>
-            <div className="bg-card border border-card-border rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-              {/* Player card centered */}
-              <div className="pt-6 text-center">
-                <h3 className="text-lg font-bold text-white mb-3">{detailPlayer?.name}</h3>
-                <div className="flex justify-center">
-                  {detailPlayer && <PlayerCardComponent player={detailPlayer} size="md" />}
-                </div>
-              </div>
-
-              {/* Swap arrows */}
-              <div className="flex items-center justify-between px-12 py-2">
-                <span className="text-2xl text-primary">&#8595;</span>
-                <span className="text-muted text-xs font-bold uppercase tracking-wider">offers</span>
-                <span className="text-2xl text-primary">&#8593;</span>
-              </div>
-
-              {/* Offer rows */}
-              <OfferRowsCarousel
-                offers={playerOffers}
-                iOwnThisCard={iOwnThisCard}
-                userId={userId}
-                cards={cards}
-                myOffer={myOffer}
-                onAccept={(oo) => {
-                  setConfirmAction({ title: "Sell Card", message: `Sell your ${detailPlayer?.shortName} for $${Number(oo.price_per_card).toFixed(2)}?`, action: async () => {
-                    const myCard = cards.find((c: any) => c.playerId === offerDetailPlayer)
-                    if (!myCard || !userId) return
-                    const result = await fillOpenOffer(authFetch, oo.id, myCard.id, userId)
-                    if (result.success) { setOfferDetailPlayer(null); loadOpenOffers() }
-                  }})
-                }}
-                onEdit={(oo) => {
-                  // TODO: edit offer modal
-                  setOfferDetailPlayer(null)
-                }}
-                onMakeOffer={() => {
-                  setOfferDetailPlayer(null)
-                  setOfferPlayer(offerDetailPlayer)
-                  setOfferSearch(detailPlayer?.shortName || "")
-                }}
-              />
-
-              <button onClick={() => setOfferDetailPlayer(null)} className="w-full py-3 text-muted text-sm hover:text-white transition-colors border-t border-card-border">Close</button>
-            </div>
-          </div>
-        )
-      })()}
+      {/* Offer detail modal — proper component so state is stable */}
+      {offerDetailPlayer && (
+        <OfferDetailModal
+          playerId={offerDetailPlayer}
+          onClose={() => setOfferDetailPlayer(null)}
+          userId={userId}
+          cards={cards}
+          openOffers={openOffers}
+          onRefresh={() => loadOpenOffers()}
+          setConfirmAction={setConfirmAction}
+        />
+      )}
 
       {barterDetailPlayer && (() => {
         const detailPlayer = getPlayerById(barterDetailPlayer)
@@ -770,6 +718,65 @@ export function Marketplace() {
           onCancel={() => setConfirmAction(null)}
         />
       )}
+    </div>
+  )
+}
+
+// Offer detail modal — proper component so OfferRowsCarousel state doesn't reset on parent re-renders
+function OfferDetailModal({ playerId, onClose, userId, cards, openOffers, onRefresh, setConfirmAction }: {
+  playerId: string
+  onClose: () => void
+  userId: string | null
+  cards: any[]
+  openOffers: any[]
+  onRefresh: () => void
+  setConfirmAction: (a: { title: string; message: string; action: () => void } | null) => void
+}) {
+  const detailPlayer = getPlayerById(playerId)
+  const authFetch = useAuthFetch()
+  const playerOffers = openOffers
+    .filter((oo) => oo.player_id === playerId)
+    .sort((a, b) => Number(b.price_per_card) - Number(a.price_per_card))
+  const iOwnThisCard = cards.some((c) => c.playerId === playerId)
+  const myOffer = playerOffers.find((oo) => oo.buyer_id === userId)
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-card border border-card-border rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <div className="pt-6 text-center">
+          <h3 className="text-lg font-bold text-white mb-3">{detailPlayer?.name}</h3>
+          <div className="flex justify-center">
+            {detailPlayer && <PlayerCardComponent player={detailPlayer} size="md" />}
+          </div>
+        </div>
+        <div className="flex items-center justify-between px-12 py-2">
+          <span className="text-2xl text-primary">&#8595;</span>
+          <span className="text-muted text-xs font-bold uppercase tracking-wider">offers</span>
+          <span className="text-2xl text-primary">&#8593;</span>
+        </div>
+        <OfferRowsCarousel
+          offers={playerOffers}
+          iOwnThisCard={iOwnThisCard}
+          userId={userId}
+          cards={cards}
+          myOffer={myOffer}
+          playerId={playerId}
+          onAccept={(oo) => {
+            setConfirmAction({
+              title: "Sell Card",
+              message: `Sell your ${detailPlayer?.shortName} for $${Number(oo.price_per_card).toFixed(2)}?`,
+              action: async () => {
+                const myCard = cards.find((c: any) => c.playerId === playerId)
+                if (!myCard || !userId) return
+                const result = await fillOpenOffer(authFetch, oo.id, myCard.id, userId)
+                if (result.success) { onRefresh(); onClose() }
+              }
+            })
+          }}
+          onRefresh={onRefresh}
+        />
+        <button onClick={onClose} className="w-full py-3 text-muted text-sm hover:text-white transition-colors border-t border-card-border">Close</button>
+      </div>
     </div>
   )
 }
@@ -860,21 +867,41 @@ function BarterCarousel({ offers, iOwnThisCard, userId, cards, detailPlayer, bar
   )
 }
 
-// Offer rows carousel — shows monetary offers in pages of 5
-function OfferRowsCarousel({ offers, iOwnThisCard, userId, cards, myOffer, onAccept, onEdit, onMakeOffer }: {
+// Offer rows carousel — shows monetary offers in pages of 5 with inline edit/create
+function OfferRowsCarousel({ offers, iOwnThisCard, userId, cards, myOffer, onAccept, playerId, onRefresh }: {
   offers: any[]
   iOwnThisCard: boolean
   userId: string | null
   cards: any[]
   myOffer: any
   onAccept: (oo: any) => void
-  onEdit: (oo: any) => void
-  onMakeOffer: () => void
+  playerId: string
+  onRefresh: () => void
 }) {
   const [page, setPage] = useState(0)
+  const [editingOffer, setEditingOffer] = useState<any>(null) // inline edit state
+  const [showMakeOffer, setShowMakeOffer] = useState(false) // inline create state
+  const [editPrice, setEditPrice] = useState("")
+  const [editQty, setEditQty] = useState("1")
+  const [saving, setSaving] = useState(false)
+  const authFetch = useAuthFetch()
   const pageSize = 5
-  const totalPages = Math.ceil(offers.length / pageSize)
+  const totalPages = Math.ceil(offers.length / pageSize) || 1
   const pageOffers = offers.slice(page * pageSize, (page + 1) * pageSize)
+
+  const startEdit = (oo: any) => {
+    setEditingOffer(oo)
+    setEditPrice(String(Number(oo.price_per_card)))
+    setEditQty(String(oo.remaining || oo.quantity))
+    setShowMakeOffer(false)
+  }
+
+  const startMakeOffer = () => {
+    setShowMakeOffer(true)
+    setEditingOffer(null)
+    setEditPrice("")
+    setEditQty("1")
+  }
 
   return (
     <div className="px-6 pb-4">
@@ -910,7 +937,7 @@ function OfferRowsCarousel({ offers, iOwnThisCard, userId, cards, myOffer, onAcc
                   <Button size="sm" onClick={() => onAccept(oo)}>Accept</Button>
                 )}
                 {isMyOffer && (
-                  <Button size="sm" variant="outline" onClick={() => onEdit(oo)}>Edit</Button>
+                  <Button size="sm" variant="outline" onClick={() => startEdit(oo)}>Edit</Button>
                 )}
               </div>
             </div>
@@ -918,17 +945,75 @@ function OfferRowsCarousel({ offers, iOwnThisCard, userId, cards, myOffer, onAcc
         })}
       </div>
 
+      {/* Inline edit form */}
+      {editingOffer && (
+        <div className="mt-3 bg-background rounded-xl p-4 border border-primary/20">
+          <p className="text-white text-sm font-bold mb-2">Edit Your Offer</p>
+          <div className="flex gap-2 items-end">
+            <div className="flex-1">
+              <label className="text-muted text-[10px]">Price ($)</label>
+              <input type="number" step="0.01" min="0.01" value={editPrice} onChange={(e) => setEditPrice(e.target.value)}
+                className="w-full bg-card border border-card-border rounded-lg px-3 py-1.5 text-white text-sm focus:outline-none focus:border-primary" />
+            </div>
+            <div className="w-16">
+              <label className="text-muted text-[10px]">Qty</label>
+              <input type="number" min="1" value={editQty} onChange={(e) => setEditQty(e.target.value)}
+                className="w-full bg-card border border-card-border rounded-lg px-3 py-1.5 text-white text-sm focus:outline-none focus:border-primary" />
+            </div>
+            <Button size="sm" disabled={saving || !editPrice} onClick={async () => {
+              if (!userId) return
+              setSaving(true)
+              await cancelOpenOffer(authFetch, editingOffer.id, userId)
+              await createOpenOffer(authFetch, editingOffer.player_id, parseFloat(editPrice), parseInt(editQty) || 1, userId)
+              setEditingOffer(null)
+              setSaving(false)
+              onRefresh()
+            }}>{saving ? "Saving..." : "Save"}</Button>
+            <Button size="sm" variant="outline" onClick={() => setEditingOffer(null)}>Cancel</Button>
+          </div>
+        </div>
+      )}
+
+      {/* Inline make offer form */}
+      {showMakeOffer && (
+        <div className="mt-3 bg-background rounded-xl p-4 border border-primary/20">
+          <p className="text-white text-sm font-bold mb-2">Make an Offer</p>
+          <div className="flex gap-2 items-end">
+            <div className="flex-1">
+              <label className="text-muted text-[10px]">Price per card ($)</label>
+              <input type="number" step="0.01" min="0.01" value={editPrice} onChange={(e) => setEditPrice(e.target.value)} placeholder="5.00"
+                className="w-full bg-card border border-card-border rounded-lg px-3 py-1.5 text-white text-sm focus:outline-none focus:border-primary" />
+            </div>
+            <div className="w-16">
+              <label className="text-muted text-[10px]">Qty</label>
+              <input type="number" min="1" value={editQty} onChange={(e) => setEditQty(e.target.value)}
+                className="w-full bg-card border border-card-border rounded-lg px-3 py-1.5 text-white text-sm focus:outline-none focus:border-primary" />
+            </div>
+            <Button size="sm" disabled={saving || !editPrice} onClick={async () => {
+              if (!userId) return
+              setSaving(true)
+              await createOpenOffer(authFetch, playerId, parseFloat(editPrice), parseInt(editQty) || 1, userId)
+              setShowMakeOffer(false)
+              setSaving(false)
+              onRefresh()
+            }}>{saving ? "Submitting..." : "Submit"}</Button>
+            <Button size="sm" variant="outline" onClick={() => setShowMakeOffer(false)}>Cancel</Button>
+          </div>
+        </div>
+      )}
+
       {/* Bottom action */}
-      <div className="mt-4">
-        {myOffer && !pageOffers.some((oo: any) => oo.id === myOffer.id) ? (
-          // My offer is on a different page — show View/Edit shortcut
-          <Button variant="outline" className="w-full" onClick={() => onEdit(myOffer)}>
-            View / Edit Your Offer (${Number(myOffer.price_per_card).toFixed(2)})
-          </Button>
-        ) : !myOffer && !iOwnThisCard ? (
-          <Button variant="outline" className="w-full" onClick={onMakeOffer}>Make Offer</Button>
-        ) : null}
-      </div>
+      {!editingOffer && !showMakeOffer && (
+        <div className="mt-4">
+          {myOffer && !pageOffers.some((oo: any) => oo.id === myOffer.id) ? (
+            <Button variant="outline" className="w-full" onClick={() => startEdit(myOffer)}>
+              Edit Your Offer (${Number(myOffer.price_per_card).toFixed(2)})
+            </Button>
+          ) : !myOffer && !iOwnThisCard ? (
+            <Button variant="outline" className="w-full" onClick={startMakeOffer}>Make Offer</Button>
+          ) : null}
+        </div>
+      )}
 
       {offers.length > pageSize && (
         <p className="text-center text-muted text-[10px] mt-2">Page {page + 1} of {totalPages} ({offers.length} total offers)</p>

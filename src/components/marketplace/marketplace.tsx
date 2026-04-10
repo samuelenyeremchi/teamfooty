@@ -240,7 +240,7 @@ export function Marketplace() {
             <div className="text-center py-16">
               <p className="text-muted text-lg mb-2">No cards yet</p>
               <p className="text-muted text-sm mb-6">Claim your free pack to get player cards.</p>
-              <Button onClick={() => window.location.href = "/pack"}>Claim Pack</Button>
+              <Button onClick={() => window.location.href = "/profile"}>Claim Pack</Button>
             </div>
           ) : (
             <div>

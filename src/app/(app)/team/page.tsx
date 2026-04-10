@@ -6,10 +6,12 @@ import { Squad } from "@/types"
 import { TeamBuilder } from "@/components/team/team-builder"
 import { Button } from "@/components/ui/button"
 import { useRouter } from "next/navigation"
+import { useAuthFetch } from "@/lib/auth-fetch"
 
 export default function TeamPage() {
   const router = useRouter()
-  const { cards, hasClaimed, squad, setSquadSlot, setCaptain, saveSquad } = useAppStore()
+  const authFetch = useAuthFetch()
+  const { cards, hasClaimed, squad, setSquadSlot, setCaptain } = useAppStore()
   const [saved, setSaved] = useState(false)
 
   // Build initial starters from saved squad (all possible slots)
@@ -37,39 +39,54 @@ export default function TeamPage() {
         <p className="text-muted mb-8">
           Claim your free pack first to get player cards, then come back to build your team.
         </p>
-        <Button size="lg" onClick={() => router.push("/pack")}>
+        <Button size="lg" onClick={() => router.push("/profile")}>
           Claim Free Pack
         </Button>
       </div>
     )
   }
 
-  const handleSave = async (squad: Squad) => {
+  const handleSave = async (newSquad: Squad) => {
     // Persist each slot to the store
-    // Save all possible slots (formation determines which are used)
     const allSlotKeys = ["gk", "def1", "def2", "def3", "def4", "mid1", "mid2", "mid3", "mid4", "fwd1", "fwd2", "fwd3"]
     for (const slot of allSlotKeys) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const card = (squad.starters as any)[slot]
+      const card = (newSquad.starters as any)[slot]
       setSquadSlot(slot, card?.id || null)
     }
     // Save formation ID
     useAppStore.setState((state) => ({
-      squad: { ...state.squad, formationId: (squad as unknown as { formationId?: string }).formationId || "1-3-3-1" }
+      squad: { ...state.squad, formationId: (newSquad as unknown as { formationId?: string }).formationId || "1-3-3-1" }
     }))
 
     // Bench
-    squad.bench.forEach((card, i) => {
+    newSquad.bench.forEach((card, i) => {
       setSquadSlot(`bench${i}`, card?.id || null)
     })
 
     // Captain
-    setCaptain(squad.captainCardId)
+    setCaptain(newSquad.captainCardId)
 
-    // Persist to server
-    const result = await saveSquad()
-    if (!result.success) {
-      alert(result.error || "Failed to save squad. Please try again.")
+    // Read updated state and persist to server with auth token
+    const state = useAppStore.getState()
+    if (!state.userId) {
+      alert("Not signed in — please sign in to save your squad.")
+      return
+    }
+
+    try {
+      const res = await authFetch("/api/squad", {
+        method: "POST",
+        body: JSON.stringify({ userId: state.userId, squad: state.squad }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        alert(data.error || "Failed to save squad. Please try again.")
+        return
+      }
+    } catch (err) {
+      alert("Network error saving squad. Please try again.")
+      console.error(err)
       return
     }
 

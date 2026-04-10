@@ -39,7 +39,7 @@ export function Hero() {
 
         {/* CTA Buttons */}
         <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-12">
-          <Link href="/pack">
+          <Link href="/profile">
             <Button size="lg" className="w-full sm:w-auto text-lg">
               Claim Your Free Pack
             </Button>

@@ -109,7 +109,7 @@ export function Dashboard() {
               <h3 className="text-lg font-bold text-white">Claim Your Free Pack</h3>
               <p className="text-muted text-sm">Get 11 player cards and start building your squad.</p>
             </div>
-            <Link href="/pack">
+            <Link href="/profile">
               <Button size="lg">Open Pack</Button>
             </Link>
           </div>

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
+import { verifyAuth } from "@/lib/api-auth"
 
 const FAUCET_AMOUNT = 100 // $100 mock USDC per claim
 const FAUCET_COOLDOWN_HOURS = 24
@@ -20,6 +21,9 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const db = getServiceClient()
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
+
+  const auth = await verifyAuth(req)
+  if (!auth.authenticated) return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: 401 })
 
   try {
     const { action, userId } = await req.json()

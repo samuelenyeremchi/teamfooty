@@ -4,6 +4,7 @@ import { checkRateLimit } from "@/lib/api-auth"
 import { notifyUser } from "@/lib/notifications"
 import { getPlayerById } from "@/data/players"
 import { RANK_LABELS, type PlayerRank } from "@/types"
+import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
 
 // Perceived value score for sorting offers
 const RANK_VALUE: Record<string, number> = {
@@ -120,6 +121,12 @@ export async function POST(req: NextRequest) {
 
         await db.from("open_barter_offers").update({ status: "accepted", accepted_by: userId, accepted_card_id: myCardId }).eq("id", acceptId)
         await db.from("barter_messages").insert({ barter_offer_id: acceptId, sender_id: userId, message_type: "accept" })
+
+        // Adjust OTHER open barter offers that referenced any swapped cards
+        adjustBartersForRemovedCard(db, myCardId).catch(() => {})
+        for (const cid of barter.offered_card_ids) {
+          adjustBartersForRemovedCard(db, cid).catch(() => {})
+        }
 
         const wantedPlayer = getPlayerById(barter.wanted_player_id)
         notifyUser(barter.proposer_id, "offer_accepted", "Barter Accepted!", `Your barter for ${wantedPlayer?.shortName || "a card"} was accepted!`).catch(() => {})

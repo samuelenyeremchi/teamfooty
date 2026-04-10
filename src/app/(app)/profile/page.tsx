@@ -225,6 +225,9 @@ export default function ProfilePage() {
         </div>
       </div>
 
+      {/* To Do List */}
+      <ProfileTodoList userId={userId} cards={cards} squad={squad} hasClaimed={hasClaimed} authFetch={authFetch} />
+
       {/* Get started CTA */}
       {!hasClaimed && (
         <div className="bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/30 rounded-2xl p-6 mb-8 text-center">
@@ -417,6 +420,111 @@ export default function ProfilePage() {
           onCancel={() => setShowSignoutConfirm(false)}
         />
       )}
+    </div>
+  )
+}
+
+type TodoItem = { type: string; title: string; desc: string; link: string; priority: "urgent" | "high" | "low" }
+
+function ProfileTodoList({ userId, cards, squad, hasClaimed, authFetch }: {
+  userId: string | null
+  cards: PlayerCard[]
+  squad: Record<string, unknown>
+  hasClaimed: boolean
+  authFetch: ReturnType<typeof useAuthFetch>
+}) {
+  const [todos, setTodos] = useState<TodoItem[]>([])
+
+  useEffect(() => {
+    async function check() {
+      const items: TodoItem[] = []
+
+      // 1. Claim pack
+      if (!hasClaimed) {
+        items.push({ type: "pack", title: "Claim Your Free Pack", desc: "Get 11 player cards to start playing", link: "/pack", priority: "high" })
+      }
+
+      // 2. Build squad (empty starters)
+      if (cards.length > 0) {
+        const starterSlots = ["gk", "def1", "def2", "def3", "mid1", "mid2", "mid3", "fwd1"]
+        const emptyStarters = starterSlots.filter((s) => !squad[s])
+        if (emptyStarters.length > 0) {
+          items.push({
+            type: "squad", title: "Complete Your Squad",
+            desc: `${emptyStarters.length} of 8 starter slots are empty`,
+            link: "/team", priority: "high",
+          })
+        }
+      }
+
+      // 3. Select captain
+      if (cards.length > 0 && !squad.captainCardId) {
+        items.push({ type: "captain", title: "Select a Captain", desc: "Your captain earns 1.5x points — pick wisely!", link: "/team", priority: "high" })
+      }
+
+      // 4. Check barter offers for missing cards
+      if (userId && cards.length > 0) {
+        try {
+          const res = await authFetch("/api/barter", {
+            method: "POST",
+            body: JSON.stringify({ action: "get-open-barters", userId }),
+          })
+          const data = await res.json()
+          const myOffers = (data.offers || []).filter((o: any) => o.proposer_id === userId)
+          const myCardIds = new Set(cards.map((c) => c.id))
+          let staleCount = 0
+          for (const offer of myOffers) {
+            const offeredIds: string[] = offer.offered_card_ids || []
+            const missing = offeredIds.filter((id) => !myCardIds.has(id))
+            if (missing.length > 0) staleCount++
+          }
+          if (staleCount > 0) {
+            items.push({
+              type: "barter", title: "Update Barter Offers",
+              desc: `${staleCount} offer${staleCount > 1 ? "s" : ""} reference cards you no longer own`,
+              link: "/marketplace", priority: "urgent",
+            })
+          }
+        } catch {}
+      }
+
+      setTodos(items)
+    }
+
+    check()
+  }, [userId, cards, squad, hasClaimed, authFetch])
+
+  if (todos.length === 0) return null
+
+  return (
+    <div className="bg-card border border-card-border rounded-2xl p-5 mb-8">
+      <div className="flex items-center gap-2 mb-3">
+        <span className="text-lg">&#9745;</span>
+        <h3 className="text-lg font-bold text-white">To Do</h3>
+        <span className="bg-primary/10 text-primary text-xs font-bold px-2 py-0.5 rounded-full">{todos.length}</span>
+      </div>
+      <div className="space-y-2">
+        {todos.map((todo) => (
+          <a
+            key={todo.type}
+            href={todo.link}
+            className={cn(
+              "flex items-center justify-between rounded-xl px-4 py-3 transition-colors",
+              todo.priority === "urgent"
+                ? "bg-red-500/10 border border-red-500/20 hover:bg-red-500/15"
+                : "bg-background hover:bg-white/5"
+            )}
+          >
+            <div>
+              <p className={cn("text-sm font-bold", todo.priority === "urgent" ? "text-red-400" : "text-white")}>
+                {todo.title}
+              </p>
+              <p className="text-muted text-xs">{todo.desc}</p>
+            </div>
+            <span className={cn("text-lg", todo.priority === "urgent" ? "text-red-400" : "text-muted")}>&#8594;</span>
+          </a>
+        ))}
+      </div>
     </div>
   )
 }

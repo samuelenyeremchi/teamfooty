@@ -4,11 +4,12 @@ import { useAppStore } from "@/lib/store"
 import { useAuth } from "@/lib/auth"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { CardDetailModal } from "@/components/ui/card-detail-modal"
+import { PackOpening } from "@/components/pack/pack-opening"
 import { ShareCard } from "@/components/ui/share-card"
 import { Button } from "@/components/ui/button"
 import { useRouter } from "next/navigation"
 import { useState, useEffect } from "react"
-import { PlayerCard, RANK_LABELS, type PlayerRank } from "@/types"
+import { PlayerCard, Pack, RANK_LABELS, type PlayerRank } from "@/types"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { refreshUserCards } from "@/lib/marketplace"
 import { cn } from "@/lib/utils"
@@ -18,8 +19,42 @@ import { ConfirmModal } from "@/components/ui/confirm-modal"
 export default function ProfilePage() {
   const router = useRouter()
   const { isAuthenticated, login, logout, displayName, isDemoMode } = useAuth()
-  const { hasClaimed, cards, squad, userPoints, userId } = useAppStore()
+  const { hasClaimed, cards, squad, userPoints, userId, claimPack, openPack, currentPack } = useAppStore()
   const [selectedCard, setSelectedCard] = useState<PlayerCard | null>(null)
+
+  // Pack opening state (merged from pack page)
+  const [showOpening, setShowOpening] = useState(false)
+  const [localPack, setLocalPack] = useState<Pack | null>(currentPack)
+  const [claiming, setClaiming] = useState(false)
+  const [mintStatus, setMintStatus] = useState<string | null>(null)
+
+  const handleClaim = async () => {
+    if (!isAuthenticated) { login(); return }
+    setClaiming(true)
+    setMintStatus("Generating your pack...")
+    try {
+      const result = await claimPack()
+      if (result.success && result.pack) {
+        setLocalPack(result.pack)
+        setMintStatus(null)
+        setShowOpening(true)
+      } else {
+        setMintStatus(`Failed: ${result.error || "Unknown error"}`)
+        setTimeout(() => setMintStatus(null), 5000)
+      }
+    } catch (err) {
+      setMintStatus(`Error: ${err instanceof Error ? err.message : String(err)}`)
+      setTimeout(() => setMintStatus(null), 5000)
+    } finally {
+      setClaiming(false)
+    }
+  }
+
+  const handleOpenComplete = () => {
+    openPack()
+    setShowOpening(false)
+    setMintStatus(null)
+  }
   const [balance, setBalance] = useState(0)
   const [balanceLoading, setBalanceLoading] = useState(true)
   const [claimingFaucet, setClaimingFaucet] = useState(false)
@@ -123,6 +158,11 @@ export default function ProfilePage() {
       }
     } catch (err) { setBurnError(String(err)) }
     setBurnProcessing(false)
+  }
+
+  // Pack opening animation overlay
+  if (showOpening && localPack) {
+    return <PackOpening pack={localPack} onComplete={handleOpenComplete} />
   }
 
   if (!isAuthenticated) {
@@ -248,12 +288,22 @@ export default function ProfilePage() {
       {/* To Do List */}
       <ProfileTodoList userId={userId} cards={cards} squad={squad} hasClaimed={hasClaimed} authFetch={authFetch} />
 
-      {/* Get started CTA */}
+      {/* Get started CTA — claim pack inline */}
       {!hasClaimed && (
         <div className="bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/30 rounded-2xl p-6 mb-8 text-center">
-          <h3 className="text-lg font-bold text-white mb-2">Get Started</h3>
-          <p className="text-muted text-sm mb-4">Claim your free pack to start collecting player cards.</p>
-          <Button onClick={() => router.push("/pack")}>Claim Free Pack</Button>
+          <div className="text-4xl mb-3">&#9917;</div>
+          <h3 className="text-xl font-black text-white mb-1">Claim Your Free Pack</h3>
+          <p className="text-muted text-sm mb-2">Get 11 random player cards — enough to build a full team.</p>
+          <div className="flex justify-center gap-4 text-xs text-muted mb-4">
+            <span className="text-yellow-400 font-bold">2% World Class</span>
+            <span className="text-purple-400 font-bold">8% Elite</span>
+            <span className="text-blue-400 font-bold">25% First Team</span>
+          </div>
+          {mintStatus && <p className="text-primary text-sm mb-3 animate-pulse">{mintStatus}</p>}
+          <Button onClick={handleClaim} disabled={claiming} size="lg">
+            {claiming ? "Generating..." : "Claim Free Pack"}
+          </Button>
+          <p className="text-muted text-xs mt-2">One free pack per user. No purchase required.</p>
         </div>
       )}
 
@@ -304,15 +354,16 @@ export default function ProfilePage() {
                 const order = { "world-class": 0, "elite": 1, "first-team": 2, "squad-player": 3 }
                 return order[a.player.rank] - order[b.player.rank]
               })
-              .map((card) => (
-                <PlayerCardComponent
-                  key={card.id}
-                  player={card.player}
-                  card={card}
-                  size="sm"
-                  isCaptain={squad.captainCardId === card.id}
-                  onClick={() => setSelectedCard(card)}
-                />
+              .map((card, i) => (
+                <div key={card.id} className="card-reveal" style={{ animationDelay: `${i * 60}ms` }}>
+                  <PlayerCardComponent
+                    player={card.player}
+                    card={card}
+                    size="sm"
+                    isCaptain={squad.captainCardId === card.id}
+                    onClick={() => setSelectedCard(card)}
+                  />
+                </div>
               ))}
           </div>
 
@@ -477,7 +528,7 @@ function ProfileTodoList({ userId, cards, squad, hasClaimed, authFetch }: {
 
       // 1. Claim pack
       if (!hasClaimed) {
-        items.push({ id: "pack", title: "Claim Your Free Pack", desc: "Get 11 player cards to start playing", link: "/pack", priority: "high" })
+        items.push({ id: "pack", title: "Claim Your Free Pack", desc: "Get 11 player cards to start playing", link: "/profile", priority: "high" })
       }
 
       if (cards.length > 0) {

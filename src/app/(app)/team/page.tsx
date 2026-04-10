@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useAppStore } from "@/lib/store"
 import { Squad } from "@/types"
 import { TeamBuilder } from "@/components/team/team-builder"
@@ -12,7 +12,20 @@ export default function TeamPage() {
   const router = useRouter()
   const authFetch = useAuthFetch()
   const { cards, hasClaimed, squad, setSquadSlot, setCaptain } = useAppStore()
-  const [saved, setSaved] = useState(false)
+  const [saveToast, setSaveToast] = useState<"saving" | "saved" | "error" | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
+
+  // Auto-dismiss toast
+  useEffect(() => {
+    if (saveToast === "saved") {
+      const timer = setTimeout(() => setSaveToast(null), 2000)
+      return () => clearTimeout(timer)
+    }
+    if (saveToast === "error") {
+      const timer = setTimeout(() => setSaveToast(null), 4000)
+      return () => clearTimeout(timer)
+    }
+  }, [saveToast])
 
   // Build initial starters from saved squad (all possible slots)
   const allSlots = ["gk", "def1", "def2", "def3", "def4", "mid1", "mid2", "mid3", "mid4", "fwd1", "fwd2", "fwd3"] as const
@@ -47,6 +60,9 @@ export default function TeamPage() {
   }
 
   const handleSave = async (newSquad: Squad) => {
+    setSaveToast("saving")
+    setSaveError(null)
+
     // Persist each slot to the store
     const allSlotKeys = ["gk", "def1", "def2", "def3", "def4", "mid1", "mid2", "mid3", "mid4", "fwd1", "fwd2", "fwd3"]
     for (const slot of allSlotKeys) {
@@ -70,7 +86,8 @@ export default function TeamPage() {
     // Read updated state and persist to server with auth token
     const state = useAppStore.getState()
     if (!state.userId) {
-      alert("Not signed in — please sign in to save your squad.")
+      setSaveToast("error")
+      setSaveError("Not signed in")
       return
     }
 
@@ -81,38 +98,54 @@ export default function TeamPage() {
       })
       const data = await res.json()
       if (!res.ok) {
-        alert(data.error || "Failed to save squad. Please try again.")
+        setSaveToast("error")
+        setSaveError(data.error || "Failed to save")
         return
       }
-    } catch (err) {
-      alert("Network error saving squad. Please try again.")
-      console.error(err)
+    } catch {
+      setSaveToast("error")
+      setSaveError("Network error")
       return
     }
 
-    setSaved(true)
+    setSaveToast("saved")
   }
 
-  if (saved) {
-    return (
-      <div className="max-w-2xl mx-auto p-4 pt-8 text-center">
-        <div className="text-5xl mb-4">&#9989;</div>
-        <h2 className="text-3xl font-black text-white mb-2">Squad Saved!</h2>
-        <p className="text-muted mb-8">
-          Your starting 8 will earn fantasy points when World Cup matches are played.
-        </p>
-        <div className="flex justify-center gap-4">
-          <Button onClick={() => setSaved(false)}>Edit Squad</Button>
-          <Button variant="secondary" onClick={() => router.push("/marketplace")}>
-            Visit Marketplace
-          </Button>
-          <Button variant="outline" onClick={() => router.push("/leaderboard")}>
-            View Leaderboard
-          </Button>
+  return (
+    <div className="relative">
+      <TeamBuilder cards={cards} onSave={handleSave} initialSquad={initialSquad} />
+
+      {/* Save toast overlay */}
+      {saveToast && (
+        <div className="fixed top-20 left-1/2 z-50 toast-animate">
+          <div className={`px-6 py-3 rounded-2xl shadow-2xl border backdrop-blur-xl flex items-center gap-3 ${
+            saveToast === "saving"
+              ? "bg-card/95 border-card-border text-white"
+              : saveToast === "saved"
+              ? "bg-primary/95 border-primary text-white"
+              : "bg-red-500/95 border-red-500 text-white"
+          }`}>
+            {saveToast === "saving" && (
+              <>
+                <span className="animate-spin text-lg">&#9697;</span>
+                <span className="font-bold text-sm">Saving...</span>
+              </>
+            )}
+            {saveToast === "saved" && (
+              <>
+                <span className="text-lg">&#9989;</span>
+                <span className="font-bold text-sm">Squad Saved!</span>
+              </>
+            )}
+            {saveToast === "error" && (
+              <>
+                <span className="text-lg">&#10060;</span>
+                <span className="font-bold text-sm">{saveError || "Save failed"}</span>
+              </>
+            )}
+          </div>
         </div>
-      </div>
-    )
-  }
-
-  return <TeamBuilder cards={cards} onSave={handleSave} initialSquad={initialSquad} />
+      )}
+    </div>
+  )
 }

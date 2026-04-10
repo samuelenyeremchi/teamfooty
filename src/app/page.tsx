@@ -39,7 +39,7 @@ function HomeContent() {
               <a href="/marketplace" className="hover:text-white transition-colors">Marketplace</a>
               <a href="/leaderboard" className="hover:text-white transition-colors">Leaderboard</a>
             </div>
-            <a href="/pack" className="bg-primary text-primary-foreground px-5 py-2 rounded-xl font-semibold text-sm hover:bg-primary/90 transition-colors btn-glow">
+            <a href="/profile" className="bg-primary text-primary-foreground px-5 py-2 rounded-xl font-semibold text-sm hover:bg-primary/90 transition-colors btn-glow">
               Get Started
             </a>
           </div>

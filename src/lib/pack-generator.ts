@@ -1,10 +1,25 @@
 import { type Player, type PlayerRank, type Position, type PlayerCard, type Pack } from "@/types"
-import { WORLD_CLASS_PLAYERS, ELITE_PLAYERS, SQUAD_PLAYERS } from "@/data/players"
+import { ALL_PLAYERS } from "@/data/players"
 
-// Pack generation algorithm
+// Pack generation algorithm — V2 with correct pull rates
+// Pull rates per card: WC 2%, Elite 8%, First Team 25%, Squad Player 65%
 // Guarantees: 1 GK, 1 DEF, 1 MID, 1 FWD minimum
-// Constraints: max 2 per national team, max 2 GK, min 6 Common
-// Rarity: ~60-70% chance of at least 1 Elite, 2-3 Standard, rest Common
+// Constraints: max 2 per nationality, max 2 GK, no duplicate players
+
+const PULL_RATES: { rank: PlayerRank; weight: number }[] = [
+  { rank: "world-class", weight: 2 },
+  { rank: "elite", weight: 8 },
+  { rank: "first-team", weight: 25 },
+  { rank: "squad-player", weight: 65 },
+]
+
+// Build rank pools once at module load
+const RANK_POOLS: Record<PlayerRank, Player[]> = {
+  "world-class": ALL_PLAYERS.filter((p) => p.rank === "world-class"),
+  "elite": ALL_PLAYERS.filter((p) => p.rank === "elite"),
+  "first-team": ALL_PLAYERS.filter((p) => p.rank === "first-team"),
+  "squad-player": ALL_PLAYERS.filter((p) => p.rank === "squad-player"),
+}
 
 function weightedRandom<T>(items: T[], weights: number[]): T {
   const totalWeight = weights.reduce((sum, w) => sum + w, 0)
@@ -25,12 +40,11 @@ function shuffleArray<T>(arr: T[]): T[] {
   return shuffled
 }
 
-function pickRandom<T>(arr: T[]): T {
-  return arr[Math.floor(Math.random() * arr.length)]
-}
-
-function generateCardId(): string {
-  return `card-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
+function rollRank(): PlayerRank {
+  return weightedRandom(
+    PULL_RATES.map((r) => r.rank),
+    PULL_RATES.map((r) => r.weight)
+  )
 }
 
 interface PackConstraints {
@@ -41,11 +55,8 @@ interface PackConstraints {
 }
 
 function canAddPlayer(player: Player, constraints: PackConstraints): boolean {
-  // Max 2 from same nationality
   if ((constraints.nationalityCounts[player.nationalityCode] || 0) >= 2) return false
-  // Max 2 GKs
   if (player.position === "GK" && (constraints.positionCounts["GK"] || 0) >= 2) return false
-  // No duplicate players
   if (constraints.selectedPlayerIds.has(player.id)) return false
   return true
 }
@@ -57,20 +68,40 @@ function addToConstraints(player: Player, constraints: PackConstraints): void {
   constraints.selectedPlayerIds.add(player.id)
 }
 
-function pickPlayerFromPool(
+function pickFromPool(
   pool: Player[],
   position: Position | null,
   constraints: PackConstraints
 ): Player | null {
-  const filtered = pool.filter((p) => {
+  const eligible = pool.filter((p) => {
     if (position && p.position !== position) return false
     return canAddPlayer(p, constraints)
   })
-  if (filtered.length === 0) return null
-  return pickRandom(filtered)
+  if (eligible.length === 0) return null
+  return eligible[Math.floor(Math.random() * eligible.length)]
 }
 
-export function generatePack(userId: string, totalPacksClaimed: number = 0): Pack {
+// Try to pick a player of a given rank and position, falling back through ranks
+function pickPlayerWithFallback(
+  rank: PlayerRank,
+  position: Position | null,
+  constraints: PackConstraints
+): Player | null {
+  // Try the rolled rank first
+  const player = pickFromPool(RANK_POOLS[rank], position, constraints)
+  if (player) return player
+
+  // Fallback: try other ranks (prefer lower ranks to not inflate value)
+  const fallbackOrder: PlayerRank[] = ["squad-player", "first-team", "elite", "world-class"]
+  for (const fbRank of fallbackOrder) {
+    if (fbRank === rank) continue
+    const fb = pickFromPool(RANK_POOLS[fbRank], position, constraints)
+    if (fb) return fb
+  }
+  return null
+}
+
+export function generatePack(userId: string, _totalPacksClaimed: number = 0): Pack {
   const constraints: PackConstraints = {
     nationalityCounts: {},
     positionCounts: { GK: 0, DEF: 0, MID: 0, FWD: 0 },
@@ -81,104 +112,79 @@ export function generatePack(userId: string, totalPacksClaimed: number = 0): Pac
   const selectedPlayers: Player[] = []
 
   // Step 1: Guarantee positional minimums (1 GK, 1 DEF, 1 MID, 1 FWD)
-  // These guaranteed picks are from Common pool to ensure min 6 Common
+  // Each guaranteed slot still rolls rank by pull rates
   const guaranteedPositions: Position[] = ["GK", "DEF", "MID", "FWD"]
   for (const pos of guaranteedPositions) {
-    const player = pickPlayerFromPool(SQUAD_PLAYERS, pos, constraints)
+    const rank = rollRank()
+    const player = pickPlayerWithFallback(rank, pos, constraints)
     if (player) {
       selectedPlayers.push(player)
       addToConstraints(player, constraints)
     }
   }
 
-  // Step 2: Determine rarity distribution for remaining 7 slots
-  // Dynamic rarity based on how many packs have been claimed (front-loaded scarcity)
-  const eliteChance = calculateEliteChance(totalPacksClaimed)
-  const hasElite = Math.random() < eliteChance
-  const standardCount = hasElite ? Math.floor(Math.random() * 2) + 2 : Math.floor(Math.random() * 2) + 2 // 2-3 standard
-
-  // Step 3: Add Elite player(s) if lucky
-  if (hasElite) {
-    const elite = pickPlayerFromPool(WORLD_CLASS_PLAYERS, null, constraints)
-    if (elite) {
-      selectedPlayers.push(elite)
-      addToConstraints(elite, constraints)
-    }
-  }
-
-  // Step 4: Add Standard players
-  for (let i = 0; i < standardCount && selectedPlayers.length < 11; i++) {
-    const standard = pickPlayerFromPool(ELITE_PLAYERS, null, constraints)
-    if (standard) {
-      selectedPlayers.push(standard)
-      addToConstraints(standard, constraints)
-    }
-  }
-
-  // Step 5: Fill remaining slots with Common players
+  // Step 2: Fill remaining slots (up to 11 total) with rank-weighted random picks
   while (selectedPlayers.length < 11) {
-    const common = pickPlayerFromPool(SQUAD_PLAYERS, null, constraints)
-    if (common) {
-      selectedPlayers.push(common)
-      addToConstraints(common, constraints)
+    const rank = rollRank()
+    const player = pickPlayerWithFallback(rank, null, constraints)
+    if (player) {
+      selectedPlayers.push(player)
+      addToConstraints(player, constraints)
     } else {
-      // Fallback: if we run out of eligible commons, break
-      break
+      break // no eligible players left (shouldn't happen with 170 players)
     }
   }
 
-  // Step 6: Verify we have enough for a legal 1-3-3-1 formation
+  // Step 3: Formation rebalancing — ensure enough DEF and MID for 1-3-3-1
   const posCount = { GK: 0, DEF: 0, MID: 0, FWD: 0 }
   selectedPlayers.forEach((p) => posCount[p.position]++)
 
-  // If we don't have enough for formation, swap some commons
-  if (posCount.DEF < 3) {
-    const needed = 3 - posCount.DEF
-    for (let i = 0; i < needed; i++) {
-      // Find a swappable common (not in a required position)
-      const swapIdx = selectedPlayers.findIndex(
-        (p) => p.rank === "squad-player" && p.position !== "GK" && p.position !== "DEF" &&
-          posCount[p.position] > (p.position === "MID" ? 3 : p.position === "FWD" ? 1 : 1)
-      )
-      if (swapIdx >= 0) {
-        posCount[selectedPlayers[swapIdx].position]--
-        const def = pickPlayerFromPool(SQUAD_PLAYERS, "DEF", constraints)
-        if (def) {
-          constraints.selectedPlayerIds.delete(selectedPlayers[swapIdx].id)
-          selectedPlayers[swapIdx] = def
-          addToConstraints(def, constraints)
-          posCount.DEF++
-        }
-      }
-    }
+  // Need at least 3 DEF
+  while (posCount.DEF < 3) {
+    const swapIdx = selectedPlayers.findIndex(
+      (p) => p.position !== "GK" && p.position !== "DEF" &&
+        posCount[p.position] > (p.position === "MID" ? 3 : 1)
+    )
+    if (swapIdx < 0) break
+    const replacement = pickFromPool(
+      RANK_POOLS[selectedPlayers[swapIdx].rank] || ALL_PLAYERS.filter((p) => p.rank === selectedPlayers[swapIdx].rank),
+      "DEF",
+      constraints
+    )
+    if (!replacement) break
+    posCount[selectedPlayers[swapIdx].position]--
+    constraints.selectedPlayerIds.delete(selectedPlayers[swapIdx].id)
+    selectedPlayers[swapIdx] = replacement
+    addToConstraints(replacement, constraints)
+    posCount.DEF++
   }
 
-  if (posCount.MID < 3) {
-    const needed = 3 - posCount.MID
-    for (let i = 0; i < needed; i++) {
-      const swapIdx = selectedPlayers.findIndex(
-        (p) => p.rank === "squad-player" && p.position !== "GK" && p.position !== "MID" &&
-          posCount[p.position] > (p.position === "DEF" ? 3 : p.position === "FWD" ? 1 : 1)
-      )
-      if (swapIdx >= 0) {
-        posCount[selectedPlayers[swapIdx].position]--
-        const mid = pickPlayerFromPool(SQUAD_PLAYERS, "MID", constraints)
-        if (mid) {
-          constraints.selectedPlayerIds.delete(selectedPlayers[swapIdx].id)
-          selectedPlayers[swapIdx] = mid
-          addToConstraints(mid, constraints)
-          posCount.MID++
-        }
-      }
-    }
+  // Need at least 3 MID
+  while (posCount.MID < 3) {
+    const swapIdx = selectedPlayers.findIndex(
+      (p) => p.position !== "GK" && p.position !== "MID" &&
+        posCount[p.position] > (p.position === "DEF" ? 3 : 1)
+    )
+    if (swapIdx < 0) break
+    const replacement = pickFromPool(
+      RANK_POOLS[selectedPlayers[swapIdx].rank] || ALL_PLAYERS.filter((p) => p.rank === selectedPlayers[swapIdx].rank),
+      "MID",
+      constraints
+    )
+    if (!replacement) break
+    posCount[selectedPlayers[swapIdx].position]--
+    constraints.selectedPlayerIds.delete(selectedPlayers[swapIdx].id)
+    selectedPlayers[swapIdx] = replacement
+    addToConstraints(replacement, constraints)
+    posCount.MID++
   }
 
   // Convert to PlayerCards
-  const cards: PlayerCard[] = shuffleArray(selectedPlayers).map((player, idx) => ({
-    id: generateCardId(),
+  const cards: PlayerCard[] = shuffleArray(selectedPlayers).map((player) => ({
+    id: `card-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
     playerId: player.id,
     player,
-    mintNumber: Math.floor(Math.random() * (5000)) + 1,
+    mintNumber: Math.floor(Math.random() * 5000) + 1,
     ownerId: userId,
     isListed: false,
     acquiredAt: new Date(),
@@ -193,22 +199,13 @@ export function generatePack(userId: string, totalPacksClaimed: number = 0): Pac
   }
 }
 
-function calculateEliteChance(totalPacksClaimed: number): number {
-  // Front-loaded scarcity curve
-  // Early packs: ~40% chance of elite
-  // Mid packs (5k-20k): ~60% chance
-  // Late packs (20k+): ~70% chance
-  if (totalPacksClaimed < 5000) return 0.4
-  if (totalPacksClaimed < 20000) return 0.5 + (totalPacksClaimed - 5000) / 150000
-  return 0.65 + Math.min(0.05, (totalPacksClaimed - 20000) / 600000)
-}
-
 export function calculatePackValue(pack: Pack): { worldClassCount: number; eliteCount: number; firstTeamCount: number; squadPlayerCount: number } {
   let worldClassCount = 0, eliteCount = 0, firstTeamCount = 0, squadPlayerCount = 0
   pack.cards.forEach((card) => {
     if (card.player.rank === "world-class") worldClassCount++
     else if (card.player.rank === "elite") eliteCount++
-    else if (card.player.rank === "first-team") firstTeamCount++; else squadPlayerCount++
+    else if (card.player.rank === "first-team") firstTeamCount++
+    else squadPlayerCount++
   })
   return { worldClassCount, eliteCount, firstTeamCount, squadPlayerCount }
 }

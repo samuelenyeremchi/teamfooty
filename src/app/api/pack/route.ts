@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { generatePack } from "@/lib/pack-generator"
+import { verifyAuth } from "@/lib/api-auth"
 
 // POST /api/pack — claim a free pack
 // Creates 11 player_cards rows in Supabase
@@ -11,10 +12,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Database not configured. Missing SUPABASE_SERVICE_ROLE_KEY." }, { status: 500 })
   }
 
+  const auth = await verifyAuth(req)
+  if (!auth.authenticated) return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: 401 })
+
   try {
     const body = await req.json()
     const userId = body?.userId
-    if (!userId) return NextResponse.json({ error: `userId required. Received: ${JSON.stringify(body)}` }, { status: 400 })
+    if (!userId) return NextResponse.json({ error: "userId required" }, { status: 400 })
+
+    if (auth.privyId && auth.privyId !== "unverified") {
+      const { data: authUser } = await db.from("users").select("id").eq("privy_id", auth.privyId).single()
+      if (!authUser || authUser.id !== userId) return NextResponse.json({ error: "User ID mismatch" }, { status: 403 })
+    }
 
     // Check if already claimed
     const { data: user, error: userErr } = await db

@@ -102,7 +102,7 @@ export async function POST(req: NextRequest) {
     switch (action) {
       case "list": {
         const { cardId, price } = body
-        if (!cardId || !price || price < 0.01) return NextResponse.json({ error: "cardId and price (min $0.01) required" }, { status: 400 })
+        if (!cardId || !price || price < 0.01 || price > 99999.99) return NextResponse.json({ error: "cardId and price ($0.01 - $99,999.99) required" }, { status: 400 })
 
         // TODO: Re-enable for production:
         // - 1-matchday requirement (has_played_matchday check)

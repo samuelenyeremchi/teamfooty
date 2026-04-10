@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
-import { checkRateLimit } from "@/lib/api-auth"
+import { verifyAuth, checkRateLimit } from "@/lib/api-auth"
 import { notifyUser } from "@/lib/notifications"
 import { getPlayerById } from "@/data/players"
 import { RANK_LABELS, type PlayerRank } from "@/types"
@@ -25,10 +25,18 @@ export async function POST(req: NextRequest) {
   const db = getServiceClient()
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
 
+  const auth = await verifyAuth(req)
+  if (!auth.authenticated) return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: 401 })
+
   try {
     const body = await req.json()
     const { action, userId } = body
     if (!userId) return NextResponse.json({ error: "userId required" }, { status: 400 })
+
+    if (auth.privyId && auth.privyId !== "unverified") {
+      const { data: authUser } = await db.from("users").select("id").eq("privy_id", auth.privyId).single()
+      if (!authUser || authUser.id !== userId) return NextResponse.json({ error: "User ID mismatch" }, { status: 403 })
+    }
 
     switch (action) {
 

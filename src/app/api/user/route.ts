@@ -1,6 +1,22 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 
+// PATCH /api/user — update display name
+export async function PATCH(req: NextRequest) {
+  const db = getServiceClient()
+  if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
+  try {
+    const { userId, displayName } = await req.json()
+    if (!userId || !displayName?.trim()) return NextResponse.json({ error: "userId and displayName required" }, { status: 400 })
+    const trimmed = displayName.trim().slice(0, 30)
+    const { error } = await db.from("users").update({ display_name: trimmed }).eq("id", userId)
+    if (error) throw error
+    return NextResponse.json({ success: true, displayName: trimmed })
+  } catch (err) {
+    return NextResponse.json({ error: String(err) }, { status: 500 })
+  }
+}
+
 // POST /api/user — resolve or create user from Privy ID
 // Returns the Supabase UUID for this user
 export async function POST(req: NextRequest) {

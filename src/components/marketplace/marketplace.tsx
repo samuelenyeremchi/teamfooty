@@ -242,11 +242,7 @@ export function Marketplace() {
                           <p className="text-muted text-xs">${Number(oo.price_per_card).toFixed(2)} × {oo.remaining || oo.quantity}</p>
                         </div>
                         <div className="flex gap-2">
-                          <Button size="sm" variant="outline" onClick={() => {
-                            // Open the detail modal for this player to edit
-                            setOfferDetailPlayer(oo.player_id)
-                            setOffersSubTab("all")
-                          }}>Edit</Button>
+                          <Button size="sm" variant="outline" onClick={() => setOfferDetailPlayer(oo.player_id)}>Edit</Button>
                           <Button size="sm" variant="outline" onClick={() => {
                             setConfirmAction({ title: "Cancel Offer", message: "Cancel this offer? Your reserved balance will be refunded.", action: async () => {
                               await cancelOpenOffer(authFetch, oo.id, userId!)
@@ -328,7 +324,7 @@ export function Marketplace() {
                   setOfferStatus("Placing order...")
                   const result = await createOpenOffer(authFetch, offerPlayer, parseFloat(offerPrice), parseInt(offerQty) || 1, userId)
                   setOfferStatus(result.success ? "Offer placed!" : (result.error || "Failed"))
-                  if (result.success) { setOfferPrice(""); setOfferQty("1"); loadOpenOffers(offerPlayer) }
+                  if (result.success) { setOfferPrice(""); setOfferQty("1"); setOfferPlayer(null); setOfferSearch(""); loadOpenOffers() }
                   setTimeout(() => setOfferStatus(null), 3000)
                 }}>
                   Make Offer
@@ -641,59 +637,18 @@ export function Marketplace() {
         />
       )}
 
-      {/* Barter player detail modal — swap layout with carousel */}
-      {/* Offer detail modal — shows all monetary offers for a player */}
-      {offerDetailPlayer && (() => {
-        const detailPlayer = getPlayerById(offerDetailPlayer)
-        const playerOffers = openOffers
-          .filter((oo) => oo.player_id === offerDetailPlayer)
-          .sort((a, b) => Number(b.price_per_card) - Number(a.price_per_card))
-        const iOwnThisCard = cards.some((c) => c.playerId === offerDetailPlayer)
-        const myOffer = playerOffers.find((oo) => oo.buyer_id === userId)
-        const [offerPage, setOfferPage] = [0, () => {}] // handled by sub-component
-
-        return (
-          <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4" onClick={() => setOfferDetailPlayer(null)}>
-            <div className="bg-card border border-card-border rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-              {/* Player card centered */}
-              <div className="pt-6 text-center">
-                <h3 className="text-lg font-bold text-white mb-3">{detailPlayer?.name}</h3>
-                <div className="flex justify-center">
-                  {detailPlayer && <PlayerCardComponent player={detailPlayer} size="md" />}
-                </div>
-              </div>
-
-              {/* Swap arrows */}
-              <div className="flex items-center justify-between px-12 py-2">
-                <span className="text-2xl text-primary">&#8595;</span>
-                <span className="text-muted text-xs font-bold uppercase tracking-wider">offers</span>
-                <span className="text-2xl text-primary">&#8593;</span>
-              </div>
-
-              {/* Offer rows */}
-              <OfferRowsCarousel
-                offers={playerOffers}
-                iOwnThisCard={iOwnThisCard}
-                userId={userId}
-                cards={cards}
-                myOffer={myOffer}
-                playerId={offerDetailPlayer}
-                onAccept={(oo) => {
-                  setConfirmAction({ title: "Sell Card", message: `Sell your ${detailPlayer?.shortName} for $${Number(oo.price_per_card).toFixed(2)}?`, action: async () => {
-                    const myCard = cards.find((c: any) => c.playerId === offerDetailPlayer)
-                    if (!myCard || !userId) return
-                    const result = await fillOpenOffer(authFetch, oo.id, myCard.id, userId)
-                    if (result.success) { setOfferDetailPlayer(null); loadOpenOffers() }
-                  }})
-                }}
-                onRefresh={() => loadOpenOffers()}
-              />
-
-              <button onClick={() => setOfferDetailPlayer(null)} className="w-full py-3 text-muted text-sm hover:text-white transition-colors border-t border-card-border">Close</button>
-            </div>
-          </div>
-        )
-      })()}
+      {/* Offer detail modal — proper component so state is stable */}
+      {offerDetailPlayer && (
+        <OfferDetailModal
+          playerId={offerDetailPlayer}
+          onClose={() => setOfferDetailPlayer(null)}
+          userId={userId}
+          cards={cards}
+          openOffers={openOffers}
+          onRefresh={() => loadOpenOffers()}
+          setConfirmAction={setConfirmAction}
+        />
+      )}
 
       {barterDetailPlayer && (() => {
         const detailPlayer = getPlayerById(barterDetailPlayer)
@@ -763,6 +718,65 @@ export function Marketplace() {
           onCancel={() => setConfirmAction(null)}
         />
       )}
+    </div>
+  )
+}
+
+// Offer detail modal — proper component so OfferRowsCarousel state doesn't reset on parent re-renders
+function OfferDetailModal({ playerId, onClose, userId, cards, openOffers, onRefresh, setConfirmAction }: {
+  playerId: string
+  onClose: () => void
+  userId: string | null
+  cards: any[]
+  openOffers: any[]
+  onRefresh: () => void
+  setConfirmAction: (a: { title: string; message: string; action: () => void } | null) => void
+}) {
+  const detailPlayer = getPlayerById(playerId)
+  const authFetch = useAuthFetch()
+  const playerOffers = openOffers
+    .filter((oo) => oo.player_id === playerId)
+    .sort((a, b) => Number(b.price_per_card) - Number(a.price_per_card))
+  const iOwnThisCard = cards.some((c) => c.playerId === playerId)
+  const myOffer = playerOffers.find((oo) => oo.buyer_id === userId)
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-card border border-card-border rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <div className="pt-6 text-center">
+          <h3 className="text-lg font-bold text-white mb-3">{detailPlayer?.name}</h3>
+          <div className="flex justify-center">
+            {detailPlayer && <PlayerCardComponent player={detailPlayer} size="md" />}
+          </div>
+        </div>
+        <div className="flex items-center justify-between px-12 py-2">
+          <span className="text-2xl text-primary">&#8595;</span>
+          <span className="text-muted text-xs font-bold uppercase tracking-wider">offers</span>
+          <span className="text-2xl text-primary">&#8593;</span>
+        </div>
+        <OfferRowsCarousel
+          offers={playerOffers}
+          iOwnThisCard={iOwnThisCard}
+          userId={userId}
+          cards={cards}
+          myOffer={myOffer}
+          playerId={playerId}
+          onAccept={(oo) => {
+            setConfirmAction({
+              title: "Sell Card",
+              message: `Sell your ${detailPlayer?.shortName} for $${Number(oo.price_per_card).toFixed(2)}?`,
+              action: async () => {
+                const myCard = cards.find((c: any) => c.playerId === playerId)
+                if (!myCard || !userId) return
+                const result = await fillOpenOffer(authFetch, oo.id, myCard.id, userId)
+                if (result.success) { onRefresh(); onClose() }
+              }
+            })
+          }}
+          onRefresh={onRefresh}
+        />
+        <button onClick={onClose} className="w-full py-3 text-muted text-sm hover:text-white transition-colors border-t border-card-border">Close</button>
+      </div>
     </div>
   )
 }

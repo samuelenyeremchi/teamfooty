@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
     const userMap = new Map(users?.map((u) => [u.id, u.display_name]) || [])
 
     const cardIds = cards.map((c) => c.id)
-    const { data: offers } = await db.from("offers").select("card_id, amount").in("card_id", cardIds).eq("status", "pending")
+    const { data: offers } = await db.from("offers").select("card_id, amount").in("card_id", cardIds).eq("status", "pending").gt("expires_at", new Date().toISOString())
 
     const offersByCard = new Map<string, { count: number; highest: number }>()
     for (const o of offers || []) {
@@ -217,9 +217,9 @@ export async function POST(req: NextRequest) {
         if (!card) return NextResponse.json({ error: "Card not found" }, { status: 404 })
         if (card.owner_id === userId) return NextResponse.json({ error: "Can't offer on your own card" }, { status: 400 })
 
-        // Check for duplicate pending offer from same user
+        // Check for duplicate pending offer from same user (exclude expired)
         const { data: existingOffer } = await db.from("offers")
-          .select("id").eq("card_id", cardId).eq("buyer_id", userId).eq("status", "pending").single()
+          .select("id").eq("card_id", cardId).eq("buyer_id", userId).eq("status", "pending").gt("expires_at", new Date().toISOString()).single()
         if (existingOffer) return NextResponse.json({ error: "You already have a pending offer on this card" }, { status: 400 })
 
         await db.from("offers").insert({
@@ -299,6 +299,7 @@ export async function POST(req: NextRequest) {
           .select("id, card_id, player_id, buyer_id, amount, status, expires_at, created_at")
           .eq("card_id", cardId)
           .eq("status", "pending")
+          .gt("expires_at", new Date().toISOString())
           .order("amount", { ascending: false })
 
         // Get buyer names
@@ -407,7 +408,7 @@ export async function POST(req: NextRequest) {
 
       case "get-open-offers": {
         const { playerId: ooPlayerId } = body
-        let ooQuery = db.from("open_offers").select("*").eq("status", "open")
+        let ooQuery = db.from("open_offers").select("*").eq("status", "open").gt("expires_at", new Date().toISOString())
         if (ooPlayerId) ooQuery = ooQuery.eq("player_id", ooPlayerId)
         const { data: openOffers } = await ooQuery.order("price_per_card", { ascending: false }).limit(50)
 

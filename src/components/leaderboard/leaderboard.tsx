@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { cn } from "@/lib/utils"
+import { Skeleton } from "@/components/ui/skeleton"
 import { supabase, isDemoMode } from "@/lib/supabase"
 import { useAppStore } from "@/lib/store"
 
@@ -43,33 +44,42 @@ export function Leaderboard() {
   const [tab, setTab] = useState<Tab>("overall")
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>(generateMockLeaderboard())
   const [isLive, setIsLive] = useState(false)
+  const [isLoading, setIsLoading] = useState(true)
   const [highlightedRank, setHighlightedRank] = useState<number | null>(null)
   const { userId } = useAppStore()
 
   // Fetch real leaderboard from Supabase
   useEffect(() => {
-    if (isDemoMode() || !supabase) return
+    if (isDemoMode() || !supabase) {
+      // In demo mode, mock data is already set — just clear loading
+      setIsLoading(false)
+      return
+    }
 
     async function fetchLeaderboard() {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data, error } = await (supabase!.from("users") as any)
-        .select("id, display_name, total_points, group_stage_points, knockout_points, weighted_score")
-        .order("weighted_score", { ascending: false })
-        .limit(100)
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { data, error } = await (supabase!.from("users") as any)
+          .select("id, display_name, total_points, group_stage_points, knockout_points, weighted_score")
+          .order("weighted_score", { ascending: false })
+          .limit(100)
 
-      if (data && data.length > 0) {
-        setIsLive(true)
-        setLeaderboard(
-          data.map((row: { id: string; display_name: string; total_points: number; group_stage_points: number; knockout_points: number; weighted_score: number }, i: number) => ({
-            rank: i + 1,
-            userId: row.id,
-            displayName: row.display_name,
-            totalPoints: row.total_points,
-            groupStagePoints: row.group_stage_points,
-            knockoutPoints: row.knockout_points,
-            weightedScore: row.weighted_score,
-          }))
-        )
+        if (data && data.length > 0) {
+          setIsLive(true)
+          setLeaderboard(
+            data.map((row: { id: string; display_name: string; total_points: number; group_stage_points: number; knockout_points: number; weighted_score: number }, i: number) => ({
+              rank: i + 1,
+              userId: row.id,
+              displayName: row.display_name,
+              totalPoints: row.total_points,
+              groupStagePoints: row.group_stage_points,
+              knockoutPoints: row.knockout_points,
+              weightedScore: row.weighted_score,
+            }))
+          )
+        }
+      } finally {
+        setIsLoading(false)
       }
     }
 
@@ -187,7 +197,31 @@ export function Leaderboard() {
           <div className="col-span-6 sm:col-span-2 text-right">Total</div>
         </div>
 
-        {sorted.map((entry, i) => {
+        {isLoading ? (
+          Array.from({ length: 10 }).map((_, i) => (
+            <div
+              key={i}
+              className="grid grid-cols-12 gap-2 px-4 py-3 border-t border-card-border items-center"
+            >
+              <div className="col-span-1">
+                <Skeleton className="h-5 w-5" />
+              </div>
+              <div className="col-span-5 flex items-center gap-2">
+                <Skeleton className="w-8 h-8 rounded-full" />
+                <Skeleton className="h-4 w-24" />
+              </div>
+              <div className="col-span-2 hidden sm:flex justify-end">
+                <Skeleton className="h-4 w-12" />
+              </div>
+              <div className="col-span-2 hidden sm:flex justify-end">
+                <Skeleton className="h-4 w-12" />
+              </div>
+              <div className="col-span-6 sm:col-span-2 flex justify-end">
+                <Skeleton className="h-4 w-14" />
+              </div>
+            </div>
+          ))
+        ) : sorted.map((entry, i) => {
           const isYou = entry.userId === userId
           const isTop3 = i < 3
           return (
@@ -240,6 +274,7 @@ export function Leaderboard() {
           )
         })}
       </div>
+
     </div>
   )
 }

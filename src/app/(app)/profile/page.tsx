@@ -12,6 +12,7 @@ import { PlayerCard, RANK_LABELS, type PlayerRank } from "@/types"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { refreshUserCards } from "@/lib/marketplace"
 import { cn } from "@/lib/utils"
+import { Skeleton } from "@/components/ui/skeleton"
 import { ConfirmModal } from "@/components/ui/confirm-modal"
 
 export default function ProfilePage() {
@@ -20,6 +21,7 @@ export default function ProfilePage() {
   const { hasClaimed, cards, squad, userPoints, userId } = useAppStore()
   const [selectedCard, setSelectedCard] = useState<PlayerCard | null>(null)
   const [balance, setBalance] = useState(0)
+  const [balanceLoading, setBalanceLoading] = useState(true)
   const [claimingFaucet, setClaimingFaucet] = useState(false)
   const [faucetMsg, setFaucetMsg] = useState<string | null>(null)
   const [editingName, setEditingName] = useState(false)
@@ -29,8 +31,13 @@ export default function ProfilePage() {
 
   // Fetch balance
   useEffect(() => {
-    if (!userId) return
-    fetch(`/api/balance?userId=${userId}`).then((r) => r.json()).then((d) => setBalance(d.balance || 0)).catch(() => {})
+    if (!userId) { setBalanceLoading(false); return }
+    setBalanceLoading(true)
+    fetch(`/api/balance?userId=${userId}`)
+      .then((r) => r.json())
+      .then((d) => setBalance(d.balance || 0))
+      .catch(() => {})
+      .finally(() => setBalanceLoading(false))
   }, [userId])
 
   const handleClaimFaucet = async () => {
@@ -214,15 +221,25 @@ export default function ProfilePage() {
           <Stat label="Squad Filled" value={`${startersAssigned}/8`} color="text-white" />
           <Stat label="Total Points" value={userPoints.total || 0} color="text-primary" />
           <div className="bg-background rounded-xl p-4 text-center col-span-2 sm:col-span-4">
-            <div className="flex items-center justify-center gap-4">
-              <div>
-                <p className="text-2xl font-black text-green-400">${balance.toFixed(2)}</p>
-                <p className="text-muted text-xs">Balance (mock USDC)</p>
+            {balanceLoading ? (
+              <div className="flex items-center justify-center gap-4">
+                <div>
+                  <Skeleton className="h-8 w-28 mx-auto mb-1" />
+                  <Skeleton className="h-3 w-24 mx-auto" />
+                </div>
+                <Skeleton className="h-9 w-24 rounded-lg" />
               </div>
-              <Button size="sm" onClick={handleClaimFaucet} disabled={claimingFaucet} variant="outline">
-                {claimingFaucet ? "Claiming..." : "Claim $100"}
-              </Button>
-            </div>
+            ) : (
+              <div className="flex items-center justify-center gap-4">
+                <div>
+                  <p className="text-2xl font-black text-green-400">${balance.toFixed(2)}</p>
+                  <p className="text-muted text-xs">Balance (mock USDC)</p>
+                </div>
+                <Button size="sm" onClick={handleClaimFaucet} disabled={claimingFaucet} variant="outline">
+                  {claimingFaucet ? "Claiming..." : "Claim $100"}
+                </Button>
+              </div>
+            )}
             {faucetMsg && <p className="text-primary text-xs mt-2">{faucetMsg}</p>}
           </div>
         </div>

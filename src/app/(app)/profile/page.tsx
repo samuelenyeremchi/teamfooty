@@ -188,17 +188,17 @@ export default function ProfilePage() {
   const squadPlayerCount = cards.filter((c) => c.player.rank === "squad-player").length
 
   return (
-    <div className="max-w-4xl mx-auto p-4 pt-8">
+    <div className="max-w-4xl mx-auto p-3 sm:p-4 pt-4 sm:pt-8">
       {/* Profile header */}
-      <div className="bg-card border border-card-border rounded-2xl p-6 mb-8">
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 bg-primary/20 rounded-full flex items-center justify-center flex-shrink-0">
-              <span className="text-primary text-2xl font-black">
+      <div className="bg-card border border-card-border rounded-2xl p-4 sm:p-6 mb-6 sm:mb-8">
+        <div className="flex items-center justify-between mb-4 sm:mb-6">
+          <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+            <div className="w-10 h-10 sm:w-16 sm:h-16 bg-primary/20 rounded-full flex items-center justify-center flex-shrink-0">
+              <span className="text-primary text-lg sm:text-2xl font-black">
                 {(displayName || "U")[0].toUpperCase()}
               </span>
             </div>
-            <div>
+            <div className="min-w-0">
               {editingName ? (
                 <div className="flex items-center gap-2 mb-1">
                   <input
@@ -231,8 +231,8 @@ export default function ProfilePage() {
                   <button className="text-muted text-xs hover:text-white" onClick={() => setEditingName(false)}>Cancel</button>
                 </div>
               ) : (
-                <div className="flex items-center gap-2">
-                  <h2 className="text-2xl font-black text-white">{displayName}</h2>
+                <div className="flex items-center gap-2 min-w-0">
+                  <h2 className="text-lg sm:text-2xl font-black text-white truncate">{displayName}</h2>
                   <button
                     className="text-muted text-xs hover:text-white"
                     onClick={() => { setNameInput(displayName || ""); setEditingName(true) }}
@@ -255,12 +255,12 @@ export default function ProfilePage() {
           <Button variant="ghost" size="sm" onClick={() => setShowSignoutConfirm(true)}>Sign Out</Button>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <Stat label="Total Cards" value={cards.length} color="text-white" />
+        <div className="grid grid-cols-4 gap-2 sm:gap-3">
+          <Stat label="Cards" value={cards.length} color="text-white" />
           <Stat label="World Class" value={worldClassCount} color="text-yellow-400" />
-          <Stat label="Squad Filled" value={`${startersAssigned}/8`} color="text-white" />
-          <Stat label="Total Points" value={userPoints.total || 0} color="text-primary" />
-          <div className="bg-background rounded-xl p-4 text-center col-span-2 sm:col-span-4">
+          <Stat label="Squad" value={`${startersAssigned}/8`} color="text-white" />
+          <Stat label="Points" value={userPoints.total || 0} color="text-primary" />
+          <div className="bg-background rounded-xl p-3 sm:p-4 text-center col-span-4">
             {balanceLoading ? (
               <div className="flex items-center justify-center gap-4">
                 <div>
@@ -322,33 +322,33 @@ export default function ProfilePage() {
       {/* Collection tab */}
       {profileTab === "collection" && cards.length > 0 && (
         <div className="mb-8">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-bold text-white">Your Collection</h3>
-            <div className="flex gap-2 text-xs flex-wrap">
+          <div className="flex items-center justify-between mb-3 gap-2">
+            <h3 className="text-base sm:text-lg font-bold text-white flex-shrink-0">Your Collection</h3>
+            <div className="flex gap-1.5 text-[10px] sm:text-xs overflow-x-auto flex-shrink-0">
               {worldClassCount > 0 && (
-                <span className="bg-yellow-500/10 text-yellow-400 px-2 py-1 rounded-lg font-bold">
-                  {worldClassCount} World Class
+                <span className="bg-yellow-500/10 text-yellow-400 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg font-bold whitespace-nowrap">
+                  {worldClassCount} WC
                 </span>
               )}
               {eliteCount > 0 && (
-                <span className="bg-purple-500/10 text-purple-400 px-2 py-1 rounded-lg font-bold">
+                <span className="bg-purple-500/10 text-purple-400 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg font-bold whitespace-nowrap">
                   {eliteCount} Elite
                 </span>
               )}
               {firstTeamCount > 0 && (
-                <span className="bg-blue-500/10 text-blue-400 px-2 py-1 rounded-lg font-bold">
-                  {firstTeamCount} First Team
+                <span className="bg-blue-500/10 text-blue-400 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg font-bold whitespace-nowrap">
+                  {firstTeamCount} FT
                 </span>
               )}
               {squadPlayerCount > 0 && (
-                <span className="bg-slate-500/10 text-slate-400 px-2 py-1 rounded-lg font-bold">
-                  {squadPlayerCount} Squad Player
+                <span className="bg-slate-500/10 text-slate-400 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg font-bold whitespace-nowrap">
+                  {squadPlayerCount} SP
                 </span>
               )}
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-3">
+          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2 sm:gap-3">
             {[...cards]
               .sort((a, b) => {
                 const order = { "world-class": 0, "elite": 1, "first-team": 2, "squad-player": 3 }
@@ -368,7 +368,7 @@ export default function ProfilePage() {
           </div>
 
           {/* Share card */}
-          <div className="mt-6 max-w-md mx-auto">
+          <div className="mt-4 sm:mt-6 max-w-sm mx-auto">
             <ShareCard type="pack" cards={cards} displayName={displayName || "Player"} />
           </div>
         </div>
@@ -459,15 +459,15 @@ export default function ProfilePage() {
       )}
 
       {/* Actions */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <Button variant="secondary" className="w-full" onClick={() => router.push("/team")} disabled={cards.length === 0}>
-          {startersAssigned > 0 ? "Edit Squad" : "Build Squad"}
+      <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-20 sm:mb-0">
+        <Button variant="secondary" className="w-full text-xs sm:text-sm" onClick={() => router.push("/team")} disabled={cards.length === 0}>
+          {startersAssigned > 0 ? "Edit Squad" : "Squad"}
         </Button>
-        <Button variant="secondary" className="w-full" onClick={() => router.push("/marketplace")}>
-          Marketplace
+        <Button variant="secondary" className="w-full text-xs sm:text-sm" onClick={() => router.push("/marketplace")}>
+          Market
         </Button>
-        <Button variant="secondary" className="w-full" onClick={() => router.push("/leaderboard")}>
-          Leaderboard
+        <Button variant="secondary" className="w-full text-xs sm:text-sm" onClick={() => router.push("/leaderboard")}>
+          Ranks
         </Button>
       </div>
 
@@ -658,9 +658,9 @@ function ProfileTodoList({ userId, cards, squad, hasClaimed, authFetch }: {
 
 function Stat({ label, value, color }: { label: string; value: number | string; color: string }) {
   return (
-    <div className="bg-background rounded-xl p-4 text-center">
-      <p className={`text-2xl font-black ${color}`}>{value}</p>
-      <p className="text-muted text-xs">{label}</p>
+    <div className="bg-background rounded-xl p-2.5 sm:p-4 text-center">
+      <p className={`text-lg sm:text-2xl font-black ${color}`}>{value}</p>
+      <p className="text-muted text-[10px] sm:text-xs">{label}</p>
     </div>
   )
 }

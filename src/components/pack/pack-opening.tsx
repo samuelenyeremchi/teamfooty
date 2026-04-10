@@ -28,15 +28,20 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
 
   useEffect(() => {
     if (phase === "revealing" && revealedCount < pack.cards.length) {
+      // Slower reveal: 600ms per card so users can appreciate rare pulls
+      // Rare cards (world-class/elite) get a longer pause
+      const currentCard = pack.cards[revealedCount]
+      const isRare = currentCard?.player?.rank === "world-class" || currentCard?.player?.rank === "elite"
+      const delay = isRare ? 900 : 600
       const timer = setTimeout(() => {
         setRevealedCount((c) => c + 1)
-      }, 200)
+      }, delay)
       return () => clearTimeout(timer)
     }
     if (phase === "revealing" && revealedCount >= pack.cards.length) {
-      setTimeout(() => setPhase("complete"), 500)
+      setTimeout(() => setPhase("complete"), 800)
     }
-  }, [phase, revealedCount, pack.cards.length])
+  }, [phase, revealedCount, pack.cards.length, pack.cards])
 
   return (
     <div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4">
@@ -147,10 +152,10 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
                     initial={{ rotateY: 180, scale: 0.5, opacity: 0 }}
                     animate={
                       i < revealedCount
-                        ? { rotateY: 0, scale: 1, opacity: 1 }
+                        ? { rotateY: 0, scale: [0.5, 1.08, 1], opacity: 1 }
                         : { rotateY: 180, scale: 0.5, opacity: 0 }
                     }
-                    transition={{ duration: 0.5, ease: "easeOut" }}
+                    transition={{ duration: 0.6, ease: "easeOut" }}
                   >
                     <PlayerCardComponent
                       player={card.player}

@@ -1,6 +1,7 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
+import { useSearchParams, useRouter } from "next/navigation"
 import { type Position, type PlayerRank, RANK_LABELS } from "@/types"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { CardDetailModal } from "@/components/ui/card-detail-modal"
@@ -50,11 +51,29 @@ function generateMockListings(): ListingData[] {
 
 type SortBy = "price-high" | "price-low" | "rating" | "recent"
 
+const VALID_POSITIONS = ["ALL", "GK", "DEF", "MID", "FWD"] as const
+const VALID_RANKS = ["ALL", "world-class", "elite", "first-team", "squad"] as const
+const VALID_SORTS = ["price-high", "price-low", "rating", "recent"] as const
+const VALID_TABS = ["browse", "my-cards", "open-offers", "barter"] as const
+
 export function Marketplace() {
-  const [search, setSearch] = useState("")
-  const [posFilter, setPosFilter] = useState<Position | "ALL">("ALL")
-  const [rarityFilter, setRarityFilter] = useState<PlayerRank | "ALL">("ALL")
-  const [sortBy, setSortBy] = useState<SortBy>("price-high")
+  const searchParams = useSearchParams()
+  const router = useRouter()
+
+  // Initialize state from URL params
+  const [search, setSearch] = useState(searchParams.get("q") || "")
+  const [posFilter, setPosFilter] = useState<Position | "ALL">(() => {
+    const p = searchParams.get("pos")
+    return VALID_POSITIONS.includes(p as any) ? (p as Position | "ALL") : "ALL"
+  })
+  const [rarityFilter, setRarityFilter] = useState<PlayerRank | "ALL">(() => {
+    const r = searchParams.get("rarity")
+    return VALID_RANKS.includes(r as any) ? (r as PlayerRank | "ALL") : "ALL"
+  })
+  const [sortBy, setSortBy] = useState<SortBy>(() => {
+    const s = searchParams.get("sort")
+    return VALID_SORTS.includes(s as any) ? (s as SortBy) : "price-high"
+  })
   const { balance: prizePoolBalance } = usePrizePool()
   const [selectedListing, setSelectedListing] = useState<ListingData | null>(null)
   const [listings, setListings] = useState<ListingData[]>(generateMockListings())
@@ -63,7 +82,31 @@ export function Marketplace() {
   const [isLoading, setIsLoading] = useState(true)
   const { isAuthenticated } = useAuth()
   const { cards, userId } = useAppStore()
-  const [tab, setTab] = useState<"browse" | "my-cards" | "open-offers" | "barter">("browse")
+  type TabValue = "browse" | "my-cards" | "open-offers" | "barter"
+  const [tab, setTab] = useState<TabValue>(() => {
+    const t = searchParams.get("tab")
+    return VALID_TABS.includes(t as any) ? (t as TabValue) : "browse"
+  })
+
+  // Sync filters to URL params (replaces history entry, no navigation)
+  const syncUrl = useCallback((overrides?: Record<string, string | null>) => {
+    const params = new URLSearchParams()
+    const vals: Record<string, string | null> = {
+      q: search || null,
+      pos: posFilter !== "ALL" ? posFilter : null,
+      rarity: rarityFilter !== "ALL" ? rarityFilter : null,
+      sort: sortBy !== "price-high" ? sortBy : null,
+      tab: tab !== "browse" ? tab : null,
+      ...overrides,
+    }
+    for (const [k, v] of Object.entries(vals)) {
+      if (v) params.set(k, v)
+    }
+    const qs = params.toString()
+    router.replace(qs ? `?${qs}` : "/marketplace", { scroll: false })
+  }, [search, posFilter, rarityFilter, sortBy, tab, router])
+
+  useEffect(() => { syncUrl() }, [syncUrl])
   const authFetch = useAuthFetch()
   const [offersSubTab, setOffersSubTab] = useState<"all" | "mine">("all")
   const [barterSubTab, setBarterSubTab] = useState<"all" | "mine">("all")
@@ -236,7 +279,10 @@ export function Marketplace() {
             <div className="bg-card border border-card-border rounded-2xl p-5">
               <h3 className="text-white font-bold mb-3">Your Active Offers</h3>
               {openOffers.filter((o: any) => o.buyer_id === userId).length === 0 ? (
-                <p className="text-muted text-sm text-center py-4">No active offers. Search for a player above to make one.</p>
+                <div className="text-center py-6">
+                  <p className="text-muted text-sm mb-2">You don&apos;t have any active offers.</p>
+                  <Button variant="outline" size="sm" onClick={() => setOffersSubTab("all")}>Browse Open Offers</Button>
+                </div>
               ) : (
                 <div className="space-y-2">
                   {openOffers.filter((o: any) => o.buyer_id === userId).map((oo: any) => {
@@ -346,7 +392,11 @@ export function Marketplace() {
           <div className="bg-card border border-card-border rounded-2xl p-5">
             <h3 className="text-lg font-bold text-white mb-4">All Open Offers</h3>
             {openOffers.length === 0 ? (
-              <p className="text-muted text-sm text-center py-8">No open offers yet. Be the first!</p>
+              <div className="text-center py-8">
+                <p className="text-3xl mb-2">&#128176;</p>
+                <p className="text-white font-bold mb-1">No open offers yet</p>
+                <p className="text-muted text-sm">Search for a player above and place the first offer!</p>
+              </div>
             ) : (() => {
               // Group by player
               const grouped = new Map<string, typeof openOffers>()
@@ -396,7 +446,10 @@ export function Marketplace() {
             <div className="bg-card border border-card-border rounded-2xl p-5">
               <h3 className="text-white font-bold mb-3">Your Active Barter Offers</h3>
               {barterOffers.filter((b: any) => b.proposer_id === userId).length === 0 ? (
-                <p className="text-muted text-sm text-center py-4">No active barter offers.</p>
+                <div className="text-center py-6">
+                  <p className="text-muted text-sm mb-2">You haven&apos;t created any barter offers yet.</p>
+                  <Button variant="outline" size="sm" onClick={() => setBarterSubTab("all")}>Browse Barters</Button>
+                </div>
               ) : (
                 <div className="space-y-2">
                   {barterOffers.filter((b: any) => b.proposer_id === userId).map((bo: any) => {
@@ -513,7 +566,11 @@ export function Marketplace() {
               <Button size="sm" variant="outline" onClick={() => loadBarterOffers(offerPlayer || undefined)}>Refresh</Button>
             </div>
             {barterOffers.length === 0 ? (
-              <p className="text-muted text-sm text-center py-4">No barter offers yet. Be the first!</p>
+              <div className="text-center py-6">
+                <p className="text-3xl mb-2">&#129309;</p>
+                <p className="text-white font-bold mb-1">No barter offers yet</p>
+                <p className="text-muted text-sm">Trade cards directly with other players — no fees!</p>
+              </div>
             ) : (() => {
               // Group offers by wanted player
               const grouped = new Map<string, any[]>()
@@ -640,8 +697,12 @@ export function Marketplace() {
 
               {filtered.length === 0 && (
                 <div className="text-center py-16">
-                  <p className="text-muted text-lg">No listings found</p>
-                  <p className="text-muted text-sm mt-1">Try adjusting your filters</p>
+                  <p className="text-4xl mb-3">&#128270;</p>
+                  <p className="text-white text-lg font-bold mb-1">No listings match your filters</p>
+                  <p className="text-muted text-sm mb-4">Try widening your search or changing position/rarity filters.</p>
+                  <Button variant="outline" size="sm" onClick={() => { setSearch(""); setPosFilter("ALL"); setRarityFilter("ALL") }}>
+                    Clear All Filters
+                  </Button>
                 </div>
               )}
             </>

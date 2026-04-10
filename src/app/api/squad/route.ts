@@ -20,6 +20,28 @@ export async function POST(req: NextRequest) {
       if (!authUser || authUser.id !== userId) return NextResponse.json({ error: "User ID mismatch" }, { status: 403 })
     }
 
+    // Validate card ownership — all card IDs must belong to this user
+    const cardIds = [
+      squad.gk, squad.def1, squad.def2, squad.def3, squad.def4,
+      squad.mid1, squad.mid2, squad.mid3, squad.mid4,
+      squad.fwd1, squad.fwd2, squad.fwd3,
+      ...(squad.bench || []),
+      squad.captainCardId,
+    ].filter(Boolean) as string[]
+
+    if (cardIds.length > 0) {
+      const { data: ownedCards } = await db
+        .from("player_cards")
+        .select("id")
+        .eq("owner_id", userId)
+        .in("id", cardIds)
+      const ownedIds = new Set(ownedCards?.map((c) => c.id) || [])
+      const unowned = cardIds.filter((id) => !ownedIds.has(id))
+      if (unowned.length > 0) {
+        return NextResponse.json({ error: `You don't own ${unowned.length} of the selected cards` }, { status: 403 })
+      }
+    }
+
     await db.from("squads").upsert({
       user_id: userId,
       formation_id: squad.formationId || "1-3-3-1",

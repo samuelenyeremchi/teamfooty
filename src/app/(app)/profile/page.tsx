@@ -12,6 +12,7 @@ import { PlayerCard, RANK_LABELS, type PlayerRank } from "@/types"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { refreshUserCards } from "@/lib/marketplace"
 import { cn } from "@/lib/utils"
+import { ConfirmModal } from "@/components/ui/confirm-modal"
 
 export default function ProfilePage() {
   const router = useRouter()
@@ -21,6 +22,10 @@ export default function ProfilePage() {
   const [balance, setBalance] = useState(0)
   const [claimingFaucet, setClaimingFaucet] = useState(false)
   const [faucetMsg, setFaucetMsg] = useState<string | null>(null)
+  const [editingName, setEditingName] = useState(false)
+  const [nameInput, setNameInput] = useState("")
+  const [nameStatus, setNameStatus] = useState<string | null>(null)
+  const [showSignoutConfirm, setShowSignoutConfirm] = useState(false)
 
   // Fetch balance
   useEffect(() => {
@@ -138,13 +143,54 @@ export default function ProfilePage() {
       <div className="bg-card border border-card-border rounded-2xl p-6 mb-8">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-4">
-            <div className="w-16 h-16 bg-primary/20 rounded-full flex items-center justify-center">
+            <div className="w-16 h-16 bg-primary/20 rounded-full flex items-center justify-center flex-shrink-0">
               <span className="text-primary text-2xl font-black">
                 {(displayName || "U")[0].toUpperCase()}
               </span>
             </div>
             <div>
-              <h2 className="text-2xl font-black text-white">{displayName}</h2>
+              {editingName ? (
+                <div className="flex items-center gap-2 mb-1">
+                  <input
+                    type="text"
+                    value={nameInput}
+                    onChange={(e) => setNameInput(e.target.value)}
+                    maxLength={30}
+                    autoFocus
+                    className="bg-background border border-primary rounded-lg px-3 py-1 text-white text-lg font-black focus:outline-none w-44"
+                  />
+                  <button
+                    className="text-primary text-xs font-bold hover:text-white"
+                    onClick={async () => {
+                      if (!userId || !nameInput.trim()) return
+                      const res = await fetch("/api/user", {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ userId, displayName: nameInput }),
+                      })
+                      const data = await res.json()
+                      if (data.success) {
+                        useAppStore.setState({ displayName: data.displayName })
+                        setNameStatus(null)
+                      } else {
+                        setNameStatus(data.error || "Failed")
+                      }
+                      setEditingName(false)
+                    }}
+                  >Save</button>
+                  <button className="text-muted text-xs hover:text-white" onClick={() => setEditingName(false)}>Cancel</button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <h2 className="text-2xl font-black text-white">{displayName}</h2>
+                  <button
+                    className="text-muted text-xs hover:text-white"
+                    onClick={() => { setNameInput(displayName || ""); setEditingName(true) }}
+                    title="Edit username"
+                  >&#9998;</button>
+                </div>
+              )}
+              {nameStatus && <p className="text-red-400 text-xs">{nameStatus}</p>}
               <p className="text-muted text-sm">
                 {hasClaimed ? `${cards.length} cards` : "No pack claimed yet"}
                 {startersAssigned > 0 && ` / ${startersAssigned}/8 starters`}
@@ -156,7 +202,7 @@ export default function ProfilePage() {
               )}
             </div>
           </div>
-          <Button variant="ghost" size="sm" onClick={logout}>Sign Out</Button>
+          <Button variant="ghost" size="sm" onClick={() => setShowSignoutConfirm(true)}>Sign Out</Button>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -357,6 +403,18 @@ export default function ProfilePage() {
           card={selectedCard}
           onClose={() => setSelectedCard(null)}
           isOwned={true}
+        />
+      )}
+
+      {showSignoutConfirm && (
+        <ConfirmModal
+          title="Sign Out"
+          message="Are you sure you want to sign out? You'll need to sign back in to access your cards and squad."
+          confirmText="Sign Out"
+          cancelText="Stay"
+          variant="danger"
+          onConfirm={() => { setShowSignoutConfirm(false); logout() }}
+          onCancel={() => setShowSignoutConfirm(false)}
         />
       )}
     </div>

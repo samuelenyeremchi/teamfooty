@@ -266,6 +266,7 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
                               <div className="flex gap-1 mt-1 justify-center">
                                 <button
                                   onClick={(e) => { e.stopPropagation(); setCaptainId(card.id) }}
+                                  title="Captain earns 1.5x fantasy points"
                                   className={cn(
                                     "text-[10px] px-1.5 py-0.5 rounded font-bold transition-colors",
                                     captainId === card.id
@@ -273,7 +274,7 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
                                       : "bg-white/10 text-white/60 hover:bg-white/20"
                                   )}
                                 >
-                                  C
+                                  {captainId === card.id ? "C (1.5x)" : "C"}
                                 </button>
                                 <button
                                   onClick={(e) => { e.stopPropagation(); handleRemoveCard(slot.key) }}
@@ -388,16 +389,29 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
           </div>
 
           {filteredAvailable.length === 0 && selectedSlot && (
-            <p className="text-muted text-sm text-center py-8">
-              No {positionFilter} cards available.
-              Trade on the marketplace to get more!
-            </p>
+            <div className="text-center py-8">
+              <p className="text-3xl mb-2">&#9917;</p>
+              <p className="text-white font-bold mb-1">No {positionFilter || ""} cards available</p>
+              <p className="text-muted text-sm mb-4">Head to the marketplace to trade for more players!</p>
+              <Button variant="outline" size="sm" onClick={() => window.location.href = "/marketplace"}>
+                Go to Marketplace
+              </Button>
+            </div>
           )}
         </div>
       </div>
 
-      {/* Save button */}
+      {/* Captain info + Save button */}
       <div className="mt-8 text-center">
+        {captainId ? (
+          <p className="text-yellow-400 text-sm mb-3 font-medium">
+            Captain earns 1.5x fantasy points — choose wisely!
+          </p>
+        ) : isSquadComplete ? (
+          <p className="text-muted text-sm mb-3">
+            Tip: Tap &quot;C&quot; on a player to set them as captain (1.5x points)
+          </p>
+        ) : null}
         <Button
           size="lg"
           onClick={handleSave}

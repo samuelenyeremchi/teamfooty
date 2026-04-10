@@ -3,6 +3,7 @@ import { getServiceClient, getAnonClient } from "@/lib/supabase-server"
 import { getPlayerById } from "@/data/players"
 import { verifyAuth, checkRateLimit } from "@/lib/api-auth"
 import { notifyCardSold, notifyCardBought, notifyOfferReceived, notifyOfferAccepted } from "@/lib/notifications"
+import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
 
 // ============================================
 // GET /api/marketplace — fetch active listings (public)
@@ -194,6 +195,9 @@ export async function POST(req: NextRequest) {
 
         // Expire pending offers (ignore errors — table might not exist yet)
         try { await db.from("offers").update({ status: "expired" }).eq("card_id", cardId).eq("status", "pending") } catch {}
+
+        // Adjust any barter offers that referenced this card (seller lost it)
+        adjustBartersForRemovedCard(db, cardId).catch(() => {})
 
         // Notify both parties
         const boughtPlayer = getPlayerById(card.player_id || "")
@@ -391,6 +395,9 @@ export async function POST(req: NextRequest) {
 
         const newFilled = oo.filled + 1
         await db.from("open_offers").update({ filled: newFilled, status: newFilled >= oo.quantity ? "filled" : "open" }).eq("id", fillId)
+
+        // Adjust barter offers that referenced this card (seller lost it)
+        adjustBartersForRemovedCard(db, fillCardId).catch(() => {})
 
         const fillPlayer = getPlayerById(oo.player_id)
         notifyCardSold(userId, fillPlayer?.shortName || "card", fillPrice).catch(() => {})

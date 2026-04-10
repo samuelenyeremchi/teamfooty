@@ -3,6 +3,7 @@ import { getServiceClient } from "@/lib/supabase-server"
 import { checkRateLimit } from "@/lib/api-auth"
 import { ALL_PLAYERS, getPlayerById } from "@/data/players"
 import { type PlayerRank } from "@/types"
+import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
 
 // ============================================
 // COMBINE: Weight-based probability system
@@ -142,8 +143,10 @@ export async function POST(req: NextRequest) {
         await db!.from("trades").delete().eq("card_id", cardId)
         // Delete offers referencing this card
         try { await db!.from("offers").delete().eq("card_id", cardId) } catch {}
-        // Delete barter offer cards
+        // Delete barter offer cards (legacy)
         try { await db!.from("barter_offer_cards").delete().eq("card_id", cardId) } catch {}
+        // Adjust open barter offers that reference this card
+        await adjustBartersForRemovedCard(db!, cardId)
       }
     }
 

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { type Position, type PlayerRank, RANK_LABELS } from "@/types"
 import { PlayerCardComponent } from "@/components/ui/player-card"
@@ -121,14 +121,26 @@ export function Marketplace() {
   const [offerDetailPlayer, setOfferDetailPlayer] = useState<string | null>(null)
   const [barterSelected, setBarterSelected] = useState<Set<string>>(new Set())
   const [barterOffers, setBarterOffers] = useState<any[]>([])
+  const [barterLoadError, setBarterLoadError] = useState<string | null>(null)
   const [negotiateOffer, setNegotiateOffer] = useState<any>(null)
+  const [displayCount, setDisplayCount] = useState(36)
 
   const loadBarterOffers = async (playerId?: string) => {
+    setBarterLoadError(null)
     try {
       const res = await authFetch("/api/barter", { method: "POST", body: JSON.stringify({ action: "get-open-barters", playerId, userId: userId || "anon" }) })
       const data = await res.json()
-      setBarterOffers(data.offers || [])
-    } catch { setBarterOffers([]) }
+      if (!res.ok) {
+        setBarterLoadError(data.error || "Failed to load barter offers")
+        setBarterOffers([])
+      } else {
+        setBarterOffers(data.offers || [])
+      }
+    } catch (err) {
+      console.error("Failed to load barter offers:", err)
+      setBarterLoadError("Network error — could not load barter offers")
+      setBarterOffers([])
+    }
   }
 
   const loadOpenOffers = async (playerId?: string) => {
@@ -157,6 +169,14 @@ export function Marketplace() {
     const interval = setInterval(loadData, 15000)
     return () => clearInterval(interval)
   }, [])
+
+  // Reset display count when filters change
+  const filterKey = `${search}|${posFilter}|${rarityFilter}|${sortBy}`
+  const prevFilterKey = useRef(filterKey)
+  if (prevFilterKey.current !== filterKey) {
+    prevFilterKey.current = filterKey
+    setDisplayCount(36)
+  }
 
   // Apply client-side filters
   let filtered = listings.filter((l) => {
@@ -571,7 +591,10 @@ export function Marketplace() {
               <h3 className="text-white font-bold">Barter Offers</h3>
               <Button size="sm" variant="outline" onClick={() => loadBarterOffers(offerPlayer || undefined)}>Refresh</Button>
             </div>
-            {barterOffers.length === 0 ? (
+            {barterLoadError && (
+              <p className="text-red-400 text-sm mb-3">{barterLoadError}</p>
+            )}
+            {barterOffers.length === 0 && !barterLoadError ? (
               <div className="text-center py-6">
                 <p className="text-3xl mb-2">&#129309;</p>
                 <p className="text-white font-bold mb-1">No barter offers yet</p>
@@ -681,10 +704,10 @@ export function Marketplace() {
             </>
           ) : (
             <>
-              <p className="text-muted text-sm mb-4">{filtered.length} results</p>
+              <p className="text-muted text-sm mb-4">{filtered.length} result{filtered.length !== 1 ? "s" : ""}</p>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 sm:gap-4">
-                {filtered.slice(0, 36).map((listing) => (
+                {filtered.slice(0, displayCount).map((listing) => (
                   <div key={listing.cardId} className="group">
                     <PlayerCardComponent
                       player={listing.card.player}
@@ -700,6 +723,17 @@ export function Marketplace() {
                   </div>
                 ))}
               </div>
+
+              {filtered.length > displayCount && (
+                <div className="mt-6 text-center">
+                  <Button
+                    variant="outline"
+                    onClick={() => setDisplayCount((n) => n + 36)}
+                  >
+                    Load more ({filtered.length - displayCount} remaining)
+                  </Button>
+                </div>
+              )}
 
               {filtered.length === 0 && (
                 <div className="text-center py-16">

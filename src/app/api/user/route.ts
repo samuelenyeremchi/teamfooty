@@ -1,13 +1,27 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
+import { verifyAuth } from "@/lib/api-auth"
 
-// PATCH /api/user — update display name
+// PATCH /api/user — update display name (auth required)
 export async function PATCH(req: NextRequest) {
   const db = getServiceClient()
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
+
+  const auth = await verifyAuth(req)
+  if (!auth.authenticated) return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: 401 })
+
   try {
     const { userId, displayName } = await req.json()
     if (!userId || !displayName?.trim()) return NextResponse.json({ error: "userId and displayName required" }, { status: 400 })
+
+    // Verify ownership — can only update own display name
+    if (auth.privyId && auth.privyId !== "unverified") {
+      const { data: authUser } = await db.from("users").select("id").eq("privy_id", auth.privyId).single()
+      if (!authUser || authUser.id !== userId) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+      }
+    }
+
     const trimmed = displayName.trim().slice(0, 30)
     const { error } = await db.from("users").update({ display_name: trimmed }).eq("id", userId)
     if (error) throw error
@@ -55,7 +69,7 @@ export async function POST(req: NextRequest) {
       })
     }
 
-    // Create new user
+    // Create new user — ON CONFLICT handles rare simultaneous creation race
     const { data: newUser, error } = await db
       .from("users")
       .insert({

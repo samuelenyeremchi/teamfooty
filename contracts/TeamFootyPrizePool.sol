@@ -52,13 +52,15 @@ contract TeamFootyPrizePool is Ownable {
         // Must not exceed 10% of total pool
         require(totalPaying <= (totalPool * 10) / 100, "Exceeds 10% of pool");
 
+        // Checks-Effects-Interactions: update state BEFORE external calls (prevents reentrancy)
+        groupStagePaid = totalPaying;
+        groupStagePaidOut = true;
+
         for (uint256 i = 0; i < winners.length; i++) {
             (bool sent, ) = winners[i].call{value: amounts[i]}("");
             require(sent, "Transfer failed");
         }
 
-        groupStagePaid = totalPaying;
-        groupStagePaidOut = true;
         emit GroupStagePayout(winners, amounts, totalPaying);
     }
 
@@ -81,13 +83,15 @@ contract TeamFootyPrizePool is Ownable {
         // Must not exceed 90% of remaining pool
         require(totalPaying <= (remaining * 90) / 100, "Exceeds 90% of remaining");
 
+        // Checks-Effects-Interactions: update state BEFORE external calls (prevents reentrancy)
+        finalPaid = totalPaying;
+        finalPaidOut = true;
+
         for (uint256 i = 0; i < winners.length; i++) {
             (bool sent, ) = winners[i].call{value: amounts[i]}("");
             require(sent, "Transfer failed");
         }
 
-        finalPaid = totalPaying;
-        finalPaidOut = true;
         emit FinalPayout(winners, amounts, totalPaying);
     }
 

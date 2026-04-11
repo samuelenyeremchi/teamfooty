@@ -22,6 +22,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "userId, cardIds, and walletAddress required" }, { status: 400 })
     }
 
+    // Verify userId belongs to authenticated user
+    if (auth.privyId && auth.privyId !== "unverified") {
+      const { data: authUser } = await db.from("users").select("id").eq("privy_id", auth.privyId).single()
+      if (!authUser || authUser.id !== userId) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+      }
+    }
+
     // Verify cards belong to user
     const { data: cards } = await db
       .from("player_cards")
@@ -39,7 +47,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, message: "All cards already minted", minted: 0 })
     }
 
-    // Generate token IDs (same hash function as minting.ts)
+    // Generate token IDs (player-based hash — same player always gets same token ID)
     const tokenUpdates = unminted.map((card) => {
       let hash = 0
       for (let i = 0; i < card.player_id.length; i++) {
@@ -60,9 +68,6 @@ export async function POST(req: NextRequest) {
     // In production: queue a backend job that calls mintPack() on the contract
     // using the platform's admin wallet. The admin wallet is the contract owner
     // and is the only account that can call mintPack().
-    //
-    // For testnet: we record the token IDs and the actual mint can be triggered
-    // manually via Remix or a separate admin script.
 
     return NextResponse.json({
       success: true,

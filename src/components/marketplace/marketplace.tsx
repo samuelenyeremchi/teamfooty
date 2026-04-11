@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils"
 import { ALL_PLAYERS } from "@/data/players"
 import { useAppStore } from "@/lib/store"
 import { useAuth } from "@/lib/auth"
-import { fetchListings, ListingData, createOpenOffer, getOpenOffers, fillOpenOffer, cancelOpenOffer, type OpenOffer } from "@/lib/marketplace"
+import { fetchListings, ListingData, createOpenOffer, getOpenOffers, fillOpenOffer, cancelOpenOffer, refreshUserCards, type OpenOffer } from "@/lib/marketplace"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { getPlayerById } from "@/data/players"
 import { BarterNegotiate } from "./barter-negotiate"
@@ -186,6 +186,12 @@ export function Marketplace() {
       if (r.listings.length > 0) setListings(r.listings)
       if (r.stats.totalTrades > 0 || r.stats.totalListings > 0) setStats(r.stats)
     })
+    // Refresh user's cards in store after buy/sell so UI reflects changes
+    if (userId) {
+      refreshUserCards(userId).then((freshCards) => {
+        if (freshCards.length > 0) useAppStore.setState({ cards: freshCards })
+      })
+    }
   }
 
   return (

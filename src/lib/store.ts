@@ -42,7 +42,7 @@ interface AppState {
   demoLogin: () => void
   logout: () => void
   setUser: (userId: string, displayName: string) => void
-  claimPack: () => Promise<{ success: boolean; error?: string; pack?: Pack }>
+  claimPack: (fetchFn?: (url: string, options?: RequestInit) => Promise<Response>) => Promise<{ success: boolean; error?: string; pack?: Pack }>
   openPack: () => void
   setSquadSlot: (slot: string, cardId: string | null) => void
   setCaptain: (cardId: string | null) => void
@@ -106,15 +106,16 @@ export const useAppStore = create<AppState>()(
         set({ userId, displayName, isAuthenticated: true })
       },
 
-      claimPack: async () => {
+      claimPack: async (fetchFn) => {
         try {
+          const doFetch = fetchFn || fetch
           const state = get()
           if (state.hasClaimed) return { success: false, error: "Pack already claimed" }
 
           const userId = state.userId
           if (!userId) return { success: false, error: "Must be signed in to claim" }
 
-          const res = await fetch("/api/pack", {
+          const res = await doFetch("/api/pack", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ userId }),
@@ -172,8 +173,8 @@ export const useAppStore = create<AppState>()(
             cards: serverCards,
           })
 
-          // Queue minting in background
-          fetch("/api/mint", {
+          // Queue minting in background (use auth fetch if available)
+          doFetch("/api/mint", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ userId, cardIds: serverCards.map((c) => c.id), walletAddress: "pending" }),

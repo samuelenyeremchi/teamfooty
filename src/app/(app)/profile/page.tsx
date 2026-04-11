@@ -73,7 +73,7 @@ export default function ProfilePage() {
     authFetch(`/api/balance?userId=${userId}`)
       .then((r) => r.json())
       .then((d) => setBalance(d.balance || 0))
-      .catch(() => {})
+      .catch((err) => console.error("Failed to fetch balance:", err))
       .finally(() => setBalanceLoading(false))
   }, [userId, authFetch])
 
@@ -607,7 +607,9 @@ function ProfileTodoList({ userId, cards, squad, hasClaimed, authFetch }: {
               link: "/marketplace", priority: "urgent",
             })
           }
-        } catch {}
+        } catch (err) {
+          console.error("Failed to check barter offers:", err)
+        }
       }
 
       setTodos(items)

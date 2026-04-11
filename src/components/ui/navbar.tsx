@@ -45,7 +45,9 @@ export function Navbar() {
         const res = await authFetch(`/api/notifications?userId=${userId}`)
         const data = await res.json()
         setNotifications(data.notifications || [])
-      } catch {}
+      } catch (err) {
+        console.error("Failed to fetch notifications:", err)
+      }
     }
 
     fetchNotifs()

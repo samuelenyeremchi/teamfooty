@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 import { Button } from "./button"
 import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
+import { useAuthFetch } from "@/lib/auth-fetch"
 
 const navItems = [
   { href: "/", label: "Home", icon: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" },
@@ -29,18 +30,19 @@ export function Navbar() {
   const pathname = usePathname()
   const { isAuthenticated, displayName, login, logout } = useAuth()
   const { userId } = useAppStore()
+  const authFetch = useAuthFetch()
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [showNotifications, setShowNotifications] = useState(false)
 
   const unreadCount = notifications.filter((n) => !n.read).length
 
-  // Fetch notifications
+  // Fetch notifications (auth required)
   useEffect(() => {
     if (!userId) return
 
     async function fetchNotifs() {
       try {
-        const res = await fetch(`/api/notifications?userId=${userId}`)
+        const res = await authFetch(`/api/notifications?userId=${userId}`)
         const data = await res.json()
         setNotifications(data.notifications || [])
       } catch {}
@@ -49,7 +51,7 @@ export function Navbar() {
     fetchNotifs()
     const interval = setInterval(fetchNotifs, 30000) // Poll every 30s
     return () => clearInterval(interval)
-  }, [userId])
+  }, [userId, authFetch])
 
   const markAllRead = async () => {
     if (!userId) return

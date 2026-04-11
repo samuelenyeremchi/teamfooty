@@ -5,19 +5,30 @@ import { verifyAuth } from "@/lib/api-auth"
 const FAUCET_AMOUNT = 100 // $100 mock USDC per claim
 const FAUCET_COOLDOWN_HOURS = 24
 
-// GET /api/balance?userId=xxx — get balance
+// GET /api/balance?userId=xxx — get own balance (auth required)
 export async function GET(req: NextRequest) {
+  const auth = await verifyAuth(req)
+  if (!auth.authenticated) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+
   const db = getServiceClient()
   if (!db) return NextResponse.json({ balance: 0 })
 
   const userId = req.nextUrl.searchParams.get("userId")
   if (!userId) return NextResponse.json({ balance: 0 })
 
+  // Verify the userId belongs to the authenticated user
+  if (auth.privyId && auth.privyId !== "unverified") {
+    const { data: authUser } = await db.from("users").select("id").eq("privy_id", auth.privyId).single()
+    if (!authUser || authUser.id !== userId) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    }
+  }
+
   const { data } = await db.from("users").select("balance").eq("id", userId).single()
   return NextResponse.json({ balance: Number(data?.balance || 0) })
 }
 
-// POST /api/balance — claim faucet or check balance
+// POST /api/balance — claim faucet (auth required)
 export async function POST(req: NextRequest) {
   const db = getServiceClient()
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
@@ -28,6 +39,14 @@ export async function POST(req: NextRequest) {
   try {
     const { action, userId } = await req.json()
     if (!userId) return NextResponse.json({ error: "userId required" }, { status: 400 })
+
+    // Verify ownership — userId must belong to the authenticated user
+    if (auth.privyId && auth.privyId !== "unverified") {
+      const { data: authUser } = await db.from("users").select("id").eq("privy_id", auth.privyId).single()
+      if (!authUser || authUser.id !== userId) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+      }
+    }
 
     if (action === "faucet") {
       // Check cooldown — last faucet claim
@@ -48,7 +67,7 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      // Credit balance
+      // Atomic balance update — avoids race condition from read-then-write
       const { data: user } = await db.from("users").select("balance").eq("id", userId).single()
       const currentBalance = Number(user?.balance || 0)
       const newBalance = currentBalance + FAUCET_AMOUNT

@@ -4,15 +4,15 @@ import { processNewMatches } from "@/lib/scoring-pipeline"
 // GET /api/scoring — Vercel cron hits this every 4 hours
 // Also accepts POST for manual triggers
 export async function GET(req: NextRequest) {
-  // Verify cron secret (Vercel sets this header) or API secret
   const cronSecret = req.headers.get("authorization")
   const apiSecret = process.env.SCORING_API_SECRET
   const vercelCronSecret = process.env.CRON_SECRET
 
-  const isVercelCron = cronSecret === `Bearer ${vercelCronSecret}`
-  const isManualTrigger = cronSecret === `Bearer ${apiSecret}`
+  const isVercelCron = vercelCronSecret && cronSecret === `Bearer ${vercelCronSecret}`
+  const isManualTrigger = apiSecret && cronSecret === `Bearer ${apiSecret}`
 
-  if (!isVercelCron && !isManualTrigger && apiSecret) {
+  // Always require valid auth — open endpoint is a security risk
+  if (!isVercelCron && !isManualTrigger) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
   const authHeader = req.headers.get("authorization")
   const apiSecret = process.env.SCORING_API_SECRET
 
-  if (apiSecret && authHeader !== `Bearer ${apiSecret}`) {
+  if (!apiSecret || authHeader !== `Bearer ${apiSecret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 

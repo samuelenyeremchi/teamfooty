@@ -1,16 +1,22 @@
 import { NextResponse } from "next/server"
 import { getServiceClient, getAnonClient } from "@/lib/supabase-server"
 
-// GET /api/debug — test Supabase connection and show diagnostics
+// GET /api/debug — development diagnostics only
+// Disabled in production to prevent information disclosure
 export async function GET() {
+  if (process.env.NODE_ENV === "production") {
+    return NextResponse.json({ error: "Not available in production" }, { status: 404 })
+  }
+
   const diagnostics: Record<string, unknown> = {
     timestamp: new Date().toISOString(),
     env: {
       SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL ? "SET" : "MISSING",
-      SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ? `SET (${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY.slice(0, 10)}...)` : "MISSING",
-      SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY ? `SET (${process.env.SUPABASE_SERVICE_ROLE_KEY.slice(0, 10)}...)` : "MISSING",
+      SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ? "SET" : "MISSING",
+      SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY ? "SET" : "MISSING",
       PRIVY_APP_ID: process.env.NEXT_PUBLIC_PRIVY_APP_ID ? "SET" : "MISSING",
       PRIVY_APP_SECRET: process.env.PRIVY_APP_SECRET ? "SET" : "MISSING",
+      SCORING_API_SECRET: process.env.SCORING_API_SECRET ? "SET" : "MISSING",
     },
     serviceClient: null as string | null,
     anonClient: null as string | null,

@@ -55,6 +55,8 @@ export default function ProfilePage() {
     setShowOpening(false)
     setMintStatus(null)
   }
+  const authFetch = useAuthFetch()
+
   const [balance, setBalance] = useState(0)
   const [balanceLoading, setBalanceLoading] = useState(true)
   const [claimingFaucet, setClaimingFaucet] = useState(false)
@@ -64,25 +66,24 @@ export default function ProfilePage() {
   const [nameStatus, setNameStatus] = useState<string | null>(null)
   const [showSignoutConfirm, setShowSignoutConfirm] = useState(false)
 
-  // Fetch balance
+  // Fetch balance (auth required)
   useEffect(() => {
     if (!userId) { setBalanceLoading(false); return }
     setBalanceLoading(true)
-    fetch(`/api/balance?userId=${userId}`)
+    authFetch(`/api/balance?userId=${userId}`)
       .then((r) => r.json())
       .then((d) => setBalance(d.balance || 0))
       .catch(() => {})
       .finally(() => setBalanceLoading(false))
-  }, [userId])
+  }, [userId, authFetch])
 
   const handleClaimFaucet = async () => {
     if (!userId) return
     setClaimingFaucet(true)
     setFaucetMsg(null)
     try {
-      const res = await fetch("/api/balance", {
+      const res = await authFetch("/api/balance", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "faucet", userId }),
       })
       const data = await res.json()
@@ -98,7 +99,6 @@ export default function ProfilePage() {
   }
 
   const [profileTab, setProfileTab] = useState<"collection" | "forge">("collection")
-  const authFetch = useAuthFetch()
 
   // Burn state
   const [burnMode, setBurnMode] = useState<"upward" | "downward" | "retirement">("upward")

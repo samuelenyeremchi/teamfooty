@@ -104,16 +104,17 @@ export async function POST(req: NextRequest) {
         const { cardId, price } = body
         if (!cardId || !price || price < 0.01 || price > 99999.99) return NextResponse.json({ error: "cardId and price ($0.01 - $99,999.99) required" }, { status: 400 })
 
-        // TODO: Re-enable for production:
-        // - 1-matchday requirement (has_played_matchday check)
-        // - 48-hour lockout (listable_after check)
-        // Disabled for testing
-
-        // Verify caller owns this card
-        const { data: card } = await db.from("player_cards").select("owner_id, is_listed").eq("id", cardId).single()
+        // Verify caller owns this card + check lockout
+        const { data: card } = await db.from("player_cards").select("owner_id, is_listed, listable_after").eq("id", cardId).single()
         if (!card) return NextResponse.json({ error: "Card not found" }, { status: 404 })
         if (card.owner_id !== userId) return NextResponse.json({ error: "You don't own this card" }, { status: 403 })
         if (card.is_listed) return NextResponse.json({ error: "Card already listed" }, { status: 400 })
+
+        // 48-hour marketplace lockout for newly claimed cards
+        if (card.listable_after && new Date(card.listable_after) > new Date()) {
+          const hoursLeft = Math.ceil((new Date(card.listable_after).getTime() - Date.now()) / (1000 * 60 * 60))
+          return NextResponse.json({ error: `Card is locked for ${hoursLeft} more hour${hoursLeft === 1 ? "" : "s"} after claiming` }, { status: 400 })
+        }
 
         await db.from("player_cards").update({ is_listed: true, list_price: price }).eq("id", cardId)
         return NextResponse.json({ success: true })

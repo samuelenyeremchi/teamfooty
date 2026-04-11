@@ -33,7 +33,7 @@ export default function ProfilePage() {
     setClaiming(true)
     setMintStatus("Generating your pack...")
     try {
-      const result = await claimPack()
+      const result = await claimPack(authFetch)
       if (result.success && result.pack) {
         setLocalPack(result.pack)
         setMintStatus(null)
@@ -213,9 +213,8 @@ export default function ProfilePage() {
                     className="text-primary text-xs font-bold hover:text-white"
                     onClick={async () => {
                       if (!userId || !nameInput.trim()) return
-                      const res = await fetch("/api/user", {
+                      const res = await authFetch("/api/user", {
                         method: "PATCH",
-                        headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({ userId, displayName: nameInput }),
                       })
                       const data = await res.json()

@@ -115,32 +115,32 @@ export default function TeamPage() {
     <div className="relative">
       <TeamBuilder cards={cards} onSave={handleSave} initialSquad={initialSquad} />
 
-      {/* Save toast overlay */}
+      {/* Save toast */}
       {saveToast && (
         <div className="fixed top-20 left-1/2 z-50 toast-animate">
-          <div className={`px-6 py-3 rounded-2xl shadow-2xl border backdrop-blur-xl flex items-center gap-3 ${
+          <div className={`px-4 py-2 rounded-lg shadow-lg flex items-center gap-2 text-sm font-medium ${
             saveToast === "saving"
-              ? "bg-card/95 border-card-border text-white"
+              ? "bg-card border border-card-border text-muted"
               : saveToast === "saved"
-              ? "bg-primary/95 border-primary text-white"
-              : "bg-red-500/95 border-red-500 text-white"
+              ? "bg-card border border-primary/40 text-primary"
+              : "bg-card border border-red-500/40 text-red-400"
           }`}>
             {saveToast === "saving" && (
               <>
-                <span className="animate-spin text-lg">&#9697;</span>
-                <span className="font-bold text-sm">Saving...</span>
+                <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg>
+                <span>Saving...</span>
               </>
             )}
             {saveToast === "saved" && (
               <>
-                <span className="text-lg">&#9989;</span>
-                <span className="font-bold text-sm">Squad Saved!</span>
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
+                <span>Saved</span>
               </>
             )}
             {saveToast === "error" && (
               <>
-                <span className="text-lg">&#10060;</span>
-                <span className="font-bold text-sm">{saveError || "Save failed"}</span>
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                <span>{saveError || "Save failed"}</span>
               </>
             )}
           </div>

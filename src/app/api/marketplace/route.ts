@@ -336,41 +336,34 @@ export async function POST(req: NextRequest) {
 
       case "fill-open-offer": {
         const { offerId: fillId, cardId: fillCardId } = body
-        const { data: oo } = await db.from("open_offers").select("*").eq("id", fillId).single()
-        if (!oo || oo.status !== "open" || oo.filled >= oo.quantity) return NextResponse.json({ error: "Offer not available" }, { status: 400 })
 
-        const { data: fillCard } = await db.from("player_cards").select("id, player_id, owner_id").eq("id", fillCardId).single()
-        if (!fillCard || fillCard.owner_id !== userId) return NextResponse.json({ error: "Not your card" }, { status: 403 })
-        if (fillCard.player_id !== oo.player_id) return NextResponse.json({ error: "Card doesn't match offer player" }, { status: 400 })
-
-        const fillPrice = Number(oo.price_per_card)
-        const fillFee = Math.round(fillPrice * MARKETPLACE_FEE_RATE * 100) / 100
-        const fillPrize = Math.round(fillFee * PRIZE_POOL_FEE_SHARE * 100) / 100
-        const fillSellerCredit = fillPrice - fillFee
-
-        await db.from("trades").insert({
-          card_id: fillCardId, seller_id: userId, buyer_id: oo.buyer_id,
-          price: fillPrice, platform_fee: fillFee, prize_pool_contribution: fillPrize,
-        })
-        await db.from("player_cards").update({
-          owner_id: oo.buyer_id, is_listed: false, list_price: null, acquired_at: new Date().toISOString(),
-        }).eq("id", fillCardId)
-
-        const { data: fillSeller } = await db.from("users").select("balance").eq("id", userId).single()
-        await db.from("users").update({ balance: Number(fillSeller?.balance || 0) + fillSellerCredit }).eq("id", userId)
-        await db.from("balance_transactions").insert({
-          user_id: userId, type: "trade_sell", amount: fillSellerCredit, description: `Sold card via open offer`,
+        const { data: rpcResult, error: rpcErr } = await db.rpc("fill_open_offer", {
+          p_seller_id: userId,
+          p_offer_id: fillId,
+          p_card_id: fillCardId,
+          p_fee_rate: MARKETPLACE_FEE_RATE,
+          p_prize_share: PRIZE_POOL_FEE_SHARE,
         })
 
-        const newFilled = oo.filled + 1
-        await db.from("open_offers").update({ filled: newFilled, status: newFilled >= oo.quantity ? "filled" : "open" }).eq("id", fillId)
+        if (rpcErr) {
+          logger.error("fill_open_offer RPC error", { error: rpcErr.message, userId, offerId: fillId })
+          return NextResponse.json({ error: "Fill failed. Please try again." }, { status: 500 })
+        }
 
-        // Adjust barter offers that referenced this card (seller lost it)
+        const result = rpcResult as { success?: boolean; error?: string; code?: string; buyer_id?: string; player_id?: string; price?: number }
+        if (!result?.success) {
+          const statusMap: Record<string, number> = {
+            NOT_FOUND: 404, NOT_OPEN: 400, ALREADY_FILLED: 400,
+            CARD_NOT_FOUND: 404, NOT_OWNER: 403, PLAYER_MISMATCH: 400,
+          }
+          return NextResponse.json({ error: result?.error || "Fill failed" }, { status: statusMap[result?.code || ""] || 400 })
+        }
+
+        // Post-fill side effects (fire-and-forget)
         adjustBartersForRemovedCard(db, fillCardId).catch((e) => logger.warn("Post-fill barter cleanup failed", { error: String(e) }))
-
-        const fillPlayer = getPlayerById(oo.player_id)
-        notifyCardSold(userId, fillPlayer?.shortName || "card", fillPrice).catch((e) => logger.warn("Post-fill seller notification failed", { error: String(e) }))
-        notifyCardBought(oo.buyer_id, fillPlayer?.shortName || "card", fillPrice).catch((e) => logger.warn("Post-fill buyer notification failed", { error: String(e) }))
+        const fillPlayer = getPlayerById(result.player_id || "")
+        notifyCardSold(userId, fillPlayer?.shortName || "card", result.price || 0).catch((e) => logger.warn("Post-fill seller notification failed", { error: String(e) }))
+        notifyCardBought(result.buyer_id || "", fillPlayer?.shortName || "card", result.price || 0).catch((e) => logger.warn("Post-fill buyer notification failed", { error: String(e) }))
         return NextResponse.json({ success: true })
       }
 

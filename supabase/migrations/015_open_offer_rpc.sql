@@ -106,8 +106,112 @@ BEGIN
 END;
 $$;
 
+-- ======================================
+-- 3. FILL OPEN OFFER (atomic fill + balance credit)
+-- ======================================
+
+CREATE OR REPLACE FUNCTION fill_open_offer(
+  p_seller_id       text,
+  p_offer_id        text,
+  p_card_id         text,
+  p_fee_rate        numeric DEFAULT 0.05,
+  p_prize_share     numeric DEFAULT 0.5
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  v_offer       record;
+  v_card        record;
+  v_price       numeric;
+  v_fee         numeric;
+  v_prize       numeric;
+  v_seller_credit numeric;
+  v_new_filled  int;
+BEGIN
+  -- Lock the offer row to prevent double-fill
+  SELECT id, buyer_id, player_id, price_per_card, quantity, filled, status
+    INTO v_offer
+    FROM open_offers
+   WHERE id = p_offer_id
+   FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('error', 'Offer not found', 'code', 'NOT_FOUND');
+  END IF;
+
+  IF v_offer.status <> 'open' THEN
+    RETURN jsonb_build_object('error', 'Offer not available', 'code', 'NOT_OPEN');
+  END IF;
+
+  IF v_offer.filled >= v_offer.quantity THEN
+    RETURN jsonb_build_object('error', 'Offer already fully filled', 'code', 'ALREADY_FILLED');
+  END IF;
+
+  -- Lock the card row
+  SELECT id, player_id, owner_id
+    INTO v_card
+    FROM player_cards
+   WHERE id = p_card_id
+   FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('error', 'Card not found', 'code', 'CARD_NOT_FOUND');
+  END IF;
+
+  IF v_card.owner_id <> p_seller_id THEN
+    RETURN jsonb_build_object('error', 'Not your card', 'code', 'NOT_OWNER');
+  END IF;
+
+  IF v_card.player_id <> v_offer.player_id THEN
+    RETURN jsonb_build_object('error', 'Card does not match offer player', 'code', 'PLAYER_MISMATCH');
+  END IF;
+
+  -- Calculate fees
+  v_price := v_offer.price_per_card;
+  v_fee := round(v_price * p_fee_rate * 100) / 100;
+  v_prize := round(v_fee * p_prize_share * 100) / 100;
+  v_seller_credit := v_price - v_fee;
+
+  -- Record trade
+  INSERT INTO trades(card_id, seller_id, buyer_id, price, platform_fee, prize_pool_contribution)
+    VALUES (p_card_id, p_seller_id, v_offer.buyer_id, v_price, v_fee, v_prize);
+
+  -- Transfer card ownership
+  UPDATE player_cards
+     SET owner_id = v_offer.buyer_id,
+         is_listed = false,
+         list_price = null,
+         acquired_at = now()
+   WHERE id = p_card_id;
+
+  -- Credit seller atomically (balance + v_seller_credit, not read-then-write)
+  UPDATE users SET balance = balance + v_seller_credit WHERE id = p_seller_id;
+  INSERT INTO balance_transactions(user_id, type, amount, description)
+    VALUES (p_seller_id, 'trade_sell', v_seller_credit, 'Sold card via open offer');
+
+  -- Update fill count atomically
+  v_new_filled := v_offer.filled + 1;
+  UPDATE open_offers
+     SET filled = v_new_filled,
+         status = CASE WHEN v_new_filled >= v_offer.quantity THEN 'filled' ELSE 'open' END
+   WHERE id = p_offer_id;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'buyer_id', v_offer.buyer_id,
+    'player_id', v_offer.player_id,
+    'price', v_price,
+    'seller_credit', v_seller_credit
+  );
+END;
+$$;
+
 -- Grant execute to service role only
 REVOKE EXECUTE ON FUNCTION create_open_offer FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION cancel_open_offer FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION fill_open_offer FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION create_open_offer TO service_role;
 GRANT EXECUTE ON FUNCTION cancel_open_offer TO service_role;
+GRANT EXECUTE ON FUNCTION fill_open_offer TO service_role;

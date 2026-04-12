@@ -27,6 +27,7 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
   const [counterOffer, setCounterOffer] = useState<CardInfo[]>([])
   const [otherCards, setOtherCards] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
   const [selectedCards, setSelectedCards] = useState<Set<string>>(new Set())
   const [counterMessage, setCounterMessage] = useState("")
   const [status, setStatus] = useState<string | null>(null)
@@ -48,7 +49,9 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
       setThread(data.messages || [])
       setCurrentOffer(data.currentOffer || [])
       setCounterOffer(data.counterOffer || [])
-    } catch {}
+    } catch {
+      setLoadError(true)
+    }
   }
 
   useEffect(() => {
@@ -63,7 +66,9 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
           const res = await fetch(`/api/collection?userId=${targetId}`)
           const data = await res.json()
           setOtherCards(data.cards || [])
-        } catch {}
+        } catch {
+          setLoadError(true)
+        }
       }
       setLoading(false)
     }
@@ -297,7 +302,7 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
                     </div>
                   ))
                 ) : loading ? (
-                  <p className="text-muted text-sm">Loading their collection...</p>
+                  <p className="text-muted text-sm">{loadError ? "Failed to load collection" : "Loading their collection..."}</p>
                 ) : (
                   otherCards.map((c: any) => {
                     const player = getPlayerById(c.playerId)

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { verifyAuth } from "@/lib/api-auth"
+import { logger } from "@/lib/logger"
 
 // POST /api/mint — mint cards on-chain after pack claim
 // Calls mintPack() on the TeamFootyCards ERC-1155 contract using the admin wallet.
@@ -129,7 +130,7 @@ export async function POST(req: NextRequest) {
       onChain: true,
     })
   } catch (err) {
-    console.error("Mint error:", err)
+    logger.error("Mint error", { error: err instanceof Error ? err.message : String(err) })
     return NextResponse.json({ error: String(err) }, { status: 500 })
   }
 }

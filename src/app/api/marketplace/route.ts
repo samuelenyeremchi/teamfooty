@@ -3,6 +3,7 @@ import { getServiceClient, getAnonClient } from "@/lib/supabase-server"
 import { getPlayerById } from "@/data/players"
 import { verifyAuth, checkRateLimit } from "@/lib/api-auth"
 import { notifyCardSold, notifyCardBought, notifyOfferReceived, notifyOfferAccepted } from "@/lib/notifications"
+import { logger } from "@/lib/logger"
 import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
 
 // ============================================
@@ -61,7 +62,7 @@ export async function GET(req: NextRequest) {
       stats: { totalListings: listings.length, totalVolume: Math.round(totalVolume * 100) / 100, totalTrades: tradeData?.length || 0, prizePool: Math.round(prizePool * 100) / 100 },
     })
   } catch (err) {
-    console.error("Marketplace GET error:", err)
+    logger.error("Marketplace GET error", { error: err instanceof Error ? err.message : String(err) })
     return NextResponse.json({ listings: [], stats: {} }, { status: 500 })
   }
 }
@@ -429,7 +430,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Unknown action" }, { status: 400 })
     }
   } catch (err) {
-    console.error("Marketplace POST error:", err)
+    logger.error("Marketplace POST error", { error: err instanceof Error ? err.message : String(err) })
     return NextResponse.json({ error: String(err) }, { status: 500 })
   }
 }

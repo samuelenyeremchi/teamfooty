@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { getPlayerById } from "@/data/players"
+import { logger } from "@/lib/logger"
 
 // GET /api/dashboard?userId=xxx — aggregated dashboard data
 // Returns: top 10 leaderboard, recent sales, user rank
@@ -109,7 +110,7 @@ export async function GET(req: NextRequest) {
       totalUsers: totalUsers || 0,
     })
   } catch (err) {
-    console.error("Dashboard API error:", err)
+    logger.error("Dashboard API error", { error: err instanceof Error ? err.message : String(err) })
     return NextResponse.json({ top10: [], recentSales: [], userRank: null, totalUsers: 0 })
   }
 }

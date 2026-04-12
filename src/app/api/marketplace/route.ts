@@ -291,43 +291,46 @@ export async function POST(req: NextRequest) {
         if (!playerId || !pricePerCard || pricePerCard < 0.01) return NextResponse.json({ error: "playerId and pricePerCard required" }, { status: 400 })
         const qty = quantity || 1
 
-        const totalCost = pricePerCard * qty
-        const { data: buyerU } = await db.from("users").select("balance").eq("id", userId).single()
-        const buyerBal = Number(buyerU?.balance || 0)
-        if (buyerBal < totalCost) {
-          return NextResponse.json({ error: `Insufficient balance. Need $${totalCost.toFixed(2)}, have $${buyerBal.toFixed(2)}` }, { status: 400 })
+        const { data: rpcResult, error: rpcErr } = await db.rpc("create_open_offer", {
+          p_buyer_id: userId,
+          p_player_id: playerId,
+          p_price_per_card: pricePerCard,
+          p_quantity: qty,
+        })
+
+        if (rpcErr) {
+          logger.error("create_open_offer RPC error", { error: rpcErr.message, userId })
+          return NextResponse.json({ error: "Failed to create offer. Please try again." }, { status: 500 })
         }
 
-        const { data: existingOO } = await db.from("open_offers")
-          .select("id").eq("buyer_id", userId).eq("player_id", playerId).eq("status", "open").maybeSingle()
-        if (existingOO) return NextResponse.json({ error: "You already have an open offer on this player" }, { status: 400 })
+        const result = rpcResult as { success?: boolean; error?: string; code?: string }
+        if (!result?.success) {
+          const statusMap: Record<string, number> = { INSUFFICIENT_BALANCE: 400, DUPLICATE: 400 }
+          return NextResponse.json({ error: result?.error || "Failed" }, { status: statusMap[result?.code || ""] || 400 })
+        }
 
-        await db.from("users").update({ balance: buyerBal - totalCost }).eq("id", userId)
-        await db.from("balance_transactions").insert({
-          user_id: userId, type: "trade_buy", amount: -totalCost,
-          description: `Reserved for open offer: ${qty}x ${playerId} @ $${pricePerCard}`,
-        })
-
-        await db.from("open_offers").insert({
-          buyer_id: userId, player_id: playerId, price_per_card: pricePerCard, quantity: qty,
-        })
         return NextResponse.json({ success: true })
       }
 
       case "cancel-open-offer": {
         const { offerId: ooId } = body
-        const { data: oo } = await db.from("open_offers").select("*").eq("id", ooId).single()
-        if (!oo) return NextResponse.json({ error: "Offer not found" }, { status: 404 })
-        if (oo.buyer_id !== userId) return NextResponse.json({ error: "Not your offer" }, { status: 403 })
-        if (oo.status !== "open") return NextResponse.json({ error: "Offer already closed" }, { status: 400 })
 
-        const refund = (oo.quantity - oo.filled) * Number(oo.price_per_card)
-        const { data: buyerRefund } = await db.from("users").select("balance").eq("id", userId).single()
-        await db.from("users").update({ balance: Number(buyerRefund?.balance || 0) + refund }).eq("id", userId)
-        await db.from("balance_transactions").insert({
-          user_id: userId, type: "trade_buy", amount: refund, description: `Refund: cancelled open offer`,
+        const { data: rpcResult, error: rpcErr } = await db.rpc("cancel_open_offer", {
+          p_user_id: userId,
+          p_offer_id: ooId,
         })
-        await db.from("open_offers").update({ status: "cancelled" }).eq("id", ooId)
+
+        if (rpcErr) {
+          logger.error("cancel_open_offer RPC error", { error: rpcErr.message, userId })
+          return NextResponse.json({ error: "Failed to cancel offer. Please try again." }, { status: 500 })
+        }
+
+        const result = rpcResult as { success?: boolean; error?: string; code?: string }
+        if (!result?.success) {
+          const statusMap: Record<string, number> = { NOT_FOUND: 404, NOT_OWNER: 403, ALREADY_CLOSED: 400 }
+          return NextResponse.json({ error: result?.error || "Failed" }, { status: statusMap[result?.code || ""] || 400 })
+        }
+
         return NextResponse.json({ success: true })
       }
 

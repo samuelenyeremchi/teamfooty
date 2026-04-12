@@ -11,7 +11,6 @@
   "dependencies": {
     "@privy-io/react-auth": "^3.18.0",
     "@privy-io/server-auth": "^1.32.5",
-    "@reservoir0x/reservoir-sdk": "^2.5.7",
     "@sentry/nextjs": "^10.48.0",
     "@supabase/supabase-js": "^2.101.1",
     "class-variance-authority": "^0.7.1",

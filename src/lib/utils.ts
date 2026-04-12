@@ -39,3 +39,16 @@ export function getCountdown(targetDate: Date): {
 
 export const WORLD_CUP_START = new Date("2026-06-11T00:00:00Z")
 export const WORLD_CUP_END = new Date("2026-07-19T23:59:59Z")
+
+// Game balance constants
+export const FAUCET_AMOUNT = 100 // $100 mock USDC per claim
+export const FAUCET_COOLDOWN_HOURS = 24
+export const MAX_CARDS_PER_USER = 30
+export const MARKETPLACE_FEE_RATE = 0.05 // 5% platform fee
+export const PRIZE_POOL_FEE_SHARE = 0.5 // 50% of fees go to prize pool
+export const MARKETPLACE_LOCKOUT_HOURS = 48 // New cards can't be listed for 48h
+export const SCORING_WEIGHT_GROUP = 0.35
+export const SCORING_WEIGHT_KNOCKOUT = 0.65
+export const CAPTAIN_MULTIPLIER = 1.5
+export const RATE_LIMIT_WINDOW_MS = 60_000
+export const RATE_LIMIT_MAX_REQUESTS = 30

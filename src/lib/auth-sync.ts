@@ -28,7 +28,7 @@ export function AuthSyncProvider() {
         `User-${user.id.slice(-6)}`
 
       // Resolve Privy ID → Supabase UUID via API (awaited to ensure cards restored before interaction)
-      resolveUser(user.id, displayName, user.wallet?.address || null).catch(console.error)
+      resolveUser(user.id, displayName, user.wallet?.address || null).catch(() => {})
     }
 
     if (!authenticated && synced.current) {
@@ -63,9 +63,8 @@ export function AuthSyncProvider() {
           useAppStore.setState({ userPoints: data.points })
         }
       }
-    } catch (err) {
-      console.error("Failed to resolve user:", err)
-      // Fallback: use Privy ID directly (demo-like behavior)
+    } catch {
+      // API unavailable — fall back to Privy ID so the UI still works
       setUser(privyId, displayName)
     }
   }
@@ -93,8 +92,8 @@ export function AuthSyncProvider() {
 
         useAppStore.setState({ hasClaimed: true, packOpened: true, cards })
       }
-    } catch (err) {
-      console.error("Failed to restore cards:", err)
+    } catch {
+      // Card restoration failed — user can refresh to retry
     }
   }
 

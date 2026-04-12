@@ -54,9 +54,11 @@ export async function verifyAuth(request: Request): Promise<AuthResult> {
 // Simple rate limiter (in-memory, per-IP)
 // Resets every windowMs. Not distributed — works for single Vercel instance.
 // For production scale, use Upstash Redis rate limiting.
+import { RATE_LIMIT_WINDOW_MS, RATE_LIMIT_MAX_REQUESTS } from "@/lib/utils"
+
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>()
-const RATE_LIMIT_WINDOW = 60_000 // 1 minute
-const RATE_LIMIT_MAX = 30 // 30 requests per minute
+const RATE_LIMIT_WINDOW = RATE_LIMIT_WINDOW_MS
+const RATE_LIMIT_MAX = RATE_LIMIT_MAX_REQUESTS
 
 export function checkRateLimit(request: Request): { allowed: boolean; remaining: number } {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||

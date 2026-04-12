@@ -139,13 +139,13 @@ export async function POST(req: NextRequest) {
         await db.from("barter_messages").insert({ barter_offer_id: acceptId, sender_id: userId, message_type: "accept" })
 
         // Adjust OTHER open barter offers that referenced any swapped cards
-        adjustBartersForRemovedCard(db, myCardId).catch(() => {})
+        adjustBartersForRemovedCard(db, myCardId).catch((e) => logger.warn("Barter side-effect failed", { error: String(e) }))
         for (const cid of barter.offered_card_ids) {
-          adjustBartersForRemovedCard(db, cid).catch(() => {})
+          adjustBartersForRemovedCard(db, cid).catch((e) => logger.warn("Barter side-effect failed", { error: String(e) }))
         }
 
         const wantedPlayer = getPlayerById(barter.wanted_player_id)
-        notifyUser(barter.proposer_id, "offer_accepted", "Barter Accepted!", `Your barter for ${wantedPlayer?.shortName || "a card"} was accepted!`).catch(() => {})
+        notifyUser(barter.proposer_id, "offer_accepted", "Barter Accepted!", `Your barter for ${wantedPlayer?.shortName || "a card"} was accepted!`).catch((e) => logger.warn("Barter side-effect failed", { error: String(e) }))
         return NextResponse.json({ success: true })
       }
 
@@ -208,7 +208,7 @@ export async function POST(req: NextRequest) {
         // Notify the other party
         const otherUserId = isProposer ? barter.counter_by : barter.proposer_id
         if (otherUserId) {
-          notifyUser(otherUserId, "offer_received", "Counter Offer", "New counter-offer on your barter. Check your offers!").catch(() => {})
+          notifyUser(otherUserId, "offer_received", "Counter Offer", "New counter-offer on your barter. Check your offers!").catch((e) => logger.warn("Barter side-effect failed", { error: String(e) }))
         }
 
         return NextResponse.json({ success: true })
@@ -251,7 +251,7 @@ export async function POST(req: NextRequest) {
         await db.from("open_barter_offers").update({ status: "accepted", counter_status: "accepted" }).eq("id", acceptCounterId)
         await db.from("barter_messages").insert({ barter_offer_id: acceptCounterId, sender_id: userId, message_type: "accept" })
 
-        if (otherParty) notifyUser(otherParty, "offer_accepted", "Barter Complete!", "Your barter negotiation concluded. Cards swapped!").catch(() => {})
+        if (otherParty) notifyUser(otherParty, "offer_accepted", "Barter Complete!", "Your barter negotiation concluded. Cards swapped!").catch((e) => logger.warn("Barter side-effect failed", { error: String(e) }))
         return NextResponse.json({ success: true })
       }
 
@@ -260,11 +260,18 @@ export async function POST(req: NextRequest) {
       // ============================================
       case "get-thread": {
         const { offerId: threadId } = body
+
+        // Get the barter offer first to verify ownership
+        const { data: offerData } = await db.from("open_barter_offers").select("*").eq("id", threadId).single()
+        if (!offerData) return NextResponse.json({ error: "Barter not found" }, { status: 404 })
+
+        // Only participants can view the negotiation thread
+        if (offerData.proposer_id !== userId && offerData.counter_by !== userId) {
+          return NextResponse.json({ error: "Not a participant in this barter" }, { status: 403 })
+        }
+
         const { data: messages } = await db.from("barter_messages")
           .select("*").eq("barter_offer_id", threadId).order("created_at", { ascending: true })
-
-        // Also get the barter offer itself for context
-        const { data: offerData } = await db.from("open_barter_offers").select("*").eq("id", threadId).single()
 
         const senderIds = [...new Set((messages || []).map((m: { sender_id: string }) => m.sender_id))]
         const { data: senders } = senderIds.length > 0
@@ -337,7 +344,7 @@ export async function POST(req: NextRequest) {
             offeredCardIds.map((cardId: string) => ({ barter_offer_id: offer.id, card_id: cardId }))
           )
           const player = getPlayerById(target.player_id)
-          notifyUser(target.owner_id, "offer_received", "Barter Offer", `Someone wants to trade for your ${player?.shortName || "card"}`).catch(() => {})
+          notifyUser(target.owner_id, "offer_received", "Barter Offer", `Someone wants to trade for your ${player?.shortName || "card"}`).catch((e) => logger.warn("Barter side-effect failed", { error: String(e) }))
         }
 
         return NextResponse.json({ success: true })

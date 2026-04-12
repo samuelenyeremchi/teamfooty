@@ -3,9 +3,7 @@ import { getServiceClient } from "@/lib/supabase-server"
 import { verifyAuth } from "@/lib/api-auth"
 import { logger } from "@/lib/logger"
 import { balanceFaucetSchema, parseBody } from "@/lib/api-schemas"
-
-const FAUCET_AMOUNT = 100 // $100 mock USDC per claim
-const FAUCET_COOLDOWN_HOURS = 24
+import { FAUCET_AMOUNT, FAUCET_COOLDOWN_HOURS } from "@/lib/utils"
 
 // GET /api/balance?userId=xxx — get own balance (auth required)
 export async function GET(req: NextRequest) {

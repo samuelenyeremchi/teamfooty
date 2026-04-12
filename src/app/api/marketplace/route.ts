@@ -6,6 +6,7 @@ import { notifyCardSold, notifyCardBought, notifyOfferReceived, notifyOfferAccep
 import { logger } from "@/lib/logger"
 import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
 import { marketplaceSchemas, parseBody } from "@/lib/api-schemas"
+import { MARKETPLACE_FEE_RATE, PRIZE_POOL_FEE_SHARE, MAX_CARDS_PER_USER } from "@/lib/utils"
 
 // ============================================
 // GET /api/marketplace — fetch active listings (public)
@@ -173,9 +174,9 @@ export async function POST(req: NextRequest) {
 
         // Post-purchase side effects (fire-and-forget — not in the critical path)
         const playerName = getPlayerById(result.player_id || "")?.shortName || "card"
-        adjustBartersForRemovedCard(db, cardId).catch(() => {})
-        notifyCardSold(result.seller_id || sellerId, playerName, price).catch(() => {})
-        notifyCardBought(userId, playerName, price).catch(() => {})
+        adjustBartersForRemovedCard(db, cardId).catch((e) => logger.warn("Post-buy barter cleanup failed", { cardId, error: String(e) }))
+        notifyCardSold(result.seller_id || sellerId, playerName, price).catch((e) => logger.warn("Post-buy seller notification failed", { error: String(e) }))
+        notifyCardBought(userId, playerName, price).catch((e) => logger.warn("Post-buy buyer notification failed", { error: String(e) }))
 
         return NextResponse.json({ success: true })
       }
@@ -200,7 +201,7 @@ export async function POST(req: NextRequest) {
 
         // Notify card owner
         const offeredPlayer = getPlayerById(playerId || "")
-        notifyOfferReceived(card.owner_id, offeredPlayer?.shortName || "card", amount).catch(() => {})
+        notifyOfferReceived(card.owner_id, offeredPlayer?.shortName || "card", amount).catch((e) => logger.warn("Offer notification failed", { error: String(e) }))
 
         return NextResponse.json({ success: true })
       }
@@ -237,8 +238,8 @@ export async function POST(req: NextRequest) {
         }
 
         const playerName = getPlayerById(result.player_id || "")?.shortName || "card"
-        notifyOfferAccepted(buyerId, playerName, amount).catch(() => {})
-        notifyCardSold(userId, playerName, amount).catch(() => {})
+        notifyOfferAccepted(buyerId, playerName, amount).catch((e) => logger.warn("Offer-accept notification failed", { error: String(e) }))
+        notifyCardSold(userId, playerName, amount).catch((e) => logger.warn("Offer-accept seller notification failed", { error: String(e) }))
 
         return NextResponse.json({ success: true })
       }
@@ -340,8 +341,8 @@ export async function POST(req: NextRequest) {
         if (fillCard.player_id !== oo.player_id) return NextResponse.json({ error: "Card doesn't match offer player" }, { status: 400 })
 
         const fillPrice = Number(oo.price_per_card)
-        const fillFee = Math.round(fillPrice * 0.05 * 100) / 100
-        const fillPrize = Math.round(fillFee * 0.5 * 100) / 100
+        const fillFee = Math.round(fillPrice * MARKETPLACE_FEE_RATE * 100) / 100
+        const fillPrize = Math.round(fillFee * PRIZE_POOL_FEE_SHARE * 100) / 100
         const fillSellerCredit = fillPrice - fillFee
 
         await db.from("trades").insert({
@@ -362,11 +363,11 @@ export async function POST(req: NextRequest) {
         await db.from("open_offers").update({ filled: newFilled, status: newFilled >= oo.quantity ? "filled" : "open" }).eq("id", fillId)
 
         // Adjust barter offers that referenced this card (seller lost it)
-        adjustBartersForRemovedCard(db, fillCardId).catch(() => {})
+        adjustBartersForRemovedCard(db, fillCardId).catch((e) => logger.warn("Post-fill barter cleanup failed", { error: String(e) }))
 
         const fillPlayer = getPlayerById(oo.player_id)
-        notifyCardSold(userId, fillPlayer?.shortName || "card", fillPrice).catch(() => {})
-        notifyCardBought(oo.buyer_id, fillPlayer?.shortName || "card", fillPrice).catch(() => {})
+        notifyCardSold(userId, fillPlayer?.shortName || "card", fillPrice).catch((e) => logger.warn("Post-fill seller notification failed", { error: String(e) }))
+        notifyCardBought(oo.buyer_id, fillPlayer?.shortName || "card", fillPrice).catch((e) => logger.warn("Post-fill buyer notification failed", { error: String(e) }))
         return NextResponse.json({ success: true })
       }
 

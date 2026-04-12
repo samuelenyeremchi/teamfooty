@@ -158,10 +158,14 @@ export async function POST(req: NextRequest) {
         }
         // Delete trade references (trade history for burned cards)
         await db!.from("trades").delete().eq("card_id", cardId)
-        // Delete offers referencing this card
-        try { await db!.from("offers").delete().eq("card_id", cardId) } catch {}
-        // Delete barter offer cards (legacy)
-        try { await db!.from("barter_offer_cards").delete().eq("card_id", cardId) } catch {}
+        // Delete offers referencing this card (table may not exist in all envs)
+        try { await db!.from("offers").delete().eq("card_id", cardId) } catch (e) {
+          logger.warn("Burn cleanup: offers delete failed", { cardId, error: String(e) })
+        }
+        // Delete barter offer cards (legacy table — may not exist)
+        try { await db!.from("barter_offer_cards").delete().eq("card_id", cardId) } catch (e) {
+          logger.warn("Burn cleanup: barter_offer_cards delete failed", { cardId, error: String(e) })
+        }
         // Adjust open barter offers that reference this card
         await adjustBartersForRemovedCard(db!, cardId)
       }

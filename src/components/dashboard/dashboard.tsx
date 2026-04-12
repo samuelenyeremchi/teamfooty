@@ -11,6 +11,7 @@ import { ALL_PLAYERS } from "@/data/players"
 import { cn } from "@/lib/utils"
 import { WORLD_CUP_START, getCountdown } from "@/lib/utils"
 import { Countdown } from "@/components/landing/countdown"
+import { Skeleton } from "@/components/ui/skeleton"
 
 // Top-rated players by position (static data — replaced by real scores once tournament starts)
 const TOP_BY_POSITION = [
@@ -44,6 +45,7 @@ export function Dashboard() {
   const { hasClaimed, cards, squad, userId } = useAppStore()
   const { balance: prizePool } = usePrizePool()
   const [data, setData] = useState<DashboardData>({ top10: [], recentSales: [], userRank: null, totalUsers: 0 })
+  const [dashLoading, setDashLoading] = useState(true)
 
   const starterSlots = ["gk", "def1", "def2", "def3", "mid1", "mid2", "mid3", "fwd1"] as const
   const startersAssigned = starterSlots.filter((s) => squad[s] !== null).length
@@ -53,6 +55,7 @@ export function Dashboard() {
 
   // Fetch real dashboard data
   useEffect(() => {
+    setDashLoading(true)
     const url = userId ? `/api/dashboard?userId=${userId}` : "/api/dashboard"
     fetch(url)
       .then((r) => r.json())
@@ -63,6 +66,7 @@ export function Dashboard() {
         totalUsers: d.totalUsers || 0,
       }))
       .catch(() => {})
+      .finally(() => setDashLoading(false))
   }, [userId])
 
   const rankDisplay = data.userRank ? `#${data.userRank}` : hasClaimed ? "--" : "--"
@@ -182,7 +186,20 @@ export function Dashboard() {
           {/* Recent Sales — real data from trades table */}
           <Section title="Recent Sales" link="/marketplace" linkText="Marketplace">
             <div className="space-y-2">
-              {data.recentSales.length > 0 ? (
+              {dashLoading ? (
+                Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className="bg-background rounded-xl px-4 py-3 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <Skeleton className="w-8 h-8 rounded-lg" />
+                      <div className="space-y-1">
+                        <Skeleton className="h-3 w-24" />
+                        <Skeleton className="h-2 w-16" />
+                      </div>
+                    </div>
+                    <Skeleton className="h-4 w-12" />
+                  </div>
+                ))
+              ) : data.recentSales.length > 0 ? (
                 data.recentSales.map((sale, i) => (
                   <div key={i} className="bg-background rounded-xl px-4 py-3 flex items-center justify-between">
                     <div className="flex items-center gap-3">
@@ -237,7 +254,17 @@ export function Dashboard() {
           {/* Mini leaderboard — real data */}
           <Section title="Top 10" link="/leaderboard" linkText="Full Rankings">
             <div className="space-y-1">
-              {data.top10.length > 0 ? (
+              {dashLoading ? (
+                Array.from({ length: 5 }).map((_, i) => (
+                  <div key={i} className="flex items-center justify-between px-3 py-2">
+                    <div className="flex items-center gap-3">
+                      <Skeleton className="h-4 w-4" />
+                      <Skeleton className="h-3 w-20" />
+                    </div>
+                    <Skeleton className="h-3 w-8" />
+                  </div>
+                ))
+              ) : data.top10.length > 0 ? (
                 data.top10.map((entry) => (
                   <div key={entry.rank} className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-white/5">
                     <div className="flex items-center gap-3">

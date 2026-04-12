@@ -5,6 +5,7 @@ import { verifyAuth, checkRateLimit } from "@/lib/api-auth"
 import { notifyCardSold, notifyCardBought, notifyOfferReceived, notifyOfferAccepted } from "@/lib/notifications"
 import { logger } from "@/lib/logger"
 import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
+import { marketplaceSchemas, parseBody } from "@/lib/api-schemas"
 
 // ============================================
 // GET /api/marketplace — fetch active listings (public)
@@ -92,6 +93,13 @@ export async function POST(req: NextRequest) {
 
     if (!userId) return NextResponse.json({ error: "userId required" }, { status: 400 })
 
+    // Validate body shape for actions that handle money
+    const schema = marketplaceSchemas[action as keyof typeof marketplaceSchemas]
+    if (schema) {
+      const v = parseBody(schema, body)
+      if (v.error) return v.error
+    }
+
     // If Privy verification returned a real privyId, verify the userId belongs to that Privy user
     if (auth.privyId && auth.privyId !== "unverified") {
       const { data: user } = await db.from("users").select("id").eq("privy_id", auth.privyId).single()
@@ -137,74 +145,36 @@ export async function POST(req: NextRequest) {
         const { cardId, sellerId, price } = body
         if (!cardId || !sellerId || !price) return NextResponse.json({ error: "Missing fields" }, { status: 400 })
 
-        // Can't buy your own card
         if (sellerId === userId) return NextResponse.json({ error: "Can't buy your own card" }, { status: 400 })
 
-        // Verify card exists, is listed, at the right price, by the right seller
-        const { data: card } = await db.from("player_cards")
-          .select("id, player_id, owner_id, is_listed, list_price")
-          .eq("id", cardId)
-          .single()
-
-        if (!card) return NextResponse.json({ error: "Card not found" }, { status: 404 })
-        if (!card.is_listed) return NextResponse.json({ error: "Card not listed" }, { status: 400 })
-        if (card.owner_id !== sellerId) return NextResponse.json({ error: "Seller mismatch" }, { status: 400 })
-        if (Number(card.list_price) !== price) return NextResponse.json({ error: "Price has changed" }, { status: 409 })
-
-        // Check buyer card limit (max 30)
-        const { count: buyerCardCount } = await db.from("player_cards")
-          .select("id", { count: "exact", head: true })
-          .eq("owner_id", userId)
-        if ((buyerCardCount || 0) >= 30) return NextResponse.json({ error: "Max 30 cards per user" }, { status: 400 })
-
-        // Check buyer has enough balance
-        const { data: buyer } = await db.from("users").select("balance").eq("id", userId).single()
-        const buyerBalance = Number(buyer?.balance || 0)
-        if (buyerBalance < price) {
-          return NextResponse.json({ error: `Insufficient balance. You have $${buyerBalance.toFixed(2)} but need $${price.toFixed(2)}. Claim from faucet on your profile.` }, { status: 400 })
-        }
-
-        const platformFee = Math.round(price * 0.05 * 100) / 100
-        const prizeContribution = Math.round(platformFee * 0.5 * 100) / 100
-
-        // Deduct from buyer
-        await db.from("users").update({ balance: buyerBalance - price }).eq("id", userId)
-        await db.from("balance_transactions").insert({ user_id: userId, type: "trade_buy", amount: -price, description: `Bought card` })
-
-        // Credit seller (minus fee)
-        const sellerCredit = price - platformFee
-        const { data: seller } = await db.from("users").select("balance").eq("id", sellerId).single()
-        const sellerBalance = Number(seller?.balance || 0)
-        await db.from("users").update({ balance: sellerBalance + sellerCredit }).eq("id", sellerId)
-        await db.from("balance_transactions").insert({ user_id: sellerId, type: "trade_sell", amount: sellerCredit, description: `Sold card` })
-
-        // Execute trade atomically via RPC or sequential with checks
-        // Record trade
-        const { error: tradeErr } = await db.from("trades").insert({
-          card_id: cardId, seller_id: sellerId, buyer_id: userId,
-          price, platform_fee: platformFee, prize_pool_contribution: prizeContribution,
+        // Atomic purchase via Postgres RPC — handles all race conditions in a single transaction
+        const { data: rpcResult, error: rpcErr } = await db.rpc("execute_card_purchase", {
+          p_buyer_id:       userId,
+          p_card_id:        cardId,
+          p_expected_price: price,
+          p_max_cards:      30,
         })
-        if (tradeErr) return NextResponse.json({ error: `Trade recording failed: ${tradeErr.message}` }, { status: 500 })
 
-        // Transfer ownership + delist
-        const { error: transferErr } = await db.from("player_cards").update({
-          owner_id: userId, is_listed: false, list_price: null,
-          acquired_at: new Date().toISOString(),
-        }).eq("id", cardId)
-        if (transferErr) {
-          return NextResponse.json({ error: `Card transfer failed: ${transferErr.message}` }, { status: 500 })
+        if (rpcErr) {
+          logger.error("execute_card_purchase RPC error", { error: rpcErr.message, cardId, buyerId: userId })
+          return NextResponse.json({ error: "Purchase failed. Please try again." }, { status: 500 })
         }
 
-        // Expire pending offers (ignore errors — table might not exist yet)
-        try { await db.from("offers").update({ status: "expired" }).eq("card_id", cardId).eq("status", "pending") } catch {}
+        const result = rpcResult as { success?: boolean; error?: string; code?: string; seller_id?: string; player_id?: string }
 
-        // Adjust any barter offers that referenced this card (seller lost it)
+        if (!result?.success) {
+          const statusMap: Record<string, number> = {
+            CARD_NOT_FOUND: 404, NOT_LISTED: 400, OWN_CARD: 400,
+            PRICE_CHANGED: 409, INSUFFICIENT_BALANCE: 400, CARD_LIMIT: 400,
+          }
+          const status = statusMap[result?.code || ""] || 400
+          return NextResponse.json({ error: result?.error || "Purchase failed" }, { status })
+        }
+
+        // Post-purchase side effects (fire-and-forget — not in the critical path)
+        const playerName = getPlayerById(result.player_id || "")?.shortName || "card"
         adjustBartersForRemovedCard(db, cardId).catch(() => {})
-
-        // Notify both parties
-        const boughtPlayer = getPlayerById(card.player_id || "")
-        const playerName = boughtPlayer?.shortName || "card"
-        notifyCardSold(sellerId, playerName, price).catch(() => {})
+        notifyCardSold(result.seller_id || sellerId, playerName, price).catch(() => {})
         notifyCardBought(userId, playerName, price).catch(() => {})
 
         return NextResponse.json({ success: true })
@@ -239,44 +209,36 @@ export async function POST(req: NextRequest) {
         const { offerId, cardId, buyerId, amount } = body
         if (!offerId || !cardId || !buyerId || !amount) return NextResponse.json({ error: "Missing fields" }, { status: 400 })
 
-        // Verify caller owns the card
-        const { data: card } = await db.from("player_cards").select("player_id, owner_id").eq("id", cardId).single()
-        if (!card || card.owner_id !== userId) return NextResponse.json({ error: "Not your card" }, { status: 403 })
-
-        // Verify offer is still pending
-        const { data: offer } = await db.from("offers").select("status, amount").eq("id", offerId).single()
-        if (!offer || offer.status !== "pending") return NextResponse.json({ error: "Offer no longer valid" }, { status: 400 })
-        if (Number(offer.amount) !== amount) return NextResponse.json({ error: "Offer amount mismatch" }, { status: 409 })
-
-        // Check buyer card limit
-        const { count: buyerCards } = await db.from("player_cards")
-          .select("id", { count: "exact", head: true })
-          .eq("owner_id", buyerId)
-        if ((buyerCards || 0) >= 30) return NextResponse.json({ error: "Buyer at max cards" }, { status: 400 })
-
-        const platformFee = Math.round(amount * 0.05 * 100) / 100
-        const prizeContribution = Math.round(platformFee * 0.5 * 100) / 100
-
-        // Record trade
-        await db.from("trades").insert({
-          card_id: cardId, seller_id: userId, buyer_id: buyerId,
-          price: amount, platform_fee: platformFee, prize_pool_contribution: prizeContribution,
+        // Atomic offer acceptance via Postgres RPC — prevents double-accept race
+        const { data: rpcResult, error: rpcErr } = await db.rpc("execute_offer_accept", {
+          p_seller_id:      userId,
+          p_offer_id:       offerId,
+          p_card_id:        cardId,
+          p_expected_amount: amount,
+          p_buyer_id:       buyerId,
+          p_max_cards:      30,
         })
 
-        // Transfer ownership
-        await db.from("player_cards").update({
-          owner_id: buyerId, is_listed: false, list_price: null,
-          acquired_at: new Date().toISOString(),
-        }).eq("id", cardId)
+        if (rpcErr) {
+          logger.error("execute_offer_accept RPC error", { error: rpcErr.message, offerId, cardId })
+          return NextResponse.json({ error: "Accept failed. Please try again." }, { status: 500 })
+        }
 
-        // Mark this offer accepted, expire others
-        await db.from("offers").update({ status: "accepted" }).eq("id", offerId)
-        await db.from("offers").update({ status: "expired" }).eq("card_id", cardId).eq("status", "pending").neq("id", offerId)
+        const result = rpcResult as { success?: boolean; error?: string; code?: string; player_id?: string }
 
-        // Notify buyer their offer was accepted
-        const acceptedPlayer = getPlayerById(card.player_id || "")
-        notifyOfferAccepted(buyerId, acceptedPlayer?.shortName || "card", amount).catch(() => {})
-        notifyCardSold(userId, acceptedPlayer?.shortName || "card", amount).catch(() => {})
+        if (!result?.success) {
+          const statusMap: Record<string, number> = {
+            CARD_NOT_FOUND: 404, NOT_OWNER: 403, OFFER_NOT_FOUND: 404,
+            OFFER_STALE: 400, OFFER_EXPIRED: 400, BUYER_MISMATCH: 400,
+            AMOUNT_MISMATCH: 409, CARD_LIMIT: 400,
+          }
+          const status = statusMap[result?.code || ""] || 400
+          return NextResponse.json({ error: result?.error || "Accept failed" }, { status })
+        }
+
+        const playerName = getPlayerById(result.player_id || "")?.shortName || "card"
+        notifyOfferAccepted(buyerId, playerName, amount).catch(() => {})
+        notifyCardSold(userId, playerName, amount).catch(() => {})
 
         return NextResponse.json({ success: true })
       }

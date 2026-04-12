@@ -210,7 +210,8 @@ export default function ProfilePage() {
                     className="bg-background border border-primary rounded-lg px-3 py-1 text-white text-lg font-black focus:outline-none w-44"
                   />
                   <button
-                    className="text-primary text-xs font-bold hover:text-white"
+                    className={cn("text-xs font-bold", nameInput.trim() ? "text-primary hover:text-white" : "text-muted cursor-not-allowed")}
+                    disabled={!nameInput.trim()}
                     onClick={async () => {
                       if (!userId || !nameInput.trim()) return
                       const res = await authFetch("/api/user", {

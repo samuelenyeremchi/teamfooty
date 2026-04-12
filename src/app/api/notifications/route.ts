@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { verifyAuth } from "@/lib/api-auth"
+import { logger } from "@/lib/logger"
 
 // GET /api/notifications?userId=xxx — fetch own notifications (auth required)
 export async function GET(req: NextRequest) {
@@ -30,7 +31,8 @@ export async function GET(req: NextRequest) {
       .limit(50)
 
     return NextResponse.json({ notifications: data || [] })
-  } catch {
+  } catch (err) {
+    logger.error("Notifications GET error", { error: err instanceof Error ? err.message : String(err) })
     return NextResponse.json({ notifications: [] })
   }
 }

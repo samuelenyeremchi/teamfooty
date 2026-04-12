@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { verifyAuth } from "@/lib/api-auth"
+import { logger } from "@/lib/logger"
+import { balanceFaucetSchema, parseBody } from "@/lib/api-schemas"
 
 const FAUCET_AMOUNT = 100 // $100 mock USDC per claim
 const FAUCET_COOLDOWN_HOURS = 24
@@ -37,8 +39,14 @@ export async function POST(req: NextRequest) {
   if (!auth.authenticated) return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: 401 })
 
   try {
-    const { action, userId } = await req.json()
+    const body = await req.json()
+    const { action, userId } = body
     if (!userId) return NextResponse.json({ error: "userId required" }, { status: 400 })
+
+    if (action === "faucet") {
+      const v = parseBody(balanceFaucetSchema, body)
+      if (v.error) return v.error
+    }
 
     // Verify ownership — userId must belong to the authenticated user
     if (auth.privyId && auth.privyId !== "unverified") {
@@ -49,42 +57,31 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "faucet") {
-      // Check cooldown — last faucet claim
-      const { data: lastClaim } = await db
-        .from("balance_transactions")
-        .select("created_at")
-        .eq("user_id", userId)
-        .eq("type", "faucet")
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .single()
-
-      if (lastClaim) {
-        const hoursSince = (Date.now() - new Date(lastClaim.created_at).getTime()) / (1000 * 60 * 60)
-        if (hoursSince < FAUCET_COOLDOWN_HOURS) {
-          const hoursLeft = Math.ceil(FAUCET_COOLDOWN_HOURS - hoursSince)
-          return NextResponse.json({ error: `Faucet cooldown: try again in ${hoursLeft} hours` }, { status: 429 })
-        }
-      }
-
-      // Atomic balance update — avoids race condition from read-then-write
-      const { data: user } = await db.from("users").select("balance").eq("id", userId).single()
-      const currentBalance = Number(user?.balance || 0)
-      const newBalance = currentBalance + FAUCET_AMOUNT
-
-      await db.from("users").update({ balance: newBalance }).eq("id", userId)
-      await db.from("balance_transactions").insert({
-        user_id: userId,
-        type: "faucet",
-        amount: FAUCET_AMOUNT,
-        description: `Claimed $${FAUCET_AMOUNT} from faucet`,
+      // Atomic faucet claim via Postgres RPC — prevents double-claim race condition
+      const { data: rpcResult, error: rpcErr } = await db.rpc("claim_faucet", {
+        p_user_id:       userId,
+        p_amount:        FAUCET_AMOUNT,
+        p_cooldown_hours: FAUCET_COOLDOWN_HOURS,
       })
 
-      return NextResponse.json({ success: true, balance: newBalance })
+      if (rpcErr) {
+        logger.error("claim_faucet RPC error", { error: rpcErr.message, userId })
+        return NextResponse.json({ error: "Faucet claim failed. Please try again." }, { status: 500 })
+      }
+
+      const result = rpcResult as { success?: boolean; error?: string; code?: string; balance?: number; hoursLeft?: number }
+
+      if (!result?.success) {
+        const status = result?.code === "COOLDOWN" ? 429 : 400
+        return NextResponse.json({ error: result?.error || "Faucet claim failed" }, { status })
+      }
+
+      return NextResponse.json({ success: true, balance: result.balance })
     }
 
     return NextResponse.json({ error: "Unknown action" }, { status: 400 })
   } catch (err) {
+    logger.error("Balance API error", { error: err instanceof Error ? err.message : String(err) })
     return NextResponse.json({ error: err instanceof Error ? err.message : JSON.stringify(err) }, { status: 500 })
   }
 }

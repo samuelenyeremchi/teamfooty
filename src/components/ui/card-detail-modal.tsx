@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import { type PlayerCard, type PlayerRank, RANK_LABELS, RANK_COLORS } from "@/types"
 import { PlayerCardComponent } from "./player-card"
 import { Button } from "./button"
+import { Skeleton } from "./skeleton"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
@@ -30,13 +31,16 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
   const [activeTab, setActiveTab] = useState<"details" | "list" | "offers">("details")
   const [priceHistory, setPriceHistory] = useState<{ price: number; date: string }[]>([])
   const [priceStats, setPriceStats] = useState<{ current: number; low: number; high: number; avg: number; trades: number } | null>(null)
+  const [priceLoading, setPriceLoading] = useState(true)
 
   // Load price history on mount
   useEffect(() => {
+    setPriceLoading(true)
     fetch(`/api/price-history?playerId=${card.playerId}`)
       .then((r) => r.json())
       .then((d) => { setPriceHistory(d.history || []); setPriceStats(d.stats || null) })
       .catch(() => {})
+      .finally(() => setPriceLoading(false))
   }, [card.playerId])
   const [listPrice, setListPrice] = useState("")
   const [offerAmount, setOfferAmount] = useState("")
@@ -152,7 +156,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
 
   return (
     <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-card border border-card-border rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label={`${card.player.shortName} card details`} className="bg-card border border-card-border rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         {/* Card visual */}
         <div className="flex justify-center pt-6 pb-4">
           <PlayerCardComponent player={player} card={card} size="lg" />
@@ -258,7 +262,20 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
               </div>
 
               {/* Price History */}
-              {priceStats && (
+              {priceLoading && (
+                <div className="bg-background rounded-xl p-4">
+                  <Skeleton className="h-3 w-32 mb-3" />
+                  <div className="grid grid-cols-4 gap-2">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                      <div key={i} className="text-center space-y-1">
+                        <Skeleton className="h-4 w-12 mx-auto" />
+                        <Skeleton className="h-2 w-8 mx-auto" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {!priceLoading && priceStats && (
                 <div className="bg-background rounded-xl p-4">
                   <p className="text-muted text-[10px] uppercase mb-2">Price History ({priceStats.trades} trades)</p>
                   <div className="grid grid-cols-4 gap-2 text-center">
@@ -323,10 +340,11 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
               ) : (
                 <>
                   <div>
-                    <label className="text-muted text-sm block mb-2">Set your price (USD)</label>
+                    <label htmlFor="list-price-input" className="text-muted text-sm block mb-2">Set your price (USD)</label>
                     <div className="relative">
                       <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted">$</span>
                       <input
+                        id="list-price-input"
                         type="number"
                         step="0.01"
                         min="0.01"
@@ -380,10 +398,11 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
               ) : (
                 <div className="space-y-4">
                   <div>
-                    <label className="text-muted text-sm block mb-2">Your offer (USD)</label>
+                    <label htmlFor="offer-amount-input" className="text-muted text-sm block mb-2">Your offer (USD)</label>
                     <div className="relative">
                       <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted">$</span>
                       <input
+                        id="offer-amount-input"
                         type="number"
                         step="0.01"
                         min="0.01"

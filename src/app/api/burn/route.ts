@@ -143,30 +143,12 @@ export async function POST(req: NextRequest) {
     const inputRanks = cards.map((c) => getPlayerById(c.player_id)?.rank || "squad-player")
     const existingPlayerIds = new Set(cards.map((c) => c.player_id))
 
-    // Helper: clear ALL FK references to these cards before deleting
+    // Helper: clear ALL FK references to these cards before deleting (atomic via RPC)
     async function clearCardRefs(cardIdsToRemove: string[]) {
+      // Use atomic RPC to clear squad slots, trades, offers in one transaction
+      await db!.rpc("cleanup_card_refs", { p_card_ids: cardIdsToRemove })
+      // Adjust open barter offers (application-level logic, not in RPC)
       for (const cardId of cardIdsToRemove) {
-        // Clear squad references
-        const slotColumns = [
-          "gk_card_id", "def1_card_id", "def2_card_id", "def3_card_id", "def4_card_id",
-          "mid1_card_id", "mid2_card_id", "mid3_card_id", "mid4_card_id",
-          "fwd1_card_id", "fwd2_card_id", "fwd3_card_id",
-          "bench1_card_id", "bench2_card_id", "bench3_card_id", "captain_card_id",
-        ]
-        for (const col of slotColumns) {
-          await db!.from("squads").update({ [col]: null }).eq(col, cardId)
-        }
-        // Delete trade references (trade history for burned cards)
-        await db!.from("trades").delete().eq("card_id", cardId)
-        // Delete offers referencing this card (table may not exist in all envs)
-        try { await db!.from("offers").delete().eq("card_id", cardId) } catch (e) {
-          logger.warn("Burn cleanup: offers delete failed", { cardId, error: String(e) })
-        }
-        // Delete barter offer cards (legacy table — may not exist)
-        try { await db!.from("barter_offer_cards").delete().eq("card_id", cardId) } catch (e) {
-          logger.warn("Burn cleanup: barter_offer_cards delete failed", { cardId, error: String(e) })
-        }
-        // Adjust open barter offers that reference this card
         await adjustBartersForRemovedCard(db!, cardId)
       }
     }
@@ -254,7 +236,14 @@ export async function POST(req: NextRequest) {
           input_ranks: [inputRank], output_ranks: outputRanks,
         })
 
-        return NextResponse.json({ success: true, results, burned: 1 })
+        const expectedCount = outputs.reduce((s, o) => s + o.count, 0)
+        if (results.length < expectedCount) {
+          logger.warn("Burn downward produced fewer cards than expected", {
+            userId, expected: expectedCount, actual: results.length,
+          })
+        }
+
+        return NextResponse.json({ success: true, results, burned: 1, expectedCards: expectedCount })
       }
 
       case "retirement": {

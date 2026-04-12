@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
 
   try {
-    const { action, userId, notificationId, type, title, message, data: extraData } = await req.json()
+    const { action, userId, notificationId } = await req.json()
 
     // User-facing actions require auth
     if (action === "mark-read" || action === "mark-all-read") {
@@ -67,15 +67,6 @@ export async function POST(req: NextRequest) {
         await db.from("notifications").update({ read: true }).eq("user_id", userId).eq("read", false)
         return NextResponse.json({ success: true })
       }
-    }
-
-    // "create" is server-internal (called by other API routes like marketplace/barter)
-    // Only accessible from server-side code via service role, not from browser
-    if (action === "create" && userId && type && title && message) {
-      await db.from("notifications").insert({
-        user_id: userId, type, title, message, data: extraData || null,
-      })
-      return NextResponse.json({ success: true })
     }
 
     return NextResponse.json({ error: "Invalid action" }, { status: 400 })

@@ -3,6 +3,7 @@
 // Prevents unauthorized access — caller must be who they claim to be
 
 import { PrivyClient } from "@privy-io/server-auth"
+import { logger } from "./logger"
 
 const PRIVY_APP_ID = process.env.NEXT_PUBLIC_PRIVY_APP_ID || ""
 const PRIVY_APP_SECRET = process.env.PRIVY_APP_SECRET || ""
@@ -38,7 +39,7 @@ export async function verifyAuth(request: Request): Promise<AuthResult> {
   if (!client) {
     // If Privy server SDK not configured, fall back to trusting the token
     // This allows development without PRIVY_APP_SECRET
-    console.warn("Privy server auth not configured — skipping token verification")
+    logger.warn("Privy server auth not configured — skipping token verification")
     return { authenticated: true, privyId: "unverified" }
   }
 

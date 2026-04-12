@@ -5,6 +5,8 @@ import { notifyUser } from "@/lib/notifications"
 import { getPlayerById } from "@/data/players"
 import { RANK_LABELS, type PlayerRank } from "@/types"
 import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
+import { logger } from "@/lib/logger"
+import { barterSchemas, parseBody } from "@/lib/api-schemas"
 
 // Perceived value score for sorting offers
 const RANK_VALUE: Record<string, number> = {
@@ -32,6 +34,12 @@ export async function POST(req: NextRequest) {
     const body = await req.json()
     const { action, userId } = body
     if (!userId) return NextResponse.json({ error: "userId required" }, { status: 400 })
+
+    const schema = barterSchemas[action as keyof typeof barterSchemas]
+    if (schema) {
+      const v = parseBody(schema, body)
+      if (v.error) return v.error
+    }
 
     if (auth.privyId && auth.privyId !== "unverified") {
       const { data: authUser } = await db.from("users").select("id").eq("privy_id", auth.privyId).single()
@@ -339,6 +347,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Unknown action" }, { status: 400 })
     }
   } catch (err) {
+    logger.error("Barter API error", { error: err instanceof Error ? err.message : String(err) })
     return NextResponse.json({ error: err instanceof Error ? err.message : JSON.stringify(err) }, { status: 500 })
   }
 }

@@ -18,36 +18,6 @@ import { getPlayerById } from "@/data/players"
 import { BarterNegotiate } from "./barter-negotiate"
 import { ConfirmModal } from "@/components/ui/confirm-modal"
 
-// Generate mock listings as fallback when no real listings exist
-function generateMockListings(): ListingData[] {
-  return ALL_PLAYERS
-    .filter((_, i) => i % 2 === 0)
-    .map((player, i) => ({
-      cardId: `mock-${i}`,
-      playerId: player.id,
-      sellerId: `seller-${i}`,
-      sellerName: ["FootyFan", "GoalKing", "EliteTrader", "PackLuck", "SquadBoss", "CardShark", "TopBins", "MidMaestro"][i % 8],
-      price: player.rank === "world-class"
-        ? Math.round((15 + Math.random() * 85) * 100) / 100
-        : player.rank === "elite"
-        ? Math.round((2 + Math.random() * 18) * 100) / 100
-        : Math.round((0.1 + Math.random() * 2) * 100) / 100,
-      mintNumber: Math.floor(Math.random() * 500) + 1,
-      offerCount: Math.floor(Math.random() * 3),
-      highestOffer: Math.random() > 0.7 ? Math.round(Math.random() * 20 * 100) / 100 : null,
-      card: {
-        id: `mock-card-${i}`,
-        playerId: player.id,
-        player,
-        mintNumber: Math.floor(Math.random() * 500) + 1,
-        ownerId: `seller-${i}`,
-        isListed: true,
-        listPrice: 0,
-        acquiredAt: new Date(),
-      },
-    }))
-    .sort((a, b) => b.price - a.price)
-}
 
 type SortBy = "price-high" | "price-low" | "rating" | "recent"
 
@@ -76,9 +46,8 @@ export function Marketplace() {
   })
   const { balance: prizePoolBalance } = usePrizePool()
   const [selectedListing, setSelectedListing] = useState<ListingData | null>(null)
-  const [listings, setListings] = useState<ListingData[]>(generateMockListings())
+  const [listings, setListings] = useState<ListingData[]>([])
   const [stats, setStats] = useState({ totalListings: 0, totalVolume: 0, totalTrades: 0, prizePool: 0 })
-  const [isLive, setIsLive] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const { isAuthenticated } = useAuth()
   const { cards, userId } = useAppStore()
@@ -153,20 +122,17 @@ export function Marketplace() {
     async function loadData() {
       try {
         const result = await fetchListings()
-        if (result.listings.length > 0) {
-          setListings(result.listings)
-          setIsLive(true)
-        }
-        if (result.stats.totalTrades > 0 || result.stats.totalListings > 0) {
-          setStats(result.stats)
-        }
+        setListings(result.listings)
+        setStats(result.stats)
       } finally {
         setIsLoading(false)
       }
     }
 
     loadData()
-    const interval = setInterval(loadData, 15000)
+    const interval = setInterval(() => {
+      fetchListings().then((r) => { setListings(r.listings); setStats(r.stats) })
+    }, 15000)
     return () => clearInterval(interval)
   }, [])
 
@@ -201,12 +167,7 @@ export function Marketplace() {
     .slice(0, 6)
 
   const handleAction = () => {
-    // Refresh listings after buy/list/offer
-    fetchListings().then((r) => {
-      if (r.listings.length > 0) setListings(r.listings)
-      if (r.stats.totalTrades > 0 || r.stats.totalListings > 0) setStats(r.stats)
-    })
-    // Refresh user's cards in store after buy/sell so UI reflects changes
+    fetchListings().then((r) => { setListings(r.listings); setStats(r.stats) })
     if (userId) {
       refreshUserCards(userId).then((freshCards) => {
         if (freshCards.length > 0) useAppStore.setState({ cards: freshCards })
@@ -220,7 +181,6 @@ export function Marketplace() {
         <h2 className="text-3xl font-black text-white mb-2">Marketplace</h2>
         <p className="text-muted">
           Buy and sell player cards. 5% of every trade funds the prize pool.
-          {isLive && <span className="text-primary ml-2">Live</span>}
         </p>
       </div>
 
@@ -388,13 +348,13 @@ export function Marketplace() {
             {offerPlayer && (
               <div className="flex gap-3 items-end">
                 <div className="flex-1">
-                  <label className="text-muted text-xs block mb-1">Price per card ($)</label>
-                  <input type="number" step="0.01" min="0.01" value={offerPrice} onChange={(e) => setOfferPrice(e.target.value)} placeholder="5.00"
+                  <label htmlFor="open-offer-price" className="text-muted text-xs block mb-1">Price per card ($)</label>
+                  <input id="open-offer-price" type="number" step="0.01" min="0.01" value={offerPrice} onChange={(e) => setOfferPrice(e.target.value)} placeholder="5.00"
                     className="w-full bg-background border border-card-border rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-primary" />
                 </div>
                 <div className="w-20">
-                  <label className="text-muted text-xs block mb-1">Qty</label>
-                  <input type="number" min="1" max="5" value={offerQty} onChange={(e) => setOfferQty(e.target.value)}
+                  <label htmlFor="open-offer-qty" className="text-muted text-xs block mb-1">Qty</label>
+                  <input id="open-offer-qty" type="number" min="1" max="5" value={offerQty} onChange={(e) => setOfferQty(e.target.value)}
                     className="w-full bg-background border border-card-border rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-primary" />
                 </div>
                 <Button size="sm" onClick={async () => {
@@ -517,8 +477,8 @@ export function Marketplace() {
 
             {/* Search for wanted player */}
             <div className="mb-4">
-              <label className="text-muted text-xs block mb-1">I want this player:</label>
-              <input type="text" placeholder="Search player name..." value={offerSearch}
+              <label htmlFor="barter-want-search" className="text-muted text-xs block mb-1">I want this player:</label>
+              <input id="barter-want-search" type="text" placeholder="Search player name..." value={offerSearch}
                 onChange={(e) => { setOfferSearch(e.target.value); setOfferPlayer(null) }}
                 className="w-full bg-background border border-card-border rounded-xl px-4 py-2.5 text-white text-sm placeholder:text-muted focus:outline-none focus:border-primary" />
               {offerSearch.length >= 2 && !offerPlayer && (
@@ -735,7 +695,17 @@ export function Marketplace() {
                 </div>
               )}
 
-              {filtered.length === 0 && (
+              {filtered.length === 0 && listings.length === 0 && (
+                <div className="text-center py-16">
+                  <p className="text-4xl mb-3">&#128230;</p>
+                  <p className="text-white text-lg font-bold mb-1">No cards listed yet</p>
+                  <p className="text-muted text-sm mb-4">Be the first to list a card. Head to My Cards and set a price.</p>
+                  <Button variant="outline" size="sm" onClick={() => setTab("my-cards")}>
+                    Go to My Cards
+                  </Button>
+                </div>
+              )}
+              {filtered.length === 0 && listings.length > 0 && (
                 <div className="text-center py-16">
                   <p className="text-4xl mb-3">&#128270;</p>
                   <p className="text-white text-lg font-bold mb-1">No listings match your filters</p>
@@ -1075,13 +1045,13 @@ function OfferRowsCarousel({ offers, iOwnThisCard, userId, cards, myOffer, onAcc
           <p className="text-white text-sm font-bold mb-2">Edit Your Offer</p>
           <div className="flex gap-2 items-end">
             <div className="flex-1">
-              <label className="text-muted text-[10px]">Price ($)</label>
-              <input type="number" step="0.01" min="0.01" value={editPrice} onChange={(e) => setEditPrice(e.target.value)}
+              <label htmlFor="edit-offer-price" className="text-muted text-[10px]">Price ($)</label>
+              <input id="edit-offer-price" type="number" step="0.01" min="0.01" value={editPrice} onChange={(e) => setEditPrice(e.target.value)}
                 className="w-full bg-card border border-card-border rounded-lg px-3 py-1.5 text-white text-sm focus:outline-none focus:border-primary" />
             </div>
             <div className="w-16">
-              <label className="text-muted text-[10px]">Qty</label>
-              <input type="number" min="1" value={editQty} onChange={(e) => setEditQty(e.target.value)}
+              <label htmlFor="edit-offer-qty" className="text-muted text-[10px]">Qty</label>
+              <input id="edit-offer-qty" type="number" min="1" value={editQty} onChange={(e) => setEditQty(e.target.value)}
                 className="w-full bg-card border border-card-border rounded-lg px-3 py-1.5 text-white text-sm focus:outline-none focus:border-primary" />
             </div>
             <Button size="sm" disabled={saving || !editPrice} onClick={async () => {
@@ -1104,13 +1074,13 @@ function OfferRowsCarousel({ offers, iOwnThisCard, userId, cards, myOffer, onAcc
           <p className="text-white text-sm font-bold mb-2">Make an Offer</p>
           <div className="flex gap-2 items-end">
             <div className="flex-1">
-              <label className="text-muted text-[10px]">Price per card ($)</label>
-              <input type="number" step="0.01" min="0.01" value={editPrice} onChange={(e) => setEditPrice(e.target.value)} placeholder="5.00"
+              <label htmlFor="make-offer-price" className="text-muted text-[10px]">Price per card ($)</label>
+              <input id="make-offer-price" type="number" step="0.01" min="0.01" value={editPrice} onChange={(e) => setEditPrice(e.target.value)} placeholder="5.00"
                 className="w-full bg-card border border-card-border rounded-lg px-3 py-1.5 text-white text-sm focus:outline-none focus:border-primary" />
             </div>
             <div className="w-16">
-              <label className="text-muted text-[10px]">Qty</label>
-              <input type="number" min="1" value={editQty} onChange={(e) => setEditQty(e.target.value)}
+              <label htmlFor="make-offer-qty" className="text-muted text-[10px]">Qty</label>
+              <input id="make-offer-qty" type="number" min="1" value={editQty} onChange={(e) => setEditQty(e.target.value)}
                 className="w-full bg-card border border-card-border rounded-lg px-3 py-1.5 text-white text-sm focus:outline-none focus:border-primary" />
             </div>
             <Button size="sm" disabled={saving || !editPrice} onClick={async () => {

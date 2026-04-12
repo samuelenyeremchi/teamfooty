@@ -45,8 +45,8 @@ export function Navbar() {
         const res = await authFetch(`/api/notifications?userId=${userId}`)
         const data = await res.json()
         setNotifications(data.notifications || [])
-      } catch (err) {
-        console.error("Failed to fetch notifications:", err)
+      } catch {
+        // Silently ignore — notifications are non-critical; user sees stale data
       }
     }
 
@@ -104,6 +104,7 @@ export function Navbar() {
                   <div className="relative">
                     <button
                       onClick={() => setShowNotifications(!showNotifications)}
+                      aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"}
                       className="relative w-9 h-9 flex items-center justify-center rounded-lg hover:bg-white/5 transition-colors"
                     >
                       <svg className="w-5 h-5 text-muted" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">

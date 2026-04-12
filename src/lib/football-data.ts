@@ -4,6 +4,7 @@
 
 import { RawMatchStats } from "./scoring"
 import { Position } from "@/types"
+import { logger } from "./logger"
 
 const API_BASE = "https://api.football-data.org/v4"
 const API_KEY = process.env.FOOTBALL_DATA_API_KEY || ""
@@ -47,11 +48,11 @@ export async function getMatches(status?: "FINISHED" | "SCHEDULED"): Promise<FDM
       ? `${API_BASE}/competitions/${COMPETITION}/matches?status=${status}`
       : `${API_BASE}/competitions/${COMPETITION}/matches`
     const res = await fetch(url, { headers: headers(), next: { revalidate: 300 } })
-    if (!res.ok) { console.error("football-data.org error:", res.status); return [] }
+    if (!res.ok) { logger.error("football-data.org error", { status: res.status }); return [] }
     const data = await res.json()
     return data.matches || []
   } catch (err) {
-    console.error("football-data.org fetch error:", err)
+    logger.error("football-data.org fetch error", { error: err instanceof Error ? err.message : String(err) })
     return []
   }
 }

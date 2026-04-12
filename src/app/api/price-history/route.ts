@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
+import { logger } from "@/lib/logger"
 
 // GET /api/price-history?playerId=xxx — get trade history for a player
 export async function GET(req: NextRequest) {
@@ -38,7 +39,8 @@ export async function GET(req: NextRequest) {
     } : null
 
     return NextResponse.json({ history, stats })
-  } catch {
+  } catch (err) {
+    logger.error("Price history API error", { error: err instanceof Error ? err.message : String(err) })
     return NextResponse.json({ history: [] })
   }
 }

@@ -4,6 +4,8 @@ import { verifyAuth, checkRateLimit } from "@/lib/api-auth"
 import { ALL_PLAYERS, getPlayerById } from "@/data/players"
 import { type PlayerRank } from "@/types"
 import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
+import { logger } from "@/lib/logger"
+import { burnSchemas, parseBody } from "@/lib/api-schemas"
 
 // ============================================
 // COMBINE: Weight-based probability system
@@ -119,8 +121,15 @@ export async function POST(req: NextRequest) {
   if (!auth.authenticated) return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: 401 })
 
   try {
-    const { action, userId, cardIds } = await req.json()
+    const body = await req.json()
+    const { action, userId, cardIds } = body
     if (!userId || !cardIds?.length) return NextResponse.json({ error: "userId and cardIds required" }, { status: 400 })
+
+    const schema = burnSchemas[action as keyof typeof burnSchemas]
+    if (schema) {
+      const v = parseBody(schema, body)
+      if (v.error) return v.error
+    }
 
     if (auth.privyId && auth.privyId !== "unverified") {
       const { data: authUser } = await db.from("users").select("id").eq("privy_id", auth.privyId).single()
@@ -277,6 +286,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Unknown action. Use: upward, downward, retirement" }, { status: 400 })
     }
   } catch (err) {
+    logger.error("Burn API error", { error: err instanceof Error ? err.message : String(err) })
     return NextResponse.json({ error: err instanceof Error ? err.message : JSON.stringify(err) }, { status: 500 })
   }
 }

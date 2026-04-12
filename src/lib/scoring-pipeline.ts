@@ -9,6 +9,7 @@ import { calculateMatchPoints, applyCapitalMultiplier, calculateWeightedScore } 
 import { getFinishedMatches, buildMatchStatsFromBasicData, stageToMatchday, isFootballDataConfigured } from "./football-data"
 import { generateMockTournament, MockMatch } from "./mock-tournament"
 import { getServiceClient } from "./supabase-server"
+import { logger } from "./logger"
 
 // Get DB client — scoring runs server-side via API route
 function getDB() { return getServiceClient() }
@@ -34,7 +35,7 @@ export async function processNewMatches(useMock = false): Promise<{ matchesScore
   }
 
   if (!isFootballDataConfigured()) {
-    console.log("Scoring: No football-data.org API key, skipping")
+    logger.info("Scoring: No football-data.org API key, skipping")
     return { matchesScored: 0, playersScored: 0 }
   }
 
@@ -239,12 +240,12 @@ async function updateSingleUserScore(squad: {
     .in("id", starterCardIds)
 
   if (!cards || cards.length === 0) {
-    console.warn(`Scoring: No cards found for user ${squad.user_id} — squad may reference invalid card IDs`)
+    logger.warn("Scoring: No cards found for user", { userId: squad.user_id, hint: "Squad may reference invalid card IDs" })
     return
   }
 
   if (cards.length < starterCardIds.length) {
-    console.warn(`Scoring: User ${squad.user_id} has ${starterCardIds.length} starter slots but only ${cards.length} valid cards in DB`)
+    logger.warn("Scoring: User has fewer valid cards than starter slots", { userId: squad.user_id, starters: starterCardIds.length, validCards: cards.length })
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

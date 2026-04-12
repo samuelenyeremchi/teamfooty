@@ -14,11 +14,10 @@ import { useAuthFetch } from "@/lib/auth-fetch"
 import { refreshUserCards } from "@/lib/marketplace"
 import { cn } from "@/lib/utils"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ConfirmModal } from "@/components/ui/confirm-modal"
 
 export default function ProfilePage() {
   const router = useRouter()
-  const { isAuthenticated, login, logout, displayName, isDemoMode } = useAuth()
+  const { isAuthenticated, login, displayName, isDemoMode } = useAuth()
   const { hasClaimed, cards, squad, userPoints, userId, claimPack, openPack, currentPack } = useAppStore()
   const [selectedCard, setSelectedCard] = useState<PlayerCard | null>(null)
 
@@ -61,10 +60,7 @@ export default function ProfilePage() {
   const [balanceLoading, setBalanceLoading] = useState(true)
   const [claimingFaucet, setClaimingFaucet] = useState(false)
   const [faucetMsg, setFaucetMsg] = useState<string | null>(null)
-  const [editingName, setEditingName] = useState(false)
-  const [nameInput, setNameInput] = useState("")
-  const [nameStatus, setNameStatus] = useState<string | null>(null)
-  const [showSignoutConfirm, setShowSignoutConfirm] = useState(false)
+
 
   // Fetch balance (auth required)
   useEffect(() => {
@@ -199,48 +195,7 @@ export default function ProfilePage() {
               </span>
             </div>
             <div className="min-w-0">
-              {editingName ? (
-                <div className="flex items-center gap-2 mb-1">
-                  <input
-                    type="text"
-                    value={nameInput}
-                    onChange={(e) => setNameInput(e.target.value)}
-                    maxLength={30}
-                    autoFocus
-                    className="bg-background border border-primary rounded-lg px-3 py-1 text-white text-lg font-black focus:outline-none w-44"
-                  />
-                  <button
-                    className={cn("text-xs font-bold", nameInput.trim() ? "text-primary hover:text-white" : "text-muted cursor-not-allowed")}
-                    disabled={!nameInput.trim()}
-                    onClick={async () => {
-                      if (!userId || !nameInput.trim()) return
-                      const res = await authFetch("/api/user", {
-                        method: "PATCH",
-                        body: JSON.stringify({ userId, displayName: nameInput }),
-                      })
-                      const data = await res.json()
-                      if (data.success) {
-                        useAppStore.setState({ displayName: data.displayName })
-                        setNameStatus(null)
-                      } else {
-                        setNameStatus(data.error || "Failed")
-                      }
-                      setEditingName(false)
-                    }}
-                  >Save</button>
-                  <button className="text-muted text-xs hover:text-white" onClick={() => setEditingName(false)}>Cancel</button>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2 min-w-0">
-                  <h2 className="text-lg sm:text-2xl font-black text-white truncate">{displayName}</h2>
-                  <button
-                    className="text-muted text-xs hover:text-white"
-                    onClick={() => { setNameInput(displayName || ""); setEditingName(true) }}
-                    title="Edit username"
-                  >&#9998;</button>
-                </div>
-              )}
-              {nameStatus && <p className="text-red-400 text-xs">{nameStatus}</p>}
+              <h2 className="text-lg sm:text-2xl font-black text-white truncate">{displayName}</h2>
               <p className="text-muted text-sm">
                 {hasClaimed ? `${cards.length} cards` : "No pack claimed yet"}
                 {startersAssigned > 0 && ` / ${startersAssigned}/8 starters`}
@@ -252,7 +207,6 @@ export default function ProfilePage() {
               )}
             </div>
           </div>
-          <Button variant="ghost" size="sm" onClick={() => setShowSignoutConfirm(true)}>Sign Out</Button>
         </div>
 
         <div className="grid grid-cols-4 gap-2 sm:gap-3">
@@ -480,17 +434,6 @@ export default function ProfilePage() {
         />
       )}
 
-      {showSignoutConfirm && (
-        <ConfirmModal
-          title="Sign Out"
-          message="Are you sure you want to sign out? You'll need to sign back in to access your cards and squad."
-          confirmText="Sign Out"
-          cancelText="Stay"
-          variant="danger"
-          onConfirm={() => { setShowSignoutConfirm(false); logout() }}
-          onCancel={() => setShowSignoutConfirm(false)}
-        />
-      )}
     </div>
   )
 }

@@ -33,7 +33,7 @@ export default function ProfilePage() {
     setClaiming(true)
     setMintStatus("Generating your pack...")
     try {
-      const result = await claimPack()
+      const result = await claimPack(authFetch)
       if (result.success && result.pack) {
         setLocalPack(result.pack)
         setMintStatus(null)
@@ -55,6 +55,8 @@ export default function ProfilePage() {
     setShowOpening(false)
     setMintStatus(null)
   }
+  const authFetch = useAuthFetch()
+
   const [balance, setBalance] = useState(0)
   const [balanceLoading, setBalanceLoading] = useState(true)
   const [claimingFaucet, setClaimingFaucet] = useState(false)
@@ -64,25 +66,24 @@ export default function ProfilePage() {
   const [nameStatus, setNameStatus] = useState<string | null>(null)
   const [showSignoutConfirm, setShowSignoutConfirm] = useState(false)
 
-  // Fetch balance
+  // Fetch balance (auth required)
   useEffect(() => {
     if (!userId) { setBalanceLoading(false); return }
     setBalanceLoading(true)
-    fetch(`/api/balance?userId=${userId}`)
+    authFetch(`/api/balance?userId=${userId}`)
       .then((r) => r.json())
       .then((d) => setBalance(d.balance || 0))
       .catch(() => {})
       .finally(() => setBalanceLoading(false))
-  }, [userId])
+  }, [userId, authFetch])
 
   const handleClaimFaucet = async () => {
     if (!userId) return
     setClaimingFaucet(true)
     setFaucetMsg(null)
     try {
-      const res = await fetch("/api/balance", {
+      const res = await authFetch("/api/balance", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "faucet", userId }),
       })
       const data = await res.json()
@@ -98,7 +99,6 @@ export default function ProfilePage() {
   }
 
   const [profileTab, setProfileTab] = useState<"collection" | "forge">("collection")
-  const authFetch = useAuthFetch()
 
   // Burn state
   const [burnMode, setBurnMode] = useState<"upward" | "downward" | "retirement">("upward")
@@ -210,12 +210,12 @@ export default function ProfilePage() {
                     className="bg-background border border-primary rounded-lg px-3 py-1 text-white text-lg font-black focus:outline-none w-44"
                   />
                   <button
-                    className="text-primary text-xs font-bold hover:text-white"
+                    className={cn("text-xs font-bold", nameInput.trim() ? "text-primary hover:text-white" : "text-muted cursor-not-allowed")}
+                    disabled={!nameInput.trim()}
                     onClick={async () => {
                       if (!userId || !nameInput.trim()) return
-                      const res = await fetch("/api/user", {
+                      const res = await authFetch("/api/user", {
                         method: "PATCH",
-                        headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({ userId, displayName: nameInput }),
                       })
                       const data = await res.json()
@@ -594,7 +594,7 @@ function ProfileTodoList({ userId, cards, squad, hasClaimed, authFetch }: {
             body: JSON.stringify({ action: "get-open-barters", userId }),
           })
           const data = await res.json()
-          const myOffers = (data.offers || []).filter((o: any) => o.proposer_id === userId)
+          const myOffers = (data.offers || []).filter((o: { proposer_id: string }) => o.proposer_id === userId)
           const myCardIds = new Set(cards.map((c) => c.id))
           let staleCount = 0
           for (const offer of myOffers) {
@@ -608,7 +608,9 @@ function ProfileTodoList({ userId, cards, squad, hasClaimed, authFetch }: {
               link: "/marketplace", priority: "urgent",
             })
           }
-        } catch {}
+        } catch {
+          // Non-critical — barter check failed, skip this todo item
+        }
       }
 
       setTodos(items)

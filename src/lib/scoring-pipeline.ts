@@ -9,6 +9,7 @@ import { calculateMatchPoints, applyCapitalMultiplier, calculateWeightedScore } 
 import { getFinishedMatches, buildMatchStatsFromBasicData, stageToMatchday, isFootballDataConfigured } from "./football-data"
 import { generateMockTournament, MockMatch } from "./mock-tournament"
 import { getServiceClient } from "./supabase-server"
+import { logger } from "./logger"
 
 // Get DB client — scoring runs server-side via API route
 function getDB() { return getServiceClient() }
@@ -34,7 +35,7 @@ export async function processNewMatches(useMock = false): Promise<{ matchesScore
   }
 
   if (!isFootballDataConfigured()) {
-    console.log("Scoring: No football-data.org API key, skipping")
+    logger.info("Scoring: No football-data.org API key, skipping")
     return { matchesScored: 0, playersScored: 0 }
   }
 
@@ -75,10 +76,8 @@ async function processLiveMatches(): Promise<{ matchesScored: number; playersSco
     const awayTla = match.awayTeam.tla
 
     // Find our players that match these teams
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const homePlayers = ALL_PLAYERS.filter((p: any) => p.nationalityCode === homeTla).slice(0, 11)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const awayPlayers = ALL_PLAYERS.filter((p: any) => p.nationalityCode === awayTla).slice(0, 11)
+    const homePlayers = ALL_PLAYERS.filter((p) => p.nationalityCode === homeTla).slice(0, 11)
+    const awayPlayers = ALL_PLAYERS.filter((p) => p.nationalityCode === awayTla).slice(0, 11)
 
     // Score home players
     for (const player of homePlayers) {
@@ -233,39 +232,35 @@ async function updateSingleUserScore(squad: {
   if (starterCardIds.length === 0) return
 
   // Get player IDs from card IDs
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: cards } = await (getDB()!.from("player_cards") as any)
+  const { data: cards } = await getDB()!.from("player_cards")
     .select("id, player_id")
-    .in("id", starterCardIds)
+    .in("id", starterCardIds) as { data: { id: string; player_id: string }[] | null }
 
   if (!cards || cards.length === 0) {
-    console.warn(`Scoring: No cards found for user ${squad.user_id} — squad may reference invalid card IDs`)
+    logger.warn("Scoring: No cards found for user", { userId: squad.user_id, hint: "Squad may reference invalid card IDs" })
     return
   }
 
   if (cards.length < starterCardIds.length) {
-    console.warn(`Scoring: User ${squad.user_id} has ${starterCardIds.length} starter slots but only ${cards.length} valid cards in DB`)
+    logger.warn("Scoring: User has fewer valid cards than starter slots", { userId: squad.user_id, starters: starterCardIds.length, validCards: cards.length })
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const playerIds = cards.map((c: any) => c.player_id)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const captainCard = cards.find((c: any) => c.id === squad.captain_card_id)
+  const playerIds = cards.map((c) => c.player_id)
+  const captainCard = cards.find((c) => c.id === squad.captain_card_id)
   const captainPlayerId = captainCard?.player_id
 
   // Get all scores for these players
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: scores } = await (getDB()!.from("match_scores") as any)
+  interface MatchScore { player_id: string; matchday: number; total_points: number }
+  const { data: scores } = await getDB()!.from("match_scores")
     .select("player_id, matchday, total_points")
-    .in("player_id", playerIds)
+    .in("player_id", playerIds) as { data: MatchScore[] | null }
 
   if (!scores) return
 
   let groupPoints = 0
   let knockoutPoints = 0
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  for (const score of scores as any[]) {
+  for (const score of scores) {
     let pts = Number(score.total_points)
     if (score.player_id === captainPlayerId) {
       pts = applyCapitalMultiplier(pts, true)

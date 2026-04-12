@@ -2,6 +2,7 @@
 
 import { Navbar } from "@/components/ui/navbar"
 import { ErrorBoundary } from "@/components/ui/error-boundary"
+import { OfflineIndicator } from "@/components/ui/offline-indicator"
 import { AuthSyncProvider } from "@/lib/auth-sync"
 import { isPrivyConfigured } from "@/lib/env"
 
@@ -14,6 +15,7 @@ export default function AppLayout({
     <div className="min-h-screen">
       {/* Only mount AuthSyncProvider when Privy is configured */}
       {isPrivyConfigured() && <AuthSyncProvider />}
+      <OfflineIndicator />
       <Navbar />
       <main className="pt-16 pb-20 md:pb-8">
         <ErrorBoundary>

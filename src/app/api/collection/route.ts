@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { getPlayerById } from "@/data/players"
+import { logger } from "@/lib/logger"
 
 // GET /api/collection?userId=xxx — view a user's public card collection
 export async function GET(req: NextRequest) {
@@ -44,7 +45,8 @@ export async function GET(req: NextRequest) {
       cards,
       cardCount: cards.length,
     })
-  } catch {
+  } catch (err) {
+    logger.error("Collection API error", { error: err instanceof Error ? err.message : String(err) })
     return NextResponse.json({ cards: [], user: null })
   }
 }

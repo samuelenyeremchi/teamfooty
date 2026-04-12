@@ -2,13 +2,14 @@ import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { generatePack } from "@/lib/pack-generator"
 import { verifyAuth } from "@/lib/api-auth"
+import { logger } from "@/lib/logger"
 
 // POST /api/pack — claim a free pack
 // Creates 11 player_cards rows in Supabase
 export async function POST(req: NextRequest) {
   const db = getServiceClient()
   if (!db) {
-    console.error("Pack API: getServiceClient() returned null. Check SUPABASE_SERVICE_ROLE_KEY env var.")
+    logger.error("Pack API: DB client unavailable", { hint: "Check SUPABASE_SERVICE_ROLE_KEY env var" })
     return NextResponse.json({ error: "Database not configured. Missing SUPABASE_SERVICE_ROLE_KEY." }, { status: 500 })
   }
 
@@ -37,6 +38,19 @@ export async function POST(req: NextRequest) {
     }
     if (!user) return NextResponse.json({ error: `User not found for id=${userId}` }, { status: 404 })
     if (user.has_claimed_pack) return NextResponse.json({ error: "Pack already claimed" }, { status: 400 })
+
+    // Atomically mark as claimed BEFORE inserting cards
+    // This prevents race conditions where two simultaneous requests both pass the check above
+    const { data: claimed, error: claimErr } = await db
+      .from("users")
+      .update({ has_claimed_pack: true, updated_at: new Date().toISOString() })
+      .eq("id", userId)
+      .eq("has_claimed_pack", false) // Only succeeds if not yet claimed
+      .select("id")
+
+    if (claimErr || !claimed || claimed.length === 0) {
+      return NextResponse.json({ error: "Pack already claimed" }, { status: 400 })
+    }
 
     // Get total packs for rarity curve
     const { count: totalPacks } = await db
@@ -67,15 +81,15 @@ export async function POST(req: NextRequest) {
       .select("id, player_id, mint_number")
 
     if (insertErr) {
+      // Roll back the claim flag so user can retry
+      await db.from("users").update({ has_claimed_pack: false }).eq("id", userId)
       return NextResponse.json({ error: `Failed to insert cards: ${insertErr.message || JSON.stringify(insertErr)}` }, { status: 500 })
     }
 
     if (!insertedCards || insertedCards.length === 0) {
+      await db.from("users").update({ has_claimed_pack: false }).eq("id", userId)
       return NextResponse.json({ error: "Cards inserted but no data returned" }, { status: 500 })
     }
-
-    // Mark user as claimed
-    await db.from("users").update({ has_claimed_pack: true, updated_at: new Date().toISOString() }).eq("id", userId)
 
     // Return the pack data with REAL Supabase UUIDs
     return NextResponse.json({
@@ -90,7 +104,7 @@ export async function POST(req: NextRequest) {
       },
     })
   } catch (err: unknown) {
-    console.error("Pack claim error:", err)
+    logger.error("Pack claim error", { error: err instanceof Error ? err.message : String(err) })
     const message = err instanceof Error ? err.message
       : typeof err === "object" && err !== null && "message" in err ? String((err as { message: unknown }).message)
       : typeof err === "object" ? JSON.stringify(err)

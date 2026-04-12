@@ -3,6 +3,7 @@
 // If an offer's array becomes empty, auto-cancels it. Notifies affected users.
 
 import { notifyUser } from "./notifications"
+import { logger } from "./logger"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
 export async function adjustBartersForRemovedCard(db: SupabaseClient, cardId: string) {
@@ -66,6 +67,6 @@ export async function adjustBartersForRemovedCard(db: SupabaseClient, cardId: st
       }
     }
   } catch (err) {
-    console.error("adjustBartersForRemovedCard error:", err)
+    logger.error("adjustBartersForRemovedCard error", { cardId, error: err instanceof Error ? err.message : String(err) })
   }
 }

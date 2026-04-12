@@ -57,6 +57,16 @@ export const CONTRACTS = {
           { name: "royaltyAmount", type: "uint256" },
         ],
       },
+      {
+        name: "mintPack",
+        type: "function",
+        stateMutability: "nonpayable",
+        inputs: [
+          { name: "to", type: "address" },
+          { name: "tokenIds", type: "uint256[]" },
+        ],
+        outputs: [],
+      },
     ] as const,
   },
   prizePool: {

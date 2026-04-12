@@ -19,12 +19,12 @@ TeamFooty is a free-to-play fantasy football game for the 2026 FIFA World Cup (J
 | Framework | Next.js 16 (App Router, TypeScript) |
 | Styling | Tailwind CSS v4 (CSS-based config, no tailwind.config.js) |
 | Animation | Framer Motion |
-| Auth + Wallets | Privy (embedded wallets, email/Google/Apple sign-in) — NOT YET INTEGRATED |
-| Blockchain | Base L2 (Ethereum), ERC-1155 via thirdweb — NOT YET INTEGRATED |
-| Database | Supabase (Postgres + Realtime) — NOT YET INTEGRATED |
-| Marketplace | Reservoir SDK / OpenSea integration — NOT YET INTEGRATED |
-| Sports Data | API-Football (api-football.com) — NOT YET INTEGRATED |
-| Hosting | TBD (Vercel likely) |
+| Auth + Wallets | Privy (embedded wallets, email/Google/Apple sign-in) |
+| Blockchain | Base Sepolia (ERC-1155), minting via viem |
+| Database | Supabase (Postgres + RPC transactions) |
+| Marketplace | Built-in (buy/sell/offers/barter — 5% fee funds prize pool) |
+| Sports Data | football-data.org (free tier — goals/assists/cards; other stats estimated) |
+| Hosting | Vercel |
 
 ## Project Structure
 
@@ -71,7 +71,7 @@ src/
 
 ## Key Design Decisions
 
-1. **No custom marketplace build** — Use Reservoir SDK to embed OpenSea orderbook. Cards list on OpenSea automatically. Royalties (5% fee) enforced on-chain.
+1. **Built-in marketplace** — Custom marketplace with buy/sell/offers/barter. 5% fee on trades funds the prize pool. Cards can also be traded on OpenSea once minted on-chain (auto-indexed by OpenSea).
 2. **ERC-1155 not ERC-721** — Multiple copies of same player = 1155 is cleaner. Use thirdweb for contract deployment (pre-audited, free).
 3. **Privy for invisible crypto** — Users never see wallet addresses. Email/Google/Apple sign-in. Gas sponsored via Base Paymaster.
 4. **Supabase over custom backend** — Postgres + realtime subscriptions for live leaderboard/scoring. No custom WebSocket infra needed.

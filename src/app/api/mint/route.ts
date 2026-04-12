@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { verifyAuth } from "@/lib/api-auth"
+import { logger } from "@/lib/logger"
 
-// POST /api/mint — queue cards for on-chain minting
-// Called after pack claim when user has a wallet
-// In production, this triggers a backend signer to call mintPack() on-chain
-// For now, it records the mint request and marks cards with token IDs
+// POST /api/mint — mint cards on-chain after pack claim
+// Calls mintPack() on the TeamFootyCards ERC-1155 contract using the admin wallet.
+// Falls back gracefully (records token IDs only) when ADMIN_PRIVATE_KEY is not configured.
 
 export async function POST(req: NextRequest) {
   const auth = await verifyAuth(req)
@@ -17,9 +17,26 @@ export async function POST(req: NextRequest) {
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
 
   try {
-    const { userId, cardIds, walletAddress } = await req.json()
-    if (!userId || !cardIds || !walletAddress) {
-      return NextResponse.json({ error: "userId, cardIds, and walletAddress required" }, { status: 400 })
+    const { userId, cardIds, walletAddress: walletAddressInput } = await req.json()
+    if (!userId || !cardIds) {
+      return NextResponse.json({ error: "userId and cardIds required" }, { status: 400 })
+    }
+
+    // Verify userId belongs to authenticated user
+    if (auth.privyId && auth.privyId !== "unverified") {
+      const { data: authUser } = await db.from("users").select("id").eq("privy_id", auth.privyId).single()
+      if (!authUser || authUser.id !== userId) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+      }
+    }
+
+    // Resolve wallet address — use input if provided and not "pending", otherwise look up from DB
+    let walletAddress: string | null = null
+    if (walletAddressInput && walletAddressInput !== "pending") {
+      walletAddress = walletAddressInput
+    } else {
+      const { data: userRow } = await db.from("users").select("wallet_address").eq("id", userId).single()
+      walletAddress = userRow?.wallet_address || null
     }
 
     // Verify cards belong to user
@@ -39,7 +56,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, message: "All cards already minted", minted: 0 })
     }
 
-    // Generate token IDs (same hash function as minting.ts)
+    // Generate deterministic token IDs (same player ID → same token ID in ERC-1155)
     const tokenUpdates = unminted.map((card) => {
       let hash = 0
       for (let i = 0; i < card.player_id.length; i++) {
@@ -49,7 +66,7 @@ export async function POST(req: NextRequest) {
       return { id: card.id, tokenId: Math.abs(hash) }
     })
 
-    // Update cards with token IDs (marks them as "to be minted")
+    // Update cards with token IDs in DB
     for (const update of tokenUpdates) {
       await db
         .from("player_cards")
@@ -57,21 +74,63 @@ export async function POST(req: NextRequest) {
         .eq("id", update.id)
     }
 
-    // In production: queue a backend job that calls mintPack() on the contract
-    // using the platform's admin wallet. The admin wallet is the contract owner
-    // and is the only account that can call mintPack().
-    //
-    // For testnet: we record the token IDs and the actual mint can be triggered
-    // manually via Remix or a separate admin script.
+    const tokenIds = tokenUpdates.map((u) => u.tokenId)
+
+    // Attempt on-chain minting if admin private key and wallet address are available
+    const adminPrivateKey = process.env.ADMIN_PRIVATE_KEY
+    if (!adminPrivateKey) {
+      return NextResponse.json({
+        success: true,
+        minted: unminted.length,
+        tokenIds,
+        message: "Cards recorded (on-chain minting skipped: ADMIN_PRIVATE_KEY not configured)",
+        onChain: false,
+      })
+    }
+
+    if (!walletAddress || !walletAddress.startsWith("0x")) {
+      return NextResponse.json({
+        success: true,
+        minted: unminted.length,
+        tokenIds,
+        message: "Cards recorded (on-chain minting skipped: no wallet address for user)",
+        onChain: false,
+      })
+    }
+
+    // Dynamic import so viem is only loaded server-side when needed
+    const { createWalletClient, http } = await import("viem")
+    const { privateKeyToAccount } = await import("viem/accounts")
+    const { CONTRACTS, BASE_SEPOLIA } = await import("@/lib/contracts")
+
+    const formattedKey = adminPrivateKey.startsWith("0x")
+      ? (adminPrivateKey as `0x${string}`)
+      : (`0x${adminPrivateKey}` as `0x${string}`)
+
+    const account = privateKeyToAccount(formattedKey)
+    const walletClient = createWalletClient({
+      account,
+      chain: BASE_SEPOLIA,
+      transport: http(),
+    })
+
+    const txHash = await walletClient.writeContract({
+      address: CONTRACTS.playerCards.address,
+      abi: CONTRACTS.playerCards.abi,
+      functionName: "mintPack",
+      args: [walletAddress as `0x${string}`, tokenIds.map(BigInt)],
+    })
 
     return NextResponse.json({
       success: true,
       minted: unminted.length,
-      tokenIds: tokenUpdates.map((u) => u.tokenId),
-      message: "Cards queued for on-chain minting",
+      tokenIds,
+      txHash,
+      message: "Cards minted on-chain",
+      onChain: true,
     })
   } catch (err) {
-    console.error("Mint error:", err)
+    logger.error("Mint error", { error: err instanceof Error ? err.message : String(err) })
     return NextResponse.json({ error: String(err) }, { status: 500 })
   }
 }

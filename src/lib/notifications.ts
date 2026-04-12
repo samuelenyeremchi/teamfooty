@@ -2,6 +2,7 @@
 // Creates notification rows in Supabase
 
 import { getServiceClient } from "./supabase-server"
+import { logger } from "./logger"
 
 export async function notifyUser(
   userId: string,
@@ -22,7 +23,7 @@ export async function notifyUser(
       data: data || null,
     })
   } catch (err) {
-    console.error("Failed to create notification:", err)
+    logger.error("Failed to create notification", { type, userId, error: err instanceof Error ? err.message : String(err) })
   }
 }
 

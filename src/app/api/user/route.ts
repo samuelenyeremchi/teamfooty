@@ -1,13 +1,31 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
+import { verifyAuth } from "@/lib/api-auth"
+import { logger } from "@/lib/logger"
+import { userPatchSchema, userPostSchema, parseBody } from "@/lib/api-schemas"
 
-// PATCH /api/user — update display name
+// PATCH /api/user — update display name (auth required)
 export async function PATCH(req: NextRequest) {
   const db = getServiceClient()
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
+
+  const auth = await verifyAuth(req)
+  if (!auth.authenticated) return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: 401 })
+
   try {
-    const { userId, displayName } = await req.json()
-    if (!userId || !displayName?.trim()) return NextResponse.json({ error: "userId and displayName required" }, { status: 400 })
+    const body = await req.json()
+    const v = parseBody(userPatchSchema, body)
+    if (v.error) return v.error
+    const { userId, displayName } = v.data
+
+    // Verify ownership — can only update own display name
+    if (auth.privyId && auth.privyId !== "unverified") {
+      const { data: authUser } = await db.from("users").select("id").eq("privy_id", auth.privyId).single()
+      if (!authUser || authUser.id !== userId) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+      }
+    }
+
     const trimmed = displayName.trim().slice(0, 30)
     const { error } = await db.from("users").update({ display_name: trimmed }).eq("id", userId)
     if (error) throw error
@@ -24,8 +42,10 @@ export async function POST(req: NextRequest) {
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
 
   try {
-    const { privyId, displayName, walletAddress } = await req.json()
-    if (!privyId) return NextResponse.json({ error: "privyId required" }, { status: 400 })
+    const body = await req.json()
+    const v = parseBody(userPostSchema, body)
+    if (v.error) return v.error
+    const { privyId, displayName, walletAddress } = v.data
 
     // Check if user exists
     const { data: existing } = await db
@@ -55,7 +75,7 @@ export async function POST(req: NextRequest) {
       })
     }
 
-    // Create new user
+    // Create new user — ON CONFLICT handles rare simultaneous creation race
     const { data: newUser, error } = await db
       .from("users")
       .insert({
@@ -74,7 +94,7 @@ export async function POST(req: NextRequest) {
       points: { total: 0, group: 0, knockout: 0, weighted: 0 },
     })
   } catch (err) {
-    console.error("User API error:", err)
+    logger.error("User API error", { error: err instanceof Error ? err.message : String(err) })
     return NextResponse.json({ error: String(err) }, { status: 500 })
   }
 }

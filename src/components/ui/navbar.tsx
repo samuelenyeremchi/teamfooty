@@ -7,13 +7,14 @@ import { cn } from "@/lib/utils"
 import { Button } from "./button"
 import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
+import { useAuthFetch } from "@/lib/auth-fetch"
 
 const navItems = [
   { href: "/", label: "Home", icon: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" },
-  { href: "/profile", label: "Profile", icon: "M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" },
   { href: "/team", label: "Team", icon: "M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772" },
   { href: "/marketplace", label: "Market", icon: "M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" },
   { href: "/leaderboard", label: "Ranks", icon: "M16.5 18.75h-9m9 0a3 3 0 013 3h-15a3 3 0 013-3m9 0v-3.375c0-.621-.503-1.125-1.125-1.125h-.871M7.5 18.75v-3.375c0-.621.504-1.125 1.125-1.125h.872m5.007 0H9.497" },
+  { href: "/profile", label: "Profile", icon: "M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" },
 ]
 
 interface Notification {
@@ -29,27 +30,30 @@ export function Navbar() {
   const pathname = usePathname()
   const { isAuthenticated, displayName, login, logout } = useAuth()
   const { userId } = useAppStore()
+  const authFetch = useAuthFetch()
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [showNotifications, setShowNotifications] = useState(false)
 
   const unreadCount = notifications.filter((n) => !n.read).length
 
-  // Fetch notifications
+  // Fetch notifications (auth required)
   useEffect(() => {
     if (!userId) return
 
     async function fetchNotifs() {
       try {
-        const res = await fetch(`/api/notifications?userId=${userId}`)
+        const res = await authFetch(`/api/notifications?userId=${userId}`)
         const data = await res.json()
         setNotifications(data.notifications || [])
-      } catch {}
+      } catch {
+        // Silently ignore — notifications are non-critical; user sees stale data
+      }
     }
 
     fetchNotifs()
     const interval = setInterval(fetchNotifs, 30000) // Poll every 30s
     return () => clearInterval(interval)
-  }, [userId])
+  }, [userId, authFetch])
 
   const markAllRead = async () => {
     if (!userId) return
@@ -100,6 +104,7 @@ export function Navbar() {
                   <div className="relative">
                     <button
                       onClick={() => setShowNotifications(!showNotifications)}
+                      aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"}
                       className="relative w-9 h-9 flex items-center justify-center rounded-lg hover:bg-white/5 transition-colors"
                     >
                       <svg className="w-5 h-5 text-muted" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">

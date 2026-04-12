@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
+import { logger } from "@/lib/logger"
 
 // GET /api/price-history?playerId=xxx — get trade history for a player
 export async function GET(req: NextRequest) {
@@ -20,9 +21,16 @@ export async function GET(req: NextRequest) {
     if (!trades) return NextResponse.json({ history: [] })
 
     // Filter to matching player and format
-    const history = trades
-      .filter((t: any) => t.player_cards?.player_id === playerId)
-      .map((t: any) => ({
+    interface TradeRow { price: number; traded_at: string; player_cards?: { player_id: string } | { player_id: string }[] | null }
+    const history = (trades as unknown as TradeRow[])
+      .filter((t) => {
+        const pc = t.player_cards
+        if (!pc) return false
+        // Supabase may return a single object or array depending on the join
+        const pid = Array.isArray(pc) ? pc[0]?.player_id : pc.player_id
+        return pid === playerId
+      })
+      .map((t) => ({
         price: Number(t.price),
         date: t.traded_at,
       }))
@@ -38,7 +46,8 @@ export async function GET(req: NextRequest) {
     } : null
 
     return NextResponse.json({ history, stats })
-  } catch {
+  } catch (err) {
+    logger.error("Price history API error", { error: err instanceof Error ? err.message : String(err) })
     return NextResponse.json({ history: [] })
   }
 }

@@ -3,13 +3,15 @@ pragma solidity ^0.8.20;
 
 import "@openzeppelin/contracts/token/ERC1155/ERC1155.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
+import "@openzeppelin/contracts/utils/Pausable.sol";
 import "@openzeppelin/contracts/utils/Strings.sol";
 
 /// @title TeamFooty Player Cards
 /// @notice ERC-1155 contract for World Cup 2026 fantasy football player cards
 /// @dev Each token ID represents a unique player. Supply is capped per player.
 ///      Only the platform (owner) can mint. Users trade freely.
-contract TeamFootyCards is ERC1155, Ownable {
+///      Pausable: owner can freeze all transfers in an emergency.
+contract TeamFootyCards is ERC1155, Ownable, Pausable {
     using Strings for uint256;
 
     string public name = "TeamFooty: World Cup 2026";
@@ -32,8 +34,13 @@ contract TeamFootyCards is ERC1155, Ownable {
     event PackClaimed(address indexed user, uint256[] tokenIds, uint256[] amounts);
     event PackMinted(address indexed to, uint256[] tokenIds);
 
-    constructor(string memory baseURI) ERC1155(baseURI) Ownable(msg.sender) {
+    /// @param baseURI Metadata base URI (IPFS or API endpoint)
+    /// @param royaltyReceiverAddr Address that receives EIP-2981 royalties (should be PrizePool or treasury)
+    constructor(string memory baseURI, address royaltyReceiverAddr) ERC1155(baseURI) Ownable(msg.sender) {
         _baseURI = baseURI;
+        // Set royaltyReceiver at deploy time — avoids royalties going to address(0)
+        require(royaltyReceiverAddr != address(0), "Royalty receiver cannot be zero address");
+        royaltyReceiver = royaltyReceiverAddr;
     }
 
     // =========================================
@@ -70,7 +77,7 @@ contract TeamFootyCards is ERC1155, Ownable {
     /// @notice Mint a pack of cards to a user (platform calls this after pack generation)
     /// @param to User's wallet address
     /// @param tokenIds Array of player token IDs in the pack
-    function mintPack(address to, uint256[] calldata tokenIds) external onlyOwner {
+    function mintPack(address to, uint256[] calldata tokenIds) external onlyOwner whenNotPaused {
         require(!hasClaimed[to], "Already claimed pack");
 
         uint256[] memory amounts = new uint256[](tokenIds.length);
@@ -92,7 +99,7 @@ contract TeamFootyCards is ERC1155, Ownable {
     }
 
     /// @notice Admin mint (for airdrops, replacements, burn mechanic rewards)
-    function adminMint(address to, uint256 tokenId, uint256 amount) external onlyOwner {
+    function adminMint(address to, uint256 tokenId, uint256 amount) external onlyOwner whenNotPaused {
         require(playerExists[tokenId], "Player not registered");
         require(
             totalMinted[tokenId] + amount <= maxSupply[tokenId],
@@ -100,6 +107,30 @@ contract TeamFootyCards is ERC1155, Ownable {
         );
         totalMinted[tokenId] += amount;
         _mint(to, tokenId, amount, "");
+    }
+
+    // =========================================
+    // EMERGENCY PAUSE
+    // =========================================
+
+    /// @notice Freeze all minting and transfers (emergency only)
+    function pause() external onlyOwner {
+        _pause();
+    }
+
+    /// @notice Resume normal operations
+    function unpause() external onlyOwner {
+        _unpause();
+    }
+
+    /// @dev Block all token transfers (mints, burns, safeTransferFrom) when paused
+    function _update(
+        address from,
+        address to,
+        uint256[] memory ids,
+        uint256[] memory values
+    ) internal override whenNotPaused {
+        super._update(from, to, ids, values);
     }
 
     // =========================================
@@ -132,6 +163,7 @@ contract TeamFootyCards is ERC1155, Ownable {
     uint96 public royaltyBps = 500; // 5% = 500 basis points
 
     function setRoyalty(address receiver, uint96 bps) external onlyOwner {
+        require(receiver != address(0), "Receiver cannot be zero address");
         require(bps <= 1000, "Max 10%");
         royaltyReceiver = receiver;
         royaltyBps = bps;

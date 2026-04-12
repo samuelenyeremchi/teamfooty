@@ -16,33 +16,11 @@ interface LeaderboardEntry {
   userId: string
 }
 
-// Generate mock data for demo mode
-function generateMockLeaderboard(): LeaderboardEntry[] {
-  const names = [
-    "FutbolKing", "GoalMachine", "TacticalGenius", "WorldCupDreamer", "FootyFanatic",
-    "PackLuck", "EliteTrader", "SquadBuilder", "CleanSheet", "HattrickHero",
-    "MidfieldMaestro", "DefenderWall", "GoldenBoot", "TopBins", "ThunderStrike",
-    "PitchPerfect", "CardCollector", "TradeMaster", "FantasyPro", "CaptainPick",
-  ]
-  return Array.from({ length: 50 }, (_, i) => ({
-    rank: i + 1,
-    userId: `mock-${i}`,
-    displayName: names[i % 20] + (i >= 20 ? `${Math.floor(i / 20) + 1}` : ""),
-    totalPoints: Math.round((500 - i * 8 + Math.random() * 20) * 10) / 10,
-    groupStagePoints: Math.round((200 - i * 3 + Math.random() * 10) * 10) / 10,
-    knockoutPoints: Math.round((300 - i * 5 + Math.random() * 10) * 10) / 10,
-    weightedScore: 0,
-  })).map((entry) => ({
-    ...entry,
-    weightedScore: Math.round((entry.groupStagePoints * 0.35 + entry.knockoutPoints * 0.65) * 10) / 10,
-  }))
-}
-
 type Tab = "overall" | "group" | "knockout"
 
 export function Leaderboard() {
   const [tab, setTab] = useState<Tab>("overall")
-  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>(generateMockLeaderboard())
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([])
   const [isLive, setIsLive] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [highlightedRank, setHighlightedRank] = useState<number | null>(null)
@@ -51,7 +29,6 @@ export function Leaderboard() {
   // Fetch real leaderboard from Supabase
   useEffect(() => {
     if (isDemoMode() || !supabase) {
-      // In demo mode, mock data is already set — just clear loading
       setIsLoading(false)
       return
     }
@@ -221,6 +198,11 @@ export function Leaderboard() {
               </div>
             </div>
           ))
+        ) : sorted.length === 0 ? (
+          <div className="text-center py-12">
+            <p className="text-muted text-lg mb-1">No scores yet</p>
+            <p className="text-muted text-sm">The leaderboard will populate once match scoring begins.</p>
+          </div>
         ) : sorted.map((entry, i) => {
           const isYou = entry.userId === userId
           const isTop3 = i < 3

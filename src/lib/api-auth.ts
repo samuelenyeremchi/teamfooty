@@ -3,6 +3,7 @@
 // Prevents unauthorized access — caller must be who they claim to be
 
 import { PrivyClient } from "@privy-io/server-auth"
+import { logger } from "./logger"
 
 const PRIVY_APP_ID = process.env.NEXT_PUBLIC_PRIVY_APP_ID || ""
 const PRIVY_APP_SECRET = process.env.PRIVY_APP_SECRET || ""
@@ -38,7 +39,7 @@ export async function verifyAuth(request: Request): Promise<AuthResult> {
   if (!client) {
     // If Privy server SDK not configured, fall back to trusting the token
     // This allows development without PRIVY_APP_SECRET
-    console.warn("Privy server auth not configured — skipping token verification")
+    logger.warn("Privy server auth not configured — skipping token verification")
     return { authenticated: true, privyId: "unverified" }
   }
 
@@ -53,9 +54,11 @@ export async function verifyAuth(request: Request): Promise<AuthResult> {
 // Simple rate limiter (in-memory, per-IP)
 // Resets every windowMs. Not distributed — works for single Vercel instance.
 // For production scale, use Upstash Redis rate limiting.
+import { RATE_LIMIT_WINDOW_MS, RATE_LIMIT_MAX_REQUESTS } from "@/lib/utils"
+
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>()
-const RATE_LIMIT_WINDOW = 60_000 // 1 minute
-const RATE_LIMIT_MAX = 30 // 30 requests per minute
+const RATE_LIMIT_WINDOW = RATE_LIMIT_WINDOW_MS
+const RATE_LIMIT_MAX = RATE_LIMIT_MAX_REQUESTS
 
 export function checkRateLimit(request: Request): { allowed: boolean; remaining: number } {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||

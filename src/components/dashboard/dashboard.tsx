@@ -1,67 +1,78 @@
 "use client"
 
 import Link from "next/link"
+import { useState, useEffect } from "react"
 import { useAppStore } from "@/lib/store"
 import { useAuth } from "@/lib/auth"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Button } from "@/components/ui/button"
 import { usePrizePool } from "@/lib/use-prize-pool"
-import { WORLD_CLASS_PLAYERS, ELITE_PLAYERS, ALL_PLAYERS } from "@/data/players"
+import { ALL_PLAYERS } from "@/data/players"
 import { cn } from "@/lib/utils"
+import { WORLD_CUP_START, getCountdown } from "@/lib/utils"
 import { Countdown } from "@/components/landing/countdown"
+import { Skeleton } from "@/components/ui/skeleton"
 
-// Mock trending/hot data — in production this comes from Supabase/Reservoir
-// Organized by position: FWD, MID, DEF, GK
-const HOT_BY_POSITION: { position: string; label: string; color: string; players: { player: typeof ALL_PLAYERS[0]; points: number }[] }[] = [
+// Top-rated players by position (static data — replaced by real scores once tournament starts)
+const TOP_BY_POSITION = [
   {
     position: "FWD", label: "Forwards", color: "bg-red-500",
-    players: ALL_PLAYERS.filter((p) => p.position === "FWD").slice(0, 5).map((p, i) => ({
-      player: p, points: Math.round((22 - i * 3 + Math.random() * 4) * 10) / 10,
-    })),
+    players: ALL_PLAYERS.filter((p) => p.position === "FWD").sort((a, b) => b.rating - a.rating).slice(0, 5),
   },
   {
     position: "MID", label: "Midfielders", color: "bg-green-500",
-    players: ALL_PLAYERS.filter((p) => p.position === "MID").slice(0, 5).map((p, i) => ({
-      player: p, points: Math.round((18 - i * 2.5 + Math.random() * 4) * 10) / 10,
-    })),
+    players: ALL_PLAYERS.filter((p) => p.position === "MID").sort((a, b) => b.rating - a.rating).slice(0, 5),
   },
   {
     position: "DEF", label: "Defenders", color: "bg-blue-500",
-    players: ALL_PLAYERS.filter((p) => p.position === "DEF").slice(0, 5).map((p, i) => ({
-      player: p, points: Math.round((14 - i * 2 + Math.random() * 3) * 10) / 10,
-    })),
+    players: ALL_PLAYERS.filter((p) => p.position === "DEF").sort((a, b) => b.rating - a.rating).slice(0, 5),
   },
   {
     position: "GK", label: "Goalkeepers", color: "bg-yellow-500",
-    players: ALL_PLAYERS.filter((p) => p.position === "GK").slice(0, 5).map((p, i) => ({
-      player: p, points: Math.round((12 - i * 2 + Math.random() * 3) * 10) / 10,
-    })),
+    players: ALL_PLAYERS.filter((p) => p.position === "GK").sort((a, b) => b.rating - a.rating).slice(0, 5),
   },
 ]
 
-const RECENT_SALES = [...WORLD_CLASS_PLAYERS.slice(0, 3), ...ELITE_PLAYERS.slice(0, 4)].map((p, i) => ({
-  player: p,
-  price: p.rank === "elite"
-    ? Math.round((20 + Math.random() * 60) * 100) / 100
-    : Math.round((2 + Math.random() * 12) * 100) / 100,
-  buyer: ["FootyFan", "GoalKing", "EliteTrader", "PackLuck", "SquadBoss", "CardShark", "TopBins"][i],
-  timeAgo: `${Math.floor(Math.random() * 23) + 1}h ago`,
-}))
-
-const MOCK_TOP_10 = Array.from({ length: 10 }, (_, i) => ({
-  rank: i + 1,
-  name: ["FutbolKing", "GoalMachine", "TacticalGenius", "WorldCupDreamer", "FootyFanatic",
-    "PackLuck", "EliteTrader", "SquadBuilder", "CleanSheet", "HattrickHero"][i],
-  points: Math.round((280 - i * 12 + Math.random() * 8) * 10) / 10,
-}))
+interface DashboardData {
+  top10: { rank: number; name: string; points: number }[]
+  recentSales: { playerName: string; rating: number; rank: string; price: number; buyer: string; timeAgo: string }[]
+  userRank: number | null
+  totalUsers: number
+}
 
 export function Dashboard() {
   const { isAuthenticated, displayName, login } = useAuth()
-  const { hasClaimed, cards, squad } = useAppStore()
+  const { hasClaimed, cards, squad, userId } = useAppStore()
   const { balance: prizePool } = usePrizePool()
+  const [data, setData] = useState<DashboardData>({ top10: [], recentSales: [], userRank: null, totalUsers: 0 })
+  const [dashLoading, setDashLoading] = useState(true)
 
   const starterSlots = ["gk", "def1", "def2", "def3", "mid1", "mid2", "mid3", "fwd1"] as const
   const startersAssigned = starterSlots.filter((s) => squad[s] !== null).length
+
+  // Calculate live countdown
+  const daysToKickoff = getCountdown(WORLD_CUP_START).days
+
+  // Fetch real dashboard data
+  useEffect(() => {
+    setDashLoading(true)
+    const url = userId ? `/api/dashboard?userId=${userId}` : "/api/dashboard"
+    fetch(url)
+      .then((r) => r.json())
+      .then((d) => setData({
+        top10: d.top10 || [],
+        recentSales: d.recentSales || [],
+        userRank: d.userRank || null,
+        totalUsers: d.totalUsers || 0,
+      }))
+      .catch(() => {})
+      .finally(() => setDashLoading(false))
+  }, [userId])
+
+  const rankDisplay = data.userRank ? `#${data.userRank}` : hasClaimed ? "--" : "--"
+  const rankSub = data.userRank && data.totalUsers
+    ? `Top ${Math.round((data.userRank / data.totalUsers) * 100)}%`
+    : hasClaimed ? "Earn points in matches" : "Build a squad"
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-20">
@@ -89,14 +100,14 @@ export function Dashboard() {
         />
         <StatCard
           label="Countdown"
-          value="68"
+          value={String(daysToKickoff)}
           sub="days to kickoff"
           color="text-accent"
         />
         <StatCard
           label="Your Rank"
-          value={hasClaimed ? "#42" : "--"}
-          sub={hasClaimed ? "Top 84%" : "Build a squad"}
+          value={rankDisplay}
+          sub={rankSub}
           color="text-white"
         />
       </div>
@@ -131,21 +142,21 @@ export function Dashboard() {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left column: Hot players + recent sales */}
+        {/* Left column: Top players + recent sales */}
         <div className="lg:col-span-2 space-y-6">
-          {/* Hottest Players by Points — organized by position */}
-          <Section title="Hottest Players" link="/leaderboard" linkText="Full Rankings">
+          {/* Top-Rated Players by Position */}
+          <Section title="Top-Rated Players" link="/leaderboard" linkText="Full Rankings">
             <div className="space-y-4">
-              {HOT_BY_POSITION.map((group) => (
+              {TOP_BY_POSITION.map((group) => (
                 <div key={group.position}>
                   <div className="flex items-center gap-2 mb-2">
                     <span className={cn("w-2 h-2 rounded-full", group.color)} />
                     <h4 className="text-white text-sm font-bold">{group.label}</h4>
                   </div>
                   <div className="flex gap-2 overflow-x-auto pb-1">
-                    {group.players.map((item, i) => (
+                    {group.players.map((player, i) => (
                       <div
-                        key={item.player.id}
+                        key={player.id}
                         className="flex-shrink-0 bg-background rounded-xl p-3 w-36 sm:w-40"
                       >
                         <div className="flex items-center gap-2 mb-1">
@@ -159,12 +170,11 @@ export function Dashboard() {
                             "text-[9px] font-bold px-1.5 py-0.5 rounded text-white",
                             group.color
                           )}>
-                            {item.player.rating}
+                            {player.rating}
                           </span>
                         </div>
-                        <p className="text-white text-sm font-bold truncate">{item.player.shortName}</p>
-                        <p className="text-muted text-[10px] truncate">{item.player.nationality}</p>
-                        <p className="text-primary font-bold text-sm mt-1">{item.points} pts</p>
+                        <p className="text-white text-sm font-bold truncate">{player.shortName}</p>
+                        <p className="text-muted text-[10px] truncate">{player.nationality}</p>
                       </div>
                     ))}
                   </div>
@@ -173,31 +183,49 @@ export function Dashboard() {
             </div>
           </Section>
 
-          {/* Recent Sales */}
+          {/* Recent Sales — real data from trades table */}
           <Section title="Recent Sales" link="/marketplace" linkText="Marketplace">
             <div className="space-y-2">
-              {RECENT_SALES.map((sale, i) => (
-                <div key={i} className="bg-background rounded-xl px-4 py-3 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className={cn(
-                      "w-8 h-8 rounded-lg flex items-center justify-center text-[10px] font-black",
-                      sale.player.rank === "world-class" ? "bg-yellow-500/20 text-yellow-400" :
-                      sale.player.rank === "elite" ? "bg-slate-400/20 text-slate-300" :
-                      "bg-orange-800/20 text-orange-400"
-                    )}>
-                      {sale.player.rating}
+              {dashLoading ? (
+                Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className="bg-background rounded-xl px-4 py-3 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <Skeleton className="w-8 h-8 rounded-lg" />
+                      <div className="space-y-1">
+                        <Skeleton className="h-3 w-24" />
+                        <Skeleton className="h-2 w-16" />
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-white text-sm font-medium">{sale.player.shortName}</p>
-                      <p className="text-muted text-xs">Bought by {sale.buyer}</p>
+                    <Skeleton className="h-4 w-12" />
+                  </div>
+                ))
+              ) : data.recentSales.length > 0 ? (
+                data.recentSales.map((sale, i) => (
+                  <div key={i} className="bg-background rounded-xl px-4 py-3 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className={cn(
+                        "w-8 h-8 rounded-lg flex items-center justify-center text-[10px] font-black",
+                        sale.rank === "world-class" ? "bg-yellow-500/20 text-yellow-400" :
+                        sale.rank === "elite" ? "bg-purple-400/20 text-purple-300" :
+                        sale.rank === "first-team" ? "bg-blue-400/20 text-blue-300" :
+                        "bg-slate-400/20 text-slate-300"
+                      )}>
+                        {sale.rating}
+                      </div>
+                      <div>
+                        <p className="text-white text-sm font-medium">{sale.playerName}</p>
+                        <p className="text-muted text-xs">Bought by {sale.buyer}</p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-primary font-bold text-sm">${sale.price.toFixed(2)}</p>
+                      <p className="text-muted text-[10px]">{sale.timeAgo}</p>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <p className="text-primary font-bold text-sm">${sale.price.toFixed(2)}</p>
-                    <p className="text-muted text-[10px]">{sale.timeAgo}</p>
-                  </div>
-                </div>
-              ))}
+                ))
+              ) : (
+                <p className="text-muted text-sm text-center py-4">No trades yet. Be the first to buy or sell!</p>
+              )}
             </div>
           </Section>
 
@@ -223,25 +251,39 @@ export function Dashboard() {
 
         {/* Right column: Leaderboard + countdown */}
         <div className="space-y-6">
-          {/* Mini leaderboard */}
+          {/* Mini leaderboard — real data */}
           <Section title="Top 10" link="/leaderboard" linkText="Full Rankings">
             <div className="space-y-1">
-              {MOCK_TOP_10.map((entry) => (
-                <div key={entry.rank} className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-white/5">
-                  <div className="flex items-center gap-3">
-                    <span className={cn(
-                      "font-black text-sm w-5",
-                      entry.rank <= 3
-                        ? entry.rank === 1 ? "text-yellow-400" : entry.rank === 2 ? "text-slate-300" : "text-orange-400"
-                        : "text-muted"
-                    )}>
-                      {entry.rank}
-                    </span>
-                    <span className="text-white text-sm">{entry.name}</span>
+              {dashLoading ? (
+                Array.from({ length: 5 }).map((_, i) => (
+                  <div key={i} className="flex items-center justify-between px-3 py-2">
+                    <div className="flex items-center gap-3">
+                      <Skeleton className="h-4 w-4" />
+                      <Skeleton className="h-3 w-20" />
+                    </div>
+                    <Skeleton className="h-3 w-8" />
                   </div>
-                  <span className="text-muted text-sm font-bold">{entry.points}</span>
-                </div>
-              ))}
+                ))
+              ) : data.top10.length > 0 ? (
+                data.top10.map((entry) => (
+                  <div key={entry.rank} className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-white/5">
+                    <div className="flex items-center gap-3">
+                      <span className={cn(
+                        "font-black text-sm w-5",
+                        entry.rank <= 3
+                          ? entry.rank === 1 ? "text-yellow-400" : entry.rank === 2 ? "text-slate-300" : "text-orange-400"
+                          : "text-muted"
+                      )}>
+                        {entry.rank}
+                      </span>
+                      <span className="text-white text-sm">{entry.name}</span>
+                    </div>
+                    <span className="text-muted text-sm font-bold">{entry.points}</span>
+                  </div>
+                ))
+              ) : (
+                <p className="text-muted text-sm text-center py-4">Leaderboard will populate once scoring begins</p>
+              )}
             </div>
           </Section>
 

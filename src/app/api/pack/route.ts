@@ -129,7 +129,8 @@ export async function GET(req: NextRequest) {
       .order("acquired_at", { ascending: false })
 
     return NextResponse.json({ cards: cards || [] })
-  } catch {
+  } catch (err) {
+    logger.error("Pack GET error", { userId, error: err instanceof Error ? err.message : String(err) })
     return NextResponse.json({ cards: [] })
   }
 }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { processNewMatches } from "@/lib/scoring-pipeline"
+import { logger } from "@/lib/logger"
 
 // GET /api/scoring — Vercel cron hits this every 4 hours
 // Also accepts POST for manual triggers
@@ -20,7 +21,7 @@ export async function GET(req: NextRequest) {
     const result = await processNewMatches(false) // live mode
     return NextResponse.json({ success: true, mode: "live", ...result, timestamp: new Date().toISOString() })
   } catch (err) {
-    console.error("Scoring cron error:", err)
+    logger.error("Scoring cron error", { error: err instanceof Error ? err.message : String(err) })
     return NextResponse.json({ error: String(err) }, { status: 500 })
   }
 }
@@ -40,7 +41,7 @@ export async function POST(req: NextRequest) {
     const result = await processNewMatches(useMock)
     return NextResponse.json({ success: true, mode: useMock ? "mock" : "live", ...result, timestamp: new Date().toISOString() })
   } catch (err) {
-    console.error("Scoring pipeline error:", err)
+    logger.error("Scoring pipeline error", { error: err instanceof Error ? err.message : String(err) })
     return NextResponse.json({ error: String(err) }, { status: 500 })
   }
 }

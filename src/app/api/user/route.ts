@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { verifyAuth } from "@/lib/api-auth"
+import { logger } from "@/lib/logger"
 
 // PATCH /api/user — update display name (auth required)
 export async function PATCH(req: NextRequest) {
@@ -88,7 +89,7 @@ export async function POST(req: NextRequest) {
       points: { total: 0, group: 0, knockout: 0, weighted: 0 },
     })
   } catch (err) {
-    console.error("User API error:", err)
+    logger.error("User API error", { error: err instanceof Error ? err.message : String(err) })
     return NextResponse.json({ error: String(err) }, { status: 500 })
   }
 }

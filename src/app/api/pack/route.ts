@@ -2,13 +2,14 @@ import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { generatePack } from "@/lib/pack-generator"
 import { verifyAuth } from "@/lib/api-auth"
+import { logger } from "@/lib/logger"
 
 // POST /api/pack — claim a free pack
 // Creates 11 player_cards rows in Supabase
 export async function POST(req: NextRequest) {
   const db = getServiceClient()
   if (!db) {
-    console.error("Pack API: getServiceClient() returned null. Check SUPABASE_SERVICE_ROLE_KEY env var.")
+    logger.error("Pack API: DB client unavailable", { hint: "Check SUPABASE_SERVICE_ROLE_KEY env var" })
     return NextResponse.json({ error: "Database not configured. Missing SUPABASE_SERVICE_ROLE_KEY." }, { status: 500 })
   }
 
@@ -103,7 +104,7 @@ export async function POST(req: NextRequest) {
       },
     })
   } catch (err: unknown) {
-    console.error("Pack claim error:", err)
+    logger.error("Pack claim error", { error: err instanceof Error ? err.message : String(err) })
     const message = err instanceof Error ? err.message
       : typeof err === "object" && err !== null && "message" in err ? String((err as { message: unknown }).message)
       : typeof err === "object" ? JSON.stringify(err)

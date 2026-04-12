@@ -129,13 +129,22 @@ export async function POST(req: NextRequest) {
         if (!myCard || myCard.owner_id !== userId) return NextResponse.json({ error: "Not your card" }, { status: 403 })
         if (myCard.player_id !== barter.wanted_player_id) return NextResponse.json({ error: "Card doesn't match wanted player" }, { status: 400 })
 
-        // Swap cards
-        await db.from("player_cards").update({ owner_id: barter.proposer_id, acquired_at: new Date().toISOString() }).eq("id", myCardId)
-        for (const offeredId of barter.offered_card_ids) {
-          await db.from("player_cards").update({ owner_id: userId, acquired_at: new Date().toISOString() }).eq("id", offeredId)
+        // Atomic swap: my card → proposer, proposer's offered cards → me
+        const { data: swapResult, error: swapErr } = await db.rpc("execute_barter_swap", {
+          p_give_card_ids: [myCardId],
+          p_receive_card_ids: barter.offered_card_ids,
+          p_giver_id: userId,
+          p_receiver_id: barter.proposer_id,
+          p_offer_id: acceptId,
+        })
+        if (swapErr) {
+          logger.error("execute_barter_swap RPC error", { error: swapErr.message, offerId: acceptId })
+          return NextResponse.json({ error: "Swap failed. Please try again." }, { status: 500 })
         }
+        const swapRes = swapResult as { success?: boolean; error?: string }
+        if (!swapRes?.success) return NextResponse.json({ error: swapRes?.error || "Swap failed" }, { status: 400 })
 
-        await db.from("open_barter_offers").update({ status: "accepted", accepted_by: userId, accepted_card_id: myCardId }).eq("id", acceptId)
+        await db.from("open_barter_offers").update({ accepted_by: userId, accepted_card_id: myCardId }).eq("id", acceptId)
         await db.from("barter_messages").insert({ barter_offer_id: acceptId, sender_id: userId, message_type: "accept" })
 
         // Adjust OTHER open barter offers that referenced any swapped cards
@@ -229,26 +238,44 @@ export async function POST(req: NextRequest) {
         const otherParty = acceptorIsProposer ? barter.counter_by : barter.proposer_id
 
         if (acceptorIsProposer) {
-          // Proposer accepts counter: give offered_card_ids, get wanted card from counter_by
+          // Proposer accepts counter: give counter_card_ids to counter_by, get wanted card
           const { data: counterCard } = await db.from("player_cards").select("id")
             .eq("owner_id", barter.counter_by).eq("player_id", barter.wanted_player_id).limit(1).single()
           if (!counterCard) return NextResponse.json({ error: "Counter-offerer no longer has the wanted card" }, { status: 400 })
 
-          // Swap: wanted card → proposer, counter's requested cards → counter_by
-          await db.from("player_cards").update({ owner_id: userId, acquired_at: new Date().toISOString() }).eq("id", counterCard.id)
-          for (const cid of barter.counter_card_ids || []) {
-            await db.from("player_cards").update({ owner_id: barter.counter_by, acquired_at: new Date().toISOString() }).eq("id", cid)
+          const { data: swapResult, error: swapErr } = await db.rpc("execute_barter_swap", {
+            p_give_card_ids: barter.counter_card_ids || [],
+            p_receive_card_ids: [counterCard.id],
+            p_giver_id: barter.counter_by,
+            p_receiver_id: userId,
+            p_offer_id: acceptCounterId,
+          })
+          if (swapErr) {
+            logger.error("accept-counter swap RPC error", { error: swapErr.message })
+            return NextResponse.json({ error: "Swap failed" }, { status: 500 })
           }
+          const sr = swapResult as { success?: boolean; error?: string }
+          if (!sr?.success) return NextResponse.json({ error: sr?.error || "Swap failed" }, { status: 400 })
         } else {
           // Counter-party accepts: they give the wanted card, get proposer's offered cards
           if (!acceptCardId) return NextResponse.json({ error: "cardId required" }, { status: 400 })
-          await db.from("player_cards").update({ owner_id: barter.proposer_id, acquired_at: new Date().toISOString() }).eq("id", acceptCardId)
-          for (const oid of barter.offered_card_ids || []) {
-            await db.from("player_cards").update({ owner_id: userId, acquired_at: new Date().toISOString() }).eq("id", oid)
+
+          const { data: swapResult, error: swapErr } = await db.rpc("execute_barter_swap", {
+            p_give_card_ids: [acceptCardId],
+            p_receive_card_ids: barter.offered_card_ids || [],
+            p_giver_id: userId,
+            p_receiver_id: barter.proposer_id,
+            p_offer_id: acceptCounterId,
+          })
+          if (swapErr) {
+            logger.error("accept-counter swap RPC error", { error: swapErr.message })
+            return NextResponse.json({ error: "Swap failed" }, { status: 500 })
           }
+          const sr = swapResult as { success?: boolean; error?: string }
+          if (!sr?.success) return NextResponse.json({ error: sr?.error || "Swap failed" }, { status: 400 })
         }
 
-        await db.from("open_barter_offers").update({ status: "accepted", counter_status: "accepted" }).eq("id", acceptCounterId)
+        await db.from("open_barter_offers").update({ counter_status: "accepted" }).eq("id", acceptCounterId)
         await db.from("barter_messages").insert({ barter_offer_id: acceptCounterId, sender_id: userId, message_type: "accept" })
 
         if (otherParty) notifyUser(otherParty, "offer_accepted", "Barter Complete!", "Your barter negotiation concluded. Cards swapped!").catch((e) => logger.warn("Barter side-effect failed", { error: String(e) }))

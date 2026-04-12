@@ -46,6 +46,7 @@ export function Dashboard() {
   const { balance: prizePool } = usePrizePool()
   const [data, setData] = useState<DashboardData>({ top10: [], recentSales: [], userRank: null, totalUsers: 0 })
   const [dashLoading, setDashLoading] = useState(true)
+  const [dashError, setDashError] = useState(false)
 
   const starterSlots = ["gk", "def1", "def2", "def3", "mid1", "mid2", "mid3", "fwd1"] as const
   const startersAssigned = starterSlots.filter((s) => squad[s] !== null).length
@@ -56,6 +57,7 @@ export function Dashboard() {
   // Fetch real dashboard data
   useEffect(() => {
     setDashLoading(true)
+    setDashError(false)
     const url = userId ? `/api/dashboard?userId=${userId}` : "/api/dashboard"
     fetch(url)
       .then((r) => r.json())
@@ -65,7 +67,7 @@ export function Dashboard() {
         userRank: d.userRank || null,
         totalUsers: d.totalUsers || 0,
       }))
-      .catch(() => {})
+      .catch(() => setDashError(true))
       .finally(() => setDashLoading(false))
   }, [userId])
 
@@ -138,6 +140,12 @@ export function Dashboard() {
               <Button size="lg">Build Squad</Button>
             </Link>
           </div>
+        </div>
+      )}
+
+      {dashError && (
+        <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-3 mb-4 text-center">
+          <p className="text-red-400 text-sm">Failed to load dashboard data. <button className="underline" onClick={() => window.location.reload()}>Retry</button></p>
         </div>
       )}
 

@@ -23,6 +23,7 @@ export function Leaderboard() {
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([])
   const [isLive, setIsLive] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
+  const [fetchError, setFetchError] = useState(false)
   const [highlightedRank, setHighlightedRank] = useState<number | null>(null)
   const { userId } = useAppStore()
 
@@ -55,6 +56,8 @@ export function Leaderboard() {
             }))
           )
         }
+      } catch {
+        setFetchError(true)
       } finally {
         setIsLoading(false)
       }
@@ -163,6 +166,12 @@ export function Leaderboard() {
           </div>
         ))}
       </div>
+
+      {fetchError && (
+        <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-3 mb-4 text-center">
+          <p className="text-red-400 text-sm">Failed to load leaderboard. <button className="underline" onClick={() => window.location.reload()}>Retry</button></p>
+        </div>
+      )}
 
       {/* Table */}
       <div className="bg-card border border-card-border rounded-2xl overflow-hidden">

@@ -8,6 +8,7 @@ import { Button } from "./button"
 import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
+import { ConfirmModal } from "./confirm-modal"
 
 const navItems = [
   { href: "/", label: "Home", icon: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" },
@@ -33,6 +34,11 @@ export function Navbar() {
   const authFetch = useAuthFetch()
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [showNotifications, setShowNotifications] = useState(false)
+  const [showSettings, setShowSettings] = useState(false)
+  const [editingName, setEditingName] = useState(false)
+  const [nameInput, setNameInput] = useState("")
+  const [nameStatus, setNameStatus] = useState<string | null>(null)
+  const [showSignoutConfirm, setShowSignoutConfirm] = useState(false)
 
   const unreadCount = notifications.filter((n) => !n.read).length
 
@@ -161,16 +167,17 @@ export function Navbar() {
                     )}
                   </div>
 
-                  <Link href="/profile">
-                    <div className="w-8 h-8 bg-primary/20 rounded-full flex items-center justify-center hover:bg-primary/30 transition-colors">
-                      <span className="text-primary text-xs font-bold">
-                        {(displayName || "U")[0].toUpperCase()}
-                      </span>
-                    </div>
-                  </Link>
-                  <Button size="sm" variant="ghost" onClick={logout} className="hidden sm:flex">
-                    Sign Out
-                  </Button>
+                  {/* Settings gear */}
+                  <button
+                    onClick={() => setShowSettings(true)}
+                    aria-label="Settings"
+                    className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-white/5 transition-colors"
+                  >
+                    <svg className="w-5 h-5 text-muted" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 010 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 010-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                  </button>
                 </>
               ) : (
                 <Button size="sm" onClick={login}>Sign In</Button>
@@ -200,6 +207,136 @@ export function Navbar() {
           ))}
         </div>
       </nav>
+
+      {/* Settings sidebar */}
+      {showSettings && (
+        <>
+          <div className="fixed inset-0 z-50 bg-black/60" onClick={() => setShowSettings(false)} />
+          <div role="dialog" aria-modal="true" aria-label="Settings" className="fixed top-0 right-0 bottom-0 z-50 w-80 max-w-[85vw] bg-card border-l border-card-border shadow-2xl flex flex-col animate-in slide-in-from-right duration-200">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-card-border">
+              <h2 className="text-white font-bold text-lg">Settings</h2>
+              <button onClick={() => setShowSettings(false)} className="text-muted hover:text-white" aria-label="Close settings">
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-5 py-5 space-y-6">
+              {/* User info */}
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 bg-primary/20 rounded-full flex items-center justify-center flex-shrink-0">
+                  <span className="text-primary text-lg font-black">{(displayName || "U")[0].toUpperCase()}</span>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-white font-bold truncate">{displayName}</p>
+                  <p className="text-muted text-xs">TeamFooty Player</p>
+                </div>
+              </div>
+
+              {/* Display name edit */}
+              <div>
+                <label htmlFor="settings-name" className="text-muted text-xs block mb-2">Display Name</label>
+                {editingName ? (
+                  <div className="space-y-2">
+                    <input
+                      id="settings-name"
+                      type="text"
+                      value={nameInput}
+                      onChange={(e) => setNameInput(e.target.value)}
+                      maxLength={30}
+                      autoFocus
+                      className="w-full bg-background border border-card-border rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-primary"
+                    />
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        className="flex-1"
+                        disabled={!nameInput.trim()}
+                        onClick={async () => {
+                          if (!userId || !nameInput.trim()) return
+                          const res = await authFetch("/api/user", {
+                            method: "PATCH",
+                            body: JSON.stringify({ userId, displayName: nameInput }),
+                          })
+                          const data = await res.json()
+                          if (data.success) {
+                            useAppStore.setState({ displayName: data.displayName })
+                            setNameStatus(null)
+                          } else {
+                            setNameStatus(data.error || "Failed")
+                          }
+                          setEditingName(false)
+                        }}
+                      >
+                        Save
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => setEditingName(false)}>Cancel</Button>
+                    </div>
+                    {nameStatus && <p className="text-red-400 text-xs">{nameStatus}</p>}
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => { setNameInput(displayName || ""); setEditingName(true) }}
+                    className="w-full bg-background border border-card-border rounded-xl px-4 py-2.5 text-white text-sm text-left hover:border-primary/50 transition-colors flex items-center justify-between"
+                  >
+                    <span>{displayName}</span>
+                    <svg className="w-4 h-4 text-muted" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z" />
+                    </svg>
+                  </button>
+                )}
+              </div>
+
+              {/* Links */}
+              <div className="space-y-1">
+                <Link href="/profile" onClick={() => setShowSettings(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-muted hover:text-white hover:bg-white/5 transition-colors">
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0" />
+                  </svg>
+                  My Profile
+                </Link>
+                <Link href="/burn" onClick={() => setShowSettings(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-muted hover:text-white hover:bg-white/5 transition-colors">
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M15.362 5.214A8.252 8.252 0 0112 21 8.25 8.25 0 016.038 7.047 8.287 8.287 0 009 9.601a8.983 8.983 0 013.361-6.867 8.21 8.21 0 003 2.48z" />
+                  </svg>
+                  Card Forge
+                </Link>
+                <Link href="/rules" onClick={() => setShowSettings(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-muted hover:text-white hover:bg-white/5 transition-colors">
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.331 0 4.47.89 6.042 2.35" />
+                  </svg>
+                  Rules
+                </Link>
+              </div>
+            </div>
+
+            {/* Sign out at bottom */}
+            <div className="px-5 py-4 border-t border-card-border">
+              <Button
+                variant="outline"
+                className="w-full text-red-400 border-red-400/30 hover:bg-red-400/10"
+                onClick={() => setShowSignoutConfirm(true)}
+              >
+                Sign Out
+              </Button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Sign out confirmation */}
+      {showSignoutConfirm && (
+        <ConfirmModal
+          title="Sign Out"
+          message="Are you sure you want to sign out? You'll need to sign back in to access your cards and squad."
+          confirmText="Sign Out"
+          cancelText="Stay"
+          variant="danger"
+          onConfirm={() => { setShowSignoutConfirm(false); setShowSettings(false); logout() }}
+          onCancel={() => setShowSignoutConfirm(false)}
+        />
+      )}
     </>
   )
 }

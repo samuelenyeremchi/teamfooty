@@ -58,7 +58,7 @@ function usePrivyFetch() {
     // Auto-logout so the user is returned to the login screen instead of
     // seeing a broken UI with silent failures.
     if (res.status === 401) {
-      console.warn("[auth-fetch] 401 received — session expired, logging out")
+      // Session expired — auto-logout to return user to login screen
       storeLogout()
       privyLogout().catch(() => {})
     }

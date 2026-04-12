@@ -73,7 +73,7 @@ export default function ProfilePage() {
     authFetch(`/api/balance?userId=${userId}`)
       .then((r) => r.json())
       .then((d) => setBalance(d.balance || 0))
-      .catch((err) => console.error("Failed to fetch balance:", err))
+      .catch(() => {})
       .finally(() => setBalanceLoading(false))
   }, [userId, authFetch])
 
@@ -594,7 +594,7 @@ function ProfileTodoList({ userId, cards, squad, hasClaimed, authFetch }: {
             body: JSON.stringify({ action: "get-open-barters", userId }),
           })
           const data = await res.json()
-          const myOffers = (data.offers || []).filter((o: any) => o.proposer_id === userId)
+          const myOffers = (data.offers || []).filter((o: { proposer_id: string }) => o.proposer_id === userId)
           const myCardIds = new Set(cards.map((c) => c.id))
           let staleCount = 0
           for (const offer of myOffers) {
@@ -608,8 +608,8 @@ function ProfileTodoList({ userId, cards, squad, hasClaimed, authFetch }: {
               link: "/marketplace", priority: "urgent",
             })
           }
-        } catch (err) {
-          console.error("Failed to check barter offers:", err)
+        } catch {
+          // Non-critical — barter check failed, skip this todo item
         }
       }
 

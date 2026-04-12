@@ -221,8 +221,7 @@ export const useAppStore = create<AppState>()(
           if (!res.ok) return { success: false, error: data.error || "Failed to save" }
           return { success: true }
         } catch (err) {
-          console.error("Failed to save squad:", err)
-          return { success: false, error: "Network error" }
+          return { success: false, error: err instanceof Error ? err.message : "Network error" }
         }
       },
 

@@ -1,4 +1,5 @@
 import { Position, MatchScoring } from "@/types"
+import { CAPTAIN_MULTIPLIER, SCORING_WEIGHT_GROUP, SCORING_WEIGHT_KNOCKOUT } from "@/lib/utils"
 
 // Fantasy scoring engine based on real player performance
 // Position-specific scoring rewards each role for what they do best
@@ -99,14 +100,14 @@ export function calculateMatchPoints(stats: RawMatchStats): number {
 }
 
 export function applyCapitalMultiplier(points: number, isCaptain: boolean): number {
-  return isCaptain ? points * 1.5 : points
+  return isCaptain ? points * CAPTAIN_MULTIPLIER : points
 }
 
 export function calculateWeightedScore(
   groupStagePoints: number,
   knockoutPoints: number
 ): number {
-  return Math.round((groupStagePoints * 0.35 + knockoutPoints * 0.65) * 10) / 10
+  return Math.round((groupStagePoints * SCORING_WEIGHT_GROUP + knockoutPoints * SCORING_WEIGHT_KNOCKOUT) * 10) / 10
 }
 
 export function getRankGradient(rank: string): string {

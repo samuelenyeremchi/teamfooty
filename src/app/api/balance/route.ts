@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "faucet") {
-      // Atomic faucet claim via Postgres RPC — prevents double-claim race condition
+      // Try atomic RPC first, fall back to direct query if RPC not deployed
       const { data: rpcResult, error: rpcErr } = await db.rpc("claim_faucet", {
         p_user_id:       userId,
         p_amount:        FAUCET_AMOUNT,
@@ -63,8 +63,32 @@ export async function POST(req: NextRequest) {
       })
 
       if (rpcErr) {
-        logger.error("claim_faucet RPC error", { error: rpcErr.message, userId })
-        return NextResponse.json({ error: "Faucet claim failed. Please try again." }, { status: 500 })
+        // RPC function may not exist yet — fall back to direct query
+        logger.warn("claim_faucet RPC unavailable, using direct query", { error: rpcErr.message })
+
+        const { data: user } = await db.from("users").select("balance").eq("id", userId).single()
+        if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 })
+
+        // Check cooldown via balance_transactions
+        const { data: lastClaim } = await db.from("balance_transactions")
+          .select("created_at").eq("user_id", userId).eq("type", "faucet")
+          .order("created_at", { ascending: false }).limit(1).single()
+
+        if (lastClaim) {
+          const hoursSince = (Date.now() - new Date(lastClaim.created_at).getTime()) / (1000 * 60 * 60)
+          if (hoursSince < FAUCET_COOLDOWN_HOURS) {
+            const hoursLeft = Math.ceil(FAUCET_COOLDOWN_HOURS - hoursSince)
+            return NextResponse.json({ error: `Faucet cooldown: try again in ${hoursLeft} hour${hoursLeft === 1 ? "" : "s"}` }, { status: 429 })
+          }
+        }
+
+        const newBalance = Number(user.balance || 0) + FAUCET_AMOUNT
+        await db.from("users").update({ balance: newBalance }).eq("id", userId)
+        await db.from("balance_transactions").insert({
+          user_id: userId, type: "faucet", amount: FAUCET_AMOUNT,
+          description: `Claimed $${FAUCET_AMOUNT} from faucet`,
+        })
+        return NextResponse.json({ success: true, balance: newBalance })
       }
 
       const result = rpcResult as { success?: boolean; error?: string; code?: string; balance?: number; hoursLeft?: number }

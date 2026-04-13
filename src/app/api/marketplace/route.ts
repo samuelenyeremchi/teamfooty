@@ -7,6 +7,28 @@ import { logger } from "@/lib/logger"
 import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
 import { marketplaceSchemas, parseBody } from "@/lib/api-schemas"
 import { MARKETPLACE_FEE_RATE, PRIZE_POOL_FEE_SHARE, MAX_CARDS_PER_USER } from "@/lib/utils"
+import { transferMockUsdc, burnMockUsdc } from "@/lib/chain"
+import type { SupabaseClient } from "@supabase/supabase-js"
+
+// On-chain trade settlement: transfer MockUSDC from buyer to seller (minus fee)
+async function settleTrade(db: SupabaseClient, buyerId: string, sellerId: string, price: number) {
+  const fee = price * MARKETPLACE_FEE_RATE
+  const sellerAmount = price - fee
+
+  // Look up wallet addresses
+  const { data: users } = await db.from("users").select("id, wallet_address").in("id", [buyerId, sellerId])
+  const buyerWallet = users?.find((u) => u.id === buyerId)?.wallet_address
+  const sellerWallet = users?.find((u) => u.id === sellerId)?.wallet_address
+
+  if (buyerWallet && sellerWallet) {
+    // Transfer payment: buyer → seller (minus fee)
+    transferMockUsdc(buyerWallet, sellerWallet, sellerAmount)
+      .catch((e) => logger.warn("Trade transfer failed", { error: String(e) }))
+    // Burn the fee (or transfer to prize pool contract later)
+    burnMockUsdc(buyerWallet, fee)
+      .catch((e) => logger.warn("Fee burn failed", { error: String(e) }))
+  }
+}
 
 // ============================================
 // GET /api/marketplace — fetch active listings (public)
@@ -183,6 +205,9 @@ export async function POST(req: NextRequest) {
         notifyCardSold(result.seller_id || sellerId, playerName, price).catch((e) => logger.warn("Post-buy seller notification failed", { error: String(e) }))
         notifyCardBought(userId, playerName, price).catch((e) => logger.warn("Post-buy buyer notification failed", { error: String(e) }))
 
+        // On-chain MockUSDC transfer (fire-and-forget)
+        settleTrade(db, userId, result.seller_id || sellerId, price).catch((e) => logger.warn("On-chain trade settlement failed", { error: String(e) }))
+
         return NextResponse.json({ success: true })
       }
 
@@ -245,6 +270,9 @@ export async function POST(req: NextRequest) {
         const playerName = getPlayerById(result.player_id || "")?.shortName || "card"
         notifyOfferAccepted(buyerId, playerName, amount).catch((e) => logger.warn("Offer-accept notification failed", { error: String(e) }))
         notifyCardSold(userId, playerName, amount).catch((e) => logger.warn("Offer-accept seller notification failed", { error: String(e) }))
+
+        // On-chain MockUSDC transfer (fire-and-forget)
+        settleTrade(db, buyerId, userId, amount).catch((e) => logger.warn("On-chain offer settlement failed", { error: String(e) }))
 
         return NextResponse.json({ success: true })
       }
@@ -369,6 +397,12 @@ export async function POST(req: NextRequest) {
         const fillPlayer = getPlayerById(result.player_id || "")
         notifyCardSold(userId, fillPlayer?.shortName || "card", result.price || 0).catch((e) => logger.warn("Post-fill seller notification failed", { error: String(e) }))
         notifyCardBought(result.buyer_id || "", fillPlayer?.shortName || "card", result.price || 0).catch((e) => logger.warn("Post-fill buyer notification failed", { error: String(e) }))
+
+        // On-chain MockUSDC transfer (fire-and-forget)
+        if (result.buyer_id && result.price) {
+          settleTrade(db, result.buyer_id, userId, result.price).catch((e) => logger.warn("On-chain fill settlement failed", { error: String(e) }))
+        }
+
         return NextResponse.json({ success: true })
       }
 

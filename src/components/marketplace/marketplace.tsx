@@ -112,7 +112,11 @@ export function Marketplace() {
   const loadBarterOffers = async (playerId?: string) => {
     setBarterLoadError(null)
     try {
-      const res = await authFetch("/api/barter", { method: "POST", body: JSON.stringify({ action: "get-open-barters", playerId, userId: userId || "anon" }) })
+      const res = await fetch("/api/barter", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "get-open-barters", playerId }),
+      })
       const data = await res.json()
       if (!res.ok) {
         setBarterLoadError(data.error || "Failed to load barter offers")

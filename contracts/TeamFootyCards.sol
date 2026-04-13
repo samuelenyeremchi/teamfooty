@@ -109,6 +109,17 @@ contract TeamFootyCards is ERC1155, Ownable, Pausable {
         _mint(to, tokenId, amount, "");
     }
 
+    /// @notice Admin transfer — move a card between users (marketplace trade settlement)
+    /// @dev Bypasses approval check. Only owner (platform) can call.
+    function adminTransfer(address from, address to, uint256 tokenId, uint256 amount) external onlyOwner whenNotPaused {
+        _safeTransferFrom(from, to, tokenId, amount, "");
+    }
+
+    /// @notice Admin batch transfer — move multiple cards between users
+    function adminBatchTransfer(address from, address to, uint256[] calldata tokenIds, uint256[] calldata amounts) external onlyOwner whenNotPaused {
+        _safeBatchTransferFrom(from, to, tokenIds, amounts, "");
+    }
+
     // =========================================
     // EMERGENCY PAUSE
     // =========================================

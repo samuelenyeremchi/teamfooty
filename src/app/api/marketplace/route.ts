@@ -7,8 +7,24 @@ import { logger } from "@/lib/logger"
 import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
 import { marketplaceSchemas, parseBody } from "@/lib/api-schemas"
 import { MARKETPLACE_FEE_RATE, PRIZE_POOL_FEE_SHARE, MAX_CARDS_PER_USER } from "@/lib/utils"
-import { transferMockUsdc, burnMockUsdc } from "@/lib/chain"
+import { transferMockUsdc, burnMockUsdc, transferCard } from "@/lib/chain"
 import type { SupabaseClient } from "@supabase/supabase-js"
+
+// On-chain NFT transfer: move ERC-1155 card between wallets
+async function settleCardTransfer(db: SupabaseClient, cardId: string, fromUserId: string, toUserId: string) {
+  // Look up token_id and wallet addresses
+  const { data: card } = await db.from("player_cards").select("token_id").eq("id", cardId).single()
+  if (!card?.token_id) return // Card not minted on-chain yet
+
+  const { data: users } = await db.from("users").select("id, wallet_address").in("id", [fromUserId, toUserId])
+  const fromWallet = users?.find((u) => u.id === fromUserId)?.wallet_address
+  const toWallet = users?.find((u) => u.id === toUserId)?.wallet_address
+  if (!fromWallet || !toWallet) return // Missing wallet addresses
+
+  transferCard(fromWallet, toWallet, card.token_id)
+    .then((r) => { if (!r.success) logger.warn("Card NFT transfer failed", { cardId, error: r.error }) })
+    .catch((e) => logger.warn("Card NFT transfer error", { cardId, error: String(e) }))
+}
 
 // On-chain trade settlement: transfer MockUSDC from buyer to seller (minus fee)
 async function settleTrade(db: SupabaseClient, buyerId: string, sellerId: string, price: number) {
@@ -205,8 +221,9 @@ export async function POST(req: NextRequest) {
         notifyCardSold(result.seller_id || sellerId, playerName, price).catch((e) => logger.warn("Post-buy seller notification failed", { error: String(e) }))
         notifyCardBought(userId, playerName, price).catch((e) => logger.warn("Post-buy buyer notification failed", { error: String(e) }))
 
-        // On-chain MockUSDC transfer (fire-and-forget)
+        // On-chain settlement (fire-and-forget)
         settleTrade(db, userId, result.seller_id || sellerId, price).catch((e) => logger.warn("On-chain trade settlement failed", { error: String(e) }))
+        settleCardTransfer(db, cardId, result.seller_id || sellerId, userId).catch((e) => logger.warn("On-chain card transfer failed", { error: String(e) }))
 
         return NextResponse.json({ success: true })
       }
@@ -271,8 +288,9 @@ export async function POST(req: NextRequest) {
         notifyOfferAccepted(buyerId, playerName, amount).catch((e) => logger.warn("Offer-accept notification failed", { error: String(e) }))
         notifyCardSold(userId, playerName, amount).catch((e) => logger.warn("Offer-accept seller notification failed", { error: String(e) }))
 
-        // On-chain MockUSDC transfer (fire-and-forget)
+        // On-chain settlement (fire-and-forget)
         settleTrade(db, buyerId, userId, amount).catch((e) => logger.warn("On-chain offer settlement failed", { error: String(e) }))
+        settleCardTransfer(db, cardId, userId, buyerId).catch((e) => logger.warn("On-chain card transfer failed", { error: String(e) }))
 
         return NextResponse.json({ success: true })
       }
@@ -398,10 +416,11 @@ export async function POST(req: NextRequest) {
         notifyCardSold(userId, fillPlayer?.shortName || "card", result.price || 0).catch((e) => logger.warn("Post-fill seller notification failed", { error: String(e) }))
         notifyCardBought(result.buyer_id || "", fillPlayer?.shortName || "card", result.price || 0).catch((e) => logger.warn("Post-fill buyer notification failed", { error: String(e) }))
 
-        // On-chain MockUSDC transfer (fire-and-forget)
+        // On-chain settlement (fire-and-forget)
         if (result.buyer_id && result.price) {
           settleTrade(db, result.buyer_id, userId, result.price).catch((e) => logger.warn("On-chain fill settlement failed", { error: String(e) }))
         }
+        settleCardTransfer(db, fillCardId, userId, result.buyer_id || "").catch((e) => logger.warn("On-chain card transfer failed", { error: String(e) }))
 
         return NextResponse.json({ success: true })
       }

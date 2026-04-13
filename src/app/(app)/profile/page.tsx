@@ -18,7 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 export default function ProfilePage() {
   const router = useRouter()
   const { isAuthenticated, login, displayName, isDemoMode } = useAuth()
-  const { hasClaimed, cards, squad, userPoints, userId, claimPack, openPack, currentPack } = useAppStore()
+  const { hasClaimed, cards, squad, userPoints, userId, isSyncing, claimPack, openPack, currentPack } = useAppStore()
   const [selectedCard, setSelectedCard] = useState<PlayerCard | null>(null)
 
   // Pack opening state (merged from pack page)
@@ -254,8 +254,8 @@ export default function ProfilePage() {
             <span className="text-blue-400 font-bold">25% First Team</span>
           </div>
           {mintStatus && <p className="text-primary text-sm mb-3 animate-pulse">{mintStatus}</p>}
-          <Button onClick={handleClaim} disabled={claiming} size="lg">
-            {claiming ? "Generating..." : "Claim Free Pack"}
+          <Button onClick={handleClaim} disabled={claiming || isSyncing} size="lg">
+            {isSyncing ? "Setting up..." : claiming ? "Generating..." : "Claim Free Pack"}
           </Button>
           <p className="text-muted text-xs mt-2">One free pack per user. No purchase required.</p>
         </div>

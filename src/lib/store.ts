@@ -8,6 +8,7 @@ interface AppState {
   privyId: string | null     // Privy ID (for auth)
   displayName: string | null
   isAuthenticated: boolean
+  isSyncing: boolean         // true while resolveUser is in progress
   hasClaimed: boolean
   userPoints: { total: number; group: number; knockout: number; weighted: number }
 
@@ -57,6 +58,7 @@ export const useAppStore = create<AppState>()(
       privyId: null,
       displayName: null,
       isAuthenticated: false,
+      isSyncing: false,
       hasClaimed: false,
       userPoints: { total: 0, group: 0, knockout: 0, weighted: 0 },
       cards: [],
@@ -86,6 +88,7 @@ export const useAppStore = create<AppState>()(
           privyId: null,
           displayName: null,
           isAuthenticated: false,
+          isSyncing: false,
           hasClaimed: false,
           userPoints: { total: 0, group: 0, knockout: 0, weighted: 0 },
           cards: [],

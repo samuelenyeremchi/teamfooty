@@ -118,6 +118,64 @@ export const CONTRACTS = {
       },
     ] as const,
   },
+  mockUsdc: {
+    address: (process.env.NEXT_PUBLIC_MOCK_USDC_CONTRACT || "0x0000000000000000000000000000000000000000") as `0x${string}`,
+    decimals: 6,
+    abi: [
+      {
+        name: "mint",
+        type: "function",
+        stateMutability: "nonpayable",
+        inputs: [
+          { name: "to", type: "address" },
+          { name: "amount", type: "uint256" },
+        ],
+        outputs: [],
+      },
+      {
+        name: "burnFrom",
+        type: "function",
+        stateMutability: "nonpayable",
+        inputs: [
+          { name: "from", type: "address" },
+          { name: "amount", type: "uint256" },
+        ],
+        outputs: [],
+      },
+      {
+        name: "adminTransfer",
+        type: "function",
+        stateMutability: "nonpayable",
+        inputs: [
+          { name: "from", type: "address" },
+          { name: "to", type: "address" },
+          { name: "amount", type: "uint256" },
+        ],
+        outputs: [],
+      },
+      {
+        name: "balanceOf",
+        type: "function",
+        stateMutability: "view",
+        inputs: [{ name: "account", type: "address" }],
+        outputs: [{ name: "", type: "uint256" }],
+      },
+      {
+        name: "decimals",
+        type: "function",
+        stateMutability: "view",
+        inputs: [],
+        outputs: [{ name: "", type: "uint8" }],
+      },
+      {
+        name: "totalSupply",
+        type: "function",
+        stateMutability: "view",
+        inputs: [],
+        outputs: [{ name: "", type: "uint256" }],
+      },
+    ] as const,
+  },
 } as const
 
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000"
@@ -127,6 +185,10 @@ export function areContractsDeployed(): boolean {
     CONTRACTS.playerCards.address !== ZERO_ADDRESS &&
     CONTRACTS.prizePool.address !== ZERO_ADDRESS
   )
+}
+
+export function isMockUsdcDeployed(): boolean {
+  return CONTRACTS.mockUsdc.address !== ZERO_ADDRESS
 }
 
 // Base chain config for viem

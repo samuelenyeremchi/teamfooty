@@ -15,6 +15,7 @@ export function AuthSyncProvider() {
   const storeLogout = useAppStore((s) => s.logout)
   const synced = useRef(false)
 
+  // Main auth sync — resolve user on login
   useEffect(() => {
     if (!ready) return
 
@@ -40,6 +41,28 @@ export function AuthSyncProvider() {
     }
   }, [ready, authenticated, user, setUser, storeLogout])
 
+  // Watch for embedded wallet becoming available (created async after login)
+  const walletSynced = useRef(false)
+  useEffect(() => {
+    const addr = user?.wallet?.address
+    if (!addr || walletSynced.current) return
+    const stored = useAppStore.getState().walletAddress
+    if (stored === addr) { walletSynced.current = true; return }
+
+    // Wallet just became available — store it and update the DB
+    walletSynced.current = true
+    useAppStore.setState({ walletAddress: addr })
+
+    const userId = useAppStore.getState().userId
+    if (userId) {
+      fetch("/api/user", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ privyId: user.id, walletAddress: addr }),
+      }).catch(() => {})
+    }
+  }, [user?.wallet?.address, user?.id])
+
   async function resolveUser(privyId: string, displayName: string, walletAddress: string | null) {
     try {
       const res = await fetch("/api/user", {
@@ -53,8 +76,8 @@ export function AuthSyncProvider() {
         // Store the SUPABASE UUID (not Privy ID) — this is what marketplace/pack APIs expect
         setUser(data.userId, displayName)
 
-        // Store Privy ID separately for reference
-        useAppStore.setState({ privyId: privyId })
+        // Store Privy ID and wallet address
+        useAppStore.setState({ privyId, walletAddress: walletAddress || useAppStore.getState().walletAddress })
 
         // If user has claimed, restore their cards
         if (data.hasClaimed) {

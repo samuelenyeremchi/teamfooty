@@ -4,6 +4,7 @@ import { verifyAuth } from "@/lib/api-auth"
 import { logger } from "@/lib/logger"
 import { balanceFaucetSchema, parseBody } from "@/lib/api-schemas"
 import { FAUCET_AMOUNT, FAUCET_COOLDOWN_HOURS } from "@/lib/utils"
+import { mintMockUsdc } from "@/lib/chain"
 
 // GET /api/balance?userId=xxx — get own balance (auth required)
 export async function GET(req: NextRequest) {
@@ -88,6 +89,15 @@ export async function POST(req: NextRequest) {
           user_id: userId, type: "faucet", amount: FAUCET_AMOUNT,
           description: `Claimed $${FAUCET_AMOUNT} from faucet`,
         })
+
+        // Mint MockUSDC on-chain (fire-and-forget — DB is source of truth)
+        const { data: userWallet } = await db.from("users").select("wallet_address").eq("id", userId).single()
+        if (userWallet?.wallet_address) {
+          mintMockUsdc(userWallet.wallet_address, FAUCET_AMOUNT)
+            .then((r) => { if (!r.success) logger.warn("Faucet on-chain mint failed", { error: r.error }) })
+            .catch((e) => logger.warn("Faucet on-chain mint error", { error: String(e) }))
+        }
+
         return NextResponse.json({ success: true, balance: newBalance })
       }
 
@@ -96,6 +106,14 @@ export async function POST(req: NextRequest) {
       if (!result?.success) {
         const status = result?.code === "COOLDOWN" ? 429 : 400
         return NextResponse.json({ error: result?.error || "Faucet claim failed" }, { status })
+      }
+
+      // Mint MockUSDC on-chain (fire-and-forget — DB is source of truth)
+      const { data: userWallet } = await db.from("users").select("wallet_address").eq("id", userId).single()
+      if (userWallet?.wallet_address) {
+        mintMockUsdc(userWallet.wallet_address, FAUCET_AMOUNT)
+          .then((r) => { if (!r.success) logger.warn("Faucet on-chain mint failed", { error: r.error }) })
+          .catch((e) => logger.warn("Faucet on-chain mint error", { error: String(e) }))
       }
 
       return NextResponse.json({ success: true, balance: result.balance })

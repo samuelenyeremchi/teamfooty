@@ -531,32 +531,40 @@ export function Marketplace() {
             {offerPlayer && (
               <div>
                 <label className="text-muted text-xs block mb-2">I&apos;ll trade these cards:</label>
-                <div className="flex flex-wrap gap-2 mb-4">
-                  {cards.map((card) => (
-                    <div key={card.id} className={cn("cursor-pointer", barterSelected.has(card.id) && "ring-2 ring-primary rounded-xl")}
-                      onClick={() => { const next = new Set(barterSelected); next.has(card.id) ? next.delete(card.id) : next.add(card.id); setBarterSelected(next) }}>
-                      <PlayerCardComponent player={card.player} card={card} size="sm" selected={barterSelected.has(card.id)} />
+                {cards.length === 0 ? (
+                  <div className="text-center py-6 bg-background rounded-xl">
+                    <p className="text-muted text-sm mb-3">You don&apos;t have any cards yet.</p>
+                    <Button size="sm" onClick={() => window.location.href = "/profile"}>Claim Pack</Button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap gap-2 mb-4">
+                      {cards.map((card) => (
+                        <div key={card.id} className={cn("cursor-pointer", barterSelected.has(card.id) && "ring-2 ring-primary rounded-xl")}
+                          onClick={() => { const next = new Set(barterSelected); next.has(card.id) ? next.delete(card.id) : next.add(card.id); setBarterSelected(next) }}>
+                          <PlayerCardComponent player={card.player} card={card} size="sm" selected={barterSelected.has(card.id)} />
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-                {barterSelected.size > 0 && (
-                  <Button className="w-full" onClick={async () => {
-                    // Find a card of the wanted player from any user's listed cards
-                    if (!userId || !offerPlayer) return
-                    setOfferStatus("Creating barter offer...")
-                    try {
-                      const res = await authFetch("/api/barter", {
-                        method: "POST",
-                        body: JSON.stringify({ action: "create-open-barter", userId, wantedPlayerId: offerPlayer, offeredCardIds: [...barterSelected] }),
-                      })
-                      const data = await res.json()
-                      setOfferStatus(data.success ? "Barter offer posted! Anyone with this card can accept." : (data.error || "Failed"))
-                    } catch { setOfferStatus("Failed to create barter offer") }
-                    setBarterSelected(new Set())
-                    setTimeout(() => setOfferStatus(null), 4000)
-                  }}>
-                    Propose Barter ({barterSelected.size} card{barterSelected.size > 1 ? "s" : ""})
-                  </Button>
+                    {barterSelected.size > 0 && (
+                      <Button className="w-full" onClick={async () => {
+                        if (!userId || !offerPlayer) return
+                        setOfferStatus("Creating barter offer...")
+                        try {
+                          const res = await authFetch("/api/barter", {
+                            method: "POST",
+                            body: JSON.stringify({ action: "create-open-barter", userId, wantedPlayerId: offerPlayer, offeredCardIds: [...barterSelected] }),
+                          })
+                          const data = await res.json()
+                          setOfferStatus(data.success ? "Barter offer posted! Anyone with this card can accept." : (data.error || "Failed"))
+                        } catch { setOfferStatus("Failed to create barter offer") }
+                        setBarterSelected(new Set())
+                        setTimeout(() => setOfferStatus(null), 4000)
+                      }}>
+                        Propose Barter ({barterSelected.size} card{barterSelected.size > 1 ? "s" : ""})
+                      </Button>
+                    )}
+                  </>
                 )}
                 {offerStatus && <p className="text-primary text-sm mt-2 text-center">{offerStatus}</p>}
               </div>

@@ -192,9 +192,11 @@ export async function fillOpenOffer(authFetch: AuthFetch, offerId: string, cardI
 
 export async function getOpenOffers(authFetch: AuthFetch, playerId?: string, userId?: string): Promise<OpenOffer[]> {
   try {
-    const res = await authFetch("/api/marketplace", {
+    // get-open-offers is a public read-only action — use plain fetch to avoid auth issues
+    const res = await fetch("/api/marketplace", {
       method: "POST",
-      body: JSON.stringify({ action: "get-open-offers", playerId, userId: userId || "anon" }),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "get-open-offers", playerId }),
     })
     const data = await res.json()
     return data.offers || []

@@ -69,8 +69,11 @@ export async function GET(req: NextRequest) {
   }
 }
 
+// Read-only actions that don't require authentication
+const PUBLIC_POST_ACTIONS = new Set(["get-open-offers"])
+
 // ============================================
-// POST /api/marketplace — authenticated actions
+// POST /api/marketplace — authenticated actions (+ public reads)
 // ============================================
 export async function POST(req: NextRequest) {
   // Rate limit
@@ -82,30 +85,32 @@ export async function POST(req: NextRequest) {
   const db = getServiceClient()
   if (!db) return NextResponse.json({ error: "Database not configured" }, { status: 500 })
 
-  // Verify auth token
-  const auth = await verifyAuth(req)
-  if (!auth.authenticated) {
-    return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: 401 })
-  }
-
   try {
     const body = await req.json()
     const { action, userId } = body
 
-    if (!userId) return NextResponse.json({ error: "userId required" }, { status: 400 })
+    // Only require auth for non-public actions
+    if (!PUBLIC_POST_ACTIONS.has(action)) {
+      const auth = await verifyAuth(req)
+      if (!auth.authenticated) {
+        return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: 401 })
+      }
 
-    // Validate body shape for actions that handle money
-    const schema = marketplaceSchemas[action as keyof typeof marketplaceSchemas]
-    if (schema) {
-      const v = parseBody(schema, body)
-      if (v.error) return v.error
-    }
+      if (!userId) return NextResponse.json({ error: "userId required" }, { status: 400 })
 
-    // If Privy verification returned a real privyId, verify the userId belongs to that Privy user
-    if (auth.privyId && auth.privyId !== "unverified") {
-      const { data: user } = await db.from("users").select("id").eq("privy_id", auth.privyId).single()
-      if (!user || user.id !== userId) {
-        return NextResponse.json({ error: "User ID mismatch — you can only act on your own behalf" }, { status: 403 })
+      // Validate body shape for actions that handle money
+      const schema = marketplaceSchemas[action as keyof typeof marketplaceSchemas]
+      if (schema) {
+        const v = parseBody(schema, body)
+        if (v.error) return v.error
+      }
+
+      // If Privy verification returned a real privyId, verify the userId belongs to that Privy user
+      if (auth.privyId && auth.privyId !== "unverified") {
+        const { data: user } = await db.from("users").select("id").eq("privy_id", auth.privyId).single()
+        if (!user || user.id !== userId) {
+          return NextResponse.json({ error: "User ID mismatch — you can only act on your own behalf" }, { status: 403 })
+        }
       }
     }
 

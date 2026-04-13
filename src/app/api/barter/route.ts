@@ -20,6 +20,9 @@ function calculateOfferValue(cardPlayerIds: string[]): number {
   }, 0)
 }
 
+// Read-only actions that don't require authentication
+const PUBLIC_ACTIONS = new Set(["get-open-barters"])
+
 export async function POST(req: NextRequest) {
   const rateCheck = checkRateLimit(req)
   if (!rateCheck.allowed) return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 })
@@ -27,23 +30,26 @@ export async function POST(req: NextRequest) {
   const db = getServiceClient()
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
 
-  const auth = await verifyAuth(req)
-  if (!auth.authenticated) return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: 401 })
-
   try {
     const body = await req.json()
     const { action, userId } = body
-    if (!userId) return NextResponse.json({ error: "userId required" }, { status: 400 })
 
-    const schema = barterSchemas[action as keyof typeof barterSchemas]
-    if (schema) {
-      const v = parseBody(schema, body)
-      if (v.error) return v.error
-    }
+    // Only require auth for non-public actions
+    if (!PUBLIC_ACTIONS.has(action)) {
+      const auth = await verifyAuth(req)
+      if (!auth.authenticated) return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: 401 })
+      if (!userId) return NextResponse.json({ error: "userId required" }, { status: 400 })
 
-    if (auth.privyId && auth.privyId !== "unverified") {
-      const { data: authUser } = await db.from("users").select("id").eq("privy_id", auth.privyId).single()
-      if (!authUser || authUser.id !== userId) return NextResponse.json({ error: "User ID mismatch" }, { status: 403 })
+      const schema = barterSchemas[action as keyof typeof barterSchemas]
+      if (schema) {
+        const v = parseBody(schema, body)
+        if (v.error) return v.error
+      }
+
+      if (auth.privyId && auth.privyId !== "unverified") {
+        const { data: authUser } = await db.from("users").select("id").eq("privy_id", auth.privyId).single()
+        if (!authUser || authUser.id !== userId) return NextResponse.json({ error: "User ID mismatch" }, { status: 403 })
+      }
     }
 
     switch (action) {

@@ -32,6 +32,15 @@ export default function ProfilePage() {
     setClaiming(true)
     setMintStatus("Generating your pack...")
     try {
+      // If userId is still null (auth sync may not have finished), wait briefly and retry
+      if (!useAppStore.getState().userId) {
+        setMintStatus("Setting up your account...")
+        // Wait up to 5 seconds for auth sync to complete
+        for (let i = 0; i < 10; i++) {
+          await new Promise((r) => setTimeout(r, 500))
+          if (useAppStore.getState().userId) break
+        }
+      }
       const result = await claimPack(authFetch)
       if (result.success && result.pack) {
         setLocalPack(result.pack)

@@ -83,8 +83,8 @@ export const userPatchSchema = z.object({
 
 export const userPostSchema = z.object({
   privyId: z.string().min(1),
-  displayName: z.string().max(30).optional(),
-  walletAddress: z.string().optional(),
+  displayName: z.string().max(30).optional().nullable(),
+  walletAddress: z.string().optional().nullable(),
 })
 
 export const packClaimSchema = z.object({

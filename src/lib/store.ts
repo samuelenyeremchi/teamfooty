@@ -6,6 +6,7 @@ interface AppState {
   // User
   userId: string | null      // Supabase UUID
   privyId: string | null     // Privy ID (for auth)
+  walletAddress: string | null // Embedded wallet address (Base)
   displayName: string | null
   isAuthenticated: boolean
   isSyncing: boolean         // true while resolveUser is in progress
@@ -56,6 +57,7 @@ export const useAppStore = create<AppState>()(
       // Initial state
       userId: null,
       privyId: null,
+      walletAddress: null,
       displayName: null,
       isAuthenticated: false,
       isSyncing: false,
@@ -86,6 +88,7 @@ export const useAppStore = create<AppState>()(
         set({
           userId: null,
           privyId: null,
+          walletAddress: null,
           displayName: null,
           isAuthenticated: false,
           isSyncing: false,
@@ -177,10 +180,11 @@ export const useAppStore = create<AppState>()(
           })
 
           // Queue minting in background (use auth fetch if available)
+          const wallet = get().walletAddress
           doFetch("/api/mint", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ userId, cardIds: serverCards.map((c) => c.id), walletAddress: "pending" }),
+            body: JSON.stringify({ userId, cardIds: serverCards.map((c) => c.id), walletAddress: wallet || "pending" }),
           }).catch(() => {})
 
           return { success: true, pack }
@@ -248,6 +252,7 @@ export const useAppStore = create<AppState>()(
       partialize: (state) => ({
         userId: state.userId,
         privyId: state.privyId,
+        walletAddress: state.walletAddress,
         displayName: state.displayName,
         isAuthenticated: state.isAuthenticated,
         hasClaimed: state.hasClaimed,

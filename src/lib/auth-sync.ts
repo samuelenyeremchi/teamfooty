@@ -65,10 +65,29 @@ export function AuthSyncProvider() {
         if (data.points) {
           useAppStore.setState({ userPoints: data.points })
         }
+      } else {
+        // API returned a response but no userId (e.g. DB error, validation error)
+        // Retry once after a short delay
+        console.warn("resolveUser: API did not return userId, retrying...", data.error || data)
+        await new Promise((r) => setTimeout(r, 1000))
+        const retryRes = await fetch("/api/user", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ privyId, displayName, walletAddress }),
+        })
+        const retryData = await retryRes.json()
+        if (retryData.userId) {
+          setUser(retryData.userId, displayName)
+          useAppStore.setState({ privyId })
+          if (retryData.hasClaimed) await restoreCards(retryData.userId)
+          if (retryData.points) useAppStore.setState({ userPoints: retryData.points })
+        } else {
+          console.error("resolveUser: Retry also failed", retryData.error || retryData)
+        }
       }
-    } catch {
-      // API unavailable — fall back to Privy ID so the UI still works
-      setUser(privyId, displayName)
+    } catch (err) {
+      // Network error — log and leave userId as null (UI will show appropriate state)
+      console.error("resolveUser: Network error", err)
     }
   }
 

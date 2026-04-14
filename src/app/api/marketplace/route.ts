@@ -7,7 +7,7 @@ import { logger } from "@/lib/logger"
 import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
 import { marketplaceSchemas, parseBody } from "@/lib/api-schemas"
 import { MARKETPLACE_FEE_RATE, PRIZE_POOL_FEE_SHARE, MAX_CARDS_PER_USER } from "@/lib/utils"
-import { transferMockUsdc, burnMockUsdc, transferCard, getPublicClient, getAdminWalletClient } from "@/lib/chain"
+import { transferMockUsdc, burnMockUsdc, transferCard, getPublicClient, getAdminWalletClient, getAdminAddress } from "@/lib/chain"
 import { CONTRACTS } from "@/lib/contracts"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
@@ -74,11 +74,16 @@ async function settleTrade(db: SupabaseClient, buyerId: string, sellerId: string
   }
 
   // Run sequentially to avoid admin wallet nonce conflicts
+  // 1. Transfer payment to seller (price minus fee)
   const r1 = await transferMockUsdc(buyerWallet, sellerWallet, sellerAmount)
   if (!r1.success) logger.warn("USDC transfer failed", { error: r1.error })
 
-  const r2 = await burnMockUsdc(buyerWallet, fee)
-  if (!r2.success) logger.warn("Fee burn failed", { error: r2.error })
+  // 2. Transfer fee to admin wallet (deployer) — 50% prize pool + 50% platform revenue
+  const adminAddr = getAdminAddress()
+  if (adminAddr) {
+    const r2 = await transferMockUsdc(buyerWallet, adminAddr, fee)
+    if (!r2.success) logger.warn("Fee transfer to admin failed", { error: r2.error })
+  }
 }
 
 // ============================================

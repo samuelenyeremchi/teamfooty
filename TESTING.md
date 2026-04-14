@@ -4,6 +4,45 @@
 
 ---
 
+### Phase 0: Environment & On-Chain Setup
+**Goal:** Prepare the environment before any user testing.
+
+| # | Step | How | Expected |
+|---|------|-----|----------|
+| 0.1 | Deploy contracts | Deploy `TeamFootyCards.sol` (ERC-1155) and `MockUSDC.sol` (ERC-20) to Base Sepolia | Two contract addresses on BaseScan |
+| 0.2 | Set env vars (Vercel) | `NEXT_PUBLIC_CARDS_CONTRACT`, `NEXT_PUBLIC_MOCK_USDC_CONTRACT`, `ADMIN_PRIVATE_KEY`, `CRON_SECRET`, `PRIVY_APP_ID`, `PRIVY_APP_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Vercel redeploys successfully |
+| 0.3 | Run migrations | Execute migrations 001–016 in order on Supabase | All succeed, tables + RPC functions created |
+| 0.4 | Register players | Run in browser console on the deployed site (any page): | Response: `{ success: true, batches: N, txHashes: [...] }` |
+
+**Register players command (run once per contract deployment):**
+```javascript
+fetch('/api/admin/register-players', {
+  method: 'POST',
+  headers: {'Content-Type': 'application/json'},
+  body: JSON.stringify({secret: 'YOUR_CRON_SECRET'})
+}).then(r => r.json()).then(console.log)
+```
+
+**DB wipe SQL (run in Supabase SQL Editor when you need a fresh start):**
+```sql
+DELETE FROM notifications;
+DELETE FROM barter_messages;
+DELETE FROM barters;
+DELETE FROM marketplace_offers;
+DELETE FROM marketplace_listings;
+DELETE FROM trades;
+DELETE FROM squads;
+DELETE FROM burn_log;
+DELETE FROM player_cards;
+DELETE FROM balances;
+DELETE FROM users;
+```
+After wiping, clear localStorage in all test browsers (DevTools → Application → Local Storage → Clear All).
+
+> **Note:** Register-players is permanent on the contract — you do NOT need to re-run it after DB wipes. Only re-run if you deploy a new contract.
+
+---
+
 ### Phase 1: Auth & User Flow
 **Goal:** Verify the entire auth lifecycle works end-to-end.
 
@@ -11,41 +50,42 @@
 |---|------|-------|----------|-------|
 | 1.1 | Privy login (email) | Click Sign In → enter email → verify OTP | Redirected to profile, displayName shown | |
 | 1.2 | Privy login (Google) | Click Sign In → choose Google | Redirected to profile, Google name shown | |
-| 1.3 | Demo mode (no Privy) | Remove PRIVY_APP_ID → click Sign In | Gets demo user ID, can use app | |
-| 1.4 | User resolve | After login, check /api/user POST | Returns userId (UUID), not Privy ID | |
-| 1.5 | Session persistence | Login → refresh page | Still logged in, cards/squad restored | |
+| 1.3 | Embedded wallet created | After login, check BaseScan for wallet address | Privy auto-creates an embedded wallet (visible in localStorage under `teamfooty-storage`) | |
+| 1.4 | User resolve | After login, check /api/user POST | Returns userId (UUID), wallet_address, not Privy ID | |
+| 1.5 | Session persistence | Login → refresh page | Still logged in, cards/squad/display name restored | |
 | 1.6 | Logout | Click sign out → confirm | Store cleared, redirected to landing | |
-| 1.7 | Display name edit | Profile → click edit → type name → Save | Name updates, persists on refresh | |
+| 1.7 | Display name edit | Profile → click edit → type name → Save | Name updates, persists on refresh (DB takes priority) | |
 | 1.8 | Display name empty | Profile → edit → clear input → Save | Save button disabled, can't submit | |
 | 1.9 | Token expiry | Wait for token to expire → make API call | Auto-logout, redirected to login | |
 
 ---
 
-### Phase 2: Pack Claiming
-**Goal:** Verify pack claim, opening animation, and card storage.
+### Phase 2: Pack Claiming & On-Chain Minting
+**Goal:** Verify pack claim, card storage, and on-chain ERC-1155 minting.
 
 | # | Test | Steps | Expected | Pass? |
 |---|------|-------|----------|-------|
-| 2.1 | Claim first pack | Profile → Claim Free Pack | Loading state → 11 cards generated | |
+| 2.1 | Claim first pack | Profile → Claim Free Pack | Loading state → 11 cards generated, visible in Collection | |
 | 2.2 | Pack rarity distribution | Check claimed cards | At least 1 of each position; rarities follow pull rates | |
 | 2.3 | Double-claim prevention | Try claiming again | "Already claimed" error | |
 | 2.4 | Concurrent claim (race) | Open 2 tabs → claim simultaneously | Only 1 succeeds, other gets error | |
 | 2.5 | Card persistence | Claim → refresh page | All 11 cards still visible | |
-| 2.6 | 48h marketplace lockout | Try listing a just-claimed card | "Card locked for X hours" error | |
-| 2.7 | Mint trigger | After claim, check /api/mint response | Returns tokenIds (onChain: true/false depending on ADMIN_PRIVATE_KEY) | |
+| 2.6 | On-chain mint | After claim, check wallet on BaseScan | `TeamFooty: World Cup 2026` (ERC-1155) appears in Token Holdings | |
+| 2.7 | Mint without wallet | Claim pack before Privy wallet is ready | Cards saved in DB (onChain: false), can be fixed with `/api/admin/remint-cards` | |
 
 ---
 
-### Phase 3: Balance & Faucet
-**Goal:** Verify balance display, faucet claiming, and cooldown.
+### Phase 3: Balance & Faucet (MockUSDC)
+**Goal:** Verify balance display, faucet claiming, cooldown, and on-chain ERC-20 minting.
 
 | # | Test | Steps | Expected | Pass? |
 |---|------|-------|----------|-------|
 | 3.1 | Initial balance | New user → check profile | Balance shows $0.00 | |
 | 3.2 | Claim faucet | Click "Claim $100" | Balance updates to $100.00, success message | |
-| 3.3 | Faucet cooldown | Claim → immediately try again | "Faucet cooldown: try again in X hours" (429) | |
-| 3.4 | Concurrent faucet (race) | Open 2 tabs → claim simultaneously | Only 1 succeeds (RPC lock), other gets cooldown | |
-| 3.5 | Balance after 24h | Wait 24h (or adjust DB) → claim again | Balance updates to $200.00 | |
+| 3.3 | On-chain USDC | After faucet claim, check wallet on BaseScan | `Team... (tfUSD)` ERC-20 token with 100 tfUSD | |
+| 3.4 | Faucet cooldown | Claim → immediately try again | "Faucet cooldown: try again in X hours" (429) | |
+| 3.5 | Concurrent faucet (race) | Open 2 tabs → claim simultaneously | Only 1 succeeds, other gets cooldown | |
+| 3.6 | Balance after 24h | Wait 24h (or adjust DB timestamp) → claim again | Balance updates to $200.00, on-chain shows 200 tfUSD | |
 
 ---
 
@@ -57,7 +97,7 @@
 | 4.1 | Assign GK | Click GK slot → select a GK card | Card shows in slot | |
 | 4.2 | Position enforcement | Click DEF slot → only DEF cards shown | No GK/MID/FWD cards in picker | |
 | 4.3 | Captain selection | Click C on a starter | Captain badge shows, 1.5x label | |
-| 4.4 | Change formation | Switch from 1-3-3-1 to 1-2-3-2 | Compatible cards carry over, incompatible slots cleared | |
+| 4.4 | Fixed formation | Verify only 1-3-3-1 formation available | No formation switcher — 1 GK, 3 DEF, 3 MID, 1 FWD | |
 | 4.5 | Bench assignment | Assign 3 bench cards | All 3 bench slots filled | |
 | 4.6 | Save squad | Fill 8 starters + captain → Save | "Saved" toast, persists on refresh | |
 | 4.7 | Save incomplete squad | Fill only 5 starters → Save | Save button disabled | |
@@ -73,13 +113,14 @@
 | 5.1 | List a card | My Cards → click card → set price $10 → List | Card appears in Browse tab with price | |
 | 5.2 | Cancel listing | Click listed card → Cancel Listing | Card removed from listings, price cleared | |
 | 5.3 | Buy a card | User B → Browse → click card → Buy | Balance deducted, card transferred, seller credited (minus 5% fee) | |
-| 5.4 | Insufficient balance | Try buying card with price > balance | "Insufficient balance" error with amounts shown | |
-| 5.5 | Buy own card | Try buying your own listing | "Can't buy your own card" error | |
-| 5.6 | Concurrent buy (race) | 2 users buy same card simultaneously | 1 succeeds, other gets "Card not listed" (RPC atomic) | |
-| 5.7 | Price change | Seller changes price while buyer is buying | Buyer gets "Price has changed" (409) | |
-| 5.8 | Card limit (30) | User with 30 cards tries to buy | "Max 30 cards per user" error | |
-| 5.9 | Fee calculation | Buy card at $10 | Buyer pays $10, seller gets $9.50, $0.25 to prize pool | |
-| 5.10 | Notifications | After buy completes | Both buyer and seller get notifications | |
+| 5.4 | On-chain transfer (buy) | After buying, check both wallets on BaseScan | NFT moved from seller to buyer, tfUSD transferred | |
+| 5.5 | Insufficient balance | Try buying card with price > balance | "Insufficient balance" error with amounts shown | |
+| 5.6 | Buy own card | Try buying your own listing | "Can't buy your own card" error | |
+| 5.7 | Concurrent buy (race) | 2 users buy same card simultaneously | 1 succeeds, other gets "Card not listed" (RPC atomic) | |
+| 5.8 | Price change | Seller changes price while buyer is buying | Buyer gets "Price has changed" (409) | |
+| 5.9 | Card limit (30) | User with 30 cards tries to buy | "Max 30 cards per user" error | |
+| 5.10 | Fee calculation | Buy card at $10 | Buyer pays $10, seller gets $9.50, $0.25 to prize pool | |
+| 5.11 | Notifications | After buy completes | Both buyer and seller get notifications | |
 
 ---
 
@@ -112,18 +153,20 @@
 ---
 
 ### Phase 8: Marketplace — Barter
-**Goal:** Verify card-for-card trading with no fees.
+**Goal:** Verify card-for-card trading with no fees, including on-chain NFT swaps.
 
 | # | Test | Steps | Expected | Pass? |
 |---|------|-------|----------|-------|
 | 8.1 | Create barter | Barter tab → want Mbappé → offer 2 cards → Submit | Barter offer posted, appears in list | |
 | 8.2 | Accept barter | Card owner → view barter → Accept | Cards swapped, both users see new cards | |
-| 8.3 | Counter-offer | Card owner → Negotiate → select different cards | Counter-offer created, original proposer notified | |
-| 8.4 | Accept counter | Proposer → view counter → Accept | Cards swapped based on counter terms | |
-| 8.5 | Cancel barter | Creator → Cancel | Offer removed, no cards moved | |
-| 8.6 | Barter with listed card | Select a listed card for barter | Should work (or block — check behavior) | |
-| 8.7 | Thread view | Open negotiation → view messages | Full conversation history shown | |
-| 8.8 | Thread auth | Try viewing thread you're not part of | "Not a participant" error (403) | |
+| 8.3 | On-chain barter swap | After barter accept, check both wallets on BaseScan | NFTs transferred between wallets (batch transfer) | |
+| 8.4 | Counter-offer | Card owner → Negotiate → select different cards | Counter-offer created, original proposer notified | |
+| 8.5 | Accept counter | Proposer → view counter → Accept | Cards swapped based on counter terms | |
+| 8.6 | Cancel barter | Creator → Cancel | Offer removed, no cards moved | |
+| 8.7 | Barter with listed card | Select a listed card for barter | Should work (or block — check behavior) | |
+| 8.8 | Thread view | Open negotiation → view messages | Full conversation history shown | |
+| 8.9 | Thread auth | Try viewing thread you're not part of | "Not a participant" error (403) | |
+| 8.10 | Barter without pack | New user visits Barter tab | "Claim Pack" CTA shown instead of empty state | |
 
 ---
 
@@ -222,30 +265,85 @@
 
 | # | Test | Steps | Expected | Pass? |
 |---|------|-------|----------|-------|
-| 15.1 | Run all migrations | Execute 001-015 in order on fresh DB | All succeed without errors | |
-| 15.2 | RPC functions exist | Query `pg_proc` for the 5 RPC functions | All 5 found | |
-| 15.3 | Trigger exists | Check `check_max_cards` trigger | Limit is 30 (not 22) | |
+| 15.1 | Run all migrations | Execute 001–016 in order on fresh DB | All succeed without errors | |
+| 15.2 | RPC functions exist | Query `pg_proc` for RPC functions | `claim_faucet`, `execute_trade`, `execute_offer_trade` found | |
+| 15.3 | Trigger exists | Check `check_max_cards` trigger | Limit is 30 | |
 | 15.4 | Prize pool trigger | Insert a trade → check prize_pool | `total_amount` incremented by `prize_pool_contribution` | |
 | 15.5 | RLS policies | Query as anon role → try inserting trade | Blocked by RLS | |
 | 15.6 | Balance constraint | Try setting balance to -1 | Check constraint blocks it | |
 
 ---
 
+### Phase 16: On-Chain Verification
+**Goal:** Verify all on-chain operations on Base Sepolia via BaseScan.
+
+| # | Test | Steps | Expected | Pass? |
+|---|------|-------|----------|-------|
+| 16.1 | Find wallet address | Browser console: `JSON.parse(localStorage.getItem("teamfooty-storage")).state.walletAddress` | Returns `0x...` address | |
+| 16.2 | Check wallet on BaseScan | Go to `sepolia.basescan.org/address/<wallet>` | Shows Token Holdings section | |
+| 16.3 | ERC-20 balance | Expand Token Holdings dropdown | `Team... (tfUSD)` with correct balance (e.g. 100 tfUSD after 1 faucet claim) | |
+| 16.4 | ERC-1155 NFTs | Expand Token Holdings dropdown | `TeamFooty: World Cup 2026 (TF26)` — ERC-1155 after pack claim | |
+| 16.5 | NFT after trade | Buy/sell a card → check both wallets | NFT moved between wallets | |
+| 16.6 | USDC after trade | Buy a card at $10 → check both wallets | tfUSD transferred from buyer to seller (minus fee) | |
+
+---
+
+### Admin Endpoints (Reference)
+
+These endpoints require `CRON_SECRET` as the `secret` field in the POST body.
+
+| Endpoint | Purpose | When to Use |
+|----------|---------|-------------|
+| `POST /api/admin/register-players` | Register all players on the ERC-1155 contract with 10k supply each | Once per contract deployment (before any pack claims) |
+| `POST /api/admin/remint-cards` | Re-mint cards that failed initial on-chain mint (checks balanceOf first) | After register-players, to fix accounts that claimed early |
+
+**Example (browser console):**
+```javascript
+fetch('/api/admin/register-players', {
+  method: 'POST',
+  headers: {'Content-Type': 'application/json'},
+  body: JSON.stringify({secret: 'YOUR_CRON_SECRET'})
+}).then(r => r.json()).then(console.log)
+```
+
+---
+
 ## Testing Order
 
-1. **Phase 15 first** — Run migrations on Supabase, verify DB is correct
-2. **Phase 1** — Auth must work before anything else
-3. **Phase 2** — Pack claiming (generates cards for all other tests)
-4. **Phase 3** — Balance (needed for marketplace tests)
-5. **Phases 4-9** — Core features (can run in parallel with 2 test users)
-6. **Phases 10-12** — Data display features
-7. **Phase 13** — Mobile testing
-8. **Phase 14** — Security/edge cases (run last, most destructive)
+1. **Phase 0 first** — Deploy contracts, set env vars, run migrations, register players
+2. **Phase 15** — Verify DB schema is correct
+3. **Phase 1** — Auth must work before anything else (wallet auto-created on login)
+4. **Phase 2** — Pack claiming + on-chain minting
+5. **Phase 3** — Balance/faucet + on-chain MockUSDC
+6. **Phases 4-9** — Core features (need 2 test users in different browsers)
+7. **Phases 10-12** — Data display features
+8. **Phase 13** — Mobile testing
+9. **Phase 14** — Security/edge cases (run last)
+10. **Phase 16** — On-chain verification (can run alongside Phases 2-8)
 
 ## Test Environment Setup
 
 **Requirements:**
-- 2 test accounts (User A and User B) on different browsers/incognito
-- Supabase with all 15 migrations applied
-- All env vars set (PRIVY_APP_SECRET, SUPABASE_SERVICE_ROLE_KEY, etc.)
-- Network throttling tools for race condition tests (open multiple tabs)
+- 2 test accounts (User A and User B) on different browser profiles (not just incognito — Privy needs separate sessions)
+- Supabase with all 16 migrations applied
+- Smart contracts deployed to Base Sepolia (TeamFootyCards ERC-1155 + MockUSDC ERC-20)
+- Register-players called once on the contract
+- All env vars set in Vercel:
+  - `PRIVY_APP_ID`, `PRIVY_APP_SECRET`
+  - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+  - `ADMIN_PRIVATE_KEY` (deployer wallet private key)
+  - `CRON_SECRET`
+  - `NEXT_PUBLIC_CARDS_CONTRACT`, `NEXT_PUBLIC_MOCK_USDC_CONTRACT`
+
+**On-chain architecture (how it works):**
+- All on-chain operations use the admin wallet (ADMIN_PRIVATE_KEY) — users never sign transactions
+- DB is the source of truth; on-chain is a fire-and-forget side effect
+- Faucet → `mintMockUsdc()` mints ERC-20 tfUSD to user's wallet
+- Pack claim → `mintPack()` or `adminMint()` mints ERC-1155 NFTs to user's wallet
+- Marketplace buy → `transferCard()` moves NFT + `transferMockUsdc()` moves tfUSD + `burnMockUsdc()` burns fee portion
+- Barter accept → `transferCardsBatch()` swaps NFTs between wallets
+
+**Quick reset procedure:**
+1. Wipe DB (SQL above in Phase 0)
+2. Clear localStorage in all test browsers
+3. Sign in fresh — wallets auto-created, claim packs, cards mint on-chain

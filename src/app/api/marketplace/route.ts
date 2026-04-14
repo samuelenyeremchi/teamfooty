@@ -7,7 +7,7 @@ import { logger } from "@/lib/logger"
 import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
 import { marketplaceSchemas, parseBody } from "@/lib/api-schemas"
 import { MARKETPLACE_FEE_RATE, PRIZE_POOL_FEE_SHARE, MAX_CARDS_PER_USER } from "@/lib/utils"
-import { transferMockUsdc, burnMockUsdc, transferCard, getPublicClient, getAdminWalletClient } from "@/lib/chain"
+import { transferMockUsdc, burnMockUsdc, transferCard, getPublicClient, getAdminWalletClient, getAdminAddress } from "@/lib/chain"
 import { CONTRACTS } from "@/lib/contracts"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
@@ -59,30 +59,31 @@ async function settleCardTransfer(db: SupabaseClient, cardId: string, fromUserId
 }
 
 // On-chain trade settlement: transfer MockUSDC from buyer to seller (minus fee)
+// Returns only after all on-chain ops complete (to avoid nonce conflicts with NFT transfer)
 async function settleTrade(db: SupabaseClient, buyerId: string, sellerId: string, price: number) {
   const fee = price * MARKETPLACE_FEE_RATE
   const sellerAmount = price - fee
 
-  // Look up wallet addresses
   const { data: users } = await db.from("users").select("id, wallet_address").in("id", [buyerId, sellerId])
   const buyerWallet = users?.find((u) => u.id === buyerId)?.wallet_address
   const sellerWallet = users?.find((u) => u.id === sellerId)?.wallet_address
 
   if (!buyerWallet || !sellerWallet) {
-    logger.warn("settleTrade: missing wallet addresses, skipping on-chain USDC transfer", {
-      buyerId, sellerId, buyerWallet: !!buyerWallet, sellerWallet: !!sellerWallet,
-    })
+    logger.warn("settleTrade: missing wallet addresses", { buyerId, sellerId, buyerWallet: !!buyerWallet, sellerWallet: !!sellerWallet })
     return
   }
 
-  // Transfer payment: buyer → seller (minus fee)
-  transferMockUsdc(buyerWallet, sellerWallet, sellerAmount)
-    .then((r) => { if (!r.success) logger.warn("USDC transfer failed", { error: r.error, buyerWallet, sellerWallet }) })
-    .catch((e) => logger.warn("USDC transfer error", { error: String(e) }))
-  // Burn the fee
-  burnMockUsdc(buyerWallet, fee)
-    .then((r) => { if (!r.success) logger.warn("Fee burn failed", { error: r.error }) })
-    .catch((e) => logger.warn("Fee burn error", { error: String(e) }))
+  // Run sequentially to avoid admin wallet nonce conflicts
+  // 1. Transfer payment to seller (price minus fee)
+  const r1 = await transferMockUsdc(buyerWallet, sellerWallet, sellerAmount)
+  if (!r1.success) logger.warn("USDC transfer failed", { error: r1.error })
+
+  // 2. Transfer fee to admin wallet (deployer) — 50% prize pool + 50% platform revenue
+  const adminAddr = getAdminAddress()
+  if (adminAddr) {
+    const r2 = await transferMockUsdc(buyerWallet, adminAddr, fee)
+    if (!r2.success) logger.warn("Fee transfer to admin failed", { error: r2.error })
+  }
 }
 
 // ============================================
@@ -260,12 +261,10 @@ export async function POST(req: NextRequest) {
         notifyCardSold(result.seller_id || sellerId, playerName, price).catch((e) => logger.warn("Post-buy seller notification failed", { error: String(e) }))
         notifyCardBought(userId, playerName, price).catch((e) => logger.warn("Post-buy buyer notification failed", { error: String(e) }))
 
-        // On-chain settlement — await so it completes before function terminates
+        // On-chain settlement — run sequentially to avoid admin wallet nonce conflicts
         try {
-          await Promise.all([
-            settleTrade(db, userId, result.seller_id || sellerId, price),
-            settleCardTransfer(db, cardId, result.seller_id || sellerId, userId),
-          ])
+          await settleTrade(db, userId, result.seller_id || sellerId, price)
+          await settleCardTransfer(db, cardId, result.seller_id || sellerId, userId)
         } catch (e) {
           logger.warn("On-chain buy settlement failed", { error: String(e) })
         }
@@ -333,12 +332,10 @@ export async function POST(req: NextRequest) {
         notifyOfferAccepted(buyerId, playerName, amount).catch((e) => logger.warn("Offer-accept notification failed", { error: String(e) }))
         notifyCardSold(userId, playerName, amount).catch((e) => logger.warn("Offer-accept seller notification failed", { error: String(e) }))
 
-        // On-chain settlement — await so it completes before function terminates
+        // On-chain settlement — run sequentially to avoid admin wallet nonce conflicts
         try {
-          await Promise.all([
-            settleTrade(db, buyerId, userId, amount),
-            settleCardTransfer(db, cardId, userId, buyerId),
-          ])
+          await settleTrade(db, buyerId, userId, amount)
+          await settleCardTransfer(db, cardId, userId, buyerId)
         } catch (e) {
           logger.warn("On-chain offer settlement failed", { error: String(e) })
         }
@@ -478,16 +475,14 @@ export async function POST(req: NextRequest) {
         notifyCardBought(result.buyer_id || "", fillPlayer?.shortName || "card", result.price || 0).catch((e) => logger.warn("Post-fill buyer notification failed", { error: String(e) }))
 
         // On-chain settlement — use after() so Vercel keeps function alive
-        // On-chain settlement — await so it completes before function terminates
+        // On-chain settlement — run sequentially to avoid admin wallet nonce conflicts
         try {
-          const promises: Promise<void>[] = []
           if (result.buyer_id && result.price) {
-            promises.push(settleTrade(db, result.buyer_id, userId, result.price))
+            await settleTrade(db, result.buyer_id, userId, result.price)
           }
           if (result.buyer_id) {
-            promises.push(settleCardTransfer(db, fillCardId, userId, result.buyer_id))
+            await settleCardTransfer(db, fillCardId, userId, result.buyer_id)
           }
-          await Promise.all(promises)
         } catch (e) {
           logger.warn("On-chain fill settlement failed", { error: String(e) })
         }

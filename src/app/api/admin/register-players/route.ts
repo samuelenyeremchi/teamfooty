@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { ALL_PLAYERS } from "@/data/players"
-import { getAdminWalletClient } from "@/lib/chain"
+import { getAdminWalletClient, getPublicClient } from "@/lib/chain"
 import { CONTRACTS } from "@/lib/contracts"
 import { logger } from "@/lib/logger"
 
@@ -15,10 +15,8 @@ function playerIdToTokenId(playerId: string): number {
 }
 
 // POST /api/admin/register-players — register all players on the ERC-1155 contract
-// Must be called once after deploying a new cards contract
-// Requires ADMIN_PRIVATE_KEY env var
+// Skips already-registered players. Safe to call multiple times.
 export async function POST(req: NextRequest) {
-  // Simple admin auth via secret
   const { secret } = await req.json().catch(() => ({ secret: "" }))
   if (secret !== process.env.CRON_SECRET && secret !== process.env.ADMIN_PRIVATE_KEY?.slice(0, 10)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -28,17 +26,41 @@ export async function POST(req: NextRequest) {
   if (!client) return NextResponse.json({ error: "ADMIN_PRIVATE_KEY not configured" }, { status: 500 })
 
   try {
-    // Generate token IDs for all players
-    const tokenIds = ALL_PLAYERS.map((p) => BigInt(playerIdToTokenId(p.id)))
-    const supplies = ALL_PLAYERS.map(() => BigInt(10000)) // 10k supply per player
+    const publicClient = getPublicClient()
 
-    // Batch register (may need to split if too many for one tx)
+    // Check which players are already registered (remainingSupply > 0 means registered)
+    const allTokenIds = ALL_PLAYERS.map((p) => ({ playerId: p.id, tokenId: playerIdToTokenId(p.id) }))
+
+    const unregistered: { playerId: string; tokenId: number }[] = []
+    for (const entry of allTokenIds) {
+      try {
+        const supply = await publicClient.readContract({
+          address: CONTRACTS.playerCards.address,
+          abi: CONTRACTS.playerCards.abi,
+          functionName: "remainingSupply",
+          args: [BigInt(entry.tokenId)],
+        })
+        if (Number(supply) === 0) {
+          unregistered.push(entry)
+        }
+      } catch {
+        // Can't check — assume unregistered
+        unregistered.push(entry)
+      }
+    }
+
+    if (unregistered.length === 0) {
+      return NextResponse.json({ success: true, message: "All players already registered", totalPlayers: ALL_PLAYERS.length, registered: 0 })
+    }
+
+    // Batch register only unregistered players
     const BATCH_SIZE = 50
     const results: string[] = []
 
-    for (let i = 0; i < tokenIds.length; i += BATCH_SIZE) {
-      const batchTokenIds = tokenIds.slice(i, i + BATCH_SIZE)
-      const batchSupplies = supplies.slice(i, i + BATCH_SIZE)
+    for (let i = 0; i < unregistered.length; i += BATCH_SIZE) {
+      const batch = unregistered.slice(i, i + BATCH_SIZE)
+      const batchTokenIds = batch.map((e) => BigInt(e.tokenId))
+      const batchSupplies = batch.map(() => BigInt(10000))
 
       try {
         const txHash = await client.writeContract({
@@ -48,7 +70,7 @@ export async function POST(req: NextRequest) {
           args: [batchTokenIds, batchSupplies],
         })
         results.push(txHash)
-        logger.info(`Registered players batch ${i / BATCH_SIZE + 1}`, { txHash, count: batchTokenIds.length })
+        logger.info(`Registered players batch ${i / BATCH_SIZE + 1}`, { txHash, count: batch.length })
       } catch (err) {
         logger.error(`Failed to register batch ${i / BATCH_SIZE + 1}`, { error: err instanceof Error ? err.message : String(err) })
         results.push(`FAILED: ${err instanceof Error ? err.message : String(err)}`)
@@ -58,6 +80,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       totalPlayers: ALL_PLAYERS.length,
+      alreadyRegistered: ALL_PLAYERS.length - unregistered.length,
+      newlyRegistered: unregistered.length,
       batches: results.length,
       txHashes: results,
     })

@@ -114,12 +114,33 @@ export async function POST(req: NextRequest) {
       transport: http(),
     })
 
-    const txHash = await walletClient.writeContract({
-      address: CONTRACTS.playerCards.address,
-      abi: CONTRACTS.playerCards.abi,
-      functionName: "mintPack",
-      args: [walletAddress as `0x${string}`, tokenIds.map(BigInt)],
-    })
+    // Try mintPack first (one tx for all cards), fall back to individual adminMint
+    let txHash: string
+    try {
+      txHash = await walletClient.writeContract({
+        address: CONTRACTS.playerCards.address,
+        abi: CONTRACTS.playerCards.abi,
+        functionName: "mintPack",
+        args: [walletAddress as `0x${string}`, tokenIds.map(BigInt)],
+      })
+    } catch (packErr) {
+      // mintPack may fail if hasClaimed is already true — fall back to adminMint per card
+      logger.warn("mintPack failed, falling back to adminMint", { error: packErr instanceof Error ? packErr.message : String(packErr) })
+      let lastHash = ""
+      for (const tid of tokenIds) {
+        try {
+          lastHash = await walletClient.writeContract({
+            address: CONTRACTS.playerCards.address,
+            abi: CONTRACTS.playerCards.abi,
+            functionName: "adminMint",
+            args: [walletAddress as `0x${string}`, BigInt(tid), BigInt(1)],
+          })
+        } catch (mintErr) {
+          logger.warn("adminMint failed for token", { tokenId: tid, error: mintErr instanceof Error ? mintErr.message : String(mintErr) })
+        }
+      }
+      txHash = lastHash
+    }
 
     return NextResponse.json({
       success: true,

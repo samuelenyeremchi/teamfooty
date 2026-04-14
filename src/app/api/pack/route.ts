@@ -2,7 +2,81 @@ import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { generatePack } from "@/lib/pack-generator"
 import { verifyAuth } from "@/lib/api-auth"
+import { getAdminWalletClient } from "@/lib/chain"
+import { CONTRACTS, areContractsDeployed } from "@/lib/contracts"
 import { logger } from "@/lib/logger"
+
+// Deterministic token ID from player ID (must match mint API + register-players logic)
+function playerIdToTokenId(playerId: string): number {
+  let hash = 0
+  for (let i = 0; i < playerId.length; i++) {
+    hash = ((hash << 5) - hash) + playerId.charCodeAt(i)
+    hash |= 0
+  }
+  return Math.abs(hash)
+}
+
+// Server-side minting: set token_ids in DB + mint on-chain if possible
+async function mintCardsServerSide(
+  db: ReturnType<typeof getServiceClient>,
+  userId: string,
+  cards: { id: string; player_id: string }[]
+) {
+  if (!db) return
+
+  // 1. Generate and store deterministic token IDs
+  const tokenUpdates = cards.map((c) => ({ id: c.id, playerId: c.player_id, tokenId: playerIdToTokenId(c.player_id) }))
+  for (const u of tokenUpdates) {
+    await db.from("player_cards").update({ token_id: u.tokenId }).eq("id", u.id)
+  }
+
+  // 2. Look up wallet address from DB (retry once after 3s if not found — wallet may still be syncing)
+  let wallet: string | null = null
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { data: userRow } = await db.from("users").select("wallet_address").eq("id", userId).single()
+    wallet = userRow?.wallet_address || null
+    if (wallet && wallet.startsWith("0x")) break
+    if (attempt === 0) {
+      logger.info("Pack mint: wallet not in DB yet, retrying in 3s...", { userId })
+      await new Promise((r) => setTimeout(r, 3000))
+    }
+  }
+  if (!wallet || !wallet.startsWith("0x")) {
+    logger.warn("Pack mint: no wallet after retry, skipping on-chain", { userId })
+    return // Token IDs saved; remint-cards admin endpoint can fix later
+  }
+
+  // 3. Mint on-chain
+  if (!areContractsDeployed()) return
+  const client = getAdminWalletClient()
+  if (!client) return
+
+  const tokenIds = tokenUpdates.map((u) => BigInt(u.tokenId))
+  try {
+    await client.writeContract({
+      address: CONTRACTS.playerCards.address,
+      abi: CONTRACTS.playerCards.abi,
+      functionName: "mintPack",
+      args: [wallet as `0x${string}`, tokenIds],
+    })
+    logger.info("Pack minted on-chain via mintPack", { userId, wallet, count: tokenIds.length })
+  } catch (packErr) {
+    // mintPack may fail if hasClaimed is already true — fall back to adminMint per card
+    logger.warn("mintPack failed, trying adminMint per card", { error: packErr instanceof Error ? packErr.message : String(packErr) })
+    for (const u of tokenUpdates) {
+      try {
+        await client.writeContract({
+          address: CONTRACTS.playerCards.address,
+          abi: CONTRACTS.playerCards.abi,
+          functionName: "adminMint",
+          args: [wallet as `0x${string}`, BigInt(u.tokenId), BigInt(1)],
+        })
+      } catch (mintErr) {
+        logger.warn("adminMint failed for token", { tokenId: u.tokenId, error: mintErr instanceof Error ? mintErr.message : String(mintErr) })
+      }
+    }
+  }
+}
 
 // POST /api/pack — claim a free pack
 // Creates 11 player_cards rows in Supabase
@@ -90,6 +164,11 @@ export async function POST(req: NextRequest) {
       await db.from("users").update({ has_claimed_pack: false }).eq("id", userId)
       return NextResponse.json({ error: "Cards inserted but no data returned" }, { status: 500 })
     }
+
+    // Mint cards server-side (set token_ids + mint on-chain if wallet available)
+    // Fire-and-forget — don't block the response, but DO log failures
+    mintCardsServerSide(db, userId, insertedCards.map((c) => ({ id: c.id, player_id: c.player_id })))
+      .catch((e) => logger.error("Server-side mint failed", { userId, error: e instanceof Error ? e.message : String(e) }))
 
     // Return the pack data with REAL Supabase UUIDs
     return NextResponse.json({

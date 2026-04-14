@@ -13,15 +13,15 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 
 // On-chain NFT transfer: move ERC-1155 card between wallets
 // If seller doesn't hold the NFT on-chain (never minted), mint directly to buyer instead
-async function settleCardTransfer(db: SupabaseClient, cardId: string, fromUserId: string, toUserId: string) {
+async function settleCardTransfer(db: SupabaseClient, cardId: string, fromUserId: string, toUserId: string): Promise<{ status: string; detail?: string }> {
   // Look up token_id and wallet addresses
   const { data: card } = await db.from("player_cards").select("token_id").eq("id", cardId).single()
-  if (!card?.token_id) return // Card not minted on-chain yet
+  if (!card?.token_id) return { status: "skipped", detail: "token_id is null" }
 
   const { data: users } = await db.from("users").select("id, wallet_address").in("id", [fromUserId, toUserId])
   const fromWallet = users?.find((u) => u.id === fromUserId)?.wallet_address
   const toWallet = users?.find((u) => u.id === toUserId)?.wallet_address
-  if (!toWallet) return // Buyer has no wallet
+  if (!toWallet) return { status: "skipped", detail: `buyer wallet missing (toUserId=${toUserId})` }
 
   try {
     // Check if seller actually holds this NFT on-chain
@@ -40,21 +40,39 @@ async function settleCardTransfer(db: SupabaseClient, cardId: string, fromUserId
     if (sellerHasNft && fromWallet) {
       // Normal path: transfer from seller to buyer
       const result = await transferCard(fromWallet, toWallet, card.token_id)
-      if (!result.success) logger.warn("Card NFT transfer failed", { cardId, error: result.error })
+      if (!result.success) {
+        logger.warn("Card NFT adminTransfer failed, trying adminMint", { cardId, error: result.error })
+        // Fall back to minting to buyer
+        const adminClient = getAdminWalletClient()
+        if (adminClient) {
+          await adminClient.writeContract({
+            address: CONTRACTS.playerCards.address,
+            abi: CONTRACTS.playerCards.abi,
+            functionName: "adminMint",
+            args: [toWallet as `0x${string}`, BigInt(card.token_id), BigInt(1)],
+          })
+          return { status: "minted", detail: "adminTransfer failed, fell back to adminMint" }
+        }
+        return { status: "failed", detail: `adminTransfer failed: ${result.error}` }
+      }
+      return { status: "transferred", detail: `adminTransfer from ${fromWallet} to ${toWallet}` }
     } else {
       // Seller never had NFT on-chain — mint directly to buyer
       const adminClient = getAdminWalletClient()
-      if (!adminClient) return
+      if (!adminClient) return { status: "skipped", detail: "no admin client" }
       await adminClient.writeContract({
         address: CONTRACTS.playerCards.address,
         abi: CONTRACTS.playerCards.abi,
         functionName: "adminMint",
         args: [toWallet as `0x${string}`, BigInt(card.token_id), BigInt(1)],
       })
-      logger.info("Minted NFT directly to buyer (seller had no on-chain balance)", { cardId, tokenId: card.token_id })
+      logger.info("Minted NFT directly to buyer", { cardId, tokenId: card.token_id, sellerHasNft, fromWallet: !!fromWallet })
+      return { status: "minted", detail: `seller had no on-chain balance (fromWallet=${fromWallet || "none"})` }
     }
   } catch (e) {
-    logger.warn("settleCardTransfer error", { cardId, error: e instanceof Error ? e.message : String(e) })
+    const msg = e instanceof Error ? e.message : String(e)
+    logger.warn("settleCardTransfer error", { cardId, error: msg })
+    return { status: "error", detail: msg }
   }
 }
 
@@ -262,14 +280,16 @@ export async function POST(req: NextRequest) {
         notifyCardBought(userId, playerName, price).catch((e) => logger.warn("Post-buy buyer notification failed", { error: String(e) }))
 
         // On-chain settlement — run sequentially to avoid admin wallet nonce conflicts
+        let nftResult: { status: string; detail?: string } = { status: "not_attempted" }
         try {
           await settleTrade(db, userId, result.seller_id || sellerId, price)
-          await settleCardTransfer(db, cardId, result.seller_id || sellerId, userId)
+          nftResult = await settleCardTransfer(db, cardId, result.seller_id || sellerId, userId)
         } catch (e) {
+          nftResult = { status: "error", detail: String(e) }
           logger.warn("On-chain buy settlement failed", { error: String(e) })
         }
 
-        return NextResponse.json({ success: true })
+        return NextResponse.json({ success: true, onChain: nftResult })
       }
 
       case "offer": {

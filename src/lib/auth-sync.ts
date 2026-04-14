@@ -73,8 +73,9 @@ export function AuthSyncProvider() {
       const data = await res.json()
 
       if (data.userId) {
-        // Store the SUPABASE UUID (not Privy ID) — this is what marketplace/pack APIs expect
-        setUser(data.userId, displayName)
+        // Use DB display name if available (user may have changed it), otherwise Privy-derived
+        const resolvedName = data.displayName || displayName
+        setUser(data.userId, resolvedName)
 
         // Store Privy ID and wallet address
         useAppStore.setState({ privyId, walletAddress: walletAddress || useAppStore.getState().walletAddress })

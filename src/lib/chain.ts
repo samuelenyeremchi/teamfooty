@@ -23,6 +23,13 @@ export function getAdminWalletClient() {
   })
 }
 
+/** Get the admin wallet address (deployer/fee recipient) */
+export function getAdminAddress(): string | null {
+  const key = getAdminKey()
+  if (!key) return null
+  return privateKeyToAccount(key).address
+}
+
 export function getPublicClient() {
   return createPublicClient({
     chain: BASE_SEPOLIA,

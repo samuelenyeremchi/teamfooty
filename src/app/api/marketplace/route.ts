@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse, after } from "next/server"
+import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient, getAnonClient } from "@/lib/supabase-server"
 import { getPlayerById } from "@/data/players"
 import { verifyAuth, checkRateLimit } from "@/lib/api-auth"
@@ -260,17 +260,15 @@ export async function POST(req: NextRequest) {
         notifyCardSold(result.seller_id || sellerId, playerName, price).catch((e) => logger.warn("Post-buy seller notification failed", { error: String(e) }))
         notifyCardBought(userId, playerName, price).catch((e) => logger.warn("Post-buy buyer notification failed", { error: String(e) }))
 
-        // On-chain settlement — use after() so Vercel keeps function alive after response
-        after(async () => {
-          try {
-            await Promise.all([
-              settleTrade(db, userId, result.seller_id || sellerId, price),
-              settleCardTransfer(db, cardId, result.seller_id || sellerId, userId),
-            ])
-          } catch (e) {
-            logger.warn("On-chain buy settlement failed", { error: String(e) })
-          }
-        })
+        // On-chain settlement — await so it completes before function terminates
+        try {
+          await Promise.all([
+            settleTrade(db, userId, result.seller_id || sellerId, price),
+            settleCardTransfer(db, cardId, result.seller_id || sellerId, userId),
+          ])
+        } catch (e) {
+          logger.warn("On-chain buy settlement failed", { error: String(e) })
+        }
 
         return NextResponse.json({ success: true })
       }
@@ -335,17 +333,15 @@ export async function POST(req: NextRequest) {
         notifyOfferAccepted(buyerId, playerName, amount).catch((e) => logger.warn("Offer-accept notification failed", { error: String(e) }))
         notifyCardSold(userId, playerName, amount).catch((e) => logger.warn("Offer-accept seller notification failed", { error: String(e) }))
 
-        // On-chain settlement — use after() so Vercel keeps function alive
-        after(async () => {
-          try {
-            await Promise.all([
-              settleTrade(db, buyerId, userId, amount),
-              settleCardTransfer(db, cardId, userId, buyerId),
-            ])
-          } catch (e) {
-            logger.warn("On-chain offer settlement failed", { error: String(e) })
-          }
-        })
+        // On-chain settlement — await so it completes before function terminates
+        try {
+          await Promise.all([
+            settleTrade(db, buyerId, userId, amount),
+            settleCardTransfer(db, cardId, userId, buyerId),
+          ])
+        } catch (e) {
+          logger.warn("On-chain offer settlement failed", { error: String(e) })
+        }
 
         return NextResponse.json({ success: true })
       }
@@ -382,7 +378,15 @@ export async function POST(req: NextRequest) {
 
         return NextResponse.json({
           offers: (data || []).map((o) => ({
-            ...o, buyerName: buyerMap.get(o.buyer_id) || "Unknown",
+            id: o.id,
+            cardId: o.card_id,
+            playerId: o.player_id,
+            buyerId: o.buyer_id,
+            amount: o.amount,
+            status: o.status,
+            expiresAt: o.expires_at,
+            createdAt: o.created_at,
+            buyerName: buyerMap.get(o.buyer_id) || "Unknown",
           })),
         })
       }
@@ -474,20 +478,19 @@ export async function POST(req: NextRequest) {
         notifyCardBought(result.buyer_id || "", fillPlayer?.shortName || "card", result.price || 0).catch((e) => logger.warn("Post-fill buyer notification failed", { error: String(e) }))
 
         // On-chain settlement — use after() so Vercel keeps function alive
-        after(async () => {
-          try {
-            const promises: Promise<void>[] = []
-            if (result.buyer_id && result.price) {
-              promises.push(settleTrade(db, result.buyer_id, userId, result.price))
-            }
-            if (result.buyer_id) {
-              promises.push(settleCardTransfer(db, fillCardId, userId, result.buyer_id))
-            }
-            await Promise.all(promises)
-          } catch (e) {
-            logger.warn("On-chain fill settlement failed", { error: String(e) })
+        // On-chain settlement — await so it completes before function terminates
+        try {
+          const promises: Promise<void>[] = []
+          if (result.buyer_id && result.price) {
+            promises.push(settleTrade(db, result.buyer_id, userId, result.price))
           }
-        })
+          if (result.buyer_id) {
+            promises.push(settleCardTransfer(db, fillCardId, userId, result.buyer_id))
+          }
+          await Promise.all(promises)
+        } catch (e) {
+          logger.warn("On-chain fill settlement failed", { error: String(e) })
+        }
 
         return NextResponse.json({ success: true })
       }

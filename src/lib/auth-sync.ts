@@ -55,11 +55,24 @@ export function AuthSyncProvider() {
 
     const userId = useAppStore.getState().userId
     if (userId) {
+      // Update wallet in DB
       fetch("/api/user", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ privyId: user.id, walletAddress: addr }),
-      }).catch(() => {})
+      })
+        .then(() => {
+          // After wallet is saved to DB, trigger mint for any unminted cards
+          const cards = useAppStore.getState().cards
+          if (cards.length > 0) {
+            fetch("/api/mint", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ userId, cardIds: cards.map((c) => c.id), walletAddress: addr }),
+            }).catch(() => {})
+          }
+        })
+        .catch(() => {})
     }
   }, [user?.wallet?.address, user?.id])
 

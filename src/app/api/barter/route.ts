@@ -1,12 +1,52 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { verifyAuth, checkRateLimit } from "@/lib/api-auth"
+import { transferCardsBatch } from "@/lib/chain"
 import { notifyUser } from "@/lib/notifications"
 import { getPlayerById } from "@/data/players"
 import { RANK_LABELS, type PlayerRank } from "@/types"
 import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
 import { logger } from "@/lib/logger"
 import { barterSchemas, parseBody } from "@/lib/api-schemas"
+import type { SupabaseClient } from "@supabase/supabase-js"
+
+// On-chain NFT swap for barter trades
+async function settleBarterOnChain(
+  db: SupabaseClient,
+  giverCardIds: string[],
+  receiverCardIds: string[],
+  giverId: string,
+  receiverId: string
+) {
+  // Look up token_ids for all cards
+  const allCardIds = [...giverCardIds, ...receiverCardIds].filter(Boolean)
+  if (allCardIds.length === 0) return
+
+  const { data: cards } = await db.from("player_cards").select("id, token_id").in("id", allCardIds)
+  const tokenMap = new Map(cards?.map((c) => [c.id, c.token_id]) || [])
+
+  // Look up wallet addresses
+  const { data: users } = await db.from("users").select("id, wallet_address").in("id", [giverId, receiverId])
+  const giverWallet = users?.find((u) => u.id === giverId)?.wallet_address
+  const receiverWallet = users?.find((u) => u.id === receiverId)?.wallet_address
+  if (!giverWallet || !receiverWallet) return
+
+  // Transfer giver's cards → receiver
+  const giverTokenIds = giverCardIds.map((id) => tokenMap.get(id)).filter(Boolean) as number[]
+  if (giverTokenIds.length > 0) {
+    const { transferCardsBatch } = await import("@/lib/chain")
+    transferCardsBatch(giverWallet, receiverWallet, giverTokenIds)
+      .catch((e) => logger.warn("Barter NFT transfer (giver→receiver) failed", { error: String(e) }))
+  }
+
+  // Transfer receiver's cards → giver
+  const receiverTokenIds = receiverCardIds.map((id) => tokenMap.get(id)).filter(Boolean) as number[]
+  if (receiverTokenIds.length > 0) {
+    const { transferCardsBatch } = await import("@/lib/chain")
+    transferCardsBatch(receiverWallet, giverWallet, receiverTokenIds)
+      .catch((e) => logger.warn("Barter NFT transfer (receiver→giver) failed", { error: String(e) }))
+  }
+}
 
 // Perceived value score for sorting offers
 const RANK_VALUE: Record<string, number> = {
@@ -161,6 +201,11 @@ export async function POST(req: NextRequest) {
 
         const wantedPlayer = getPlayerById(barter.wanted_player_id)
         notifyUser(barter.proposer_id, "offer_accepted", "Barter Accepted!", `Your barter for ${wantedPlayer?.shortName || "a card"} was accepted!`).catch((e) => logger.warn("Barter side-effect failed", { error: String(e) }))
+
+        // On-chain NFT transfers (fire-and-forget)
+        settleBarterOnChain(db, [myCardId], barter.offered_card_ids, userId, barter.proposer_id)
+          .catch((e) => logger.warn("On-chain barter transfer failed", { error: String(e) }))
+
         return NextResponse.json({ success: true })
       }
 
@@ -285,6 +330,18 @@ export async function POST(req: NextRequest) {
         await db.from("barter_messages").insert({ barter_offer_id: acceptCounterId, sender_id: userId, message_type: "accept" })
 
         if (otherParty) notifyUser(otherParty, "offer_accepted", "Barter Complete!", "Your barter negotiation concluded. Cards swapped!").catch((e) => logger.warn("Barter side-effect failed", { error: String(e) }))
+
+        // On-chain NFT transfers (fire-and-forget)
+        if (acceptorIsProposer) {
+          // Proposer accepted counter: counter_card_ids go to counter_by, wanted card goes to proposer
+          settleBarterOnChain(db, barter.counter_card_ids || [], [acceptCardId || ""].filter(Boolean), barter.counter_by, userId)
+            .catch((e) => logger.warn("On-chain counter-accept transfer failed", { error: String(e) }))
+        } else {
+          // Counter-party accepted: their card goes to proposer, proposer's cards go to them
+          settleBarterOnChain(db, [acceptCardId || ""].filter(Boolean), barter.offered_card_ids || [], userId, barter.proposer_id)
+            .catch((e) => logger.warn("On-chain counter-accept transfer failed", { error: String(e) }))
+        }
+
         return NextResponse.json({ success: true })
       }
 

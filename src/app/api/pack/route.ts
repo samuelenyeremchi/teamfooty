@@ -62,8 +62,8 @@ export async function POST(req: NextRequest) {
     const pack = generatePack(userId, totalPacks || 0)
 
     // Insert cards — let Supabase generate UUIDs
-    // 48-hour marketplace lockout on new cards
-    const lockoutUntil = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString()
+    // Marketplace lockout on new cards (disabled for testing — set to 0)
+    const lockoutUntil = null
 
     const cardRows = pack.cards.map((card: { playerId: string; mintNumber: number }) => ({
       player_id: card.playerId,

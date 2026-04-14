@@ -55,16 +55,14 @@ export async function POST(req: NextRequest) {
       .single()
 
     if (existing) {
-      // Update wallet/name if changed
-      if (walletAddress || displayName) {
-        const updates: Record<string, unknown> = { updated_at: new Date().toISOString() }
-        if (walletAddress) updates.wallet_address = walletAddress
-        if (displayName && displayName !== existing.display_name) updates.display_name = displayName
-        await db.from("users").update(updates).eq("privy_id", privyId)
+      // Update wallet address if changed (don't overwrite manually-set display name)
+      if (walletAddress && walletAddress !== existing.display_name) {
+        await db.from("users").update({ wallet_address: walletAddress, updated_at: new Date().toISOString() }).eq("privy_id", privyId)
       }
 
       return NextResponse.json({
         userId: existing.id,
+        displayName: existing.display_name,
         hasClaimed: existing.has_claimed_pack,
         points: {
           total: existing.total_points,

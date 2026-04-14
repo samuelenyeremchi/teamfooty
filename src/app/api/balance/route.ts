@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextRequest, NextResponse, after } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { verifyAuth } from "@/lib/api-auth"
 import { logger } from "@/lib/logger"
@@ -90,12 +90,13 @@ export async function POST(req: NextRequest) {
           description: `Claimed $${FAUCET_AMOUNT} from faucet`,
         })
 
-        // Mint MockUSDC on-chain (fire-and-forget — DB is source of truth)
+        // Mint MockUSDC on-chain — use after() so Vercel keeps function alive
         const { data: userWallet } = await db.from("users").select("wallet_address").eq("id", userId).single()
         if (userWallet?.wallet_address) {
-          mintMockUsdc(userWallet.wallet_address, FAUCET_AMOUNT)
-            .then((r) => { if (!r.success) logger.warn("Faucet on-chain mint failed", { error: r.error }) })
-            .catch((e) => logger.warn("Faucet on-chain mint error", { error: String(e) }))
+          after(async () => {
+            try { const r = await mintMockUsdc(userWallet.wallet_address, FAUCET_AMOUNT); if (!r.success) logger.warn("Faucet on-chain mint failed", { error: r.error }) }
+            catch (e) { logger.warn("Faucet on-chain mint error", { error: String(e) }) }
+          })
         }
 
         return NextResponse.json({ success: true, balance: newBalance })

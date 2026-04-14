@@ -30,12 +30,20 @@ async function mintCardsServerSide(
     await db.from("player_cards").update({ token_id: u.tokenId }).eq("id", u.id)
   }
 
-  // 2. Look up wallet address from DB
-  const { data: userRow } = await db.from("users").select("wallet_address").eq("id", userId).single()
-  const wallet = userRow?.wallet_address
+  // 2. Look up wallet address from DB (retry once after 3s if not found — wallet may still be syncing)
+  let wallet: string | null = null
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { data: userRow } = await db.from("users").select("wallet_address").eq("id", userId).single()
+    wallet = userRow?.wallet_address || null
+    if (wallet && wallet.startsWith("0x")) break
+    if (attempt === 0) {
+      logger.info("Pack mint: wallet not in DB yet, retrying in 3s...", { userId })
+      await new Promise((r) => setTimeout(r, 3000))
+    }
+  }
   if (!wallet || !wallet.startsWith("0x")) {
-    logger.info("Pack mint: skipping on-chain (no wallet yet)", { userId })
-    return // Token IDs saved; on-chain mint will happen when wallet appears
+    logger.warn("Pack mint: no wallet after retry, skipping on-chain", { userId })
+    return // Token IDs saved; remint-cards admin endpoint can fix later
   }
 
   // 3. Mint on-chain

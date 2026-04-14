@@ -10,7 +10,7 @@ import { getPlayerById } from "@/data/players"
 // Restores cards + squad from /api/pack if user has claimed
 
 export function AuthSyncProvider() {
-  const { ready, authenticated, user } = usePrivy()
+  const { ready, authenticated, user, getAccessToken } = usePrivy()
   const setUser = useAppStore((s) => s.setUser)
   const storeLogout = useAppStore((s) => s.logout)
   const synced = useRef(false)
@@ -61,20 +61,28 @@ export function AuthSyncProvider() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ privyId: user.id, walletAddress: addr }),
       })
-        .then(() => {
+        .then(async () => {
           // After wallet is saved to DB, trigger mint for any unminted cards
           const cards = useAppStore.getState().cards
           if (cards.length > 0) {
-            fetch("/api/mint", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ userId, cardIds: cards.map((c) => c.id), walletAddress: addr }),
-            }).catch(() => {})
+            try {
+              const token = await getAccessToken()
+              fetch("/api/mint", {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                },
+                body: JSON.stringify({ userId, cardIds: cards.map((c) => c.id), walletAddress: addr }),
+              }).catch(() => {})
+            } catch {
+              // Can't get auth token — server-side retry will handle it
+            }
           }
         })
         .catch(() => {})
     }
-  }, [user?.wallet?.address, user?.id])
+  }, [user?.wallet?.address, user?.id, getAccessToken])
 
   async function resolveUser(privyId: string, displayName: string, walletAddress: string | null) {
     try {

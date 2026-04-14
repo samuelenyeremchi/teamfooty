@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse, after } from "next/server"
+import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { verifyAuth, checkRateLimit } from "@/lib/api-auth"
 import { transferCardsBatch, getPublicClient, getAdminWalletClient } from "@/lib/chain"
@@ -276,11 +276,9 @@ export async function POST(req: NextRequest) {
         const wantedPlayer = getPlayerById(barter.wanted_player_id)
         notifyUser(barter.proposer_id, "offer_accepted", "Barter Accepted!", `Your barter for ${wantedPlayer?.shortName || "a card"} was accepted!`).catch((e) => logger.warn("Barter side-effect failed", { error: String(e) }))
 
-        // On-chain NFT transfers — use after() so Vercel keeps function alive
-        after(async () => {
-          try { await settleBarterOnChain(db, [myCardId], barter.offered_card_ids, userId, barter.proposer_id) }
-          catch (e) { logger.warn("On-chain barter transfer failed", { error: String(e) }) }
-        })
+        // On-chain NFT transfers — await so it completes before function terminates
+        try { await settleBarterOnChain(db, [myCardId], barter.offered_card_ids, userId, barter.proposer_id) }
+        catch (e) { logger.warn("On-chain barter transfer failed", { error: String(e) }) }
 
         return NextResponse.json({ success: true })
       }
@@ -407,18 +405,16 @@ export async function POST(req: NextRequest) {
 
         if (otherParty) notifyUser(otherParty, "offer_accepted", "Barter Complete!", "Your barter negotiation concluded. Cards swapped!").catch((e) => logger.warn("Barter side-effect failed", { error: String(e) }))
 
-        // On-chain NFT transfers — use after() so Vercel keeps function alive
-        after(async () => {
-          try {
-            if (acceptorIsProposer) {
-              await settleBarterOnChain(db, barter.counter_card_ids || [], [acceptCardId || ""].filter(Boolean), barter.counter_by, userId)
-            } else {
-              await settleBarterOnChain(db, [acceptCardId || ""].filter(Boolean), barter.offered_card_ids || [], userId, barter.proposer_id)
-            }
-          } catch (e) {
-            logger.warn("On-chain counter-accept transfer failed", { error: String(e) })
+        // On-chain NFT transfers — await so it completes before function terminates
+        try {
+          if (acceptorIsProposer) {
+            await settleBarterOnChain(db, barter.counter_card_ids || [], [acceptCardId || ""].filter(Boolean), barter.counter_by, userId)
+          } else {
+            await settleBarterOnChain(db, [acceptCardId || ""].filter(Boolean), barter.offered_card_ids || [], userId, barter.proposer_id)
           }
-        })
+        } catch (e) {
+          logger.warn("On-chain counter-accept transfer failed", { error: String(e) })
+        }
 
         return NextResponse.json({ success: true })
       }

@@ -3,8 +3,28 @@
 // If an offer's array becomes empty, auto-cancels it. Notifies affected users.
 
 import { notifyUser } from "./notifications"
+import { getPlayerById } from "@/data/players"
 import { logger } from "./logger"
 import type { SupabaseClient } from "@supabase/supabase-js"
+
+/** Look up player name from a card ID */
+async function getCardPlayerName(db: SupabaseClient, cardId: string): Promise<string> {
+  try {
+    const { data } = await db.from("player_cards").select("player_id").eq("id", cardId).single()
+    if (data?.player_id) {
+      const player = getPlayerById(data.player_id)
+      return player?.name || data.player_id
+    }
+  } catch { /* fall through */ }
+  return "a card"
+}
+
+/** Look up wanted player name from a player ID */
+function getWantedPlayerName(wantedPlayerId: string | null): string {
+  if (!wantedPlayerId) return "a player"
+  const player = getPlayerById(wantedPlayerId)
+  return player?.name || wantedPlayerId
+}
 
 export async function adjustBartersForRemovedCard(db: SupabaseClient, cardId: string) {
   try {
@@ -16,7 +36,12 @@ export async function adjustBartersForRemovedCard(db: SupabaseClient, cardId: st
 
     if (!offers || offers.length === 0) return
 
+    // Look up the burned card's player name once
+    const burnedPlayerName = await getCardPlayerName(db, cardId)
+
     for (const offer of offers) {
+      const wantedName = getWantedPlayerName(offer.wanted_player_id)
+
       // Check if this card is in the proposer's offered cards
       if (offer.offered_card_ids?.includes(cardId)) {
         const remaining = offer.offered_card_ids.filter((id: string) => id !== cardId)
@@ -25,18 +50,18 @@ export async function adjustBartersForRemovedCard(db: SupabaseClient, cardId: st
           await db.from("open_barter_offers").update({ status: "cancelled" }).eq("id", offer.id)
           await db.from("barter_messages").insert({
             barter_offer_id: offer.id, sender_id: offer.proposer_id,
-            message_type: "cancel", message: "Auto-cancelled: all offered cards were sold or burned",
+            message_type: "cancel", message: `Auto-cancelled: ${burnedPlayerName} was burned/sold (no cards left)`,
           })
           notifyUser(
-            offer.proposer_id, "system", "Barter Cancelled",
-            "Your barter offer was automatically cancelled because all offered cards were sold or burned."
+            offer.proposer_id, "barter_update", "Barter Cancelled",
+            `Your barter offer for ${wantedName} was cancelled — ${burnedPlayerName} was burned/sold and no offered cards remain.`
           ).catch(() => {})
         } else {
           // Shrink the offered array
           await db.from("open_barter_offers").update({ offered_card_ids: remaining }).eq("id", offer.id)
           notifyUser(
-            offer.proposer_id, "system", "Barter Offer Updated",
-            `A card was removed from your barter offer (now ${remaining.length} cards). Please review and adjust your offer.`
+            offer.proposer_id, "barter_update", "Update Barter Offer",
+            `${burnedPlayerName} was burned/sold and removed from your offer for ${wantedName} (${remaining.length} card${remaining.length > 1 ? "s" : ""} remaining). Review your offer.`
           ).catch(() => {})
         }
       }
@@ -51,16 +76,16 @@ export async function adjustBartersForRemovedCard(db: SupabaseClient, cardId: st
           }).eq("id", offer.id)
           if (offer.counter_by) {
             notifyUser(
-              offer.counter_by, "system", "Counter-Offer Cancelled",
-              "Your counter-offer was cancelled because all requested cards were sold or burned."
+              offer.counter_by, "barter_update", "Counter-Offer Cancelled",
+              `Your counter-offer for ${wantedName} was cancelled — ${burnedPlayerName} was burned/sold.`
             ).catch(() => {})
           }
         } else {
           await db.from("open_barter_offers").update({ counter_card_ids: remaining }).eq("id", offer.id)
           if (offer.counter_by) {
             notifyUser(
-              offer.counter_by, "system", "Counter-Offer Updated",
-              `A card was removed from your counter-offer (now ${remaining.length} cards). Please review.`
+              offer.counter_by, "barter_update", "Counter-Offer Updated",
+              `${burnedPlayerName} was removed from your counter-offer for ${wantedName} (${remaining.length} card${remaining.length > 1 ? "s" : ""} remaining).`
             ).catch(() => {})
           }
         }

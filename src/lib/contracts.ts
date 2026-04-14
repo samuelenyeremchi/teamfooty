@@ -79,6 +79,16 @@ export const CONTRACTS = {
         outputs: [],
       },
       {
+        name: "registerPlayers",
+        type: "function",
+        stateMutability: "nonpayable",
+        inputs: [
+          { name: "tokenIds", type: "uint256[]" },
+          { name: "supplies", type: "uint256[]" },
+        ],
+        outputs: [],
+      },
+      {
         name: "adminTransfer",
         type: "function",
         stateMutability: "nonpayable",

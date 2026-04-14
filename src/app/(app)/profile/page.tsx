@@ -105,31 +105,6 @@ export default function ProfilePage() {
 
   const [profileTab, setProfileTab] = useState<"collection" | "forge">("collection")
 
-  // Mint on-chain
-  const [minting, setMinting] = useState(false)
-  const [mintResult, setMintResult] = useState<string | null>(null)
-  const { walletAddress } = useAppStore()
-
-  const handleMintOnChain = async () => {
-    if (!userId || cards.length === 0) return
-    setMinting(true)
-    setMintResult(null)
-    try {
-      const res = await authFetch("/api/mint", {
-        method: "POST",
-        body: JSON.stringify({ userId, cardIds: cards.map((c) => c.id), walletAddress: walletAddress || "pending" }),
-      })
-      const data = await res.json()
-      if (data.success) {
-        setMintResult(data.onChain ? `Minted ${data.minted} cards on-chain! Tx: ${data.txHash?.slice(0, 10)}...` : `${data.minted} cards recorded (${data.message})`)
-      } else {
-        setMintResult(data.error || "Mint failed")
-      }
-    } catch { setMintResult("Network error") }
-    setMinting(false)
-    setTimeout(() => setMintResult(null), 8000)
-  }
-
   // Burn state
   const [burnMode, setBurnMode] = useState<"upward" | "downward" | "retirement">("upward")
   const [burnSelected, setBurnSelected] = useState<Set<string>>(new Set())
@@ -311,13 +286,7 @@ export default function ProfilePage() {
       {profileTab === "collection" && cards.length > 0 && (
         <div className="mb-8">
           <div className="flex items-center justify-between mb-3 gap-2">
-            <div className="flex items-center gap-3 flex-shrink-0">
-              <h3 className="text-base sm:text-lg font-bold text-white">Your Collection</h3>
-              <Button size="sm" variant="outline" onClick={handleMintOnChain} disabled={minting}>
-                {minting ? "Minting..." : "Mint On-Chain"}
-              </Button>
-            </div>
-            {mintResult && <p className="text-xs text-primary">{mintResult}</p>}
+            <h3 className="text-base sm:text-lg font-bold text-white flex-shrink-0">Your Collection</h3>
             <div className="flex gap-1.5 text-[10px] sm:text-xs overflow-x-auto flex-shrink-0">
               {worldClassCount > 0 && (
                 <span className="bg-yellow-500/10 text-yellow-400 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg font-bold whitespace-nowrap">

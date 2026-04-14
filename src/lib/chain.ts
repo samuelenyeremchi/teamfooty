@@ -3,7 +3,7 @@
 
 import { createWalletClient, createPublicClient, http } from "viem"
 import { privateKeyToAccount } from "viem/accounts"
-import { CONTRACTS, BASE_SEPOLIA, isMockUsdcDeployed } from "./contracts"
+import { CONTRACTS, BASE_SEPOLIA, isMockUsdcDeployed, areContractsDeployed } from "./contracts"
 import { logger } from "./logger"
 
 function getAdminKey(): `0x${string}` | null {
@@ -110,6 +110,65 @@ export async function burnMockUsdc(
     return { success: true, txHash }
   } catch (err) {
     logger.error("burnMockUsdc failed", { error: err instanceof Error ? err.message : String(err) })
+    return { success: false, error: err instanceof Error ? err.message : String(err) }
+  }
+}
+
+// ============================================
+// ERC-1155 Player Card operations
+// ============================================
+
+/** Transfer a player card NFT between wallets (marketplace/barter trade) */
+export async function transferCard(
+  fromAddress: string,
+  toAddress: string,
+  tokenId: number
+): Promise<{ success: boolean; txHash?: string; error?: string }> {
+  if (!areContractsDeployed()) return { success: false, error: "Cards contract not deployed" }
+  const client = getAdminWalletClient()
+  if (!client) return { success: false, error: "ADMIN_PRIVATE_KEY not configured" }
+  if (!fromAddress?.startsWith("0x") || !toAddress?.startsWith("0x")) return { success: false, error: "Invalid wallet address" }
+
+  try {
+    const txHash = await client.writeContract({
+      address: CONTRACTS.playerCards.address,
+      abi: CONTRACTS.playerCards.abi,
+      functionName: "adminTransfer",
+      args: [fromAddress as `0x${string}`, toAddress as `0x${string}`, BigInt(tokenId), BigInt(1)],
+    })
+    return { success: true, txHash }
+  } catch (err) {
+    logger.error("transferCard failed", { error: err instanceof Error ? err.message : String(err), tokenId })
+    return { success: false, error: err instanceof Error ? err.message : String(err) }
+  }
+}
+
+/** Transfer multiple cards between wallets (barter swap) */
+export async function transferCardsBatch(
+  fromAddress: string,
+  toAddress: string,
+  tokenIds: number[]
+): Promise<{ success: boolean; txHash?: string; error?: string }> {
+  if (!areContractsDeployed()) return { success: false, error: "Cards contract not deployed" }
+  const client = getAdminWalletClient()
+  if (!client) return { success: false, error: "ADMIN_PRIVATE_KEY not configured" }
+  if (!fromAddress?.startsWith("0x") || !toAddress?.startsWith("0x")) return { success: false, error: "Invalid wallet address" }
+
+  try {
+    const txHash = await client.writeContract({
+      address: CONTRACTS.playerCards.address,
+      abi: CONTRACTS.playerCards.abi,
+      functionName: "adminBatchTransfer",
+      args: [
+        fromAddress as `0x${string}`,
+        toAddress as `0x${string}`,
+        tokenIds.map(BigInt),
+        tokenIds.map(() => BigInt(1)), // 1 copy each
+      ],
+    })
+    return { success: true, txHash }
+  } catch (err) {
+    logger.error("transferCardsBatch failed", { error: err instanceof Error ? err.message : String(err) })
     return { success: false, error: err instanceof Error ? err.message : String(err) }
   }
 }

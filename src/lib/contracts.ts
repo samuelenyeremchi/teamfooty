@@ -67,6 +67,41 @@ export const CONTRACTS = {
         ],
         outputs: [],
       },
+      {
+        name: "adminMint",
+        type: "function",
+        stateMutability: "nonpayable",
+        inputs: [
+          { name: "to", type: "address" },
+          { name: "tokenId", type: "uint256" },
+          { name: "amount", type: "uint256" },
+        ],
+        outputs: [],
+      },
+      {
+        name: "adminTransfer",
+        type: "function",
+        stateMutability: "nonpayable",
+        inputs: [
+          { name: "from", type: "address" },
+          { name: "to", type: "address" },
+          { name: "tokenId", type: "uint256" },
+          { name: "amount", type: "uint256" },
+        ],
+        outputs: [],
+      },
+      {
+        name: "adminBatchTransfer",
+        type: "function",
+        stateMutability: "nonpayable",
+        inputs: [
+          { name: "from", type: "address" },
+          { name: "to", type: "address" },
+          { name: "tokenIds", type: "uint256[]" },
+          { name: "amounts", type: "uint256[]" },
+        ],
+        outputs: [],
+      },
     ] as const,
   },
   prizePool: {

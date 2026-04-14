@@ -556,9 +556,17 @@ export function Marketplace() {
                             body: JSON.stringify({ action: "create-open-barter", userId, wantedPlayerId: offerPlayer, offeredCardIds: [...barterSelected] }),
                           })
                           const data = await res.json()
-                          setOfferStatus(data.success ? "Barter offer posted! Anyone with this card can accept." : (data.error || "Failed"))
-                        } catch { setOfferStatus("Failed to create barter offer") }
-                        setBarterSelected(new Set())
+                          if (data.success) {
+                            setOfferStatus("Barter offer posted! Anyone with this card can accept.")
+                            setBarterSelected(new Set())
+                            setOfferSearch("")
+                            setOfferPlayer(null)
+                            loadBarterOffers()
+                          } else {
+                            setOfferStatus(data.error || "Failed")
+                            setBarterSelected(new Set())
+                          }
+                        } catch { setOfferStatus("Failed to create barter offer"); setBarterSelected(new Set()) }
                         setTimeout(() => setOfferStatus(null), 4000)
                       }}>
                         Propose Barter ({barterSelected.size} card{barterSelected.size > 1 ? "s" : ""})

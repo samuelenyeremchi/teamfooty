@@ -101,8 +101,17 @@ export async function POST(req: NextRequest) {
         const { wantedPlayerId, offeredCardIds } = body
         if (!wantedPlayerId || !offeredCardIds?.length) return NextResponse.json({ error: "wantedPlayerId and offeredCardIds required" }, { status: 400 })
 
-        const { data: owned } = await db.from("player_cards").select("id, player_id").in("id", offeredCardIds).eq("owner_id", userId)
-        if (!owned || owned.length !== offeredCardIds.length) return NextResponse.json({ error: "You don't own all offered cards" }, { status: 403 })
+        const { data: owned, error: ownErr } = await db.from("player_cards").select("id, player_id").in("id", offeredCardIds).eq("owner_id", userId)
+        if (ownErr) {
+          logger.error("Barter ownership check failed", { error: ownErr.message, userId, offeredCardIds })
+          return NextResponse.json({ error: `Ownership check failed: ${ownErr.message}` }, { status: 500 })
+        }
+        if (!owned || owned.length !== offeredCardIds.length) {
+          const ownedIds = new Set((owned || []).map((c: { id: string }) => c.id))
+          const missing = offeredCardIds.filter((id: string) => !ownedIds.has(id))
+          logger.warn("Barter card ownership mismatch", { userId, expected: offeredCardIds.length, found: owned?.length || 0, missingIds: missing })
+          return NextResponse.json({ error: `You don't own all offered cards (${owned?.length || 0}/${offeredCardIds.length} found). Try refreshing your cards.` }, { status: 403 })
+        }
 
         const { data: offer, error: err } = await db.from("open_barter_offers").insert({
           proposer_id: userId, wanted_player_id: wantedPlayerId, offered_card_ids: offeredCardIds,

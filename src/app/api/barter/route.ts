@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { verifyAuth, checkRateLimit } from "@/lib/api-auth"
-import { transferCardsBatch } from "@/lib/chain"
+import { transferCardsBatch, getPublicClient, getAdminWalletClient } from "@/lib/chain"
+import { CONTRACTS, areContractsDeployed } from "@/lib/contracts"
 import { notifyUser } from "@/lib/notifications"
 import { getPlayerById } from "@/data/players"
 import { RANK_LABELS, type PlayerRank } from "@/types"
@@ -9,6 +10,74 @@ import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
 import { logger } from "@/lib/logger"
 import { barterSchemas, parseBody } from "@/lib/api-schemas"
 import type { SupabaseClient } from "@supabase/supabase-js"
+
+// Transfer a batch of cards on-chain, minting any that the sender doesn't hold
+async function transferOrMintBatch(
+  fromWallet: string,
+  toWallet: string,
+  tokenIds: number[]
+) {
+  if (tokenIds.length === 0 || !areContractsDeployed()) return
+  const adminClient = getAdminWalletClient()
+  if (!adminClient) return
+
+  const publicClient = getPublicClient()
+
+  // Check which tokens the sender actually holds on-chain
+  const heldTokenIds: number[] = []
+  const unheldTokenIds: number[] = []
+
+  for (const tid of tokenIds) {
+    try {
+      const balance = await publicClient.readContract({
+        address: CONTRACTS.playerCards.address,
+        abi: CONTRACTS.playerCards.abi,
+        functionName: "balanceOf",
+        args: [fromWallet as `0x${string}`, BigInt(tid)],
+      })
+      if (Number(balance) > 0) {
+        heldTokenIds.push(tid)
+      } else {
+        unheldTokenIds.push(tid)
+      }
+    } catch {
+      unheldTokenIds.push(tid) // Can't verify — mint directly
+    }
+  }
+
+  // Transfer tokens the sender holds
+  if (heldTokenIds.length > 0) {
+    try {
+      await adminClient.writeContract({
+        address: CONTRACTS.playerCards.address,
+        abi: CONTRACTS.playerCards.abi,
+        functionName: "adminBatchTransfer",
+        args: [
+          fromWallet as `0x${string}`,
+          toWallet as `0x${string}`,
+          heldTokenIds.map(BigInt),
+          heldTokenIds.map(() => BigInt(1)),
+        ],
+      })
+    } catch (e) {
+      logger.warn("Barter batch transfer failed", { error: e instanceof Error ? e.message : String(e) })
+    }
+  }
+
+  // Mint directly to recipient for tokens the sender doesn't hold
+  for (const tid of unheldTokenIds) {
+    try {
+      await adminClient.writeContract({
+        address: CONTRACTS.playerCards.address,
+        abi: CONTRACTS.playerCards.abi,
+        functionName: "adminMint",
+        args: [toWallet as `0x${string}`, BigInt(tid), BigInt(1)],
+      })
+    } catch (e) {
+      logger.warn("Barter direct mint failed", { tokenId: tid, error: e instanceof Error ? e.message : String(e) })
+    }
+  }
+}
 
 // On-chain NFT swap for barter trades
 async function settleBarterOnChain(
@@ -18,33 +87,29 @@ async function settleBarterOnChain(
   giverId: string,
   receiverId: string
 ) {
-  // Look up token_ids for all cards
   const allCardIds = [...giverCardIds, ...receiverCardIds].filter(Boolean)
   if (allCardIds.length === 0) return
 
   const { data: cards } = await db.from("player_cards").select("id, token_id").in("id", allCardIds)
   const tokenMap = new Map(cards?.map((c) => [c.id, c.token_id]) || [])
 
-  // Look up wallet addresses
   const { data: users } = await db.from("users").select("id, wallet_address").in("id", [giverId, receiverId])
   const giverWallet = users?.find((u) => u.id === giverId)?.wallet_address
   const receiverWallet = users?.find((u) => u.id === receiverId)?.wallet_address
   if (!giverWallet || !receiverWallet) return
 
-  // Transfer giver's cards → receiver
+  // Transfer giver's cards → receiver (mint if sender doesn't hold on-chain)
   const giverTokenIds = giverCardIds.map((id) => tokenMap.get(id)).filter(Boolean) as number[]
   if (giverTokenIds.length > 0) {
-    const { transferCardsBatch } = await import("@/lib/chain")
-    transferCardsBatch(giverWallet, receiverWallet, giverTokenIds)
-      .catch((e) => logger.warn("Barter NFT transfer (giver→receiver) failed", { error: String(e) }))
+    transferOrMintBatch(giverWallet, receiverWallet, giverTokenIds)
+      .catch((e) => logger.warn("Barter on-chain (giver→receiver) failed", { error: String(e) }))
   }
 
-  // Transfer receiver's cards → giver
+  // Transfer receiver's cards → giver (mint if sender doesn't hold on-chain)
   const receiverTokenIds = receiverCardIds.map((id) => tokenMap.get(id)).filter(Boolean) as number[]
   if (receiverTokenIds.length > 0) {
-    const { transferCardsBatch } = await import("@/lib/chain")
-    transferCardsBatch(receiverWallet, giverWallet, receiverTokenIds)
-      .catch((e) => logger.warn("Barter NFT transfer (receiver→giver) failed", { error: String(e) }))
+    transferOrMintBatch(receiverWallet, giverWallet, receiverTokenIds)
+      .catch((e) => logger.warn("Barter on-chain (receiver→giver) failed", { error: String(e) }))
   }
 }
 

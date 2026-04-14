@@ -68,14 +68,21 @@ async function settleTrade(db: SupabaseClient, buyerId: string, sellerId: string
   const buyerWallet = users?.find((u) => u.id === buyerId)?.wallet_address
   const sellerWallet = users?.find((u) => u.id === sellerId)?.wallet_address
 
-  if (buyerWallet && sellerWallet) {
-    // Transfer payment: buyer → seller (minus fee)
-    transferMockUsdc(buyerWallet, sellerWallet, sellerAmount)
-      .catch((e) => logger.warn("Trade transfer failed", { error: String(e) }))
-    // Burn the fee (or transfer to prize pool contract later)
-    burnMockUsdc(buyerWallet, fee)
-      .catch((e) => logger.warn("Fee burn failed", { error: String(e) }))
+  if (!buyerWallet || !sellerWallet) {
+    logger.warn("settleTrade: missing wallet addresses, skipping on-chain USDC transfer", {
+      buyerId, sellerId, buyerWallet: !!buyerWallet, sellerWallet: !!sellerWallet,
+    })
+    return
   }
+
+  // Transfer payment: buyer → seller (minus fee)
+  transferMockUsdc(buyerWallet, sellerWallet, sellerAmount)
+    .then((r) => { if (!r.success) logger.warn("USDC transfer failed", { error: r.error, buyerWallet, sellerWallet }) })
+    .catch((e) => logger.warn("USDC transfer error", { error: String(e) }))
+  // Burn the fee
+  burnMockUsdc(buyerWallet, fee)
+    .then((r) => { if (!r.success) logger.warn("Fee burn failed", { error: r.error }) })
+    .catch((e) => logger.warn("Fee burn error", { error: String(e) }))
 }
 
 // ============================================

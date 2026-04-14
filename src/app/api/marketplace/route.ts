@@ -351,7 +351,9 @@ export async function POST(req: NextRequest) {
 
         if (rpcErr) {
           logger.error("create_open_offer RPC error", { error: rpcErr.message, userId })
-          return NextResponse.json({ error: "Failed to create offer. Please try again." }, { status: 500 })
+          // Surface the actual error — common causes: RPC not deployed, balance issues
+          const msg = rpcErr.message?.includes("function") ? "Open offer RPC not found — run migration 015" : rpcErr.message || "Failed to create offer"
+          return NextResponse.json({ error: msg }, { status: 500 })
         }
 
         const result = rpcResult as { success?: boolean; error?: string; code?: string }

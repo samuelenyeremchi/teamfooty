@@ -46,7 +46,7 @@ async function mintCardsServerSide(
     return // Token IDs saved; remint-cards admin endpoint can fix later
   }
 
-  // 3. Mint on-chain
+  // 3. Mint on-chain — with self-healing player registration
   if (!areContractsDeployed()) return
   const client = getAdminWalletClient()
   if (!client) return
@@ -64,15 +64,33 @@ async function mintCardsServerSide(
     // mintPack may fail if hasClaimed is already true — fall back to adminMint per card
     logger.warn("mintPack failed, trying adminMint per card", { error: packErr instanceof Error ? packErr.message : String(packErr) })
     for (const u of tokenUpdates) {
-      try {
-        await client.writeContract({
-          address: CONTRACTS.playerCards.address,
-          abi: CONTRACTS.playerCards.abi,
-          functionName: "adminMint",
-          args: [wallet as `0x${string}`, BigInt(u.tokenId), BigInt(1)],
-        })
-      } catch (mintErr) {
-        logger.warn("adminMint failed for token", { tokenId: u.tokenId, error: mintErr instanceof Error ? mintErr.message : String(mintErr) })
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          await client.writeContract({
+            address: CONTRACTS.playerCards.address,
+            abi: CONTRACTS.playerCards.abi,
+            functionName: "adminMint",
+            args: [wallet as `0x${string}`, BigInt(u.tokenId), BigInt(1)],
+          })
+          break // Success
+        } catch (mintErr) {
+          const msg = mintErr instanceof Error ? mintErr.message : String(mintErr)
+          if (msg.includes("Player not registered") && attempt === 0) {
+            // Auto-register this player and retry
+            try {
+              await client.writeContract({
+                address: CONTRACTS.playerCards.address,
+                abi: CONTRACTS.playerCards.abi,
+                functionName: "registerPlayers",
+                args: [[BigInt(u.tokenId)], [BigInt(10000)]],
+              })
+              logger.info("Auto-registered player during pack mint", { tokenId: u.tokenId })
+              continue
+            } catch { /* registration failed, give up on this token */ }
+          }
+          logger.warn("adminMint failed for token", { tokenId: u.tokenId, error: msg })
+          break
+        }
       }
     }
   }

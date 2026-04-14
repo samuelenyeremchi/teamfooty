@@ -175,8 +175,7 @@ export default function ProfilePage() {
       <div className="max-w-2xl mx-auto p-4 pt-20 text-center">
         <div className="text-6xl mb-6">&#128100;</div>
         <h2 className="text-3xl font-black text-white mb-4">Sign In</h2>
-        <p className="text-muted mb-4">Sign in to view your profile, cards, and stats.</p>
-        <p className="text-muted text-sm mb-8">Use email, Google, or Apple. No crypto wallet needed.</p>
+        <p className="text-muted mb-8">Sign in to view your profile, cards, and stats.</p>
         <Button size="lg" onClick={login}>Sign In</Button>
       </div>
     )

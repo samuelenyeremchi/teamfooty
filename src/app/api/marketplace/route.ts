@@ -7,10 +7,12 @@ import { logger } from "@/lib/logger"
 import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
 import { marketplaceSchemas, parseBody } from "@/lib/api-schemas"
 import { MARKETPLACE_FEE_RATE, PRIZE_POOL_FEE_SHARE, MAX_CARDS_PER_USER } from "@/lib/utils"
-import { transferMockUsdc, burnMockUsdc, transferCard } from "@/lib/chain"
+import { transferMockUsdc, burnMockUsdc, transferCard, getPublicClient, getAdminWalletClient } from "@/lib/chain"
+import { CONTRACTS } from "@/lib/contracts"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
 // On-chain NFT transfer: move ERC-1155 card between wallets
+// If seller doesn't hold the NFT on-chain (never minted), mint directly to buyer instead
 async function settleCardTransfer(db: SupabaseClient, cardId: string, fromUserId: string, toUserId: string) {
   // Look up token_id and wallet addresses
   const { data: card } = await db.from("player_cards").select("token_id").eq("id", cardId).single()
@@ -19,11 +21,41 @@ async function settleCardTransfer(db: SupabaseClient, cardId: string, fromUserId
   const { data: users } = await db.from("users").select("id, wallet_address").in("id", [fromUserId, toUserId])
   const fromWallet = users?.find((u) => u.id === fromUserId)?.wallet_address
   const toWallet = users?.find((u) => u.id === toUserId)?.wallet_address
-  if (!fromWallet || !toWallet) return // Missing wallet addresses
+  if (!toWallet) return // Buyer has no wallet
 
-  transferCard(fromWallet, toWallet, card.token_id)
-    .then((r) => { if (!r.success) logger.warn("Card NFT transfer failed", { cardId, error: r.error }) })
-    .catch((e) => logger.warn("Card NFT transfer error", { cardId, error: String(e) }))
+  try {
+    // Check if seller actually holds this NFT on-chain
+    let sellerHasNft = false
+    if (fromWallet) {
+      const publicClient = getPublicClient()
+      const balance = await publicClient.readContract({
+        address: CONTRACTS.playerCards.address,
+        abi: CONTRACTS.playerCards.abi,
+        functionName: "balanceOf",
+        args: [fromWallet as `0x${string}`, BigInt(card.token_id)],
+      })
+      sellerHasNft = Number(balance) > 0
+    }
+
+    if (sellerHasNft && fromWallet) {
+      // Normal path: transfer from seller to buyer
+      const result = await transferCard(fromWallet, toWallet, card.token_id)
+      if (!result.success) logger.warn("Card NFT transfer failed", { cardId, error: result.error })
+    } else {
+      // Seller never had NFT on-chain — mint directly to buyer
+      const adminClient = getAdminWalletClient()
+      if (!adminClient) return
+      await adminClient.writeContract({
+        address: CONTRACTS.playerCards.address,
+        abi: CONTRACTS.playerCards.abi,
+        functionName: "adminMint",
+        args: [toWallet as `0x${string}`, BigInt(card.token_id), BigInt(1)],
+      })
+      logger.info("Minted NFT directly to buyer (seller had no on-chain balance)", { cardId, tokenId: card.token_id })
+    }
+  } catch (e) {
+    logger.warn("settleCardTransfer error", { cardId, error: e instanceof Error ? e.message : String(e) })
+  }
 }
 
 // On-chain trade settlement: transfer MockUSDC from buyer to seller (minus fee)
@@ -36,14 +68,21 @@ async function settleTrade(db: SupabaseClient, buyerId: string, sellerId: string
   const buyerWallet = users?.find((u) => u.id === buyerId)?.wallet_address
   const sellerWallet = users?.find((u) => u.id === sellerId)?.wallet_address
 
-  if (buyerWallet && sellerWallet) {
-    // Transfer payment: buyer → seller (minus fee)
-    transferMockUsdc(buyerWallet, sellerWallet, sellerAmount)
-      .catch((e) => logger.warn("Trade transfer failed", { error: String(e) }))
-    // Burn the fee (or transfer to prize pool contract later)
-    burnMockUsdc(buyerWallet, fee)
-      .catch((e) => logger.warn("Fee burn failed", { error: String(e) }))
+  if (!buyerWallet || !sellerWallet) {
+    logger.warn("settleTrade: missing wallet addresses, skipping on-chain USDC transfer", {
+      buyerId, sellerId, buyerWallet: !!buyerWallet, sellerWallet: !!sellerWallet,
+    })
+    return
   }
+
+  // Transfer payment: buyer → seller (minus fee)
+  transferMockUsdc(buyerWallet, sellerWallet, sellerAmount)
+    .then((r) => { if (!r.success) logger.warn("USDC transfer failed", { error: r.error, buyerWallet, sellerWallet }) })
+    .catch((e) => logger.warn("USDC transfer error", { error: String(e) }))
+  // Burn the fee
+  burnMockUsdc(buyerWallet, fee)
+    .then((r) => { if (!r.success) logger.warn("Fee burn failed", { error: r.error }) })
+    .catch((e) => logger.warn("Fee burn error", { error: String(e) }))
 }
 
 // ============================================

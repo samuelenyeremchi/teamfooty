@@ -342,12 +342,12 @@ export default function ProfilePage() {
           {/* Forge mode selector */}
           <div className="flex gap-1 bg-card border border-card-border rounded-xl p-1 mb-4">
             {([
-              { key: "upward" as const, label: "Combine", desc: "Merge 2-10 cards — more cards + higher rank = better odds" },
-              { key: "downward" as const, label: "Burn", desc: "Sacrifice a card for 2-4 lower cards (guaranteed minimums)" },
-              { key: "retirement" as const, label: "Replace", desc: "Swap a retiring/unsupported player for same tier" },
-            ]).map(({ key, label, desc }) => (
+              { key: "upward" as const, label: "Combine", desc: "Merge 2-10 cards — more cards + higher rank = better odds", activeClass: "bg-green-600 text-white" },
+              { key: "downward" as const, label: "Burn", desc: "Sacrifice a card for 2-4 lower cards (guaranteed minimums)", activeClass: "bg-red-600 text-white" },
+              { key: "retirement" as const, label: "Retire", desc: "Swap a retiring/unsupported player for same tier", activeClass: "bg-slate-500 text-white" },
+            ]).map(({ key, label, desc, activeClass }) => (
               <button key={key} onClick={() => { setBurnMode(key); setBurnSelected(new Set()); setBurnResult(null); setBurnError(null) }}
-                className={cn("flex-1 px-3 py-2.5 rounded-lg text-center transition-all", burnMode === key ? "bg-red-600 text-white" : "text-muted hover:text-white")}>
+                className={cn("flex-1 px-3 py-2.5 rounded-lg text-center transition-all", burnMode === key ? activeClass : "text-muted hover:text-white")}>
                 <span className="block text-sm font-bold">{label}</span>
                 <span className={cn("text-[9px] block", burnMode === key ? "text-white/70" : "text-muted")}>{desc}</span>
               </button>
@@ -392,7 +392,7 @@ export default function ProfilePage() {
             Select cards ({burnSelected.size} selected)
             {burnMode === "upward" && <span className="text-muted text-xs ml-2">(min 2, max 10 — any rank except World Class, can mix)</span>}
             {burnMode === "downward" && <span className="text-muted text-xs ml-2">(select 1 — excludes Squad Player)</span>}
-            {burnMode === "retirement" && <span className="text-muted text-xs ml-2">(select 1 card to replace)</span>}
+            {burnMode === "retirement" && <span className="text-muted text-xs ml-2">(select 1 card to retire)</span>}
           </p>
           <div className="flex flex-wrap gap-3 mb-4">
             {eligibleCards.map((card) => (
@@ -412,7 +412,7 @@ export default function ProfilePage() {
             <div className="text-center">
               <Button onClick={() => setBurnConfirm(true)} disabled={!canBurn()} className={cn(canBurn() ? "bg-red-600 hover:bg-red-700" : "opacity-50")}>
                 {canBurn()
-                  ? burnMode === "upward" ? `Combine ${burnSelected.size} Cards` : burnMode === "downward" ? "Burn Card" : "Replace Card"
+                  ? burnMode === "upward" ? `Combine ${burnSelected.size} Cards` : burnMode === "downward" ? "Burn Card" : "Retire Card"
                   : burnMode === "upward" ? `Select 2-10 cards (no World Class)` : "Select a card"}
               </Button>
             </div>
@@ -537,7 +537,7 @@ function ProfileTodoList({ userId, cards, squad, hasClaimed, authFetch }: {
         }
       }
 
-      // 6. Check barter offers for missing cards
+      // 6. Check barter offers for missing cards OR unread barter notifications
       if (userId && cards.length > 0) {
         try {
           const res = await authFetch("/api/barter", {
@@ -561,6 +561,25 @@ function ProfileTodoList({ userId, cards, squad, hasClaimed, authFetch }: {
           }
         } catch {
           // Non-critical — barter check failed, skip this todo item
+        }
+
+        // Also check for unread barter update notifications (cards burned/sold from active offers)
+        try {
+          const notifRes = await authFetch("/api/notifications?" + new URLSearchParams({ userId }))
+          const notifData = await notifRes.json()
+          const unreadBarter = (notifData.notifications || []).filter(
+            (n: { type: string; read: boolean }) => n.type === "barter_update" && !n.read
+          )
+          if (unreadBarter.length > 0) {
+            const latestMsg = unreadBarter[0]?.message || "A card was removed from your barter offer"
+            items.push({
+              id: "barter-update", title: "Review Barter Offer",
+              desc: latestMsg,
+              link: "/marketplace?tab=barter", priority: "urgent",
+            })
+          }
+        } catch {
+          // Non-critical
         }
       }
 

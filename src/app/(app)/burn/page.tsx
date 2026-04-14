@@ -12,13 +12,6 @@ import { refreshUserCards } from "@/lib/marketplace"
 
 type BurnMode = "upward" | "downward" | "retirement"
 
-const UPWARD_REQ: Record<string, number> = { "squad-player": 5, "first-team": 5, "elite": 3 }
-const UPWARD_ODDS: Record<string, { rank: string; pct: number }[]> = {
-  "squad-player": [{ rank: "First Team", pct: 75 }, { rank: "Elite", pct: 20 }, { rank: "World Class", pct: 5 }],
-  "first-team": [{ rank: "Elite", pct: 75 }, { rank: "World Class", pct: 25 }],
-  "elite": [{ rank: "World Class", pct: 60 }, { rank: "Elite (different)", pct: 40 }],
-}
-
 export default function BurnPage() {
   const { isAuthenticated, login } = useAuth()
   const { cards, userId } = useAppStore()
@@ -48,11 +41,17 @@ export default function BurnPage() {
 
   const selectedCards = cards.filter((c) => selected.has(c.id))
   const selectedRank = selectedCards[0]?.player.rank || null
-  const allSameRank = selectedCards.every((c) => c.player.rank === selectedRank)
+
+  // Filter cards by eligible rank for each mode
+  const eligibleCards = cards.filter((c) => {
+    if (mode === "upward") return c.player.rank !== "world-class"
+    if (mode === "downward") return c.player.rank !== "squad-player"
+    return true
+  })
 
   const canBurn = () => {
     if (selected.size === 0) return false
-    if (mode === "upward") return allSameRank && selectedRank && selected.size >= (UPWARD_REQ[selectedRank] || 999)
+    if (mode === "upward") return selected.size >= 2 && selected.size <= 10 && !selectedCards.some((c) => c.player.rank === "world-class")
     if (mode === "downward") return selected.size === 1 && selectedRank !== "squad-player"
     if (mode === "retirement") return selected.size === 1
     return false
@@ -83,12 +82,12 @@ export default function BurnPage() {
       {/* Mode tabs */}
       <div className="flex gap-1 bg-card border border-card-border rounded-xl p-1 mb-6">
         {([
-          { key: "upward" as const, label: "Upward", desc: "5 lower → 1 higher" },
-          { key: "downward" as const, label: "Downward", desc: "1 higher → 2 lower" },
-          { key: "retirement" as const, label: "Retire", desc: "1:1 same rank" },
-        ]).map(({ key, label, desc }) => (
+          { key: "upward" as const, label: "Combine", desc: "5 lower → 1 higher", activeClass: "bg-green-600 text-white" },
+          { key: "downward" as const, label: "Burn", desc: "1 higher → 2 lower", activeClass: "bg-red-600 text-white" },
+          { key: "retirement" as const, label: "Retire", desc: "1:1 same rank", activeClass: "bg-slate-500 text-white" },
+        ]).map(({ key, label, desc, activeClass }) => (
           <button key={key} onClick={() => { setMode(key); setSelected(new Set()); setResult(null); setError(null) }}
-            className={cn("flex-1 px-3 py-2.5 rounded-lg text-sm font-semibold transition-all", mode === key ? "bg-primary text-white" : "text-muted hover:text-white")}>
+            className={cn("flex-1 px-3 py-2.5 rounded-lg text-sm font-semibold transition-all", mode === key ? activeClass : "text-muted hover:text-white")}>
             <span className="block">{label}</span>
             <span className={cn("text-[10px] font-normal", mode === key ? "text-white/70" : "text-muted")}>{desc}</span>
           </button>
@@ -99,12 +98,13 @@ export default function BurnPage() {
       <div className="bg-card border border-card-border rounded-2xl p-5 mb-6">
         {mode === "upward" && (
           <div className="space-y-2">
-            {Object.entries(UPWARD_ODDS).map(([rank, odds]) => (
-              <div key={rank} className="bg-background rounded-xl p-3">
-                <p className="text-white text-sm font-bold mb-1">{UPWARD_REQ[rank]}x {RANK_LABELS[rank as PlayerRank]} → 1 card:</p>
-                <div className="flex gap-2">{odds.map((o) => <span key={o.rank} className="text-xs bg-white/5 px-2 py-1 rounded text-muted">{o.pct}% {o.rank}</span>)}</div>
-              </div>
-            ))}
+            <p className="text-muted text-sm mb-2">Merge 2-10 cards of any rank (except World Class). More cards + higher ranks = better odds at a higher-rank result.</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="bg-background rounded-xl p-3"><p className="text-slate-400 font-bold text-sm">Squad Player</p><p className="text-muted text-xs">Weight: 1x</p></div>
+              <div className="bg-background rounded-xl p-3"><p className="text-blue-400 font-bold text-sm">First Team</p><p className="text-muted text-xs">Weight: 2x</p></div>
+              <div className="bg-background rounded-xl p-3"><p className="text-purple-400 font-bold text-sm">Elite</p><p className="text-muted text-xs">Weight: 4x</p></div>
+              <div className="bg-background rounded-xl p-3"><p className="text-yellow-400 font-bold text-sm">Tip</p><p className="text-muted text-xs">Mix ranks! 3 Elite = more weight than 5 Squad Players</p></div>
+            </div>
           </div>
         )}
         {mode === "downward" && (
@@ -114,7 +114,7 @@ export default function BurnPage() {
             <div className="bg-background rounded-xl p-3 text-center"><p className="text-blue-400 font-bold">First Team</p><p className="text-muted text-xs">→ 2x Squad Player</p></div>
           </div>
         )}
-        {mode === "retirement" && <p className="text-muted text-sm">Burn 1 card → receive 1 random card of the same rank.</p>}
+        {mode === "retirement" && <p className="text-muted text-sm">Retire 1 card → receive 1 random card of the same rank. Use this when a player is eliminated or you want a different player.</p>}
       </div>
 
       {/* Result */}
@@ -139,10 +139,15 @@ export default function BurnPage() {
       {error && <div className="bg-red-500/10 border border-red-500/20 rounded-2xl p-4 mb-6 text-center"><p className="text-red-400 text-sm">{error}</p></div>}
 
       {/* Card selection */}
-      <h3 className="text-lg font-bold text-white mb-3">Select Cards ({selected.size})</h3>
-      {cards.length === 0 ? <p className="text-muted text-sm">No cards. Claim your pack first.</p> : (
+      <h3 className="text-lg font-bold text-white mb-3">
+        Select Cards ({selected.size})
+        {mode === "upward" && <span className="text-muted text-xs ml-2">(min 2, max 10 — any rank except World Class, can mix)</span>}
+        {mode === "downward" && <span className="text-muted text-xs ml-2">(select 1 — excludes Squad Player)</span>}
+        {mode === "retirement" && <span className="text-muted text-xs ml-2">(select 1 card to retire)</span>}
+      </h3>
+      {eligibleCards.length === 0 ? <p className="text-muted text-sm">No eligible cards. Claim your pack first.</p> : (
         <div className="flex flex-wrap gap-3 mb-20">
-          {cards.map((card) => (
+          {eligibleCards.map((card) => (
             <div key={card.id} className="relative">
               <PlayerCardComponent player={card.player} card={card} size="sm" selected={selected.has(card.id)} onClick={() => toggleCard(card.id)} />
               {selected.has(card.id) && <div className="absolute inset-0 bg-red-500/20 rounded-xl border-2 border-red-500 flex items-center justify-center pointer-events-none"><span className="text-2xl">&#128293;</span></div>}
@@ -155,7 +160,7 @@ export default function BurnPage() {
       {selected.size > 0 && (
         <div className="fixed bottom-20 md:bottom-8 left-0 right-0 flex justify-center z-30">
           <Button onClick={handleBurn} disabled={!canBurn() || burning} size="lg" className={cn(canBurn() ? "bg-red-600 hover:bg-red-700" : "opacity-50", "shadow-2xl")}>
-            {burning ? "Forging..." : canBurn() ? `Burn ${selected.size} Card${selected.size > 1 ? "s" : ""}` : mode === "upward" && selectedRank ? `Need ${UPWARD_REQ[selectedRank]} ${RANK_LABELS[selectedRank as PlayerRank]}` : "Select cards"}
+            {burning ? "Forging..." : canBurn() ? mode === "upward" ? `Combine ${selected.size} Cards` : mode === "downward" ? "Burn Card" : "Retire Card" : mode === "upward" ? "Select 2-10 cards (no World Class)" : "Select a card"}
           </Button>
         </div>
       )}

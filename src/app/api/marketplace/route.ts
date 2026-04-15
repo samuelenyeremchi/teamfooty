@@ -11,6 +11,9 @@ import { transferMockUsdc, burnMockUsdc, getAdminWalletClient, getAdminAddress, 
 import { CONTRACTS } from "@/lib/contracts"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
+// Allow up to 60s for on-chain operations (Vercel default is 10s)
+export const maxDuration = 60
+
 // On-chain NFT transfer: move ERC-1155 card between wallets
 // If seller doesn't hold the NFT on-chain (never minted), mint directly to buyer instead
 async function settleCardTransfer(db: SupabaseClient, cardId: string, _fromUserId: string, toUserId: string): Promise<{ status: string; detail?: string }> {
@@ -24,43 +27,9 @@ async function settleCardTransfer(db: SupabaseClient, cardId: string, _fromUserI
   const adminClient = getAdminWalletClient()
   if (!adminClient) return { status: "skipped", detail: "no admin client" }
 
-  const publicClient = getPublicClient()
   const tokenId = BigInt(card.token_id)
 
-  // Check if player is registered on-chain first
-  let isRegistered = false
-  try {
-    const supply = await publicClient.readContract({
-      address: CONTRACTS.playerCards.address,
-      abi: CONTRACTS.playerCards.abi,
-      functionName: "remainingSupply",
-      args: [tokenId],
-    })
-    isRegistered = Number(supply) > 0
-  } catch { /* assume not registered */ }
-
-  // If not registered, register and WAIT for confirmation
-  if (!isRegistered) {
-    try {
-      const regHash = await adminClient.writeContract({
-        address: CONTRACTS.playerCards.address,
-        abi: CONTRACTS.playerCards.abi,
-        functionName: "registerPlayers",
-        args: [[tokenId], [BigInt(10000)]],
-      })
-      // Wait for tx to be confirmed before proceeding
-      await publicClient.waitForTransactionReceipt({ hash: regHash })
-      logger.info("Auto-registered player on-chain (confirmed)", { tokenId: card.token_id })
-    } catch (regErr) {
-      const msg = regErr instanceof Error ? regErr.message : String(regErr)
-      // "already registered" is fine — continue to mint
-      if (!msg.includes("already registered")) {
-        return { status: "error", detail: `register failed: ${msg}` }
-      }
-    }
-  }
-
-  // Now mint to buyer
+  // Try adminMint. If player not registered, register first then retry.
   try {
     await adminClient.writeContract({
       address: CONTRACTS.playerCards.address,
@@ -68,7 +37,34 @@ async function settleCardTransfer(db: SupabaseClient, cardId: string, _fromUserI
       functionName: "adminMint",
       args: [toWallet as `0x${string}`, tokenId, BigInt(1)],
     })
-    return { status: "minted", detail: `adminMint to ${toWallet}` }
+    return { status: "minted" }
+  } catch (firstErr) {
+    const msg = firstErr instanceof Error ? firstErr.message : String(firstErr)
+    if (!msg.includes("Player not registered")) {
+      return { status: "error", detail: msg }
+    }
+  }
+
+  // Player not registered — register it and wait for confirmation
+  logger.info("Auto-registering player for trade", { tokenId: card.token_id })
+  try {
+    const publicClient = getPublicClient()
+    const regHash = await adminClient.writeContract({
+      address: CONTRACTS.playerCards.address,
+      abi: CONTRACTS.playerCards.abi,
+      functionName: "registerPlayers",
+      args: [[tokenId], [BigInt(10000)]],
+    })
+    await publicClient.waitForTransactionReceipt({ hash: regHash })
+
+    // Now retry adminMint
+    await adminClient.writeContract({
+      address: CONTRACTS.playerCards.address,
+      abi: CONTRACTS.playerCards.abi,
+      functionName: "adminMint",
+      args: [toWallet as `0x${string}`, tokenId, BigInt(1)],
+    })
+    return { status: "registered+minted" }
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
     return { status: "error", detail: msg }
@@ -278,28 +274,24 @@ export async function POST(req: NextRequest) {
         notifyCardSold(result.seller_id || sellerId, playerName, price).catch((e) => logger.warn("Post-buy seller notification failed", { error: String(e) }))
         notifyCardBought(userId, playerName, price).catch((e) => logger.warn("Post-buy buyer notification failed", { error: String(e) }))
 
-        // On-chain settlement — each step independent, sequential for nonce safety
-        let tradeResult = "not_attempted"
+        // On-chain settlement — NFT first (most critical), then USDC
         let nftResult: { status: string; detail?: string } = { status: "not_attempted" }
+        let tradeResult = "not_attempted"
 
-        // Step 1: USDC transfer (seller payment + fee)
+        try {
+          nftResult = await settleCardTransfer(db, cardId, result.seller_id || sellerId, userId)
+        } catch (e) {
+          nftResult = { status: "error", detail: String(e) }
+        }
+
         try {
           await settleTrade(db, userId, result.seller_id || sellerId, price)
           tradeResult = "ok"
         } catch (e) {
           tradeResult = `error: ${String(e)}`
-          logger.warn("USDC settlement failed", { error: String(e) })
         }
 
-        // Step 2: NFT mint to buyer (independent of USDC)
-        try {
-          nftResult = await settleCardTransfer(db, cardId, result.seller_id || sellerId, userId)
-        } catch (e) {
-          nftResult = { status: "error", detail: String(e) }
-          logger.warn("NFT settlement failed", { error: String(e) })
-        }
-
-        return NextResponse.json({ success: true, onChain: { trade: tradeResult, nft: nftResult } })
+        return NextResponse.json({ success: true, onChain: { nft: nftResult, trade: tradeResult } })
       }
 
       case "offer": {

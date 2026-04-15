@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { generatePack } from "@/lib/pack-generator"
 import { verifyAuth } from "@/lib/api-auth"
-import { getAdminWalletClient } from "@/lib/chain"
+import { getAdminWalletClient, getPublicClient } from "@/lib/chain"
 import { CONTRACTS, areContractsDeployed } from "@/lib/contracts"
 import { logger } from "@/lib/logger"
 
@@ -63,33 +63,38 @@ async function mintCardsServerSide(
   } catch (packErr) {
     // mintPack may fail if hasClaimed is already true — fall back to adminMint per card
     logger.warn("mintPack failed, trying adminMint per card", { error: packErr instanceof Error ? packErr.message : String(packErr) })
+    const publicClient = getPublicClient()
     for (const u of tokenUpdates) {
-      for (let attempt = 0; attempt < 2; attempt++) {
-        try {
-          await client.writeContract({
-            address: CONTRACTS.playerCards.address,
-            abi: CONTRACTS.playerCards.abi,
-            functionName: "adminMint",
-            args: [wallet as `0x${string}`, BigInt(u.tokenId), BigInt(1)],
-          })
-          break // Success
-        } catch (mintErr) {
-          const msg = mintErr instanceof Error ? mintErr.message : String(mintErr)
-          if (msg.includes("Player not registered") && attempt === 0) {
-            // Auto-register this player and retry
-            try {
-              await client.writeContract({
-                address: CONTRACTS.playerCards.address,
-                abi: CONTRACTS.playerCards.abi,
-                functionName: "registerPlayers",
-                args: [[BigInt(u.tokenId)], [BigInt(10000)]],
-              })
-              logger.info("Auto-registered player during pack mint", { tokenId: u.tokenId })
-              continue
-            } catch { /* registration failed, give up on this token */ }
+      try {
+        await client.writeContract({
+          address: CONTRACTS.playerCards.address,
+          abi: CONTRACTS.playerCards.abi,
+          functionName: "adminMint",
+          args: [wallet as `0x${string}`, BigInt(u.tokenId), BigInt(1)],
+        })
+      } catch (mintErr) {
+        const msg = mintErr instanceof Error ? mintErr.message : String(mintErr)
+        if (msg.includes("Player not registered")) {
+          try {
+            const regHash = await client.writeContract({
+              address: CONTRACTS.playerCards.address,
+              abi: CONTRACTS.playerCards.abi,
+              functionName: "registerPlayers",
+              args: [[BigInt(u.tokenId)], [BigInt(10000)]],
+            })
+            await publicClient.waitForTransactionReceipt({ hash: regHash })
+            await client.writeContract({
+              address: CONTRACTS.playerCards.address,
+              abi: CONTRACTS.playerCards.abi,
+              functionName: "adminMint",
+              args: [wallet as `0x${string}`, BigInt(u.tokenId), BigInt(1)],
+            })
+            logger.info("Auto-registered + minted player", { tokenId: u.tokenId })
+          } catch (regErr) {
+            logger.warn("Auto-register+mint failed", { tokenId: u.tokenId, error: regErr instanceof Error ? regErr.message : String(regErr) })
           }
-          logger.warn("adminMint failed for token", { tokenId: u.tokenId, error: msg })
-          break
+        } else {
+          logger.warn("adminMint failed", { tokenId: u.tokenId, error: msg })
         }
       }
     }

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { generatePack } from "@/lib/pack-generator"
+
+export const maxDuration = 60
 import { verifyAuth } from "@/lib/api-auth"
 import { getAdminWalletClient, getPublicClient } from "@/lib/chain"
 import { CONTRACTS, areContractsDeployed } from "@/lib/contracts"

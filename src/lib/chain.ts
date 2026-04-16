@@ -2,7 +2,8 @@
 // Uses admin wallet to execute transactions on Base Sepolia
 
 import { createWalletClient, createPublicClient, http } from "viem"
-import { privateKeyToAccount } from "viem/accounts"
+import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts"
+import { nonceManager as viemNonceManager } from "viem/nonce"
 import { CONTRACTS, BASE_SEPOLIA, isMockUsdcDeployed, areContractsDeployed } from "./contracts"
 import { logger } from "./logger"
 
@@ -12,10 +13,23 @@ function getAdminKey(): `0x${string}` | null {
   return key.startsWith("0x") ? (key as `0x${string}`) : (`0x${key}` as `0x${string}`)
 }
 
-export function getAdminWalletClient() {
+// Cache the admin account at module scope so viem's nonceManager preserves
+// state across concurrent requests inside the same serverless instance.
+// Without this, every getAdminWalletClient() call would build a fresh account
+// with no nonce history, and two parallel requests would both fetch the same
+// nonce via eth_getTransactionCount → "replacement transaction underpriced".
+let _adminAccount: PrivateKeyAccount | null = null
+function getAdminAccount(): PrivateKeyAccount | null {
+  if (_adminAccount) return _adminAccount
   const key = getAdminKey()
   if (!key) return null
-  const account = privateKeyToAccount(key)
+  _adminAccount = privateKeyToAccount(key, { nonceManager: viemNonceManager })
+  return _adminAccount
+}
+
+export function getAdminWalletClient() {
+  const account = getAdminAccount()
+  if (!account) return null
   return createWalletClient({
     account,
     chain: BASE_SEPOLIA,
@@ -25,9 +39,8 @@ export function getAdminWalletClient() {
 
 /** Get the admin wallet address (deployer/fee recipient) */
 export function getAdminAddress(): string | null {
-  const key = getAdminKey()
-  if (!key) return null
-  return privateKeyToAccount(key).address
+  const account = getAdminAccount()
+  return account?.address ?? null
 }
 
 export function getPublicClient() {

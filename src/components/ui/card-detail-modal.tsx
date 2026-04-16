@@ -11,7 +11,7 @@ import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import {
   listCard, buyCard, makeOffer, getOffersForCard,
-  acceptOffer, declineOffer, cancelListing, refreshUserCards,
+  acceptOffer, declineOffer, cancelListing, updateListingPrice, refreshUserCards,
   type OfferData,
 } from "@/lib/marketplace"
 
@@ -28,7 +28,11 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
   const { isAuthenticated, login } = useAuth()
   const { userId } = useAppStore()
   const authFetch = useAuthFetch()
-  const [activeTab, setActiveTab] = useState<"details" | "list" | "offers">("details")
+  // If the owner is opening a card that's already listed, land them directly on
+  // the list tab so editing/cancelling is one click away.
+  const [activeTab, setActiveTab] = useState<"details" | "list" | "offers">(
+    isOwned && card.isListed ? "list" : "details"
+  )
   const [priceHistory, setPriceHistory] = useState<{ price: number; date: string }[]>([])
   const [priceStats, setPriceStats] = useState<{ current: number; low: number; high: number; avg: number; trades: number } | null>(null)
   const [priceLoading, setPriceLoading] = useState(true)
@@ -42,7 +46,18 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
       .catch(() => {})
       .finally(() => setPriceLoading(false))
   }, [card.playerId])
-  const [listPrice, setListPrice] = useState("")
+  const [listPrice, setListPrice] = useState(() =>
+    card.isListed && card.listPrice != null ? card.listPrice.toString() : ""
+  )
+
+  // When the modal is opened for an already-listed card, surface the current
+  // price as the starting value so the user can edit it rather than retype.
+  useEffect(() => {
+    if (activeTab === "list" && card.isListed && card.listPrice != null && !listPrice) {
+      setListPrice(card.listPrice.toString())
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, card.isListed, card.listPrice])
   const [offerAmount, setOfferAmount] = useState("")
   const [processing, setProcessing] = useState(false)
   const [status, setStatus] = useState<string | null>(null)
@@ -97,6 +112,30 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
       setTimeout(refreshAndClose, 1000)
     } else {
       setStatus(result.error || "Failed to cancel.")
+    }
+    setProcessing(false)
+  }
+
+  const handleUpdatePrice = async () => {
+    if (!userId) return
+    if (!listPrice) return
+    const next = parseFloat(listPrice)
+    if (!isFinite(next) || next < 0.01) {
+      setStatus("Enter a valid price.")
+      return
+    }
+    if (card.listPrice && Math.abs(next - card.listPrice) < 0.005) {
+      setStatus("Price is the same as the current listing.")
+      return
+    }
+    setProcessing(true)
+    setStatus("Updating price...")
+    const result = await updateListingPrice(authFetch, card.id, next, userId)
+    if (result.success) {
+      setStatus(`Price updated to $${next.toFixed(2)}.`)
+      setTimeout(refreshAndClose, 1000)
+    } else {
+      setStatus(result.error || "Failed to update price.")
     }
     setProcessing(false)
   }
@@ -328,40 +367,46 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
           {/* List tab */}
           {activeTab === "list" && isOwned && userId && (
             <div className="space-y-4">
+              {card.isListed && (
+                <div className="bg-primary/10 border border-primary/20 rounded-xl p-3 text-center">
+                  <p className="text-primary text-xs uppercase tracking-wide">Currently listed</p>
+                  <p className="text-white font-black text-2xl">${card.listPrice?.toFixed(2)}</p>
+                </div>
+              )}
+              <div>
+                <label htmlFor="list-price-input" className="text-muted text-sm block mb-2">
+                  {card.isListed ? "New price (USD)" : "Set your price (USD)"}
+                </label>
+                <div className="relative">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted">$</span>
+                  <input
+                    id="list-price-input"
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    value={listPrice}
+                    onChange={(e) => setListPrice(e.target.value)}
+                    placeholder="0.00"
+                    className="w-full bg-background border border-card-border rounded-xl pl-8 pr-4 py-3 text-white text-lg font-bold focus:outline-none focus:border-primary"
+                  />
+                </div>
+                <p className="text-muted text-xs mt-2">
+                  You receive: ${listPrice ? (parseFloat(listPrice) * 0.95).toFixed(2) : "0.00"} (5% platform fee)
+                </p>
+              </div>
               {card.isListed ? (
-                <div>
-                  <p className="text-primary font-bold text-center mb-4">
-                    Currently listed for ${card.listPrice}
-                  </p>
-                  <Button className="w-full" variant="outline" onClick={handleCancelListing} disabled={processing}>
-                    {processing ? "Cancelling..." : "Cancel Listing"}
+                <div className="flex gap-3">
+                  <Button className="flex-1" onClick={handleUpdatePrice} disabled={processing || !listPrice}>
+                    {processing ? "Updating..." : "Update Price"}
+                  </Button>
+                  <Button variant="outline" className="flex-1" onClick={handleCancelListing} disabled={processing}>
+                    {processing ? "..." : "Cancel Listing"}
                   </Button>
                 </div>
               ) : (
-                <>
-                  <div>
-                    <label htmlFor="list-price-input" className="text-muted text-sm block mb-2">Set your price (USD)</label>
-                    <div className="relative">
-                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted">$</span>
-                      <input
-                        id="list-price-input"
-                        type="number"
-                        step="0.01"
-                        min="0.01"
-                        value={listPrice}
-                        onChange={(e) => setListPrice(e.target.value)}
-                        placeholder="0.00"
-                        className="w-full bg-background border border-card-border rounded-xl pl-8 pr-4 py-3 text-white text-lg font-bold focus:outline-none focus:border-primary"
-                      />
-                    </div>
-                    <p className="text-muted text-xs mt-2">
-                      You receive: ${listPrice ? (parseFloat(listPrice) * 0.95).toFixed(2) : "0.00"} (5% platform fee)
-                    </p>
-                  </div>
-                  <Button className="w-full" onClick={handleList} disabled={processing || !listPrice}>
-                    {processing ? "Listing..." : "List for Sale"}
-                  </Button>
-                </>
+                <Button className="w-full" onClick={handleList} disabled={processing || !listPrice}>
+                  {processing ? "Listing..." : "List for Sale"}
+                </Button>
               )}
             </div>
           )}

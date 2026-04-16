@@ -106,6 +106,10 @@ export async function cancelListing(authFetch: AuthFetch, cardId: string, userId
   return marketplaceAction(authFetch, { action: "cancel", cardId, userId })
 }
 
+export async function updateListingPrice(authFetch: AuthFetch, cardId: string, price: number, userId: string) {
+  return marketplaceAction(authFetch, { action: "update-price", cardId, price, userId })
+}
+
 export async function buyCard(authFetch: AuthFetch, cardId: string, sellerId: string, price: number, userId: string) {
   return marketplaceAction(authFetch, { action: "buy", cardId, sellerId, price, userId })
 }

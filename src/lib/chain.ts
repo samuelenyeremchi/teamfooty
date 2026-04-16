@@ -149,16 +149,19 @@ export async function transferCard(
   if (!fromAddress?.startsWith("0x") || !toAddress?.startsWith("0x")) return { success: false, error: "Invalid wallet address" }
 
   try {
+    // Explicit gas limit bypasses eth_estimateGas simulation which can reject
+    // valid transactions due to stale state or receiver callback issues
     const txHash = await client.writeContract({
       address: CONTRACTS.playerCards.address,
       abi: CONTRACTS.playerCards.abi,
       functionName: "adminTransfer",
       args: [fromAddress as `0x${string}`, toAddress as `0x${string}`, BigInt(tokenId), BigInt(1)],
+      gas: BigInt(200_000),
     })
     // Wait for tx to be mined to avoid nonce collisions on subsequent calls
     const publicClient = getPublicClient()
     const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash })
-    if (receipt.status === "reverted") return { success: false, txHash, error: "Transaction reverted on-chain" }
+    if (receipt.status === "reverted") return { success: false, txHash, error: `Reverted on-chain (tx: ${txHash})` }
     return { success: true, txHash }
   } catch (err) {
     logger.error("transferCard failed", { error: err instanceof Error ? err.message : String(err), tokenId })
@@ -188,6 +191,7 @@ export async function transferCardsBatch(
         tokenIds.map(BigInt),
         tokenIds.map(() => BigInt(1)), // 1 copy each
       ],
+      gas: BigInt(200_000 + tokenIds.length * 50_000),
     })
     // Wait for tx to be mined to avoid nonce collisions on subsequent calls
     const publicClient = getPublicClient()

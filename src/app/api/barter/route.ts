@@ -3,7 +3,7 @@ import { getServiceClient } from "@/lib/supabase-server"
 import { verifyAuth, checkRateLimit } from "@/lib/api-auth"
 
 export const maxDuration = 60
-import { transferCardsBatch, getPublicClient, getAdminWalletClient } from "@/lib/chain"
+import { transferCardsBatch, mintCardToUser, getPublicClient } from "@/lib/chain"
 import { CONTRACTS, areContractsDeployed } from "@/lib/contracts"
 import { notifyUser } from "@/lib/notifications"
 import { getPlayerById } from "@/data/players"
@@ -20,9 +20,6 @@ async function transferOrMintBatch(
   tokenIds: number[]
 ) {
   if (tokenIds.length === 0 || !areContractsDeployed()) return
-  const adminClient = getAdminWalletClient()
-  if (!adminClient) return
-
   const publicClient = getPublicClient()
 
   // Check which tokens the sender actually holds on-chain
@@ -58,49 +55,12 @@ async function transferOrMintBatch(
     }
   }
 
-  // Mint directly to recipient for tokens the sender doesn't hold
+  // Mint directly to recipient for tokens the sender doesn't hold.
+  // Sequential to avoid admin-wallet nonce races.
   for (const tid of unheldTokenIds) {
-    try {
-      const mintHash = await adminClient.writeContract({
-        address: CONTRACTS.playerCards.address,
-        abi: CONTRACTS.playerCards.abi,
-        functionName: "adminMint",
-        args: [toWallet as `0x${string}`, BigInt(tid), BigInt(1)],
-        gas: BigInt(200_000),
-      })
-      const mintReceipt = await publicClient.waitForTransactionReceipt({ hash: mintHash })
-      if (mintReceipt.status === "reverted") {
-        logger.warn("Barter direct mint reverted on-chain", { tokenId: tid, txHash: mintHash })
-      }
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e)
-      // If player not registered, auto-register and retry mint
-      if (msg.includes("Player not registered")) {
-        try {
-          const regHash = await adminClient.writeContract({
-            address: CONTRACTS.playerCards.address,
-            abi: CONTRACTS.playerCards.abi,
-            functionName: "registerPlayers",
-            args: [[BigInt(tid)], [BigInt(10000)]],
-          })
-          await publicClient.waitForTransactionReceipt({ hash: regHash })
-          const retryHash = await adminClient.writeContract({
-            address: CONTRACTS.playerCards.address,
-            abi: CONTRACTS.playerCards.abi,
-            functionName: "adminMint",
-            args: [toWallet as `0x${string}`, BigInt(tid), BigInt(1)],
-            gas: BigInt(200_000),
-          })
-          const retryReceipt = await publicClient.waitForTransactionReceipt({ hash: retryHash })
-          if (retryReceipt.status === "reverted") {
-            logger.warn("Barter register+mint retry reverted on-chain", { tokenId: tid, txHash: retryHash })
-          }
-        } catch (regErr) {
-          logger.warn("Barter register+mint failed", { tokenId: tid, error: regErr instanceof Error ? regErr.message : String(regErr) })
-        }
-      } else {
-        logger.warn("Barter direct mint failed", { tokenId: tid, error: msg })
-      }
+    const r = await mintCardToUser(toWallet, tid)
+    if (!r.success) {
+      logger.warn("Barter direct mint failed", { tokenId: tid, error: r.error, txHash: r.txHash })
     }
   }
 }

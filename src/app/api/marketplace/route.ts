@@ -7,17 +7,34 @@ import { logger } from "@/lib/logger"
 import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
 import { marketplaceSchemas, parseBody } from "@/lib/api-schemas"
 import { MARKETPLACE_FEE_RATE, PRIZE_POOL_FEE_SHARE, MAX_CARDS_PER_USER } from "@/lib/utils"
-import { transferMockUsdc, transferCard, getAdminWalletClient, getPublicClient } from "@/lib/chain"
+import { transferMockUsdc, transferCard, mintCardToUser, getAdminAddress, getPublicClient } from "@/lib/chain"
 import { CONTRACTS, areContractsDeployed } from "@/lib/contracts"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
 // Allow up to 60s for on-chain operations (Vercel default is 10s)
 export const maxDuration = 60
 
-// On-chain NFT transfer: move ERC-1155 card from seller → buyer
-// Checks on-chain balance first. Mints to seller if needed, then does a real transfer.
-// Only falls back to direct-mint-to-buyer if transfer truly can't work.
-async function settleCardTransfer(db: SupabaseClient, cardId: string, fromUserId: string, toUserId: string): Promise<{ status: string; detail?: string }> {
+// On-chain NFT transfer: move ERC-1155 card from seller → buyer.
+//
+// Why this used to silently mint duplicates to the buyer:
+//   1. Public Base Sepolia RPC is load-balanced. Reading balanceOf right
+//      after a successful mint can return stale data from a node that
+//      hasn't indexed the new block yet. The previous version re-read
+//      balance after minting to the seller, saw 0, and minted to the
+//      buyer instead — inflating supply and leaving the seller with an
+//      orphan NFT they could double-sell on OpenSea.
+//   2. Mint-to-buyer was used as a routine fallback rather than a true
+//      last resort.
+//
+// The current rule: TRUST the mint receipt. If the mint tx succeeded, the
+// seller has the token, full stop. Only fall back to mint-to-buyer when a
+// real transfer is genuinely impossible (mint reverted, transfer reverted).
+async function settleCardTransfer(
+  db: SupabaseClient,
+  cardId: string,
+  fromUserId: string,
+  toUserId: string,
+): Promise<{ status: string; detail?: string; txHash?: string }> {
   const { data: card } = await db.from("player_cards").select("token_id").eq("id", cardId).single()
   if (!card?.token_id) return { status: "skipped", detail: "token_id is null" }
 
@@ -27,13 +44,12 @@ async function settleCardTransfer(db: SupabaseClient, cardId: string, fromUserId
   if (!toWallet) return { status: "skipped", detail: "buyer wallet missing" }
   if (!fromWallet) return { status: "skipped", detail: "seller wallet missing" }
 
-  const adminClient = getAdminWalletClient()
-  if (!adminClient) return { status: "skipped", detail: "no admin client" }
+  if (!getAdminAddress()) return { status: "skipped", detail: "no admin client" }
   const publicClient = getPublicClient()
   const tokenId = BigInt(card.token_id)
 
-  // Step 1: Check if seller actually holds the NFT on-chain
-  let sellerBalance = 0
+  // Step 1: Check seller's on-chain balance once.
+  let sellerHasNft = false
   try {
     const bal = await publicClient.readContract({
       address: CONTRACTS.playerCards.address,
@@ -41,136 +57,61 @@ async function settleCardTransfer(db: SupabaseClient, cardId: string, fromUserId
       functionName: "balanceOf",
       args: [fromWallet as `0x${string}`, tokenId],
     })
-    sellerBalance = Number(bal)
+    sellerHasNft = Number(bal) > 0
   } catch (e) {
-    logger.warn("settleCardTransfer: balanceOf check failed", { error: e instanceof Error ? e.message : String(e) })
-  }
-
-  // Step 2: If seller doesn't hold it, mint to seller first so we can do a real transfer
-  if (sellerBalance === 0) {
-    logger.info("settleCardTransfer: seller has 0 balance, minting to seller first", { cardId, tokenId: card.token_id, fromWallet })
-    try {
-      const mintHash = await adminClient.writeContract({
-        address: CONTRACTS.playerCards.address,
-        abi: CONTRACTS.playerCards.abi,
-        functionName: "adminMint",
-        args: [fromWallet as `0x${string}`, tokenId, BigInt(1)],
-      })
-      const mintReceipt = await publicClient.waitForTransactionReceipt({ hash: mintHash })
-      if (mintReceipt.status === "reverted") {
-        // Mint to seller failed — fall back to minting directly to buyer
-        logger.warn("settleCardTransfer: mint-to-seller reverted, minting to buyer", { cardId })
-        return await mintDirectToBuyer(adminClient, publicClient, toWallet, card.token_id)
-      }
-      sellerBalance = 1
-    } catch (mintErr) {
-      const msg = mintErr instanceof Error ? mintErr.message : String(mintErr)
-      // If player not registered, register + mint to seller
-      if (msg.includes("Player not registered")) {
-        try {
-          const regHash = await adminClient.writeContract({
-            address: CONTRACTS.playerCards.address,
-            abi: CONTRACTS.playerCards.abi,
-            functionName: "registerPlayers",
-            args: [[tokenId], [BigInt(10000)]],
-          })
-          await publicClient.waitForTransactionReceipt({ hash: regHash })
-          const retryHash = await adminClient.writeContract({
-            address: CONTRACTS.playerCards.address,
-            abi: CONTRACTS.playerCards.abi,
-            functionName: "adminMint",
-            args: [fromWallet as `0x${string}`, tokenId, BigInt(1)],
-          })
-          const retryReceipt = await publicClient.waitForTransactionReceipt({ hash: retryHash })
-          if (retryReceipt.status !== "reverted") {
-            sellerBalance = 1
-          }
-        } catch (regErr) {
-          logger.warn("settleCardTransfer: register+mint-to-seller failed", { error: regErr instanceof Error ? regErr.message : String(regErr) })
-        }
-      } else {
-        logger.warn("settleCardTransfer: mint-to-seller failed", { error: msg })
-      }
-      // If we still couldn't get the NFT to the seller, mint directly to buyer
-      if (sellerBalance === 0) {
-        return await mintDirectToBuyer(adminClient, publicClient, toWallet, card.token_id)
-      }
-    }
-  }
-
-  // Step 3: Verify seller balance one more time right before transfer
-  let confirmedBalance = sellerBalance
-  try {
-    const bal2 = await publicClient.readContract({
-      address: CONTRACTS.playerCards.address,
-      abi: CONTRACTS.playerCards.abi,
-      functionName: "balanceOf",
-      args: [fromWallet as `0x${string}`, tokenId],
+    // Read failed — assume missing and try to mint. Worst case we mint a
+    // duplicate to a seller who already had it (still safe; transfer will
+    // succeed), best case we recover from a pack mint that never landed.
+    logger.warn("settleCardTransfer: balanceOf read failed, assuming seller missing NFT", {
+      error: e instanceof Error ? e.message : String(e),
     })
-    confirmedBalance = Number(bal2)
-  } catch { /* use previous value */ }
-
-  if (confirmedBalance === 0) {
-    logger.error("settleCardTransfer: seller balance is 0 right before transfer", { cardId, tokenId: card.token_id, fromWallet })
-    return await mintDirectToBuyer(adminClient, publicClient, toWallet, card.token_id, "seller balance confirmed 0 before transfer")
   }
 
-  // Seller holds the NFT — do a real adminTransfer (seller → buyer)
-  const result = await transferCard(fromWallet, toWallet, card.token_id)
-  if (result.success) return { status: "transferred", detail: `sellerBalance=${confirmedBalance}` }
+  // Step 2: If seller doesn't have it on-chain (eg. pack mint was skipped),
+  // mint to the seller so the trade is a real transfer rather than a dupe.
+  if (!sellerHasNft) {
+    logger.info("settleCardTransfer: seller missing NFT, minting to seller before transfer", {
+      cardId, tokenId: card.token_id, fromWallet,
+    })
+    const mintResult = await mintCardToUser(fromWallet, card.token_id)
+    if (!mintResult.success) {
+      // Genuine failure (supply exhausted, contract paused, owner mismatch).
+      // Last resort: mint to buyer so they aren't stranded after paying.
+      logger.error("settleCardTransfer: mint-to-seller failed, last-resort mint-to-buyer", {
+        cardId, tokenId: card.token_id, fromWallet, error: mintResult.error,
+      })
+      return await mintDirectToBuyer(toWallet, card.token_id, `mint-to-seller failed: ${mintResult.error}`)
+    }
+    // Trust the receipt. Do NOT re-read balance — RPC may not have indexed
+    // the new block yet and would lie to us.
+  }
 
-  // adminTransfer failed even though seller has balance — log the error and fall back
-  logger.error("settleCardTransfer: adminTransfer failed despite seller having balance", {
-    cardId, tokenId: card.token_id, fromWallet, toWallet, confirmedBalance,
-    transferError: result.error,
+  // Step 3: Real seller→buyer transfer.
+  const result = await transferCard(fromWallet, toWallet, card.token_id)
+  if (result.success) {
+    return { status: "transferred", detail: `seller=${fromWallet} buyer=${toWallet}`, txHash: result.txHash }
+  }
+
+  // adminTransfer reverted despite the seller having (or having just been
+  // minted) the NFT. Unusual — investigate via the txHash on BaseScan.
+  logger.error("settleCardTransfer: adminTransfer failed; last-resort mint-to-buyer", {
+    cardId, tokenId: card.token_id, fromWallet, toWallet,
+    transferError: result.error, txHash: result.txHash,
   })
-  return await mintDirectToBuyer(adminClient, publicClient, toWallet, card.token_id, `sellerBalance=${confirmedBalance}, error=${result.error}`)
+  return await mintDirectToBuyer(toWallet, card.token_id, `transfer failed: ${result.error}`)
 }
 
-// Last-resort fallback: mint directly to buyer (no seller→buyer visible on-chain)
+// Last-resort fallback. Inflates `totalMinted` against `maxSupply` and leaves
+// a stale copy in the seller's wallet — call only when a real transfer is
+// genuinely impossible.
 async function mintDirectToBuyer(
-  adminClient: NonNullable<ReturnType<typeof getAdminWalletClient>>,
-  publicClient: ReturnType<typeof getPublicClient>,
   toWallet: string,
   tokenId: number,
-  transferError?: string,
-): Promise<{ status: string; detail?: string }> {
-  try {
-    const mintHash = await adminClient.writeContract({
-      address: CONTRACTS.playerCards.address,
-      abi: CONTRACTS.playerCards.abi,
-      functionName: "adminMint",
-      args: [toWallet as `0x${string}`, BigInt(tokenId), BigInt(1)],
-    })
-    const mintReceipt = await publicClient.waitForTransactionReceipt({ hash: mintHash })
-    if (mintReceipt.status === "reverted") return { status: "error", detail: "adminMint to buyer reverted" }
-    return { status: "minted_to_buyer", detail: transferError ? `adminTransfer failed: ${transferError}` : "seller had no balance" }
-  } catch (mintErr) {
-    const msg = mintErr instanceof Error ? mintErr.message : String(mintErr)
-    if (msg.includes("Player not registered")) {
-      try {
-        const regHash = await adminClient.writeContract({
-          address: CONTRACTS.playerCards.address,
-          abi: CONTRACTS.playerCards.abi,
-          functionName: "registerPlayers",
-          args: [[BigInt(tokenId)], [BigInt(10000)]],
-        })
-        await publicClient.waitForTransactionReceipt({ hash: regHash })
-        const retryHash = await adminClient.writeContract({
-          address: CONTRACTS.playerCards.address,
-          abi: CONTRACTS.playerCards.abi,
-          functionName: "adminMint",
-          args: [toWallet as `0x${string}`, BigInt(tokenId), BigInt(1)],
-        })
-        const retryReceipt = await publicClient.waitForTransactionReceipt({ hash: retryHash })
-        if (retryReceipt.status === "reverted") return { status: "error", detail: "adminMint to buyer reverted after registration" }
-        return { status: "registered+minted_to_buyer" }
-      } catch (e) {
-        return { status: "error", detail: e instanceof Error ? e.message : String(e) }
-      }
-    }
-    return { status: "error", detail: msg }
-  }
+  reason: string,
+): Promise<{ status: string; detail?: string; txHash?: string }> {
+  const r = await mintCardToUser(toWallet, tokenId)
+  if (r.success) return { status: "minted_to_buyer", detail: reason, txHash: r.txHash }
+  return { status: "error", detail: `${reason}; mint-to-buyer also failed: ${r.error}`, txHash: r.txHash }
 }
 
 // On-chain trade settlement: transfer MockUSDC from buyer to seller (minus fee)
@@ -326,10 +267,11 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ error: "Wallet not synced yet. Please wait a moment and try again." }, { status: 400 })
         }
 
-        // Ensure seller actually holds the NFT on-chain before listing
-        // If not, attempt a just-in-time mint so that buyer sees a real transfer
+        // Ensure seller actually holds the NFT on-chain before listing.
+        // If not, just-in-time mint so the eventual buyer sees a real transfer.
         if (areContractsDeployed()) {
           const publicClient = getPublicClient()
+          let needsMint = false
           try {
             const balance = await publicClient.readContract({
               address: CONTRACTS.playerCards.address,
@@ -337,52 +279,18 @@ export async function POST(req: NextRequest) {
               functionName: "balanceOf",
               args: [seller.wallet_address as `0x${string}`, BigInt(card.token_id)],
             })
-            if (Number(balance) === 0) {
-              // Seller doesn't hold NFT on-chain — mint it to them now
-              const adminClient = getAdminWalletClient()
-              if (adminClient) {
-                try {
-                  const mintHash = await adminClient.writeContract({
-                    address: CONTRACTS.playerCards.address,
-                    abi: CONTRACTS.playerCards.abi,
-                    functionName: "adminMint",
-                    args: [seller.wallet_address as `0x${string}`, BigInt(card.token_id), BigInt(1)],
-                  })
-                  await publicClient.waitForTransactionReceipt({ hash: mintHash })
-                  logger.info("Just-in-time mint for listing", { cardId, tokenId: card.token_id, wallet: seller.wallet_address })
-                } catch (mintErr) {
-                  const msg = mintErr instanceof Error ? mintErr.message : String(mintErr)
-                  if (msg.includes("Player not registered")) {
-                    try {
-                      const regHash = await adminClient.writeContract({
-                        address: CONTRACTS.playerCards.address,
-                        abi: CONTRACTS.playerCards.abi,
-                        functionName: "registerPlayers",
-                        args: [[BigInt(card.token_id)], [BigInt(10000)]],
-                      })
-                      await publicClient.waitForTransactionReceipt({ hash: regHash })
-                      const retryHash = await adminClient.writeContract({
-                        address: CONTRACTS.playerCards.address,
-                        abi: CONTRACTS.playerCards.abi,
-                        functionName: "adminMint",
-                        args: [seller.wallet_address as `0x${string}`, BigInt(card.token_id), BigInt(1)],
-                      })
-                      await publicClient.waitForTransactionReceipt({ hash: retryHash })
-                      logger.info("Just-in-time register+mint for listing", { cardId, tokenId: card.token_id })
-                    } catch (regErr) {
-                      logger.warn("Just-in-time register+mint failed", { cardId, error: regErr instanceof Error ? regErr.message : String(regErr) })
-                      return NextResponse.json({ error: "Failed to prepare card for listing. Please try again." }, { status: 500 })
-                    }
-                  } else {
-                    logger.warn("Just-in-time mint failed", { cardId, error: msg })
-                    return NextResponse.json({ error: "Failed to prepare card for listing. Please try again." }, { status: 500 })
-                  }
-                }
-              }
-            }
+            needsMint = Number(balance) === 0
           } catch (balanceErr) {
-            // On-chain read failed — allow listing anyway, transfer fallback will handle it
+            // Read failed — allow listing; the buy-time settle path will mint if needed.
             logger.warn("On-chain balance check failed at listing", { cardId, error: balanceErr instanceof Error ? balanceErr.message : String(balanceErr) })
+          }
+          if (needsMint) {
+            const r = await mintCardToUser(seller.wallet_address, card.token_id)
+            if (!r.success) {
+              logger.warn("Just-in-time listing mint failed", { cardId, error: r.error, txHash: r.txHash })
+              return NextResponse.json({ error: "Failed to prepare card for listing. Please try again." }, { status: 500 })
+            }
+            logger.info("Just-in-time mint for listing", { cardId, tokenId: card.token_id, wallet: seller.wallet_address, txHash: r.txHash })
           }
         }
 

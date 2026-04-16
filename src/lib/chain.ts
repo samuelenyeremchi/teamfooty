@@ -169,6 +169,136 @@ export async function transferCard(
   }
 }
 
+/**
+ * Mint a single card to a wallet, with auto-register fallback.
+ * Always uses explicit gas (bypasses estimateGas) and checks receipt.status.
+ */
+export async function mintCardToUser(
+  toWallet: string,
+  tokenId: number,
+  maxSupply: number = 10_000,
+): Promise<{ success: boolean; txHash?: string; error?: string }> {
+  if (!areContractsDeployed()) return { success: false, error: "Cards contract not deployed" }
+  if (!toWallet?.startsWith("0x")) return { success: false, error: "Invalid wallet address" }
+  const client = getAdminWalletClient()
+  if (!client) return { success: false, error: "ADMIN_PRIVATE_KEY not configured" }
+  const publicClient = getPublicClient()
+
+  try {
+    const txHash = await client.writeContract({
+      address: CONTRACTS.playerCards.address,
+      abi: CONTRACTS.playerCards.abi,
+      functionName: "adminMint",
+      args: [toWallet as `0x${string}`, BigInt(tokenId), BigInt(1)],
+      gas: BigInt(200_000),
+    })
+    const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash })
+    if (receipt.status === "success") return { success: true, txHash }
+    return { success: false, txHash, error: `adminMint reverted on-chain (tx: ${txHash})` }
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    if (!msg.includes("Player not registered")) {
+      return { success: false, error: msg }
+    }
+    // Auto-register the player, then retry the mint
+    try {
+      const regHash = await client.writeContract({
+        address: CONTRACTS.playerCards.address,
+        abi: CONTRACTS.playerCards.abi,
+        functionName: "registerPlayers",
+        args: [[BigInt(tokenId)], [BigInt(maxSupply)]],
+      })
+      const regReceipt = await publicClient.waitForTransactionReceipt({ hash: regHash })
+      if (regReceipt.status !== "success") {
+        return { success: false, txHash: regHash, error: `registerPlayers reverted (tx: ${regHash})` }
+      }
+      const retryHash = await client.writeContract({
+        address: CONTRACTS.playerCards.address,
+        abi: CONTRACTS.playerCards.abi,
+        functionName: "adminMint",
+        args: [toWallet as `0x${string}`, BigInt(tokenId), BigInt(1)],
+        gas: BigInt(200_000),
+      })
+      const retryReceipt = await publicClient.waitForTransactionReceipt({ hash: retryHash })
+      if (retryReceipt.status === "success") return { success: true, txHash: retryHash }
+      return { success: false, txHash: retryHash, error: `adminMint reverted after register (tx: ${retryHash})` }
+    } catch (regErr) {
+      return { success: false, error: regErr instanceof Error ? regErr.message : String(regErr) }
+    }
+  }
+}
+
+/**
+ * Mint a pack of cards to a user. Uses contract's mintPack (single tx) when
+ * possible; falls back to per-card adminMint when mintPack is unavailable
+ * (already claimed, supply exhausted on one token, etc.).
+ *
+ * Always awaits receipts and reports per-token success so callers can decide
+ * what to do with stragglers (queue retry vs. surface to user).
+ */
+export async function mintCardsForUser(
+  toWallet: string,
+  tokenIds: number[],
+): Promise<{ success: boolean; minted: number; failed: number[]; txHashes: string[]; error?: string }> {
+  if (tokenIds.length === 0) return { success: true, minted: 0, failed: [], txHashes: [] }
+  if (!areContractsDeployed()) {
+    return { success: false, minted: 0, failed: tokenIds, txHashes: [], error: "Cards contract not deployed" }
+  }
+  if (!toWallet?.startsWith("0x")) {
+    return { success: false, minted: 0, failed: tokenIds, txHashes: [], error: "Invalid wallet address" }
+  }
+  const client = getAdminWalletClient()
+  if (!client) {
+    return { success: false, minted: 0, failed: tokenIds, txHashes: [], error: "ADMIN_PRIVATE_KEY not configured" }
+  }
+  const publicClient = getPublicClient()
+
+  // Fast path: single mintPack tx for all 11 cards
+  try {
+    const txHash = await client.writeContract({
+      address: CONTRACTS.playerCards.address,
+      abi: CONTRACTS.playerCards.abi,
+      functionName: "mintPack",
+      args: [toWallet as `0x${string}`, tokenIds.map(BigInt)],
+      gas: BigInt(120_000 + tokenIds.length * 70_000),
+    })
+    const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash })
+    if (receipt.status === "success") {
+      return { success: true, minted: tokenIds.length, failed: [], txHashes: [txHash] }
+    }
+    logger.info("mintPack reverted, falling back to per-card mint", { txHash, count: tokenIds.length })
+  } catch (e) {
+    // mintPack throws if hasClaimed[to] already true, or any token isn't registered.
+    // Fall through to per-card path which auto-registers.
+    logger.info("mintPack threw, falling back to per-card mint", {
+      error: e instanceof Error ? e.message : String(e),
+    })
+  }
+
+  // Slow path: per-card adminMint with auto-register, sequential to avoid nonce races
+  const txHashes: string[] = []
+  const failed: number[] = []
+  let minted = 0
+  for (const tokenId of tokenIds) {
+    const r = await mintCardToUser(toWallet, tokenId)
+    if (r.success) {
+      minted++
+      if (r.txHash) txHashes.push(r.txHash)
+    } else {
+      failed.push(tokenId)
+      logger.warn("mintCardsForUser: per-card mint failed", { tokenId, error: r.error, txHash: r.txHash })
+    }
+  }
+
+  return {
+    success: failed.length === 0,
+    minted,
+    failed,
+    txHashes,
+    error: failed.length > 0 ? `Minted ${minted}/${tokenIds.length}; failed tokens: ${failed.join(",")}` : undefined,
+  }
+}
+
 /** Transfer multiple cards between wallets (barter swap) */
 export async function transferCardsBatch(
   fromAddress: string,

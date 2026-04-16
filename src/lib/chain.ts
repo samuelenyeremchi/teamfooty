@@ -61,6 +61,10 @@ export async function mintMockUsdc(
       functionName: "mint",
       args: [toAddress as `0x${string}`, tokenAmount],
     })
+    // Wait for tx to be mined to avoid nonce collisions on subsequent calls
+    const publicClient = getPublicClient()
+    const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash })
+    if (receipt.status === "reverted") return { success: false, txHash, error: "Transaction reverted on-chain" }
     return { success: true, txHash }
   } catch (err) {
     logger.error("mintMockUsdc failed", { error: err instanceof Error ? err.message : String(err) })
@@ -88,6 +92,10 @@ export async function transferMockUsdc(
       functionName: "adminTransfer",
       args: [fromAddress as `0x${string}`, toAddress as `0x${string}`, tokenAmount],
     })
+    // Wait for tx to be mined to avoid nonce collisions on subsequent calls
+    const publicClient = getPublicClient()
+    const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash })
+    if (receipt.status === "reverted") return { success: false, txHash, error: "Transaction reverted on-chain" }
     return { success: true, txHash }
   } catch (err) {
     logger.error("transferMockUsdc failed", { error: err instanceof Error ? err.message : String(err) })
@@ -114,6 +122,10 @@ export async function burnMockUsdc(
       functionName: "burnFrom",
       args: [fromAddress as `0x${string}`, tokenAmount],
     })
+    // Wait for tx to be mined to avoid nonce collisions on subsequent calls
+    const publicClient = getPublicClient()
+    const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash })
+    if (receipt.status === "reverted") return { success: false, txHash, error: "Transaction reverted on-chain" }
     return { success: true, txHash }
   } catch (err) {
     logger.error("burnMockUsdc failed", { error: err instanceof Error ? err.message : String(err) })
@@ -143,6 +155,10 @@ export async function transferCard(
       functionName: "adminTransfer",
       args: [fromAddress as `0x${string}`, toAddress as `0x${string}`, BigInt(tokenId), BigInt(1)],
     })
+    // Wait for tx to be mined to avoid nonce collisions on subsequent calls
+    const publicClient = getPublicClient()
+    const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash })
+    if (receipt.status === "reverted") return { success: false, txHash, error: "Transaction reverted on-chain" }
     return { success: true, txHash }
   } catch (err) {
     logger.error("transferCard failed", { error: err instanceof Error ? err.message : String(err), tokenId })
@@ -173,6 +189,10 @@ export async function transferCardsBatch(
         tokenIds.map(() => BigInt(1)), // 1 copy each
       ],
     })
+    // Wait for tx to be mined to avoid nonce collisions on subsequent calls
+    const publicClient = getPublicClient()
+    const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash })
+    if (receipt.status === "reverted") return { success: false, txHash, error: "Transaction reverted on-chain" }
     return { success: true, txHash }
   } catch (err) {
     logger.error("transferCardsBatch failed", { error: err instanceof Error ? err.message : String(err) })

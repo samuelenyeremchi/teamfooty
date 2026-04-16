@@ -50,7 +50,7 @@ async function transferOrMintBatch(
   // Transfer tokens the sender holds
   if (heldTokenIds.length > 0) {
     try {
-      await adminClient.writeContract({
+      const batchHash = await adminClient.writeContract({
         address: CONTRACTS.playerCards.address,
         abi: CONTRACTS.playerCards.abi,
         functionName: "adminBatchTransfer",
@@ -61,6 +61,8 @@ async function transferOrMintBatch(
           heldTokenIds.map(() => BigInt(1)),
         ],
       })
+      // Wait for receipt to avoid nonce collisions with subsequent mints
+      await publicClient.waitForTransactionReceipt({ hash: batchHash })
     } catch (e) {
       logger.warn("Barter batch transfer failed", { error: e instanceof Error ? e.message : String(e) })
     }
@@ -69,14 +71,38 @@ async function transferOrMintBatch(
   // Mint directly to recipient for tokens the sender doesn't hold
   for (const tid of unheldTokenIds) {
     try {
-      await adminClient.writeContract({
+      const mintHash = await adminClient.writeContract({
         address: CONTRACTS.playerCards.address,
         abi: CONTRACTS.playerCards.abi,
         functionName: "adminMint",
         args: [toWallet as `0x${string}`, BigInt(tid), BigInt(1)],
       })
+      await publicClient.waitForTransactionReceipt({ hash: mintHash })
     } catch (e) {
-      logger.warn("Barter direct mint failed", { tokenId: tid, error: e instanceof Error ? e.message : String(e) })
+      const msg = e instanceof Error ? e.message : String(e)
+      // If player not registered, auto-register and retry mint
+      if (msg.includes("Player not registered")) {
+        try {
+          const regHash = await adminClient.writeContract({
+            address: CONTRACTS.playerCards.address,
+            abi: CONTRACTS.playerCards.abi,
+            functionName: "registerPlayers",
+            args: [[BigInt(tid)], [BigInt(10000)]],
+          })
+          await publicClient.waitForTransactionReceipt({ hash: regHash })
+          const retryHash = await adminClient.writeContract({
+            address: CONTRACTS.playerCards.address,
+            abi: CONTRACTS.playerCards.abi,
+            functionName: "adminMint",
+            args: [toWallet as `0x${string}`, BigInt(tid), BigInt(1)],
+          })
+          await publicClient.waitForTransactionReceipt({ hash: retryHash })
+        } catch (regErr) {
+          logger.warn("Barter register+mint failed", { tokenId: tid, error: regErr instanceof Error ? regErr.message : String(regErr) })
+        }
+      } else {
+        logger.warn("Barter direct mint failed", { tokenId: tid, error: msg })
+      }
     }
   }
 }
@@ -101,17 +127,24 @@ async function settleBarterOnChain(
   if (!giverWallet || !receiverWallet) return
 
   // Transfer giver's cards → receiver (mint if sender doesn't hold on-chain)
+  // Run sequentially to avoid admin wallet nonce collisions
   const giverTokenIds = giverCardIds.map((id) => tokenMap.get(id)).filter(Boolean) as number[]
   if (giverTokenIds.length > 0) {
-    transferOrMintBatch(giverWallet, receiverWallet, giverTokenIds)
-      .catch((e) => logger.warn("Barter on-chain (giver→receiver) failed", { error: String(e) }))
+    try {
+      await transferOrMintBatch(giverWallet, receiverWallet, giverTokenIds)
+    } catch (e) {
+      logger.warn("Barter on-chain (giver→receiver) failed", { error: String(e) })
+    }
   }
 
   // Transfer receiver's cards → giver (mint if sender doesn't hold on-chain)
   const receiverTokenIds = receiverCardIds.map((id) => tokenMap.get(id)).filter(Boolean) as number[]
   if (receiverTokenIds.length > 0) {
-    transferOrMintBatch(receiverWallet, giverWallet, receiverTokenIds)
-      .catch((e) => logger.warn("Barter on-chain (receiver→giver) failed", { error: String(e) }))
+    try {
+      await transferOrMintBatch(receiverWallet, giverWallet, receiverTokenIds)
+    } catch (e) {
+      logger.warn("Barter on-chain (receiver→giver) failed", { error: String(e) })
+    }
   }
 }
 

@@ -33,22 +33,24 @@ async function settleCardTransfer(db: SupabaseClient, cardId: string, fromUserId
   // If adminTransfer failed (seller doesn't hold NFT), fall back to adminMint
   const adminClient = getAdminWalletClient()
   if (!adminClient) return { status: "error", detail: result.error || "transfer failed + no admin client" }
+  const publicClient = getPublicClient()
 
   try {
     const tokenId = BigInt(card.token_id)
-    await adminClient.writeContract({
+    const mintHash = await adminClient.writeContract({
       address: CONTRACTS.playerCards.address,
       abi: CONTRACTS.playerCards.abi,
       functionName: "adminMint",
       args: [toWallet as `0x${string}`, tokenId, BigInt(1)],
     })
+    const mintReceipt = await publicClient.waitForTransactionReceipt({ hash: mintHash })
+    if (mintReceipt.status === "reverted") return { status: "error", detail: "adminMint reverted on-chain" }
     return { status: "minted", detail: "adminTransfer failed, fell back to adminMint" }
   } catch (mintErr) {
     const msg = mintErr instanceof Error ? mintErr.message : String(mintErr)
     // If player not registered, auto-register and retry
     if (msg.includes("Player not registered")) {
       try {
-        const publicClient = getPublicClient()
         const regHash = await adminClient.writeContract({
           address: CONTRACTS.playerCards.address,
           abi: CONTRACTS.playerCards.abi,
@@ -56,12 +58,14 @@ async function settleCardTransfer(db: SupabaseClient, cardId: string, fromUserId
           args: [[BigInt(card.token_id)], [BigInt(10000)]],
         })
         await publicClient.waitForTransactionReceipt({ hash: regHash })
-        await adminClient.writeContract({
+        const retryHash = await adminClient.writeContract({
           address: CONTRACTS.playerCards.address,
           abi: CONTRACTS.playerCards.abi,
           functionName: "adminMint",
           args: [toWallet as `0x${string}`, BigInt(card.token_id), BigInt(1)],
         })
+        const retryReceipt = await publicClient.waitForTransactionReceipt({ hash: retryHash })
+        if (retryReceipt.status === "reverted") return { status: "error", detail: "adminMint reverted after registration" }
         return { status: "registered+minted" }
       } catch (e) {
         return { status: "error", detail: e instanceof Error ? e.message : String(e) }

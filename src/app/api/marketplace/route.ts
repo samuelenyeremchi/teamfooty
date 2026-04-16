@@ -98,16 +98,33 @@ async function settleCardTransfer(db: SupabaseClient, cardId: string, fromUserId
     }
   }
 
-  // Step 3: Seller holds the NFT — do a real adminTransfer (seller → buyer)
+  // Step 3: Verify seller balance one more time right before transfer
+  let confirmedBalance = sellerBalance
+  try {
+    const bal2 = await publicClient.readContract({
+      address: CONTRACTS.playerCards.address,
+      abi: CONTRACTS.playerCards.abi,
+      functionName: "balanceOf",
+      args: [fromWallet as `0x${string}`, tokenId],
+    })
+    confirmedBalance = Number(bal2)
+  } catch { /* use previous value */ }
+
+  if (confirmedBalance === 0) {
+    logger.error("settleCardTransfer: seller balance is 0 right before transfer", { cardId, tokenId: card.token_id, fromWallet })
+    return await mintDirectToBuyer(adminClient, publicClient, toWallet, card.token_id, "seller balance confirmed 0 before transfer")
+  }
+
+  // Seller holds the NFT — do a real adminTransfer (seller → buyer)
   const result = await transferCard(fromWallet, toWallet, card.token_id)
-  if (result.success) return { status: "transferred" }
+  if (result.success) return { status: "transferred", detail: `sellerBalance=${confirmedBalance}` }
 
   // adminTransfer failed even though seller has balance — log the error and fall back
   logger.error("settleCardTransfer: adminTransfer failed despite seller having balance", {
-    cardId, tokenId: card.token_id, fromWallet, toWallet, sellerBalance,
+    cardId, tokenId: card.token_id, fromWallet, toWallet, confirmedBalance,
     transferError: result.error,
   })
-  return await mintDirectToBuyer(adminClient, publicClient, toWallet, card.token_id, result.error)
+  return await mintDirectToBuyer(adminClient, publicClient, toWallet, card.token_id, `sellerBalance=${confirmedBalance}, error=${result.error}`)
 }
 
 // Last-resort fallback: mint directly to buyer (no seller→buyer visible on-chain)

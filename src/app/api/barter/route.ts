@@ -47,24 +47,14 @@ async function transferOrMintBatch(
     }
   }
 
-  // Transfer tokens the sender holds
+  // Transfer tokens the sender holds. Use helper so we get explicit gas
+  // (bypasses eth_estimateGas rejections) and an on-chain revert check.
   if (heldTokenIds.length > 0) {
-    try {
-      const batchHash = await adminClient.writeContract({
-        address: CONTRACTS.playerCards.address,
-        abi: CONTRACTS.playerCards.abi,
-        functionName: "adminBatchTransfer",
-        args: [
-          fromWallet as `0x${string}`,
-          toWallet as `0x${string}`,
-          heldTokenIds.map(BigInt),
-          heldTokenIds.map(() => BigInt(1)),
-        ],
-      })
-      // Wait for receipt to avoid nonce collisions with subsequent mints
-      await publicClient.waitForTransactionReceipt({ hash: batchHash })
-    } catch (e) {
-      logger.warn("Barter batch transfer failed", { error: e instanceof Error ? e.message : String(e) })
+    const result = await transferCardsBatch(fromWallet, toWallet, heldTokenIds)
+    if (!result.success) {
+      logger.warn("Barter batch transfer failed, falling back to mint", { error: result.error, tokenIds: heldTokenIds })
+      // Transfer reverted/errored: mint these directly to the recipient so the swap still settles
+      unheldTokenIds.push(...heldTokenIds)
     }
   }
 
@@ -76,8 +66,12 @@ async function transferOrMintBatch(
         abi: CONTRACTS.playerCards.abi,
         functionName: "adminMint",
         args: [toWallet as `0x${string}`, BigInt(tid), BigInt(1)],
+        gas: BigInt(200_000),
       })
-      await publicClient.waitForTransactionReceipt({ hash: mintHash })
+      const mintReceipt = await publicClient.waitForTransactionReceipt({ hash: mintHash })
+      if (mintReceipt.status === "reverted") {
+        logger.warn("Barter direct mint reverted on-chain", { tokenId: tid, txHash: mintHash })
+      }
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
       // If player not registered, auto-register and retry mint
@@ -95,8 +89,12 @@ async function transferOrMintBatch(
             abi: CONTRACTS.playerCards.abi,
             functionName: "adminMint",
             args: [toWallet as `0x${string}`, BigInt(tid), BigInt(1)],
+            gas: BigInt(200_000),
           })
-          await publicClient.waitForTransactionReceipt({ hash: retryHash })
+          const retryReceipt = await publicClient.waitForTransactionReceipt({ hash: retryHash })
+          if (retryReceipt.status === "reverted") {
+            logger.warn("Barter register+mint retry reverted on-chain", { tokenId: tid, txHash: retryHash })
+          }
         } catch (regErr) {
           logger.warn("Barter register+mint failed", { tokenId: tid, error: regErr instanceof Error ? regErr.message : String(regErr) })
         }

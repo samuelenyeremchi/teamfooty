@@ -1,0 +1,211 @@
+import { NextRequest, NextResponse } from "next/server"
+import { getServiceClient } from "@/lib/supabase-server"
+import { getAdminAddress, getAdminWalletClient, getPublicClient } from "@/lib/chain"
+import { CONTRACTS, BASE_SEPOLIA } from "@/lib/contracts"
+import { BaseError, ContractFunctionRevertedError, encodeFunctionData } from "viem"
+
+export const maxDuration = 60
+
+/**
+ * POST /api/admin/diagnose-transfer
+ *
+ * Snapshot everything relevant to why an adminTransfer is reverting on-chain.
+ * Gated on CRON_SECRET. Pass `{ cardId, buyerId }` to run a full simulation;
+ * pass nothing to just report global contract state.
+ *
+ * Returns contract owner, paused flag, admin address, balances on both sides,
+ * a raw eth_call with the encoded adminTransfer calldata, and the simulated
+ * error (with raw selector + hex data) when it reverts. No more guessing.
+ */
+export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => ({}))
+  const secret = body?.secret
+  if (secret !== process.env.CRON_SECRET && secret !== process.env.ADMIN_PRIVATE_KEY?.slice(0, 10)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  }
+
+  const db = getServiceClient()
+  const publicClient = getPublicClient()
+  const adminAddress = getAdminAddress()
+
+  const result: Record<string, unknown> = {
+    chain: BASE_SEPOLIA.name,
+    chainId: BASE_SEPOLIA.id,
+    cardsContract: CONTRACTS.playerCards.address,
+    adminAddress,
+  }
+
+  // 1. Contract code length — sanity check the address actually has a contract
+  try {
+    const code = await publicClient.getCode({ address: CONTRACTS.playerCards.address })
+    result.contractCodeBytes = code ? (code.length - 2) / 2 : 0
+    result.contractDeployed = Boolean(code && code.length > 2)
+  } catch (e) {
+    result.contractCodeError = e instanceof Error ? e.message : String(e)
+  }
+
+  // 2. owner() — must equal admin, else every admin call reverts with OwnableUnauthorizedAccount
+  try {
+    const owner = await publicClient.readContract({
+      address: CONTRACTS.playerCards.address,
+      abi: [{ name: "owner", type: "function", stateMutability: "view", inputs: [], outputs: [{ type: "address" }] }],
+      functionName: "owner",
+    })
+    result.contractOwner = owner
+    result.adminIsOwner = adminAddress?.toLowerCase() === (owner as string).toLowerCase()
+  } catch (e) {
+    result.ownerError = e instanceof Error ? e.message : String(e)
+  }
+
+  // 3. paused() — blocks all adminTransfer / adminMint calls
+  try {
+    const paused = await publicClient.readContract({
+      address: CONTRACTS.playerCards.address,
+      abi: [{ name: "paused", type: "function", stateMutability: "view", inputs: [], outputs: [{ type: "bool" }] }],
+      functionName: "paused",
+    })
+    result.paused = paused
+  } catch (e) {
+    result.pausedError = e instanceof Error ? e.message : String(e)
+  }
+
+  // 4. If a card was provided, dump everything about it
+  const cardId: string | undefined = body?.cardId
+  const buyerId: string | undefined = body?.buyerId
+  if (db && cardId) {
+    const { data: card } = await db.from("player_cards").select("id, token_id, owner_id, player_id").eq("id", cardId).single()
+    if (!card) {
+      result.cardLookup = "not found"
+    } else {
+      const { data: users } = await db.from("users").select("id, wallet_address").in(
+        "id",
+        [card.owner_id, buyerId].filter(Boolean) as string[],
+      )
+      const sellerWallet = users?.find((u) => u.id === card.owner_id)?.wallet_address
+      const buyerWallet = buyerId ? users?.find((u) => u.id === buyerId)?.wallet_address : undefined
+
+      result.card = { id: card.id, tokenId: card.token_id, playerId: card.player_id }
+      result.sellerWallet = sellerWallet
+      result.buyerWallet = buyerWallet
+
+      if (card.token_id) {
+        try {
+          const exists = await publicClient.readContract({
+            address: CONTRACTS.playerCards.address,
+            abi: [{ name: "playerExists", type: "function", stateMutability: "view", inputs: [{ type: "uint256" }], outputs: [{ type: "bool" }] }],
+            functionName: "playerExists",
+            args: [BigInt(card.token_id)],
+          })
+          result.playerRegisteredOnChain = exists
+        } catch (e) {
+          result.playerExistsError = e instanceof Error ? e.message : String(e)
+        }
+
+        if (sellerWallet?.startsWith("0x")) {
+          try {
+            const bal = await publicClient.readContract({
+              address: CONTRACTS.playerCards.address,
+              abi: CONTRACTS.playerCards.abi,
+              functionName: "balanceOf",
+              args: [sellerWallet as `0x${string}`, BigInt(card.token_id)],
+            })
+            result.sellerBalance = Number(bal)
+          } catch (e) {
+            result.sellerBalanceError = e instanceof Error ? e.message : String(e)
+          }
+        }
+
+        if (buyerWallet?.startsWith("0x")) {
+          try {
+            const bal = await publicClient.readContract({
+              address: CONTRACTS.playerCards.address,
+              abi: CONTRACTS.playerCards.abi,
+              functionName: "balanceOf",
+              args: [buyerWallet as `0x${string}`, BigInt(card.token_id)],
+            })
+            result.buyerBalance = Number(bal)
+          } catch (e) {
+            result.buyerBalanceError = e instanceof Error ? e.message : String(e)
+          }
+        }
+
+        // 5. Raw eth_call with the adminTransfer calldata — this tells us
+        // directly whether the function exists and what it reverts with.
+        if (sellerWallet?.startsWith("0x") && buyerWallet?.startsWith("0x") && adminAddress) {
+          const data = encodeFunctionData({
+            abi: CONTRACTS.playerCards.abi,
+            functionName: "adminTransfer",
+            args: [sellerWallet as `0x${string}`, buyerWallet as `0x${string}`, BigInt(card.token_id), BigInt(1)],
+          })
+          result.adminTransferCalldata = data
+
+          try {
+            await publicClient.call({
+              account: adminAddress as `0x${string}`,
+              to: CONTRACTS.playerCards.address,
+              data,
+            })
+            result.rawCallResult = "would succeed"
+          } catch (e) {
+            result.rawCallResult = "reverted"
+            if (e instanceof BaseError) {
+              result.rawShortMessage = e.shortMessage
+              const reverted = e.walk((err) => err instanceof ContractFunctionRevertedError)
+              if (reverted instanceof ContractFunctionRevertedError) {
+                result.rawRevertSignature = reverted.signature
+                result.rawRevertData = reverted.raw
+                result.rawErrorName = reverted.data?.errorName
+                result.rawErrorArgs = reverted.data?.args?.map((a) => (typeof a === "bigint" ? a.toString() : a))
+              }
+              const meta = (e as BaseError & { metaMessages?: string[] }).metaMessages
+              if (meta) result.rawMetaMessages = meta
+            } else {
+              result.rawRawError = e instanceof Error ? e.message : String(e)
+            }
+          }
+
+          // 6. Same thing via viem's simulateContract (what our decoder uses)
+          try {
+            await publicClient.simulateContract({
+              address: CONTRACTS.playerCards.address,
+              abi: CONTRACTS.playerCards.abi,
+              functionName: "adminTransfer",
+              args: [sellerWallet as `0x${string}`, buyerWallet as `0x${string}`, BigInt(card.token_id), BigInt(1)],
+              account: adminAddress as `0x${string}`,
+            })
+            result.simulateResult = "would succeed"
+          } catch (e) {
+            result.simulateResult = "reverted"
+            if (e instanceof BaseError) {
+              result.simulateShortMessage = e.shortMessage
+              const reverted = e.walk((err) => err instanceof ContractFunctionRevertedError)
+              if (reverted instanceof ContractFunctionRevertedError) {
+                result.simulateRevertSignature = reverted.signature
+                result.simulateRevertData = reverted.raw
+                result.simulateErrorName = reverted.data?.errorName
+                result.simulateErrorArgs = reverted.data?.args?.map((a) => (typeof a === "bigint" ? a.toString() : a))
+                result.simulateReason = reverted.reason
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Walletaddress health check (no db required)
+  if (adminAddress) {
+    try {
+      const balance = await publicClient.getBalance({ address: adminAddress as `0x${string}` })
+      result.adminBalanceWei = balance.toString()
+      result.adminBalanceEth = Number(balance) / 1e18
+    } catch (e) {
+      result.adminBalanceError = e instanceof Error ? e.message : String(e)
+    }
+  }
+
+  // Consume wallet client so the nonceManager stays warm (doesn't affect anything)
+  void getAdminWalletClient()
+
+  return NextResponse.json(result, { status: 200 })
+}

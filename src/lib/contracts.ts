@@ -6,6 +6,40 @@ export const CONTRACTS = {
     address: (process.env.NEXT_PUBLIC_CARDS_CONTRACT || "0xD37B7BbB31C5A9DC53fdd0e2FaD57C8276eB8746") as `0x${string}`,
     // Minimal ABI for frontend interactions
     abi: [
+      // OpenZeppelin ERC-1155 custom errors (needed for viem to decode revert reasons)
+      {
+        name: "ERC1155InsufficientBalance",
+        type: "error",
+        inputs: [
+          { name: "sender", type: "address" },
+          { name: "balance", type: "uint256" },
+          { name: "needed", type: "uint256" },
+          { name: "tokenId", type: "uint256" },
+        ],
+      },
+      {
+        name: "ERC1155InvalidReceiver",
+        type: "error",
+        inputs: [{ name: "receiver", type: "address" }],
+      },
+      {
+        name: "ERC1155InvalidSender",
+        type: "error",
+        inputs: [{ name: "sender", type: "address" }],
+      },
+      {
+        name: "ERC1155MissingApprovalForAll",
+        type: "error",
+        inputs: [
+          { name: "operator", type: "address" },
+          { name: "owner", type: "address" },
+        ],
+      },
+      {
+        name: "OwnableUnauthorizedAccount",
+        type: "error",
+        inputs: [{ name: "account", type: "address" }],
+      },
       {
         name: "hasClaimed",
         type: "function",

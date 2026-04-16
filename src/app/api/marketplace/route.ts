@@ -298,6 +298,20 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: true })
       }
 
+      case "update-price": {
+        const { cardId, price } = body
+        if (!cardId || !price || price < 0.01 || price > 99999.99) {
+          return NextResponse.json({ error: "cardId and price ($0.01 - $99,999.99) required" }, { status: 400 })
+        }
+        const { data: card } = await db.from("player_cards").select("owner_id, is_listed").eq("id", cardId).single()
+        if (!card) return NextResponse.json({ error: "Card not found" }, { status: 404 })
+        if (card.owner_id !== userId) return NextResponse.json({ error: "You don't own this card" }, { status: 403 })
+        if (!card.is_listed) return NextResponse.json({ error: "Card is not currently listed" }, { status: 400 })
+
+        await db.from("player_cards").update({ list_price: price }).eq("id", cardId)
+        return NextResponse.json({ success: true })
+      }
+
       case "cancel": {
         const { cardId } = body
         // Verify ownership

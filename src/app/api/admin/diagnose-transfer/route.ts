@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { getAdminAddress, getAdminWalletClient, getPublicClient } from "@/lib/chain"
 import { CONTRACTS, BASE_SEPOLIA } from "@/lib/contracts"
-import { BaseError, ContractFunctionRevertedError, encodeFunctionData } from "viem"
+import { BaseError, ContractFunctionRevertedError, encodeFunctionData, toFunctionSelector } from "viem"
 
 export const maxDuration = 60
 
@@ -35,11 +35,35 @@ export async function POST(req: NextRequest) {
     adminAddress,
   }
 
-  // 1. Contract code length — sanity check the address actually has a contract
+  // 1. Contract code + selector presence check. The leading hypothesis for
+  // zero-byte reverts is that adminTransfer isn't in the deployed contract's
+  // dispatcher (older deployment, source added later). Search the bytecode
+  // for each selector we care about. If a selector is missing, any call to
+  // that function hits Solidity's default "no match" revert → empty data.
   try {
     const code = await publicClient.getCode({ address: CONTRACTS.playerCards.address })
     result.contractCodeBytes = code ? (code.length - 2) / 2 : 0
     result.contractDeployed = Boolean(code && code.length > 2)
+
+    if (code) {
+      const signatures = [
+        "adminTransfer(address,address,uint256,uint256)",
+        "adminBatchTransfer(address,address,uint256[],uint256[])",
+        "adminMint(address,uint256,uint256)",
+        "mintPack(address,uint256[])",
+        "registerPlayers(uint256[],uint256[])",
+        "balanceOf(address,uint256)",
+        "owner()",
+        "paused()",
+      ]
+      const selectorPresence: Record<string, { selector: string; inBytecode: boolean }> = {}
+      for (const sig of signatures) {
+        const selector = toFunctionSelector(sig) // 0x + 8 hex chars
+        const needle = selector.slice(2).toLowerCase()
+        selectorPresence[sig] = { selector, inBytecode: code.toLowerCase().includes(needle) }
+      }
+      result.selectorPresence = selectorPresence
+    }
   } catch (e) {
     result.contractCodeError = e instanceof Error ? e.message : String(e)
   }

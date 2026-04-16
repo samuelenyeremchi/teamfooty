@@ -175,7 +175,7 @@ export async function transferCard(
     const publicClient = getPublicClient()
     const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash })
     if (receipt.status === "reverted") {
-      const reason = await decodeTransferRevert(publicClient, receipt.blockNumber, {
+      const reason = await decodeTransferRevert(publicClient, {
         from: fromAddress, to: toAddress, tokenId,
       })
       return { success: false, txHash, error: `Reverted on-chain: ${reason} (tx: ${txHash})` }
@@ -189,34 +189,44 @@ export async function transferCard(
 
 /**
  * When adminTransfer reverts, the receipt just says `status: "reverted"` —
- * it doesn't include the reason. Re-run the call via eth_call pinned to the
- * reverted block; viem decodes the revert data against the ABI (including the
- * ERC-1155 custom errors we declared in contracts.ts) and throws a
- * ContractFunctionExecutionError whose message contains the actual cause.
+ * it doesn't include the reason. Re-run the call via eth_call so viem can
+ * decode the revert data against the ABI (which includes OZ's ERC-1155 custom
+ * errors, declared in contracts.ts).
+ *
+ * We simulate at *latest* rather than pinning to the reverted block: public
+ * Base Sepolia RPC nodes are load-balanced and frequently respond with
+ * "Requested resource not found" for archive-style block-number queries.
+ * Latest is always available. If latest now succeeds, the on-chain state has
+ * changed since the original revert (a separate tx moved the seller's
+ * balance), which is itself useful information.
  */
 async function decodeTransferRevert(
   publicClient: ReturnType<typeof getPublicClient>,
-  blockNumber: bigint,
   params: { from: string; to: string; tokenId: number },
 ): Promise<string> {
-  const fromAddr = getAdminAddress() as `0x${string}` | null
+  const adminAddr = getAdminAddress() as `0x${string}` | null
   try {
     await publicClient.simulateContract({
       address: CONTRACTS.playerCards.address,
       abi: CONTRACTS.playerCards.abi,
       functionName: "adminTransfer",
       args: [params.from as `0x${string}`, params.to as `0x${string}`, BigInt(params.tokenId), BigInt(1)],
-      account: fromAddr ?? undefined,
-      blockNumber,
+      account: adminAddr ?? undefined,
     })
-    // If the simulation at the reverted block now SUCCEEDS, something raced.
-    return "reverted without a reason the node could surface (possible RPC inconsistency)"
+    // Latest succeeds → state has changed since the failed tx mined.
+    return "would now succeed (state moved between mining and decode — likely RPC inconsistency)"
   } catch (e) {
-    // viem decodes ERC-1155 custom errors via the ABI we set up. Keep the first
-    // line of the message — that's the decoded error name/args.
+    // viem packs the decoded error into the message. Pull the most informative
+    // line — typically one starting with "Error:" or containing the revert
+    // signature like "ERC1155InsufficientBalance" or "EnforcedPause".
     const msg = e instanceof Error ? e.message : String(e)
-    const firstLine = msg.split("\n").find((l) => l.trim().length > 0) || msg
-    return firstLine.slice(0, 280)
+    const lines = msg.split("\n").map((l) => l.trim()).filter(Boolean)
+    const meaningful =
+      lines.find((l) => /ERC1155|EnforcedPause|OwnableUnauthorized|reverted with the following/i.test(l)) ??
+      lines.find((l) => l.startsWith("Error:")) ??
+      lines.find((l) => l.toLowerCase().includes("revert")) ??
+      lines[0]
+    return (meaningful || msg).slice(0, 280)
   }
 }
 

@@ -14,8 +14,9 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 // Allow up to 60s for on-chain operations (Vercel default is 10s)
 export const maxDuration = 60
 
-// On-chain NFT transfer: move ERC-1155 card between wallets
-// If seller doesn't hold the NFT on-chain (never minted), mint directly to buyer instead
+// On-chain NFT transfer: move ERC-1155 card from seller → buyer
+// Checks on-chain balance first. Mints to seller if needed, then does a real transfer.
+// Only falls back to direct-mint-to-buyer if transfer truly can't work.
 async function settleCardTransfer(db: SupabaseClient, cardId: string, fromUserId: string, toUserId: string): Promise<{ status: string; detail?: string }> {
   const { data: card } = await db.from("player_cards").select("token_id").eq("id", cardId).single()
   if (!card?.token_id) return { status: "skipped", detail: "token_id is null" }
@@ -26,47 +27,127 @@ async function settleCardTransfer(db: SupabaseClient, cardId: string, fromUserId
   if (!toWallet) return { status: "skipped", detail: "buyer wallet missing" }
   if (!fromWallet) return { status: "skipped", detail: "seller wallet missing" }
 
-  // Use adminTransfer (moves NFT from seller → buyer in 1 tx, no registration needed)
+  const adminClient = getAdminWalletClient()
+  if (!adminClient) return { status: "skipped", detail: "no admin client" }
+  const publicClient = getPublicClient()
+  const tokenId = BigInt(card.token_id)
+
+  // Step 1: Check if seller actually holds the NFT on-chain
+  let sellerBalance = 0
+  try {
+    const bal = await publicClient.readContract({
+      address: CONTRACTS.playerCards.address,
+      abi: CONTRACTS.playerCards.abi,
+      functionName: "balanceOf",
+      args: [fromWallet as `0x${string}`, tokenId],
+    })
+    sellerBalance = Number(bal)
+  } catch (e) {
+    logger.warn("settleCardTransfer: balanceOf check failed", { error: e instanceof Error ? e.message : String(e) })
+  }
+
+  // Step 2: If seller doesn't hold it, mint to seller first so we can do a real transfer
+  if (sellerBalance === 0) {
+    logger.info("settleCardTransfer: seller has 0 balance, minting to seller first", { cardId, tokenId: card.token_id, fromWallet })
+    try {
+      const mintHash = await adminClient.writeContract({
+        address: CONTRACTS.playerCards.address,
+        abi: CONTRACTS.playerCards.abi,
+        functionName: "adminMint",
+        args: [fromWallet as `0x${string}`, tokenId, BigInt(1)],
+      })
+      const mintReceipt = await publicClient.waitForTransactionReceipt({ hash: mintHash })
+      if (mintReceipt.status === "reverted") {
+        // Mint to seller failed — fall back to minting directly to buyer
+        logger.warn("settleCardTransfer: mint-to-seller reverted, minting to buyer", { cardId })
+        return await mintDirectToBuyer(adminClient, publicClient, toWallet, card.token_id)
+      }
+      sellerBalance = 1
+    } catch (mintErr) {
+      const msg = mintErr instanceof Error ? mintErr.message : String(mintErr)
+      // If player not registered, register + mint to seller
+      if (msg.includes("Player not registered")) {
+        try {
+          const regHash = await adminClient.writeContract({
+            address: CONTRACTS.playerCards.address,
+            abi: CONTRACTS.playerCards.abi,
+            functionName: "registerPlayers",
+            args: [[tokenId], [BigInt(10000)]],
+          })
+          await publicClient.waitForTransactionReceipt({ hash: regHash })
+          const retryHash = await adminClient.writeContract({
+            address: CONTRACTS.playerCards.address,
+            abi: CONTRACTS.playerCards.abi,
+            functionName: "adminMint",
+            args: [fromWallet as `0x${string}`, tokenId, BigInt(1)],
+          })
+          const retryReceipt = await publicClient.waitForTransactionReceipt({ hash: retryHash })
+          if (retryReceipt.status !== "reverted") {
+            sellerBalance = 1
+          }
+        } catch (regErr) {
+          logger.warn("settleCardTransfer: register+mint-to-seller failed", { error: regErr instanceof Error ? regErr.message : String(regErr) })
+        }
+      } else {
+        logger.warn("settleCardTransfer: mint-to-seller failed", { error: msg })
+      }
+      // If we still couldn't get the NFT to the seller, mint directly to buyer
+      if (sellerBalance === 0) {
+        return await mintDirectToBuyer(adminClient, publicClient, toWallet, card.token_id)
+      }
+    }
+  }
+
+  // Step 3: Seller holds the NFT — do a real adminTransfer (seller → buyer)
   const result = await transferCard(fromWallet, toWallet, card.token_id)
   if (result.success) return { status: "transferred" }
 
-  // If adminTransfer failed (seller doesn't hold NFT), fall back to adminMint
-  const adminClient = getAdminWalletClient()
-  if (!adminClient) return { status: "error", detail: result.error || "transfer failed + no admin client" }
-  const publicClient = getPublicClient()
+  // adminTransfer failed even though seller has balance — log the error and fall back
+  logger.error("settleCardTransfer: adminTransfer failed despite seller having balance", {
+    cardId, tokenId: card.token_id, fromWallet, toWallet, sellerBalance,
+    transferError: result.error,
+  })
+  return await mintDirectToBuyer(adminClient, publicClient, toWallet, card.token_id, result.error)
+}
 
+// Last-resort fallback: mint directly to buyer (no seller→buyer visible on-chain)
+async function mintDirectToBuyer(
+  adminClient: NonNullable<ReturnType<typeof getAdminWalletClient>>,
+  publicClient: ReturnType<typeof getPublicClient>,
+  toWallet: string,
+  tokenId: number,
+  transferError?: string,
+): Promise<{ status: string; detail?: string }> {
   try {
-    const tokenId = BigInt(card.token_id)
     const mintHash = await adminClient.writeContract({
       address: CONTRACTS.playerCards.address,
       abi: CONTRACTS.playerCards.abi,
       functionName: "adminMint",
-      args: [toWallet as `0x${string}`, tokenId, BigInt(1)],
+      args: [toWallet as `0x${string}`, BigInt(tokenId), BigInt(1)],
     })
     const mintReceipt = await publicClient.waitForTransactionReceipt({ hash: mintHash })
-    if (mintReceipt.status === "reverted") return { status: "error", detail: "adminMint reverted on-chain" }
-    return { status: "minted", detail: "adminTransfer failed, fell back to adminMint" }
+    if (mintReceipt.status === "reverted") return { status: "error", detail: "adminMint to buyer reverted" }
+    return { status: "minted_to_buyer", detail: transferError ? `adminTransfer failed: ${transferError}` : "seller had no balance" }
   } catch (mintErr) {
     const msg = mintErr instanceof Error ? mintErr.message : String(mintErr)
-    // If player not registered, auto-register and retry
     if (msg.includes("Player not registered")) {
       try {
         const regHash = await adminClient.writeContract({
           address: CONTRACTS.playerCards.address,
           abi: CONTRACTS.playerCards.abi,
           functionName: "registerPlayers",
-          args: [[BigInt(card.token_id)], [BigInt(10000)]],
+          args: [[BigInt(tokenId)], [BigInt(10000)]],
         })
         await publicClient.waitForTransactionReceipt({ hash: regHash })
         const retryHash = await adminClient.writeContract({
           address: CONTRACTS.playerCards.address,
           abi: CONTRACTS.playerCards.abi,
           functionName: "adminMint",
-          args: [toWallet as `0x${string}`, BigInt(card.token_id), BigInt(1)],
+          args: [toWallet as `0x${string}`, BigInt(tokenId), BigInt(1)],
         })
         const retryReceipt = await publicClient.waitForTransactionReceipt({ hash: retryHash })
-        if (retryReceipt.status === "reverted") return { status: "error", detail: "adminMint reverted after registration" }
-        return { status: "registered+minted" }
+        if (retryReceipt.status === "reverted") return { status: "error", detail: "adminMint to buyer reverted after registration" }
+        return { status: "registered+minted_to_buyer" }
       } catch (e) {
         return { status: "error", detail: e instanceof Error ? e.message : String(e) }
       }

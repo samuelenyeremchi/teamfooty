@@ -276,7 +276,10 @@ export async function POST(req: NextRequest) {
             const r = await mintCardToUser(seller.wallet_address, card.token_id)
             if (!r.success) {
               logger.warn("Just-in-time listing mint failed", { cardId, error: r.error, txHash: r.txHash })
-              return NextResponse.json({ error: "Failed to prepare card for listing. Please try again." }, { status: 500 })
+              return NextResponse.json(
+                { error: `Failed to prepare card for listing: ${r.error ?? "unknown"}`, txHash: r.txHash },
+                { status: 500 },
+              )
             }
             logger.info("Just-in-time mint for listing", { cardId, tokenId: card.token_id, wallet: seller.wallet_address, txHash: r.txHash })
           }

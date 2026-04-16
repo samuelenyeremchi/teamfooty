@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "compile": "hardhat compile",
+    "deploy:cards": "tsx scripts/deploy-cards.ts"
   },
   "dependencies": {
     "@privy-io/react-auth": "^3.18.0",
@@ -26,13 +28,18 @@
     "zustand": "^5.0.12"
   },
   "devDependencies": {
+    "@openzeppelin/contracts": "^5.1.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "dotenv": "^16.4.5",
     "eslint": "^9",
     "eslint-config-next": "16.2.2",
+    "hardhat": "^2.22.17",
     "tailwindcss": "^4",
+    "ts-node": "^10.9.2",
+    "tsx": "^4.19.2",
     "typescript": "^5"
   }
 }

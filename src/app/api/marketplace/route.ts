@@ -8,7 +8,7 @@ import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
 import { marketplaceSchemas, parseBody } from "@/lib/api-schemas"
 import { MARKETPLACE_FEE_RATE, PRIZE_POOL_FEE_SHARE, MAX_CARDS_PER_USER } from "@/lib/utils"
 import { transferMockUsdc, transferCard, getAdminWalletClient, getPublicClient } from "@/lib/chain"
-import { CONTRACTS } from "@/lib/contracts"
+import { CONTRACTS, areContractsDeployed } from "@/lib/contracts"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
 // Allow up to 60s for on-chain operations (Vercel default is 10s)
@@ -205,8 +205,8 @@ export async function POST(req: NextRequest) {
         const { cardId, price } = body
         if (!cardId || !price || price < 0.01 || price > 99999.99) return NextResponse.json({ error: "cardId and price ($0.01 - $99,999.99) required" }, { status: 400 })
 
-        // Verify caller owns this card + check lockout
-        const { data: card } = await db.from("player_cards").select("owner_id, is_listed, listable_after").eq("id", cardId).single()
+        // Verify caller owns this card + check lockout + ensure token_id exists
+        const { data: card } = await db.from("player_cards").select("owner_id, is_listed, listable_after, token_id").eq("id", cardId).single()
         if (!card) return NextResponse.json({ error: "Card not found" }, { status: 404 })
         if (card.owner_id !== userId) return NextResponse.json({ error: "You don't own this card" }, { status: 403 })
         if (card.is_listed) return NextResponse.json({ error: "Card already listed" }, { status: 400 })
@@ -215,6 +215,77 @@ export async function POST(req: NextRequest) {
         if (card.listable_after && new Date(card.listable_after) > new Date()) {
           const hoursLeft = Math.ceil((new Date(card.listable_after).getTime() - Date.now()) / (1000 * 60 * 60))
           return NextResponse.json({ error: `Card is locked for ${hoursLeft} more hour${hoursLeft === 1 ? "" : "s"} after claiming` }, { status: 400 })
+        }
+
+        // Block listing if card has no token_id (on-chain mint hasn't run yet)
+        if (!card.token_id) {
+          return NextResponse.json({ error: "Card is still being minted. Please wait a moment and try again." }, { status: 400 })
+        }
+
+        // Block listing if seller has no wallet synced
+        const { data: seller } = await db.from("users").select("wallet_address").eq("id", userId).single()
+        if (!seller?.wallet_address) {
+          return NextResponse.json({ error: "Wallet not synced yet. Please wait a moment and try again." }, { status: 400 })
+        }
+
+        // Ensure seller actually holds the NFT on-chain before listing
+        // If not, attempt a just-in-time mint so that buyer sees a real transfer
+        if (areContractsDeployed()) {
+          const publicClient = getPublicClient()
+          try {
+            const balance = await publicClient.readContract({
+              address: CONTRACTS.playerCards.address,
+              abi: CONTRACTS.playerCards.abi,
+              functionName: "balanceOf",
+              args: [seller.wallet_address as `0x${string}`, BigInt(card.token_id)],
+            })
+            if (Number(balance) === 0) {
+              // Seller doesn't hold NFT on-chain — mint it to them now
+              const adminClient = getAdminWalletClient()
+              if (adminClient) {
+                try {
+                  const mintHash = await adminClient.writeContract({
+                    address: CONTRACTS.playerCards.address,
+                    abi: CONTRACTS.playerCards.abi,
+                    functionName: "adminMint",
+                    args: [seller.wallet_address as `0x${string}`, BigInt(card.token_id), BigInt(1)],
+                  })
+                  await publicClient.waitForTransactionReceipt({ hash: mintHash })
+                  logger.info("Just-in-time mint for listing", { cardId, tokenId: card.token_id, wallet: seller.wallet_address })
+                } catch (mintErr) {
+                  const msg = mintErr instanceof Error ? mintErr.message : String(mintErr)
+                  if (msg.includes("Player not registered")) {
+                    try {
+                      const regHash = await adminClient.writeContract({
+                        address: CONTRACTS.playerCards.address,
+                        abi: CONTRACTS.playerCards.abi,
+                        functionName: "registerPlayers",
+                        args: [[BigInt(card.token_id)], [BigInt(10000)]],
+                      })
+                      await publicClient.waitForTransactionReceipt({ hash: regHash })
+                      const retryHash = await adminClient.writeContract({
+                        address: CONTRACTS.playerCards.address,
+                        abi: CONTRACTS.playerCards.abi,
+                        functionName: "adminMint",
+                        args: [seller.wallet_address as `0x${string}`, BigInt(card.token_id), BigInt(1)],
+                      })
+                      await publicClient.waitForTransactionReceipt({ hash: retryHash })
+                      logger.info("Just-in-time register+mint for listing", { cardId, tokenId: card.token_id })
+                    } catch (regErr) {
+                      logger.warn("Just-in-time register+mint failed", { cardId, error: regErr instanceof Error ? regErr.message : String(regErr) })
+                      return NextResponse.json({ error: "Failed to prepare card for listing. Please try again." }, { status: 500 })
+                    }
+                  } else {
+                    logger.warn("Just-in-time mint failed", { cardId, error: msg })
+                    return NextResponse.json({ error: "Failed to prepare card for listing. Please try again." }, { status: 500 })
+                  }
+                }
+              }
+            }
+          } catch (balanceErr) {
+            // On-chain read failed — allow listing anyway, transfer fallback will handle it
+            logger.warn("On-chain balance check failed at listing", { cardId, error: balanceErr instanceof Error ? balanceErr.message : String(balanceErr) })
+          }
         }
 
         await db.from("player_cards").update({ is_listed: true, list_price: price }).eq("id", cardId)

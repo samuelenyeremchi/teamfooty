@@ -1,7 +1,7 @@
 // Shared on-chain utilities for server-side API routes
 // Uses admin wallet to execute transactions on Base Sepolia
 
-import { createWalletClient, createPublicClient, http } from "viem"
+import { createWalletClient, createPublicClient, http, BaseError, ContractFunctionRevertedError } from "viem"
 import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts"
 import { nonceManager as viemNonceManager } from "viem/nonce"
 import { CONTRACTS, BASE_SEPOLIA, isMockUsdcDeployed, areContractsDeployed } from "./contracts"
@@ -193,12 +193,16 @@ export async function transferCard(
  * decode the revert data against the ABI (which includes OZ's ERC-1155 custom
  * errors, declared in contracts.ts).
  *
- * We simulate at *latest* rather than pinning to the reverted block: public
- * Base Sepolia RPC nodes are load-balanced and frequently respond with
- * "Requested resource not found" for archive-style block-number queries.
- * Latest is always available. If latest now succeeds, the on-chain state has
- * changed since the original revert (a separate tx moved the seller's
- * balance), which is itself useful information.
+ * We simulate at HEAD rather than pinning to the reverted block: public Base
+ * Sepolia RPC nodes are load-balanced and frequently respond with "Requested
+ * resource not found" for archive-style block-number queries. If HEAD now
+ * succeeds, the on-chain state has changed since the original revert — which
+ * is itself useful information (race/RPC lag).
+ *
+ * Error extraction walks the viem error chain for ContractFunctionRevertedError.
+ * That carries the decoded error name+args (when the 4-byte selector matches
+ * our ABI) or the raw hex (when it doesn't). Parsing message strings is
+ * fragile; this is the supported path.
  */
 async function decodeTransferRevert(
   publicClient: ReturnType<typeof getPublicClient>,
@@ -216,18 +220,31 @@ async function decodeTransferRevert(
     // Latest succeeds → state has changed since the failed tx mined.
     return "would now succeed (state moved between mining and decode — likely RPC inconsistency)"
   } catch (e) {
-    // viem packs the decoded error into the message. Pull the most informative
-    // line — typically one starting with "Error:" or containing the revert
-    // signature like "ERC1155InsufficientBalance" or "EnforcedPause".
-    const msg = e instanceof Error ? e.message : String(e)
-    const lines = msg.split("\n").map((l) => l.trim()).filter(Boolean)
-    const meaningful =
-      lines.find((l) => /ERC1155|EnforcedPause|OwnableUnauthorized|reverted with the following/i.test(l)) ??
-      lines.find((l) => l.startsWith("Error:")) ??
-      lines.find((l) => l.toLowerCase().includes("revert")) ??
-      lines[0]
-    return (meaningful || msg).slice(0, 280)
+    return extractRevertReason(e)
   }
+}
+
+function extractRevertReason(e: unknown): string {
+  if (!(e instanceof BaseError)) {
+    return e instanceof Error ? e.message.slice(0, 280) : String(e).slice(0, 280)
+  }
+  const reverted = e.walk((err) => err instanceof ContractFunctionRevertedError)
+  if (reverted instanceof ContractFunctionRevertedError) {
+    // ABI-decoded custom error (best case)
+    const name = reverted.data?.errorName
+    if (name) {
+      const args = reverted.data?.args
+      const argStr = Array.isArray(args) && args.length > 0
+        ? `(${args.map((a) => typeof a === "bigint" ? a.toString() : String(a)).join(", ")})`
+        : ""
+      return `${name}${argStr}`
+    }
+    // No name match — include raw hex + 4-byte selector so we can look it up
+    if (reverted.raw) return `undecoded revert selector=${reverted.signature ?? reverted.raw.slice(0, 10)} data=${reverted.raw}`
+    if (reverted.reason) return reverted.reason.slice(0, 280)
+  }
+  // Fall back to viem's short human-readable message
+  return (e.shortMessage || e.message.split("\n")[0] || "revert with no decoded reason").slice(0, 280)
 }
 
 /**

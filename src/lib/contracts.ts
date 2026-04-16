@@ -41,6 +41,21 @@ export const CONTRACTS = {
         inputs: [{ name: "account", type: "address" }],
       },
       {
+        name: "OwnableInvalidOwner",
+        type: "error",
+        inputs: [{ name: "owner", type: "address" }],
+      },
+      {
+        name: "EnforcedPause",
+        type: "error",
+        inputs: [],
+      },
+      {
+        name: "ExpectedPause",
+        type: "error",
+        inputs: [],
+      },
+      {
         name: "hasClaimed",
         type: "function",
         stateMutability: "view",

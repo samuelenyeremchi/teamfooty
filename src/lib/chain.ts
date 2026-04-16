@@ -174,11 +174,49 @@ export async function transferCard(
     // Wait for tx to be mined to avoid nonce collisions on subsequent calls
     const publicClient = getPublicClient()
     const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash })
-    if (receipt.status === "reverted") return { success: false, txHash, error: `Reverted on-chain (tx: ${txHash})` }
+    if (receipt.status === "reverted") {
+      const reason = await decodeTransferRevert(publicClient, receipt.blockNumber, {
+        from: fromAddress, to: toAddress, tokenId,
+      })
+      return { success: false, txHash, error: `Reverted on-chain: ${reason} (tx: ${txHash})` }
+    }
     return { success: true, txHash }
   } catch (err) {
     logger.error("transferCard failed", { error: err instanceof Error ? err.message : String(err), tokenId })
     return { success: false, error: err instanceof Error ? err.message : String(err) }
+  }
+}
+
+/**
+ * When adminTransfer reverts, the receipt just says `status: "reverted"` —
+ * it doesn't include the reason. Re-run the call via eth_call pinned to the
+ * reverted block; viem decodes the revert data against the ABI (including the
+ * ERC-1155 custom errors we declared in contracts.ts) and throws a
+ * ContractFunctionExecutionError whose message contains the actual cause.
+ */
+async function decodeTransferRevert(
+  publicClient: ReturnType<typeof getPublicClient>,
+  blockNumber: bigint,
+  params: { from: string; to: string; tokenId: number },
+): Promise<string> {
+  const fromAddr = getAdminAddress() as `0x${string}` | null
+  try {
+    await publicClient.simulateContract({
+      address: CONTRACTS.playerCards.address,
+      abi: CONTRACTS.playerCards.abi,
+      functionName: "adminTransfer",
+      args: [params.from as `0x${string}`, params.to as `0x${string}`, BigInt(params.tokenId), BigInt(1)],
+      account: fromAddr ?? undefined,
+      blockNumber,
+    })
+    // If the simulation at the reverted block now SUCCEEDS, something raced.
+    return "reverted without a reason the node could surface (possible RPC inconsistency)"
+  } catch (e) {
+    // viem decodes ERC-1155 custom errors via the ABI we set up. Keep the first
+    // line of the message — that's the decoded error name/args.
+    const msg = e instanceof Error ? e.message : String(e)
+    const firstLine = msg.split("\n").find((l) => l.trim().length > 0) || msg
+    return firstLine.slice(0, 280)
   }
 }
 

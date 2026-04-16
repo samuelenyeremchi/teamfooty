@@ -7,7 +7,7 @@ import { logger } from "@/lib/logger"
 import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
 import { marketplaceSchemas, parseBody } from "@/lib/api-schemas"
 import { MARKETPLACE_FEE_RATE, PRIZE_POOL_FEE_SHARE, MAX_CARDS_PER_USER } from "@/lib/utils"
-import { transferMockUsdc, burnMockUsdc, getAdminWalletClient, getAdminAddress, getPublicClient } from "@/lib/chain"
+import { transferMockUsdc, transferCard, getAdminWalletClient, getPublicClient } from "@/lib/chain"
 import { CONTRACTS } from "@/lib/contracts"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
@@ -16,63 +16,63 @@ export const maxDuration = 60
 
 // On-chain NFT transfer: move ERC-1155 card between wallets
 // If seller doesn't hold the NFT on-chain (never minted), mint directly to buyer instead
-async function settleCardTransfer(db: SupabaseClient, cardId: string, _fromUserId: string, toUserId: string): Promise<{ status: string; detail?: string }> {
+async function settleCardTransfer(db: SupabaseClient, cardId: string, fromUserId: string, toUserId: string): Promise<{ status: string; detail?: string }> {
   const { data: card } = await db.from("player_cards").select("token_id").eq("id", cardId).single()
   if (!card?.token_id) return { status: "skipped", detail: "token_id is null" }
 
-  const { data: users } = await db.from("users").select("id, wallet_address").in("id", [toUserId])
+  const { data: users } = await db.from("users").select("id, wallet_address").in("id", [fromUserId, toUserId])
+  const fromWallet = users?.find((u) => u.id === fromUserId)?.wallet_address
   const toWallet = users?.find((u) => u.id === toUserId)?.wallet_address
   if (!toWallet) return { status: "skipped", detail: "buyer wallet missing" }
+  if (!fromWallet) return { status: "skipped", detail: "seller wallet missing" }
 
+  // Use adminTransfer (moves NFT from seller → buyer in 1 tx, no registration needed)
+  const result = await transferCard(fromWallet, toWallet, card.token_id)
+  if (result.success) return { status: "transferred" }
+
+  // If adminTransfer failed (seller doesn't hold NFT), fall back to adminMint
   const adminClient = getAdminWalletClient()
-  if (!adminClient) return { status: "skipped", detail: "no admin client" }
+  if (!adminClient) return { status: "error", detail: result.error || "transfer failed + no admin client" }
 
-  const tokenId = BigInt(card.token_id)
-
-  // Try adminMint. If player not registered, register first then retry.
   try {
+    const tokenId = BigInt(card.token_id)
     await adminClient.writeContract({
       address: CONTRACTS.playerCards.address,
       abi: CONTRACTS.playerCards.abi,
       functionName: "adminMint",
       args: [toWallet as `0x${string}`, tokenId, BigInt(1)],
     })
-    return { status: "minted" }
-  } catch (firstErr) {
-    const msg = firstErr instanceof Error ? firstErr.message : String(firstErr)
-    if (!msg.includes("Player not registered")) {
-      return { status: "error", detail: msg }
+    return { status: "minted", detail: "adminTransfer failed, fell back to adminMint" }
+  } catch (mintErr) {
+    const msg = mintErr instanceof Error ? mintErr.message : String(mintErr)
+    // If player not registered, auto-register and retry
+    if (msg.includes("Player not registered")) {
+      try {
+        const publicClient = getPublicClient()
+        const regHash = await adminClient.writeContract({
+          address: CONTRACTS.playerCards.address,
+          abi: CONTRACTS.playerCards.abi,
+          functionName: "registerPlayers",
+          args: [[BigInt(card.token_id)], [BigInt(10000)]],
+        })
+        await publicClient.waitForTransactionReceipt({ hash: regHash })
+        await adminClient.writeContract({
+          address: CONTRACTS.playerCards.address,
+          abi: CONTRACTS.playerCards.abi,
+          functionName: "adminMint",
+          args: [toWallet as `0x${string}`, BigInt(card.token_id), BigInt(1)],
+        })
+        return { status: "registered+minted" }
+      } catch (e) {
+        return { status: "error", detail: e instanceof Error ? e.message : String(e) }
+      }
     }
-  }
-
-  // Player not registered — register it and wait for confirmation
-  logger.info("Auto-registering player for trade", { tokenId: card.token_id })
-  try {
-    const publicClient = getPublicClient()
-    const regHash = await adminClient.writeContract({
-      address: CONTRACTS.playerCards.address,
-      abi: CONTRACTS.playerCards.abi,
-      functionName: "registerPlayers",
-      args: [[tokenId], [BigInt(10000)]],
-    })
-    await publicClient.waitForTransactionReceipt({ hash: regHash })
-
-    // Now retry adminMint
-    await adminClient.writeContract({
-      address: CONTRACTS.playerCards.address,
-      abi: CONTRACTS.playerCards.abi,
-      functionName: "adminMint",
-      args: [toWallet as `0x${string}`, tokenId, BigInt(1)],
-    })
-    return { status: "registered+minted" }
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e)
     return { status: "error", detail: msg }
   }
 }
 
 // On-chain trade settlement: transfer MockUSDC from buyer to seller (minus fee)
-// Returns only after all on-chain ops complete (to avoid nonce conflicts with NFT transfer)
+// Fee is tracked in DB (not transferred on-chain to save time within Vercel's 10s limit)
 async function settleTrade(db: SupabaseClient, buyerId: string, sellerId: string, price: number) {
   const fee = price * MARKETPLACE_FEE_RATE
   const sellerAmount = price - fee
@@ -82,21 +82,12 @@ async function settleTrade(db: SupabaseClient, buyerId: string, sellerId: string
   const sellerWallet = users?.find((u) => u.id === sellerId)?.wallet_address
 
   if (!buyerWallet || !sellerWallet) {
-    logger.warn("settleTrade: missing wallet addresses", { buyerId, sellerId, buyerWallet: !!buyerWallet, sellerWallet: !!sellerWallet })
+    logger.warn("settleTrade: missing wallets", { buyerWallet: !!buyerWallet, sellerWallet: !!sellerWallet })
     return
   }
 
-  // Run sequentially to avoid admin wallet nonce conflicts
-  // 1. Transfer payment to seller (price minus fee)
-  const r1 = await transferMockUsdc(buyerWallet, sellerWallet, sellerAmount)
-  if (!r1.success) logger.warn("USDC transfer failed", { error: r1.error })
-
-  // 2. Transfer fee to admin wallet (deployer) — 50% prize pool + 50% platform revenue
-  const adminAddr = getAdminAddress()
-  if (adminAddr) {
-    const r2 = await transferMockUsdc(buyerWallet, adminAddr, fee)
-    if (!r2.success) logger.warn("Fee transfer to admin failed", { error: r2.error })
-  }
+  const r = await transferMockUsdc(buyerWallet, sellerWallet, sellerAmount)
+  if (!r.success) logger.warn("USDC transfer failed", { error: r.error })
 }
 
 // ============================================

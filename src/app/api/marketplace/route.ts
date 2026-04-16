@@ -16,19 +16,15 @@ export const maxDuration = 60
 
 // On-chain NFT transfer: move ERC-1155 card from seller → buyer.
 //
-// Why this used to silently mint duplicates to the buyer:
-//   1. Public Base Sepolia RPC is load-balanced. Reading balanceOf right
-//      after a successful mint can return stale data from a node that
-//      hasn't indexed the new block yet. The previous version re-read
-//      balance after minting to the seller, saw 0, and minted to the
-//      buyer instead — inflating supply and leaving the seller with an
-//      orphan NFT they could double-sell on OpenSea.
-//   2. Mint-to-buyer was used as a routine fallback rather than a true
-//      last resort.
+// Strategy: try the transfer first. If it reverts with InsufficientBalance
+// (the seller doesn't actually hold the token on-chain, e.g. their pack mint
+// silently failed), mint to the seller and retry the transfer. This avoids
+// the "check balance, then act" pattern that kept tripping over public RPC
+// stale reads on Base Sepolia.
 //
-// The current rule: TRUST the mint receipt. If the mint tx succeeded, the
-// seller has the token, full stop. Only fall back to mint-to-buyer when a
-// real transfer is genuinely impossible (mint reverted, transfer reverted).
+// Only fall back to mint-to-buyer if both the seller-mint AND the retry fail
+// — that's a genuine impossibility (supply exhausted, contract paused, owner
+// mismatch), not a flaky RPC.
 async function settleCardTransfer(
   db: SupabaseClient,
   cardId: string,
@@ -45,60 +41,52 @@ async function settleCardTransfer(
   if (!fromWallet) return { status: "skipped", detail: "seller wallet missing" }
 
   if (!getAdminAddress()) return { status: "skipped", detail: "no admin client" }
-  const publicClient = getPublicClient()
-  const tokenId = BigInt(card.token_id)
 
-  // Step 1: Check seller's on-chain balance once.
-  let sellerHasNft = false
-  try {
-    const bal = await publicClient.readContract({
-      address: CONTRACTS.playerCards.address,
-      abi: CONTRACTS.playerCards.abi,
-      functionName: "balanceOf",
-      args: [fromWallet as `0x${string}`, tokenId],
-    })
-    sellerHasNft = Number(bal) > 0
-  } catch (e) {
-    // Read failed — assume missing and try to mint. Worst case we mint a
-    // duplicate to a seller who already had it (still safe; transfer will
-    // succeed), best case we recover from a pack mint that never landed.
-    logger.warn("settleCardTransfer: balanceOf read failed, assuming seller missing NFT", {
-      error: e instanceof Error ? e.message : String(e),
-    })
+  // Attempt 1: just transfer. Most of the time the seller already has the NFT
+  // (from pack mint or listing JIT mint) and this is the only chain call.
+  const first = await transferCard(fromWallet, toWallet, card.token_id)
+  if (first.success) {
+    return { status: "transferred", detail: `seller=${fromWallet} buyer=${toWallet}`, txHash: first.txHash }
   }
 
-  // Step 2: If seller doesn't have it on-chain (eg. pack mint was skipped),
-  // mint to the seller so the trade is a real transfer rather than a dupe.
-  if (!sellerHasNft) {
-    logger.info("settleCardTransfer: seller missing NFT, minting to seller before transfer", {
-      cardId, tokenId: card.token_id, fromWallet,
+  // Insufficient-balance recovery: the seller's on-chain copy is missing.
+  // Mint one to them and retry the transfer.
+  if (isInsufficientBalanceError(first.error)) {
+    logger.info("settleCardTransfer: transfer reverted with InsufficientBalance, minting to seller and retrying", {
+      cardId, tokenId: card.token_id, fromWallet, firstTxHash: first.txHash,
     })
-    const mintResult = await mintCardToUser(fromWallet, card.token_id)
-    if (!mintResult.success) {
-      // Genuine failure (supply exhausted, contract paused, owner mismatch).
-      // Last resort: mint to buyer so they aren't stranded after paying.
-      logger.error("settleCardTransfer: mint-to-seller failed, last-resort mint-to-buyer", {
-        cardId, tokenId: card.token_id, fromWallet, error: mintResult.error,
+    const mint = await mintCardToUser(fromWallet, card.token_id)
+    if (!mint.success) {
+      logger.error("settleCardTransfer: mint-to-seller failed during recovery", {
+        cardId, tokenId: card.token_id, fromWallet, error: mint.error,
       })
-      return await mintDirectToBuyer(toWallet, card.token_id, `mint-to-seller failed: ${mintResult.error}`)
+      return await mintDirectToBuyer(toWallet, card.token_id, `mint-to-seller failed: ${mint.error}`)
     }
-    // Trust the receipt. Do NOT re-read balance — RPC may not have indexed
-    // the new block yet and would lie to us.
+    const retry = await transferCard(fromWallet, toWallet, card.token_id)
+    if (retry.success) {
+      return { status: "transferred_after_mint", detail: `seller=${fromWallet} buyer=${toWallet}`, txHash: retry.txHash }
+    }
+    logger.error("settleCardTransfer: retry transfer reverted after mint-to-seller", {
+      cardId, tokenId: card.token_id, fromWallet, toWallet,
+      retryError: retry.error, retryTxHash: retry.txHash, mintTxHash: mint.txHash,
+    })
+    return await mintDirectToBuyer(toWallet, card.token_id, `retry transfer failed: ${retry.error}`)
   }
 
-  // Step 3: Real seller→buyer transfer.
-  const result = await transferCard(fromWallet, toWallet, card.token_id)
-  if (result.success) {
-    return { status: "transferred", detail: `seller=${fromWallet} buyer=${toWallet}`, txHash: result.txHash }
-  }
-
-  // adminTransfer reverted despite the seller having (or having just been
-  // minted) the NFT. Unusual — investigate via the txHash on BaseScan.
-  logger.error("settleCardTransfer: adminTransfer failed; last-resort mint-to-buyer", {
+  // Some other revert (paused, owner mismatch, invalid receiver). Not
+  // recoverable by minting to the seller — surface it.
+  logger.error("settleCardTransfer: adminTransfer failed with non-balance error; last-resort mint-to-buyer", {
     cardId, tokenId: card.token_id, fromWallet, toWallet,
-    transferError: result.error, txHash: result.txHash,
+    transferError: first.error, txHash: first.txHash,
   })
-  return await mintDirectToBuyer(toWallet, card.token_id, `transfer failed: ${result.error}`)
+  return await mintDirectToBuyer(toWallet, card.token_id, `transfer failed: ${first.error}`)
+}
+
+// Detect the OZ ERC-1155 "ERC1155InsufficientBalance" custom error, no matter
+// how viem wraps it in the message string.
+function isInsufficientBalanceError(err: string | undefined): boolean {
+  if (!err) return false
+  return /ERC1155InsufficientBalance|InsufficientBalance/i.test(err)
 }
 
 // Last-resort fallback. Inflates `totalMinted` against `maxSupply` and leaves

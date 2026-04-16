@@ -12,6 +12,7 @@ const marketplaceBase = z.object({ action: z.string(), userId: uuid })
 
 export const marketplaceSchemas = {
   list: marketplaceBase.extend({ action: z.literal("list"), cardId: uuid, price: positiveNumber }),
+  "update-price": marketplaceBase.extend({ action: z.literal("update-price"), cardId: uuid, price: positiveNumber }),
   cancel: marketplaceBase.extend({ action: z.literal("cancel"), cardId: uuid }),
   buy: marketplaceBase.extend({ action: z.literal("buy"), cardId: uuid, sellerId: uuid, price: positiveNumber }),
   offer: marketplaceBase.extend({ action: z.literal("offer"), cardId: uuid, playerId: z.string().optional(), amount: positiveNumber }),

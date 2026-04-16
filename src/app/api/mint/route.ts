@@ -2,10 +2,21 @@ import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { verifyAuth } from "@/lib/api-auth"
 import { logger } from "@/lib/logger"
+import { mintCardsForUser } from "@/lib/chain"
 
-// POST /api/mint — mint cards on-chain after pack claim
-// Calls mintPack() on the TeamFootyCards ERC-1155 contract using the admin wallet.
-// Falls back gracefully (records token IDs only) when ADMIN_PRIVATE_KEY is not configured.
+// POST /api/mint — mint cards on-chain after pack claim.
+// Used as a retry path: when the wallet wasn't synced at pack-claim time,
+// or when the on-chain mint partially failed, the frontend calls this once
+// the wallet is available.
+
+function playerIdToTokenId(playerId: string): number {
+  let hash = 0
+  for (let i = 0; i < playerId.length; i++) {
+    hash = ((hash << 5) - hash) + playerId.charCodeAt(i)
+    hash |= 0
+  }
+  return Math.abs(hash)
+}
 
 export async function POST(req: NextRequest) {
   const auth = await verifyAuth(req)
@@ -30,9 +41,9 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Resolve wallet address — use input if provided and not "pending", otherwise look up from DB
+    // Resolve wallet address — prefer input, fall back to DB lookup
     let walletAddress: string | null = null
-    if (walletAddressInput && walletAddressInput !== "pending") {
+    if (walletAddressInput && walletAddressInput !== "pending" && walletAddressInput.startsWith("0x")) {
       walletAddress = walletAddressInput
     } else {
       const { data: userRow } = await db.from("users").select("wallet_address").eq("id", userId).single()
@@ -50,105 +61,41 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "No valid cards found" }, { status: 404 })
     }
 
-    // Skip already-minted cards
-    const unminted = cards.filter((c) => !c.token_id)
-    if (unminted.length === 0) {
-      return NextResponse.json({ success: true, message: "All cards already minted", minted: 0 })
-    }
+    // Persist deterministic token IDs for any cards still missing them
+    const tokenAssignments = cards.map((c) => ({
+      id: c.id,
+      tokenId: c.token_id ?? playerIdToTokenId(c.player_id),
+    }))
+    await Promise.all(
+      cards
+        .filter((c) => !c.token_id)
+        .map((c) =>
+          db.from("player_cards").update({ token_id: playerIdToTokenId(c.player_id) }).eq("id", c.id),
+        ),
+    )
 
-    // Generate deterministic token IDs (same player ID → same token ID in ERC-1155)
-    const tokenUpdates = unminted.map((card) => {
-      let hash = 0
-      for (let i = 0; i < card.player_id.length; i++) {
-        hash = ((hash << 5) - hash) + card.player_id.charCodeAt(i)
-        hash |= 0
-      }
-      return { id: card.id, tokenId: Math.abs(hash) }
-    })
-
-    // Update cards with token IDs in DB
-    for (const update of tokenUpdates) {
-      await db
-        .from("player_cards")
-        .update({ token_id: update.tokenId })
-        .eq("id", update.id)
-    }
-
-    const tokenIds = tokenUpdates.map((u) => u.tokenId)
-
-    // Attempt on-chain minting if admin private key and wallet address are available
-    const adminPrivateKey = process.env.ADMIN_PRIVATE_KEY
-    if (!adminPrivateKey) {
+    if (!walletAddress?.startsWith("0x")) {
       return NextResponse.json({
         success: true,
-        minted: unminted.length,
-        tokenIds,
-        message: "Cards recorded (on-chain minting skipped: ADMIN_PRIVATE_KEY not configured)",
+        minted: 0,
+        tokenIds: tokenAssignments.map((t) => t.tokenId),
+        message: "Cards recorded (on-chain mint skipped: no wallet address)",
         onChain: false,
       })
     }
 
-    if (!walletAddress || !walletAddress.startsWith("0x")) {
-      return NextResponse.json({
-        success: true,
-        minted: unminted.length,
-        tokenIds,
-        message: "Cards recorded (on-chain minting skipped: no wallet address for user)",
-        onChain: false,
-      })
-    }
-
-    // Dynamic import so viem is only loaded server-side when needed
-    const { createWalletClient, http } = await import("viem")
-    const { privateKeyToAccount } = await import("viem/accounts")
-    const { CONTRACTS, BASE_SEPOLIA } = await import("@/lib/contracts")
-
-    const formattedKey = adminPrivateKey.startsWith("0x")
-      ? (adminPrivateKey as `0x${string}`)
-      : (`0x${adminPrivateKey}` as `0x${string}`)
-
-    const account = privateKeyToAccount(formattedKey)
-    const walletClient = createWalletClient({
-      account,
-      chain: BASE_SEPOLIA,
-      transport: http(),
-    })
-
-    // Try mintPack first (one tx for all cards), fall back to individual adminMint
-    let txHash: string
-    try {
-      txHash = await walletClient.writeContract({
-        address: CONTRACTS.playerCards.address,
-        abi: CONTRACTS.playerCards.abi,
-        functionName: "mintPack",
-        args: [walletAddress as `0x${string}`, tokenIds.map(BigInt)],
-      })
-    } catch (packErr) {
-      // mintPack may fail if hasClaimed is already true — fall back to adminMint per card
-      logger.warn("mintPack failed, falling back to adminMint", { error: packErr instanceof Error ? packErr.message : String(packErr) })
-      let lastHash = ""
-      for (const tid of tokenIds) {
-        try {
-          lastHash = await walletClient.writeContract({
-            address: CONTRACTS.playerCards.address,
-            abi: CONTRACTS.playerCards.abi,
-            functionName: "adminMint",
-            args: [walletAddress as `0x${string}`, BigInt(tid), BigInt(1)],
-          })
-        } catch (mintErr) {
-          logger.warn("adminMint failed for token", { tokenId: tid, error: mintErr instanceof Error ? mintErr.message : String(mintErr) })
-        }
-      }
-      txHash = lastHash
+    const result = await mintCardsForUser(walletAddress, tokenAssignments.map((t) => t.tokenId))
+    if (!result.success) {
+      logger.warn("/api/mint: partial or full failure", { userId, walletAddress, error: result.error, failed: result.failed })
     }
 
     return NextResponse.json({
       success: true,
-      minted: unminted.length,
-      tokenIds,
-      txHash,
-      message: "Cards minted on-chain",
-      onChain: true,
+      minted: result.minted,
+      failedTokenIds: result.failed,
+      txHashes: result.txHashes,
+      onChain: result.minted > 0,
+      error: result.error,
     })
   } catch (err) {
     logger.error("Mint error", { error: err instanceof Error ? err.message : String(err) })

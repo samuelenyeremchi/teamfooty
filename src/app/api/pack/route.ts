@@ -4,8 +4,8 @@ import { generatePack } from "@/lib/pack-generator"
 
 export const maxDuration = 60
 import { verifyAuth } from "@/lib/api-auth"
-import { getAdminWalletClient, getPublicClient } from "@/lib/chain"
-import { CONTRACTS, areContractsDeployed } from "@/lib/contracts"
+import { mintCardsForUser } from "@/lib/chain"
+import { areContractsDeployed } from "@/lib/contracts"
 import { logger } from "@/lib/logger"
 
 // Deterministic token ID from player ID (must match mint API + register-players logic)
@@ -18,89 +18,21 @@ function playerIdToTokenId(playerId: string): number {
   return Math.abs(hash)
 }
 
-// Server-side minting: set token_ids in DB + mint on-chain if possible
-async function mintCardsServerSide(
-  db: ReturnType<typeof getServiceClient>,
+// Wait up to ~12s for the user's wallet to appear in the DB. Privy embedded
+// wallets are provisioned async after sign-in, and can take a few seconds.
+async function resolveWalletAddress(
+  db: NonNullable<ReturnType<typeof getServiceClient>>,
   userId: string,
-  cards: { id: string; player_id: string }[]
-) {
-  if (!db) return
-
-  // 1. Generate and store deterministic token IDs
-  const tokenUpdates = cards.map((c) => ({ id: c.id, playerId: c.player_id, tokenId: playerIdToTokenId(c.player_id) }))
-  for (const u of tokenUpdates) {
-    await db.from("player_cards").update({ token_id: u.tokenId }).eq("id", u.id)
-  }
-
-  // 2. Look up wallet address from DB (retry once after 3s if not found — wallet may still be syncing)
-  let wallet: string | null = null
-  for (let attempt = 0; attempt < 2; attempt++) {
+  walletFromBody: string | null,
+): Promise<string | null> {
+  if (walletFromBody?.startsWith("0x")) return walletFromBody
+  for (let attempt = 0; attempt < 6; attempt++) {
     const { data: userRow } = await db.from("users").select("wallet_address").eq("id", userId).single()
-    wallet = userRow?.wallet_address || null
-    if (wallet && wallet.startsWith("0x")) break
-    if (attempt === 0) {
-      logger.info("Pack mint: wallet not in DB yet, retrying in 3s...", { userId })
-      await new Promise((r) => setTimeout(r, 3000))
-    }
+    const wallet = userRow?.wallet_address
+    if (wallet?.startsWith("0x")) return wallet
+    await new Promise((r) => setTimeout(r, 2000))
   }
-  if (!wallet || !wallet.startsWith("0x")) {
-    logger.warn("Pack mint: no wallet after retry, skipping on-chain", { userId })
-    return // Token IDs saved; remint-cards admin endpoint can fix later
-  }
-
-  // 3. Mint on-chain — with self-healing player registration
-  if (!areContractsDeployed()) return
-  const client = getAdminWalletClient()
-  if (!client) return
-
-  const tokenIds = tokenUpdates.map((u) => BigInt(u.tokenId))
-  try {
-    await client.writeContract({
-      address: CONTRACTS.playerCards.address,
-      abi: CONTRACTS.playerCards.abi,
-      functionName: "mintPack",
-      args: [wallet as `0x${string}`, tokenIds],
-    })
-    logger.info("Pack minted on-chain via mintPack", { userId, wallet, count: tokenIds.length })
-  } catch (packErr) {
-    // mintPack may fail if hasClaimed is already true — fall back to adminMint per card
-    logger.warn("mintPack failed, trying adminMint per card", { error: packErr instanceof Error ? packErr.message : String(packErr) })
-    const publicClient = getPublicClient()
-    for (const u of tokenUpdates) {
-      try {
-        await client.writeContract({
-          address: CONTRACTS.playerCards.address,
-          abi: CONTRACTS.playerCards.abi,
-          functionName: "adminMint",
-          args: [wallet as `0x${string}`, BigInt(u.tokenId), BigInt(1)],
-        })
-      } catch (mintErr) {
-        const msg = mintErr instanceof Error ? mintErr.message : String(mintErr)
-        if (msg.includes("Player not registered")) {
-          try {
-            const regHash = await client.writeContract({
-              address: CONTRACTS.playerCards.address,
-              abi: CONTRACTS.playerCards.abi,
-              functionName: "registerPlayers",
-              args: [[BigInt(u.tokenId)], [BigInt(10000)]],
-            })
-            await publicClient.waitForTransactionReceipt({ hash: regHash })
-            await client.writeContract({
-              address: CONTRACTS.playerCards.address,
-              abi: CONTRACTS.playerCards.abi,
-              functionName: "adminMint",
-              args: [wallet as `0x${string}`, BigInt(u.tokenId), BigInt(1)],
-            })
-            logger.info("Auto-registered + minted player", { tokenId: u.tokenId })
-          } catch (regErr) {
-            logger.warn("Auto-register+mint failed", { tokenId: u.tokenId, error: regErr instanceof Error ? regErr.message : String(regErr) })
-          }
-        } else {
-          logger.warn("adminMint failed", { tokenId: u.tokenId, error: msg })
-        }
-      }
-    }
-  }
+  return null
 }
 
 // POST /api/pack — claim a free pack
@@ -118,6 +50,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
     const userId = body?.userId
+    const walletFromBody: string | null = typeof body?.walletAddress === "string" ? body.walletAddress : null
     if (!userId) return NextResponse.json({ error: "userId required" }, { status: 400 })
 
     if (auth.privyId && auth.privyId !== "unverified") {
@@ -190,21 +123,60 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Cards inserted but no data returned" }, { status: 500 })
     }
 
-    // Mint cards server-side (set token_ids + mint on-chain if wallet available)
-    // Fire-and-forget — don't block the response, but DO log failures
-    mintCardsServerSide(db, userId, insertedCards.map((c) => ({ id: c.id, player_id: c.player_id })))
-      .catch((e) => logger.error("Server-side mint failed", { userId, error: e instanceof Error ? e.message : String(e) }))
+    // Compute deterministic token IDs and persist them so the on-chain mint
+    // and DB stay aligned even if the chain call needs to be retried later.
+    const tokenAssignments = insertedCards.map((c) => ({
+      id: c.id,
+      playerId: c.player_id,
+      tokenId: playerIdToTokenId(c.player_id),
+    }))
+    await Promise.all(
+      tokenAssignments.map((t) =>
+        db.from("player_cards").update({ token_id: t.tokenId }).eq("id", t.id),
+      ),
+    )
 
-    // Return the pack data with REAL Supabase UUIDs
+    // Mint on-chain *synchronously*. The DB-and-chain divergence we kept
+    // chasing came from this being fire-and-forget. Wait for receipts so
+    // the seller actually owns the NFT before they can ever list it.
+    let mintStatus: { success: boolean; minted: number; failed: number[]; error?: string } = {
+      success: false, minted: 0, failed: tokenAssignments.map((t) => t.tokenId),
+    }
+
+    if (areContractsDeployed()) {
+      const wallet = await resolveWalletAddress(db, userId, walletFromBody)
+      if (!wallet) {
+        // Cards exist in DB but no wallet to mint to. Don't fail the claim
+        // (user can re-trigger via /api/mint when wallet appears), but flag it.
+        logger.warn("Pack claim: wallet still not synced after wait, skipping on-chain mint", { userId })
+        mintStatus = { success: false, minted: 0, failed: tokenAssignments.map((t) => t.tokenId), error: "wallet_not_synced" }
+      } else {
+        const result = await mintCardsForUser(wallet, tokenAssignments.map((t) => t.tokenId))
+        mintStatus = result
+        if (!result.success) {
+          logger.error("Pack on-chain mint partially or fully failed", {
+            userId, wallet, minted: result.minted, failed: result.failed, error: result.error,
+          })
+        } else {
+          logger.info("Pack minted on-chain", { userId, wallet, count: result.minted, txHashes: result.txHashes })
+        }
+      }
+    }
+
     return NextResponse.json({
       success: true,
       pack: {
         id: pack.id,
         cards: insertedCards.map((c) => ({
-          id: c.id,              // Real Supabase UUID
+          id: c.id,
           playerId: c.player_id,
           mintNumber: c.mint_number,
         })),
+      },
+      onChain: {
+        minted: mintStatus.minted,
+        failedTokenIds: mintStatus.failed,
+        error: mintStatus.error,
       },
     })
   } catch (err: unknown) {

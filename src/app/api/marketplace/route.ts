@@ -458,8 +458,9 @@ export async function POST(req: NextRequest) {
         // Post-purchase side effects (fire-and-forget — not in the critical path)
         const playerName = getPlayerById(result.player_id || "")?.shortName || "card"
         adjustBartersForRemovedCard(db, cardId).catch((e) => logger.warn("Post-buy barter cleanup failed", { cardId, error: String(e) }))
-        notifyCardSold(result.seller_id || sellerId, playerName, price).catch((e) => logger.warn("Post-buy seller notification failed", { error: String(e) }))
-        notifyCardBought(userId, playerName, price).catch((e) => logger.warn("Post-buy buyer notification failed", { error: String(e) }))
+        const buyCardCtx = { cardId, playerId: result.player_id, playerName }
+        notifyCardSold(result.seller_id || sellerId, playerName, price, buyCardCtx).catch((e) => logger.warn("Post-buy seller notification failed", { error: String(e) }))
+        notifyCardBought(userId, playerName, price, buyCardCtx).catch((e) => logger.warn("Post-buy buyer notification failed", { error: String(e) }))
 
         // Flag the trade row pending on-chain so a crash before settle still
         // leaves a breadcrumb the retry sweep can pick up.
@@ -532,8 +533,11 @@ export async function POST(req: NextRequest) {
         // Notify the seller who sparked this (if it was a listing-sourced offer).
         if (targetCardOwnerId) {
           const player = getPlayerById(resolvedPlayerId)
-          notifyOfferReceived(targetCardOwnerId, player?.shortName || "card", amount)
-            .catch((e) => logger.warn("Offer notification failed", { error: String(e) }))
+          notifyOfferReceived(targetCardOwnerId, player?.shortName || "card", amount, {
+            cardId: cardId || undefined,
+            playerId: resolvedPlayerId,
+            playerName: player?.shortName,
+          }).catch((e) => logger.warn("Offer notification failed", { error: String(e) }))
         }
         return NextResponse.json({ success: true, expiresAt })
       }
@@ -730,8 +734,9 @@ export async function POST(req: NextRequest) {
         const buyerId = result.buyer_id!
         const price = Number(result.price || 0)
         const playerName = getPlayerById(result.player_id || "")?.shortName || "card"
-        notifyOfferAccepted(buyerId, playerName, price).catch((e) => logger.warn("Offer-accept notification failed", { error: String(e) }))
-        notifyCardSold(userId, playerName, price).catch((e) => logger.warn("Offer-accept seller notification failed", { error: String(e) }))
+        const offerAcceptCtx = { cardId, playerId: result.player_id, playerName }
+        notifyOfferAccepted(buyerId, playerName, price, offerAcceptCtx).catch((e) => logger.warn("Offer-accept notification failed", { error: String(e) }))
+        notifyCardSold(userId, playerName, price, offerAcceptCtx).catch((e) => logger.warn("Offer-accept seller notification failed", { error: String(e) }))
 
         if (result.trade_id) {
           await db.from("trades").update({
@@ -880,8 +885,9 @@ export async function POST(req: NextRequest) {
         // Post-fill side effects (fire-and-forget)
         adjustBartersForRemovedCard(db, fillCardId).catch((e) => logger.warn("Post-fill barter cleanup failed", { error: String(e) }))
         const fillPlayer = getPlayerById(result.player_id || "")
-        notifyCardSold(userId, fillPlayer?.shortName || "card", result.price || 0).catch((e) => logger.warn("Post-fill seller notification failed", { error: String(e) }))
-        notifyCardBought(result.buyer_id || "", fillPlayer?.shortName || "card", result.price || 0).catch((e) => logger.warn("Post-fill buyer notification failed", { error: String(e) }))
+        const fillCtx = { cardId: fillCardId, playerId: result.player_id, playerName: fillPlayer?.shortName }
+        notifyCardSold(userId, fillPlayer?.shortName || "card", result.price || 0, fillCtx).catch((e) => logger.warn("Post-fill seller notification failed", { error: String(e) }))
+        notifyCardBought(result.buyer_id || "", fillPlayer?.shortName || "card", result.price || 0, fillCtx).catch((e) => logger.warn("Post-fill buyer notification failed", { error: String(e) }))
 
         if (result.trade_id) {
           await db.from("trades").update({

@@ -5,6 +5,7 @@ import { type PlayerCard, type PlayerRank, RANK_LABELS, RANK_COLORS } from "@/ty
 import { PlayerCardComponent } from "./player-card"
 import { Button } from "./button"
 import { Skeleton } from "./skeleton"
+import { DurationPicker } from "./duration-picker"
 import { cn, formatRelativeExpiry } from "@/lib/utils"
 import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
@@ -13,58 +14,9 @@ import {
   listCard, buyCard, makeOffer, updateOffer, cancelOffer, getOffersForCard,
   getMyOfferForCard, acceptOffer, cancelListing, updateListingPrice, refreshUserCards,
   retryOnChainTrade,
-  OFFER_DURATION_OPTIONS, DEFAULT_DURATION_DAYS,
+  DEFAULT_DURATION_DAYS,
   type OfferData,
 } from "@/lib/marketplace"
-
-/** Compact pill group for picking a duration. Used by both list and offer forms.
- *  When `allowKeep` is true, a "Keep current" pill is prepended — selected by
- *  default when updating an existing listing/offer so the expiry stays put
- *  unless the user explicitly picks a new duration. */
-function DurationPicker({
-  value,
-  onChange,
-  allowKeep = false,
-}: {
-  value: number | null
-  onChange: (d: number | null) => void
-  allowKeep?: boolean
-}) {
-  return (
-    <div className="flex flex-wrap gap-1">
-      {allowKeep && (
-        <button
-          type="button"
-          onClick={() => onChange(null)}
-          className={cn(
-            "px-2 py-1 rounded-md text-[11px] font-semibold border transition-colors",
-            value === null
-              ? "bg-primary text-white border-primary"
-              : "bg-background text-muted border-card-border hover:text-white"
-          )}
-        >
-          Keep
-        </button>
-      )}
-      {OFFER_DURATION_OPTIONS.map((opt) => (
-        <button
-          key={opt.days}
-          type="button"
-          onClick={() => onChange(opt.days)}
-          className={cn(
-            "px-2 py-1 rounded-md text-[11px] font-semibold border transition-colors",
-            value === opt.days
-              ? "bg-primary text-white border-primary"
-              : "bg-background text-muted border-card-border hover:text-white"
-          )}
-        >
-          {opt.label}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 
 interface CardDetailModalProps {
   card: PlayerCard

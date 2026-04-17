@@ -3,7 +3,7 @@
 import { useAppStore } from "@/lib/store"
 import { useAuth } from "@/lib/auth"
 import { PlayerCardComponent } from "@/components/ui/player-card"
-import { CardDetailModal } from "@/components/ui/card-detail-modal"
+import { CompositeCardModal } from "@/components/ui/composite-card-modal"
 import { PackOpening } from "@/components/pack/pack-opening"
 import { ShareCard } from "@/components/ui/share-card"
 import { Button } from "@/components/ui/button"
@@ -435,10 +435,9 @@ export default function ProfilePage() {
 
       {/* Card detail modal */}
       {selectedCard && (
-        <CardDetailModal
+        <CompositeCardModal
           card={selectedCard}
           onClose={() => setSelectedCard(null)}
-          isOwned={true}
         />
       )}
 

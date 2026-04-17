@@ -1259,7 +1259,18 @@ export function Marketplace() {
                     setConfirmAction({ title: "Accept Trade", message: `Accept this barter? You will trade your ${detailPlayer?.shortName} for ${bo.offeredCount} cards.`, action: async () => {
                       const myCard = cards.find((c) => c.playerId === barterDetailPlayer)
                       if (!myCard || !userId) return
-                      await authFetch("/api/barter", { method: "POST", body: JSON.stringify({ action: "accept-open-barter", userId, offerId: bo.id, cardId: myCard.id }) })
+                      const res = await authFetch("/api/barter", { method: "POST", body: JSON.stringify({ action: "accept-open-barter", userId, offerId: bo.id, cardId: myCard.id }) })
+                      const data = await res.json().catch(() => ({}))
+                      // Flag on-chain failures so the user can retry from the
+                      // barter-negotiate modal instead of silently leaving
+                      // NFTs unsynced.
+                      if (data?.success && data.onChain?.success === false) {
+                        setConfirmAction({
+                          title: "On-chain sync pending",
+                          message: "The trade completed in-game but the NFT transfer didn't settle. Open the barter to retry on-chain.",
+                          action: () => { setNegotiateOffer(bo) },
+                        })
+                      }
                       setBarterDetailPlayer(null)
                       loadBarterOffers()
                     }})

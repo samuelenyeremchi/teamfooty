@@ -301,6 +301,27 @@ export async function getMyIncomingOffers(
   }
 }
 
+/**
+ * Fetch a single card by id. Used when the viewer doesn't own the card
+ * (Recent Sales, notification deep-link for a card they sold) so the
+ * composite modal still has a PlayerCard to render. Returns null on 404 /
+ * network error — callers should fall through to a marketplace filter.
+ */
+export async function fetchCardById(cardId: string): Promise<PlayerCard | null> {
+  try {
+    const res = await fetch(`/api/card/${encodeURIComponent(cardId)}`)
+    if (!res.ok) return null
+    const data = await res.json()
+    if (!data.card) return null
+    return {
+      ...data.card,
+      acquiredAt: new Date(data.card.acquiredAt),
+    } as PlayerCard
+  } catch {
+    return null
+  }
+}
+
 // Refresh user's cards from server
 export async function refreshUserCards(userId: string): Promise<PlayerCard[]> {
   try {

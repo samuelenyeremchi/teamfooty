@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useState, useEffect } from "react"
 import { useAppStore } from "@/lib/store"
 import { useAuth } from "@/lib/auth"
@@ -13,6 +14,7 @@ import { cn } from "@/lib/utils"
 import { WORLD_CUP_START, getCountdown } from "@/lib/utils"
 import { Countdown } from "@/components/landing/countdown"
 import { Skeleton } from "@/components/ui/skeleton"
+import { fetchCardById, fetchListings } from "@/lib/marketplace"
 import type { PlayerCard } from "@/types"
 
 // Top-rated players by position (static data — replaced by real scores once tournament starts)
@@ -37,7 +39,7 @@ const TOP_BY_POSITION = [
 
 interface DashboardData {
   top10: { rank: number; name: string; points: number }[]
-  recentSales: { playerName: string; rating: number; rank: string; price: number; buyer: string; timeAgo: string }[]
+  recentSales: { cardId?: string; playerId?: string; playerName: string; rating: number; rank: string; price: number; buyer: string; timeAgo: string }[]
   userRank: number | null
   totalUsers: number
 }
@@ -46,12 +48,46 @@ export function Dashboard() {
   const { isAuthenticated, displayName, login } = useAuth()
   const { hasClaimed, cards, squad, userId } = useAppStore()
   const { balance: prizePool } = usePrizePool()
+  const router = useRouter()
   const [data, setData] = useState<DashboardData>({ top10: [], recentSales: [], userRank: null, totalUsers: 0 })
   const [dashLoading, setDashLoading] = useState(true)
   const [dashError, setDashError] = useState(false)
   // Clicking a card in the collection strip opens the composite modal so users
   // can list / view offers / negotiate barter inline without routing away.
   const [selectedCard, setSelectedCard] = useState<PlayerCard | null>(null)
+  // Lightweight loading flag so a slow card-fetch click doesn't look broken.
+  const [openingCard, setOpeningCard] = useState<string | null>(null)
+
+  // Open the composite modal for a card the viewer doesn't necessarily own
+  // (Recent Sales, notification deep-link, etc.). Tries local store first
+  // (fast path for user's own cards), then the single-card endpoint, then
+  // falls back to a filtered marketplace view so the click is never inert.
+  const openCardById = async (cardId: string, fallbackPlayerName?: string) => {
+    const owned = cards.find((c) => c.id === cardId)
+    if (owned) { setSelectedCard(owned); return }
+    setOpeningCard(cardId)
+    const fetched = await fetchCardById(cardId)
+    setOpeningCard(null)
+    if (fetched) { setSelectedCard(fetched); return }
+    if (fallbackPlayerName) router.push(`/marketplace?q=${encodeURIComponent(fallbackPlayerName)}`)
+  }
+
+  // Top-Rated Players don't carry a specific card — they're static Player
+  // entries. If there's an active listing for the player we open the floor
+  // listing in the composite modal; otherwise drop the user on the filtered
+  // marketplace so they can still make an open offer or a barter request.
+  const openPlayerFloor = async (playerId: string, playerName: string) => {
+    setOpeningCard(playerId)
+    const { listings } = await fetchListings()
+    setOpeningCard(null)
+    const forPlayer = listings.filter((l) => l.playerId === playerId)
+    if (forPlayer.length === 0) {
+      router.push(`/marketplace?q=${encodeURIComponent(playerName)}`)
+      return
+    }
+    const floor = forPlayer.reduce((a, b) => (a.price <= b.price ? a : b))
+    setSelectedCard(floor.card)
+  }
 
   const starterSlots = ["gk", "def1", "def2", "def3", "mid1", "mid2", "mid3", "fwd1"] as const
   const startersAssigned = starterSlots.filter((s) => squad[s] !== null).length
@@ -168,9 +204,11 @@ export function Dashboard() {
                   </div>
                   <div className="flex gap-2 overflow-x-auto pb-1">
                     {group.players.map((player, i) => (
-                      <div
+                      <button
                         key={player.id}
-                        className="flex-shrink-0 bg-background rounded-xl p-3 w-36 sm:w-40"
+                        onClick={() => openPlayerFloor(player.id, player.shortName)}
+                        disabled={openingCard === player.id}
+                        className="flex-shrink-0 bg-background rounded-xl p-3 w-36 sm:w-40 text-left hover:bg-white/5 transition-colors disabled:opacity-50"
                       >
                         <div className="flex items-center gap-2 mb-1">
                           <span className={cn(
@@ -188,7 +226,7 @@ export function Dashboard() {
                         </div>
                         <p className="text-white text-sm font-bold truncate">{player.shortName}</p>
                         <p className="text-muted text-[10px] truncate">{player.nationality}</p>
-                      </div>
+                      </button>
                     ))}
                   </div>
                 </div>
@@ -213,33 +251,44 @@ export function Dashboard() {
                   </div>
                 ))
               ) : data.recentSales.length > 0 ? (
-                data.recentSales.map((sale, i) => (
-                  <Link
-                    key={i}
-                    href={`/marketplace?q=${encodeURIComponent(sale.playerName)}`}
-                    className="bg-background rounded-xl px-4 py-3 flex items-center justify-between hover:bg-white/5 transition-colors"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className={cn(
-                        "w-8 h-8 rounded-lg flex items-center justify-center text-[10px] font-black",
-                        sale.rank === "world-class" ? "bg-yellow-500/20 text-yellow-400" :
-                        sale.rank === "elite" ? "bg-purple-400/20 text-purple-300" :
-                        sale.rank === "first-team" ? "bg-blue-400/20 text-blue-300" :
-                        "bg-slate-400/20 text-slate-300"
-                      )}>
-                        {sale.rating}
+                data.recentSales.map((sale, i) => {
+                  // Prefer a direct modal open via the fetched card; fall
+                  // back to marketplace filter if the card record has been
+                  // deleted (edge case — trades referencing missing cards).
+                  const key = sale.cardId || `${sale.playerName}-${i}`
+                  const handle = () => {
+                    if (sale.cardId) openCardById(sale.cardId, sale.playerName)
+                    else router.push(`/marketplace?q=${encodeURIComponent(sale.playerName)}`)
+                  }
+                  return (
+                    <button
+                      key={key}
+                      onClick={handle}
+                      disabled={openingCard === sale.cardId}
+                      className="w-full bg-background rounded-xl px-4 py-3 flex items-center justify-between hover:bg-white/5 transition-colors disabled:opacity-50 text-left"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className={cn(
+                          "w-8 h-8 rounded-lg flex items-center justify-center text-[10px] font-black",
+                          sale.rank === "world-class" ? "bg-yellow-500/20 text-yellow-400" :
+                          sale.rank === "elite" ? "bg-purple-400/20 text-purple-300" :
+                          sale.rank === "first-team" ? "bg-blue-400/20 text-blue-300" :
+                          "bg-slate-400/20 text-slate-300"
+                        )}>
+                          {sale.rating}
+                        </div>
+                        <div>
+                          <p className="text-white text-sm font-medium">{sale.playerName}</p>
+                          <p className="text-muted text-xs">Bought by {sale.buyer}</p>
+                        </div>
                       </div>
-                      <div>
-                        <p className="text-white text-sm font-medium">{sale.playerName}</p>
-                        <p className="text-muted text-xs">Bought by {sale.buyer}</p>
+                      <div className="text-right">
+                        <p className="text-primary font-bold text-sm">${sale.price.toFixed(2)}</p>
+                        <p className="text-muted text-[10px]">{sale.timeAgo}</p>
                       </div>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-primary font-bold text-sm">${sale.price.toFixed(2)}</p>
-                      <p className="text-muted text-[10px]">{sale.timeAgo}</p>
-                    </div>
-                  </Link>
-                ))
+                    </button>
+                  )
+                })
               ) : (
                 <p className="text-muted text-sm text-center py-4">No trades yet. Be the first to buy or sell!</p>
               )}

@@ -10,8 +10,8 @@ import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import {
-  listCard, buyCard, makeOffer, getOffersForCard,
-  acceptOffer, declineOffer, cancelListing, updateListingPrice, refreshUserCards,
+  listCard, buyCard, makeOffer, updateOffer, cancelOffer, getOffersForCard,
+  getMyOfferForCard, acceptOffer, cancelListing, updateListingPrice, refreshUserCards,
   type OfferData,
 } from "@/lib/marketplace"
 
@@ -21,10 +21,12 @@ interface CardDetailModalProps {
   isOwned?: boolean
   listingPrice?: number
   sellerName?: string
+  /** Highest active offer on this card (for display under price). Optional. */
+  topOffer?: number | null
   onAction?: () => void
 }
 
-export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, sellerName, onAction }: CardDetailModalProps) {
+export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, sellerName, topOffer, onAction }: CardDetailModalProps) {
   const { isAuthenticated, login } = useAuth()
   const { userId } = useAppStore()
   const authFetch = useAuthFetch()
@@ -63,6 +65,9 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
   const [status, setStatus] = useState<string | null>(null)
   const [offers, setOffers] = useState<OfferData[]>([])
   const [loadingOffers, setLoadingOffers] = useState(false)
+  // The caller's own pending offer on this card (null = none). Used to show
+  // Update/Cancel instead of Make Offer when the buyer already bid.
+  const [myOffer, setMyOffer] = useState<OfferData | null>(null)
 
   const player = card.player
 
@@ -73,6 +78,24 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
     setOffers(data)
     setLoadingOffers(false)
   }
+
+  // For non-owners, check whether we already have a pending offer on this
+  // card so the button text can reflect Update / Cancel.
+  useEffect(() => {
+    if (!userId || isOwned) {
+      setMyOffer(null)
+      return
+    }
+    let cancelled = false
+    getMyOfferForCard(authFetch, card.id, userId).then((o) => {
+      if (!cancelled) {
+        setMyOffer(o)
+        if (o && !offerAmount) setOfferAmount(o.amount.toString())
+      }
+    })
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [card.id, userId, isOwned])
 
   const refreshAndClose = async () => {
     // Refresh user's cards in store after any action
@@ -158,16 +181,38 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
 
   const handleMakeOffer = async () => {
     if (!isAuthenticated || !userId) { login(); return }
-    if (!offerAmount || parseFloat(offerAmount) < 0.01) return
+    const amt = parseFloat(offerAmount)
+    if (!offerAmount || !isFinite(amt) || amt < 0.01) return
 
     setProcessing(true)
-    const result = await makeOffer(authFetch, card.id, card.playerId, parseFloat(offerAmount), userId)
+    // If the user already has a pending offer, update it; otherwise create.
+    const result = myOffer
+      ? await updateOffer(authFetch, card.id, amt, userId)
+      : await makeOffer(authFetch, card.id, card.playerId, amt, userId)
     if (result.success) {
-      setStatus(`Offer of $${offerAmount} sent!`)
-      setOfferAmount("")
+      setStatus(myOffer ? `Offer updated to $${amt.toFixed(2)}.` : `Offer of $${amt.toFixed(2)} sent!`)
+      // Refresh our own offer state so button flips to Update/Cancel
+      const refreshed = await getMyOfferForCard(authFetch, card.id, userId)
+      setMyOffer(refreshed)
       loadOffers()
     } else {
       setStatus(result.error || "Failed to send offer.")
+    }
+    setProcessing(false)
+    setTimeout(() => setStatus(null), 3000)
+  }
+
+  const handleCancelMyOffer = async () => {
+    if (!userId || !myOffer) return
+    setProcessing(true)
+    const result = await cancelOffer(authFetch, card.id, userId)
+    if (result.success) {
+      setStatus("Offer cancelled.")
+      setMyOffer(null)
+      setOfferAmount("")
+      loadOffers()
+    } else {
+      setStatus(result.error || "Failed to cancel.")
     }
     setProcessing(false)
     setTimeout(() => setStatus(null), 3000)
@@ -185,12 +230,6 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
       setStatus(result.error || "Failed to accept offer.")
     }
     setProcessing(false)
-  }
-
-  const handleDeclineOffer = async (offer: OfferData) => {
-    if (!userId) return
-    await declineOffer(authFetch, offer.id, userId)
-    loadOffers()
   }
 
   return (
@@ -345,6 +384,13 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                       <span className="text-muted text-sm">Price</span>
                       <span className="text-white font-black text-2xl">${listingPrice.toFixed(2)}</span>
                     </div>
+                    {/* Best offer visible to everyone — "bar to beat" signal */}
+                    {topOffer != null && topOffer > 0 && (
+                      <div className="flex items-center justify-between text-xs text-primary mb-1">
+                        <span>Top offer</span>
+                        <span className="font-semibold">${topOffer.toFixed(2)}</span>
+                      </div>
+                    )}
                     <div className="flex items-center justify-between text-xs text-muted">
                       <span>Platform fee (5%)</span>
                       <span>${(listingPrice * 0.05).toFixed(2)}</span>
@@ -356,7 +402,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                       {processing ? "Processing..." : "Buy Now"}
                     </Button>
                     <Button variant="outline" className="flex-1" onClick={() => setActiveTab("offers" as never)}>
-                      Make Offer
+                      {myOffer ? "Edit Offer" : "Make Offer"}
                     </Button>
                   </div>
                 </div>
@@ -423,27 +469,46 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                     </div>
                   )}
                   {loadingOffers && <p className="text-muted text-sm text-center py-6">Loading offers...</p>}
-                  {offers.length > 0 && (
-                    <div className="space-y-2">
-                      {offers.map((offer) => (
-                        <div key={offer.id} className="bg-background rounded-xl p-3 flex items-center justify-between">
-                          <div>
-                            <p className="text-white font-bold text-sm">${offer.amount.toFixed(2)}</p>
-                            <p className="text-muted text-xs">{offer.buyerName || `Offer #${offer.id.slice(-4)}`}</p>
+                  {offers.length > 0 && (() => {
+                    // Sort DESC by amount (defensive — backend already sorts).
+                    // Show top 2 fully visible, scroll for the rest.
+                    const sorted = [...offers].sort((a, b) => b.amount - a.amount)
+                    const approxRowPx = 56 // h-14-ish row with padding
+                    return (
+                      <div
+                        className="space-y-2 overflow-y-auto pr-1"
+                        style={{ maxHeight: sorted.length > 2 ? approxRowPx * 2 + 12 : undefined }}
+                      >
+                        {sorted.map((offer) => (
+                          <div key={offer.id} className="bg-background rounded-xl p-3 flex items-center justify-between">
+                            <div>
+                              <p className="text-white font-bold text-sm">${offer.amount.toFixed(2)}</p>
+                              <p className="text-muted text-xs">{offer.buyerName || `Offer #${offer.id.slice(-4)}`}</p>
+                            </div>
+                            <Button size="sm" onClick={() => handleAcceptOffer(offer)} disabled={processing}>
+                              Accept
+                            </Button>
                           </div>
-                          <div className="flex gap-2">
-                            <Button size="sm" onClick={() => handleAcceptOffer(offer)} disabled={processing}>Accept</Button>
-                            <Button size="sm" variant="ghost" onClick={() => handleDeclineOffer(offer)}>Decline</Button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+                        ))}
+                      </div>
+                    )
+                  })()}
+                  {offers.length > 2 && (
+                    <p className="text-muted text-[10px] text-center mt-2">Scroll to see all {offers.length} offers</p>
                   )}
                 </div>
               ) : (
                 <div className="space-y-4">
+                  {myOffer && (
+                    <div className="bg-primary/10 border border-primary/20 rounded-xl p-3 text-center">
+                      <p className="text-primary text-xs uppercase tracking-wide">Your current offer</p>
+                      <p className="text-white font-black text-2xl">${myOffer.amount.toFixed(2)}</p>
+                    </div>
+                  )}
                   <div>
-                    <label htmlFor="offer-amount-input" className="text-muted text-sm block mb-2">Your offer (USD)</label>
+                    <label htmlFor="offer-amount-input" className="text-muted text-sm block mb-2">
+                      {myOffer ? "New amount (USD)" : "Your offer (USD)"}
+                    </label>
                     <div className="relative">
                       <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted">$</span>
                       <input
@@ -458,9 +523,20 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                       />
                     </div>
                   </div>
-                  <Button className="w-full" onClick={handleMakeOffer} disabled={processing || !offerAmount}>
-                    {processing ? "Sending..." : "Send Offer"}
-                  </Button>
+                  {myOffer ? (
+                    <div className="flex gap-3">
+                      <Button className="flex-1" onClick={handleMakeOffer} disabled={processing || !offerAmount}>
+                        {processing ? "Updating..." : "Update Offer"}
+                      </Button>
+                      <Button variant="outline" className="flex-1" onClick={handleCancelMyOffer} disabled={processing}>
+                        {processing ? "..." : "Cancel Offer"}
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button className="w-full" onClick={handleMakeOffer} disabled={processing || !offerAmount}>
+                      {processing ? "Sending..." : "Send Offer"}
+                    </Button>
+                  )}
                 </div>
               )}
             </div>

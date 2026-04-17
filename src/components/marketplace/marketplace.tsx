@@ -144,6 +144,13 @@ export function Marketplace() {
   // picker, so we can flip the CTA to "Edit Offer ($X)" when it exists.
   const [pickerMyOffer, setPickerMyOffer] = useState<OfferData | null>(null)
 
+  // Clear the barter "cards to offer" selection whenever the target player
+  // changes (or is cleared). Without this, opening the barter form a second
+  // time leaks the prior session's picks into the new proposal.
+  useEffect(() => {
+    setBarterSelected(new Set())
+  }, [offerPlayer])
+
   // Fetch the viewer's open offer on the player whose picker is currently
   // open, so the footer CTA can show "Edit Offer ($X)" instead of "Make
   // Offer on …" when one already exists. Picker closed = clear.
@@ -281,6 +288,13 @@ export function Marketplace() {
       refreshUserCards(userId).then((freshCards) => {
         if (freshCards.length > 0) useAppStore.setState({ cards: freshCards })
       })
+      // After any offer/listing action (accept, buy, cancel, etc.), the
+      // Offers tab state goes stale — a seller who just accepted an offer
+      // would otherwise still see that offer in "On My Cards" until they
+      // manually tab-flipped. Refresh both sides.
+      loadMyIncomingOffers()
+      loadMyOutgoingOffers()
+      loadOpenOffers()
     }
   }
 

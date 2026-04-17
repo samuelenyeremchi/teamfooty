@@ -5,15 +5,40 @@ import { type PlayerCard, type PlayerRank, RANK_LABELS, RANK_COLORS } from "@/ty
 import { PlayerCardComponent } from "./player-card"
 import { Button } from "./button"
 import { Skeleton } from "./skeleton"
-import { cn } from "@/lib/utils"
+import { cn, formatRelativeExpiry } from "@/lib/utils"
 import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import {
   listCard, buyCard, makeOffer, updateOffer, cancelOffer, getOffersForCard,
   getMyOfferForCard, acceptOffer, cancelListing, updateListingPrice, refreshUserCards,
+  OFFER_DURATION_OPTIONS, DEFAULT_DURATION_DAYS,
   type OfferData,
 } from "@/lib/marketplace"
+
+/** Compact pill group for picking a duration. Used by both list and offer forms. */
+function DurationPicker({ value, onChange }: { value: number; onChange: (d: number) => void }) {
+  return (
+    <div className="flex flex-wrap gap-1">
+      {OFFER_DURATION_OPTIONS.map((opt) => (
+        <button
+          key={opt.days}
+          type="button"
+          onClick={() => onChange(opt.days)}
+          className={cn(
+            "px-2 py-1 rounded-md text-[11px] font-semibold border transition-colors",
+            value === opt.days
+              ? "bg-primary text-white border-primary"
+              : "bg-background text-muted border-card-border hover:text-white"
+          )}
+        >
+          {opt.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 
 interface CardDetailModalProps {
   card: PlayerCard
@@ -61,6 +86,9 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, card.isListed, card.listPrice])
   const [offerAmount, setOfferAmount] = useState("")
+  // Duration (in days) used for both listings and offers. UI picker below.
+  const [listDurationDays, setListDurationDays] = useState<number>(DEFAULT_DURATION_DAYS)
+  const [offerDurationDays, setOfferDurationDays] = useState<number>(DEFAULT_DURATION_DAYS)
   const [processing, setProcessing] = useState(false)
   const [status, setStatus] = useState<string | null>(null)
   const [offers, setOffers] = useState<OfferData[]>([])
@@ -116,7 +144,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
     setProcessing(true)
     setStatus("Listing your card...")
 
-    const result = await listCard(authFetch, card.id, parseFloat(listPrice), userId)
+    const result = await listCard(authFetch, card.id, parseFloat(listPrice), userId, listDurationDays)
     if (result.success) {
       setStatus(`Listed ${player.shortName} for $${listPrice}!`)
       setTimeout(refreshAndClose, 1500)
@@ -153,7 +181,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
     }
     setProcessing(true)
     setStatus("Updating price...")
-    const result = await updateListingPrice(authFetch, card.id, next, userId)
+    const result = await updateListingPrice(authFetch, card.id, next, userId, listDurationDays)
     if (result.success) {
       setStatus(`Price updated to $${next.toFixed(2)}.`)
       setTimeout(refreshAndClose, 1000)
@@ -187,8 +215,8 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
     setProcessing(true)
     // If the user already has a pending offer, update it; otherwise create.
     const result = myOffer
-      ? await updateOffer(authFetch, card.id, amt, userId)
-      : await makeOffer(authFetch, card.id, card.playerId, amt, userId)
+      ? await updateOffer(authFetch, card.id, amt, userId, offerDurationDays)
+      : await makeOffer(authFetch, card.id, card.playerId, amt, userId, offerDurationDays)
     if (result.success) {
       setStatus(myOffer ? `Offer updated to $${amt.toFixed(2)}.` : `Offer of $${amt.toFixed(2)} sent!`)
       // Refresh our own offer state so button flips to Update/Cancel
@@ -222,7 +250,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
     if (!userId) return
     setProcessing(true)
     setStatus("Accepting offer...")
-    const result = await acceptOffer(authFetch, offer.id, card.id, offer.buyerId, offer.amount, userId)
+    const result = await acceptOffer(authFetch, offer.id, card.id, userId)
     if (result.success) {
       setStatus(`Sold ${player.shortName} for $${offer.amount}!`)
       setTimeout(refreshAndClose, 1500)
@@ -417,6 +445,9 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                 <div className="bg-primary/10 border border-primary/20 rounded-xl p-3 text-center">
                   <p className="text-primary text-xs uppercase tracking-wide">Currently listed</p>
                   <p className="text-white font-black text-2xl">${card.listPrice?.toFixed(2)}</p>
+                  {card.listExpiresAt && (
+                    <p className="text-muted text-[10px] mt-1">{formatRelativeExpiry(card.listExpiresAt)}</p>
+                  )}
                 </div>
               )}
               <div>
@@ -439,6 +470,12 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                 <p className="text-muted text-xs mt-2">
                   You receive: ${listPrice ? (parseFloat(listPrice) * 0.95).toFixed(2) : "0.00"} (5% platform fee)
                 </p>
+              </div>
+              <div>
+                <p className="text-muted text-sm mb-2">
+                  {card.isListed ? "Extend listing for" : "Listing expires in"}
+                </p>
+                <DurationPicker value={listDurationDays} onChange={setListDurationDays} />
               </div>
               {card.isListed ? (
                 <div className="flex gap-3">
@@ -503,8 +540,14 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                     <div className="bg-primary/10 border border-primary/20 rounded-xl p-3 text-center">
                       <p className="text-primary text-xs uppercase tracking-wide">Your current offer</p>
                       <p className="text-white font-black text-2xl">${myOffer.amount.toFixed(2)}</p>
+                      {myOffer.expiresAt && (
+                        <p className="text-muted text-[10px] mt-1">{formatRelativeExpiry(myOffer.expiresAt)}</p>
+                      )}
                     </div>
                   )}
+                  <p className="text-muted text-[11px] italic -mt-1">
+                    Offers apply to any <span className="text-white">{player.shortName}</span> card — not just this listing.
+                  </p>
                   <div>
                     <label htmlFor="offer-amount-input" className="text-muted text-sm block mb-2">
                       {myOffer ? "New amount (USD)" : "Your offer (USD)"}
@@ -522,6 +565,12 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                         className="w-full bg-background border border-card-border rounded-xl pl-8 pr-4 py-3 text-white text-lg font-bold focus:outline-none focus:border-primary"
                       />
                     </div>
+                  </div>
+                  <div>
+                    <p className="text-muted text-sm mb-2">
+                      {myOffer ? "Extend offer for" : "Offer expires in"}
+                    </p>
+                    <DurationPicker value={offerDurationDays} onChange={setOfferDurationDays} />
                   </div>
                   {myOffer ? (
                     <div className="flex gap-3">

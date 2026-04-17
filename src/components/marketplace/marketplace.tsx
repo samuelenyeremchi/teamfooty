@@ -8,7 +8,7 @@ import { CardDetailModal } from "@/components/ui/card-detail-modal"
 import { usePrizePool } from "@/lib/use-prize-pool"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { cn } from "@/lib/utils"
+import { cn, formatRelativeExpiry } from "@/lib/utils"
 import { ALL_PLAYERS } from "@/data/players"
 import { useAppStore } from "@/lib/store"
 import { useAuth } from "@/lib/auth"
@@ -130,6 +130,9 @@ export function Marketplace() {
   const [barterLoadError, setBarterLoadError] = useState<string | null>(null)
   const [negotiateOffer, setNegotiateOffer] = useState<BarterOffer | null>(null)
   const [displayCount, setDisplayCount] = useState(36)
+  // When a user taps a player group in Browse that has >1 listing, we open
+  // this mini-picker before committing to a specific listing's modal.
+  const [listingGroupPicker, setListingGroupPicker] = useState<ListingData[] | null>(null)
 
   const loadBarterOffers = async (playerId?: string) => {
     setBarterLoadError(null)
@@ -216,6 +219,32 @@ export function Marketplace() {
     }
   })
 
+  // Group listings by player so Browse shows "Mbappé — from $35 (×2)" instead
+  // of flooding the grid with duplicates. The cheapest listing represents the
+  // group; clicking the group opens a picker when there's more than one.
+  type ListingGroup = { playerId: string; listings: ListingData[]; floor: ListingData; count: number }
+  const groupedListings: ListingGroup[] = (() => {
+    const byPlayer = new Map<string, ListingData[]>()
+    for (const l of filtered) {
+      const arr = byPlayer.get(l.playerId) || []
+      arr.push(l); byPlayer.set(l.playerId, arr)
+    }
+    const groups: ListingGroup[] = []
+    for (const [playerId, arr] of byPlayer) {
+      const sorted = [...arr].sort((a, b) => a.price - b.price)
+      groups.push({ playerId, listings: sorted, floor: sorted[0], count: sorted.length })
+    }
+    groups.sort((a, b) => {
+      switch (sortBy) {
+        case "price-high": return b.floor.price - a.floor.price
+        case "price-low": return a.floor.price - b.floor.price
+        case "rating": return b.floor.card.player.rating - a.floor.card.player.rating
+        default: return 0
+      }
+    })
+    return groups
+  })()
+
   const trending = listings
     .filter((l) => l.card.player.rank === "world-class")
     .slice(0, 6)
@@ -295,7 +324,7 @@ export function Marketplace() {
                       onClick={() => setSelectedListing({
                         cardId: card.id, playerId: card.playerId, sellerId: card.ownerId,
                         sellerName: "You", price: card.listPrice || 0, mintNumber: card.mintNumber,
-                        offerCount: 0, highestOffer: null, card,
+                        offerCount: 0, highestOffer: null, listExpiresAt: null, card,
                       })}
                     />
                     {card.isListed && (
@@ -363,7 +392,7 @@ export function Marketplace() {
                                   if (card) setSelectedListing({
                                     cardId, playerId: card.playerId, sellerId: userId!, sellerName: "You",
                                     price: card.listPrice ?? 0, mintNumber: card.mintNumber,
-                                    offerCount: offersForCard.length, highestOffer: top.amount,
+                                    offerCount: offersForCard.length, highestOffer: top.amount, listExpiresAt: null,
                                     card,
                                   } as ListingData)
                                 }}
@@ -416,7 +445,9 @@ export function Marketplace() {
                                 </div>
                                 <div className="text-right">
                                   <p className="text-primary font-bold text-sm">Top: ${top.pricePerCard.toFixed(2)}</p>
-                                  <p className="text-muted text-[10px]">per card</p>
+                                  <p className="text-muted text-[10px]">
+                                    {top.expiresAt ? formatRelativeExpiry(top.expiresAt) : "per card"}
+                                  </p>
                                 </div>
                               </button>
                             )
@@ -495,7 +526,10 @@ export function Marketplace() {
                             <div key={oo.id} className="bg-background rounded-xl px-4 py-3 flex items-center justify-between border border-primary/20">
                               <div>
                                 <p className="text-white text-sm font-bold">{player?.shortName || oo.playerId}</p>
-                                <p className="text-muted text-xs">${oo.pricePerCard.toFixed(2)} × {oo.remaining || oo.quantity}</p>
+                                <p className="text-muted text-xs">
+                                  ${oo.pricePerCard.toFixed(2)} × {oo.remaining || oo.quantity}
+                                  {oo.expiresAt ? ` · ${formatRelativeExpiry(oo.expiresAt)}` : ""}
+                                </p>
                               </div>
                               <div className="flex gap-2">
                                 <Button size="sm" variant="outline" onClick={() => setOfferDetailPlayer(oo.playerId)}>Edit</Button>
@@ -903,33 +937,43 @@ export function Marketplace() {
             </>
           ) : (
             <>
-              <p className="text-muted text-sm mb-4">{filtered.length} result{filtered.length !== 1 ? "s" : ""}</p>
+              <p className="text-muted text-sm mb-4">
+                {groupedListings.length} player{groupedListings.length !== 1 ? "s" : ""} · {filtered.length} listing{filtered.length !== 1 ? "s" : ""}
+              </p>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 sm:gap-4">
-                {filtered.slice(0, displayCount).map((listing) => (
-                  <div key={listing.cardId} className="group">
+                {groupedListings.slice(0, displayCount).map((group) => (
+                  <div key={group.playerId} className="relative group">
                     <PlayerCardComponent
-                      player={listing.card.player}
-                      card={listing.card}
+                      player={group.floor.card.player}
+                      card={group.floor.card}
                       size="sm"
                       showPrice
-                      price={listing.price}
-                      onClick={() => setSelectedListing(listing)}
+                      price={group.floor.price}
+                      onClick={() => {
+                        if (group.count === 1) setSelectedListing(group.floor)
+                        else setListingGroupPicker(group.listings)
+                      }}
                     />
-                    {listing.offerCount > 0 && (
-                      <p className="text-accent text-[10px] text-center mt-1">{listing.offerCount} offer{listing.offerCount > 1 ? "s" : ""}</p>
+                    {group.count > 1 && (
+                      <span className="absolute top-1 right-1 bg-white/95 text-black text-[10px] font-bold px-1.5 py-0.5 rounded-md shadow">
+                        ×{group.count}
+                      </span>
+                    )}
+                    {group.floor.offerCount > 0 && (
+                      <p className="text-accent text-[10px] text-center mt-1">{group.floor.offerCount} offer{group.floor.offerCount > 1 ? "s" : ""}</p>
                     )}
                   </div>
                 ))}
               </div>
 
-              {filtered.length > displayCount && (
+              {groupedListings.length > displayCount && (
                 <div className="mt-6 text-center">
                   <Button
                     variant="outline"
                     onClick={() => setDisplayCount((n) => n + 36)}
                   >
-                    Load more ({filtered.length - displayCount} remaining)
+                    Load more ({groupedListings.length - displayCount} remaining)
                   </Button>
                 </div>
               )}
@@ -957,6 +1001,54 @@ export function Marketplace() {
             </>
           )}
         </>
+      )}
+
+      {/* Group picker — shown when a Browse tile has multiple listings for
+          the same player. User picks one to proceed into the full modal. */}
+      {listingGroupPicker && listingGroupPicker.length > 0 && (
+        <div
+          className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4"
+          onClick={() => setListingGroupPicker(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="bg-card border border-card-border rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-5">
+              <h3 className="text-white font-bold text-lg mb-1">
+                {listingGroupPicker[0].card.player.shortName}
+              </h3>
+              <p className="text-muted text-xs mb-4">
+                {listingGroupPicker.length} listings — pick the one you want to buy
+              </p>
+              <div className="space-y-2">
+                {listingGroupPicker.map((l) => (
+                  <button
+                    key={l.cardId}
+                    onClick={() => { setSelectedListing(l); setListingGroupPicker(null) }}
+                    className="w-full bg-background rounded-xl px-4 py-3 flex items-center justify-between hover:bg-white/5 transition-colors text-left"
+                  >
+                    <div>
+                      <p className="text-white text-sm font-bold">${l.price.toFixed(2)}</p>
+                      <p className="text-muted text-xs">
+                        Mint #{l.mintNumber} · {l.sellerName}
+                      </p>
+                    </div>
+                    <div className="text-primary text-xs font-semibold">Buy →</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <button
+              onClick={() => setListingGroupPicker(null)}
+              className="w-full py-3 text-muted text-sm hover:text-white transition-colors border-t border-card-border"
+            >
+              Close
+            </button>
+          </div>
+        </div>
       )}
 
       {selectedListing && (

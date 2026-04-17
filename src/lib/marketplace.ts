@@ -14,6 +14,7 @@ export interface ListingData {
   mintNumber: number
   offerCount: number
   highestOffer: number | null
+  listExpiresAt: string | null
   card: PlayerCard
 }
 
@@ -98,36 +99,59 @@ async function marketplaceAction(
   }
 }
 
-export async function listCard(authFetch: AuthFetch, cardId: string, price: number, userId: string) {
-  return marketplaceAction(authFetch, { action: "list", cardId, price, userId })
+/** Durations the UI offers and the backend accepts. */
+export const OFFER_DURATION_OPTIONS: { label: string; days: number }[] = [
+  { label: "1 day",    days: 1 },
+  { label: "3 days",   days: 3 },
+  { label: "1 week",   days: 7 },
+  { label: "2 weeks",  days: 14 },
+  { label: "1 month",  days: 30 },
+]
+export const DEFAULT_DURATION_DAYS = 7
+
+export async function listCard(authFetch: AuthFetch, cardId: string, price: number, userId: string, durationDays?: number) {
+  return marketplaceAction(authFetch, { action: "list", cardId, price, userId, durationDays })
 }
 
 export async function cancelListing(authFetch: AuthFetch, cardId: string, userId: string) {
   return marketplaceAction(authFetch, { action: "cancel", cardId, userId })
 }
 
-export async function updateListingPrice(authFetch: AuthFetch, cardId: string, price: number, userId: string) {
-  return marketplaceAction(authFetch, { action: "update-price", cardId, price, userId })
+export async function updateListingPrice(authFetch: AuthFetch, cardId: string, price: number, userId: string, durationDays?: number) {
+  return marketplaceAction(authFetch, { action: "update-price", cardId, price, userId, durationDays })
 }
 
 export async function buyCard(authFetch: AuthFetch, cardId: string, sellerId: string, price: number, userId: string) {
   return marketplaceAction(authFetch, { action: "buy", cardId, sellerId, price, userId })
 }
 
-export async function makeOffer(authFetch: AuthFetch, cardId: string, playerId: string, amount: number, userId: string) {
-  return marketplaceAction(authFetch, { action: "offer", cardId, playerId, amount, userId })
+export async function makeOffer(
+  authFetch: AuthFetch,
+  cardId: string,
+  playerId: string,
+  amount: number,
+  userId: string,
+  durationDays?: number,
+) {
+  return marketplaceAction(authFetch, { action: "offer", cardId, playerId, amount, userId, durationDays })
 }
 
-export async function updateOffer(authFetch: AuthFetch, cardId: string, amount: number, userId: string) {
-  return marketplaceAction(authFetch, { action: "update-offer", cardId, amount, userId })
+export async function updateOffer(
+  authFetch: AuthFetch,
+  cardId: string,
+  amount: number,
+  userId: string,
+  durationDays?: number,
+) {
+  return marketplaceAction(authFetch, { action: "update-offer", cardId, amount, userId, durationDays })
 }
 
 export async function cancelOffer(authFetch: AuthFetch, cardId: string, userId: string) {
   return marketplaceAction(authFetch, { action: "cancel-offer", cardId, userId })
 }
 
-export async function acceptOffer(authFetch: AuthFetch, offerId: string, cardId: string, buyerId: string, amount: number, userId: string) {
-  return marketplaceAction(authFetch, { action: "accept-offer", offerId, cardId, buyerId, amount, userId })
+export async function acceptOffer(authFetch: AuthFetch, offerId: string, cardId: string, userId: string) {
+  return marketplaceAction(authFetch, { action: "accept-offer", offerId, cardId, userId })
 }
 
 /**
@@ -190,6 +214,7 @@ export interface OutgoingOpenOffer {
   quantity: number
   filled: number
   remaining: number
+  expiresAt: string | null
   createdAt: string
 }
 
@@ -217,6 +242,7 @@ export interface IncomingOpenOffer {
   quantity: number
   filled: number
   remaining: number
+  expiresAt: string | null
   createdAt: string
 }
 
@@ -259,7 +285,7 @@ export async function refreshUserCards(userId: string): Promise<PlayerCard[]> {
     const data = await res.json()
     if (!data.cards) return []
 
-    return data.cards.map((c: { id: string; player_id: string; mint_number: number; is_listed: boolean; list_price: number | null; acquired_at: string }) => {
+    return data.cards.map((c: { id: string; player_id: string; mint_number: number; is_listed: boolean; list_price: number | null; list_expires_at?: string | null; acquired_at: string }) => {
       const player = getPlayerById(c.player_id)
       if (!player) return null
       return {
@@ -270,6 +296,7 @@ export async function refreshUserCards(userId: string): Promise<PlayerCard[]> {
         ownerId: userId,
         isListed: c.is_listed,
         listPrice: c.list_price,
+        listExpiresAt: c.list_expires_at ?? null,
         acquiredAt: new Date(c.acquired_at),
       }
     }).filter(Boolean)

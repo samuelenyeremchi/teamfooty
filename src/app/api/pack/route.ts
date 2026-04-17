@@ -200,7 +200,7 @@ export async function GET(req: NextRequest) {
   try {
     const { data: cards } = await db
       .from("player_cards")
-      .select("id, player_id, mint_number, is_listed, list_price, token_id, acquired_at")
+      .select("id, player_id, mint_number, is_listed, list_price, list_expires_at, token_id, acquired_at")
       .eq("owner_id", userId)
       .order("acquired_at", { ascending: false })
 

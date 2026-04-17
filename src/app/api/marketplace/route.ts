@@ -14,6 +14,17 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 // Allow up to 60s for on-chain operations (Vercel default is 10s)
 export const maxDuration = 60
 
+// User-selectable durations for listings and offers. Whitelist — anything else
+// from the client is coerced to DEFAULT_DURATION_DAYS.
+const ALLOWED_DURATIONS = new Set([1, 3, 7, 14, 30])
+const DEFAULT_DURATION_DAYS = 7
+
+function resolveExpiresAt(durationDays: unknown): string {
+  const n = typeof durationDays === "number" ? durationDays : Number(durationDays)
+  const d = Number.isFinite(n) && ALLOWED_DURATIONS.has(n) ? n : DEFAULT_DURATION_DAYS
+  return new Date(Date.now() + d * 24 * 60 * 60 * 1000).toISOString()
+}
+
 // On-chain NFT transfer: move ERC-1155 card from seller → buyer.
 //
 // Strategy: try the transfer first. If it reverts with InsufficientBalance
@@ -129,11 +140,15 @@ export async function GET(req: NextRequest) {
   if (!db) return NextResponse.json({ listings: [], stats: {} })
 
   try {
+    const now = new Date().toISOString()
     const { data: cards } = await db
       .from("player_cards")
-      .select("id, player_id, owner_id, list_price, mint_number, acquired_at, token_id")
+      .select("id, player_id, owner_id, list_price, mint_number, acquired_at, token_id, list_expires_at")
       .eq("is_listed", true)
       .not("list_price", "is", null)
+      // Treat list_expires_at as "not set = no expiry"; drop only the ones
+      // whose expiry is in the past.
+      .or(`list_expires_at.is.null,list_expires_at.gt.${now}`)
       .order("list_price", { ascending: false })
       .limit(100)
 
@@ -145,25 +160,35 @@ export async function GET(req: NextRequest) {
     const { data: users } = await db.from("users").select("id, display_name").in("id", ownerIds)
     const userMap = new Map(users?.map((u) => [u.id, u.display_name]) || [])
 
-    const cardIds = cards.map((c) => c.id)
-    const { data: offers } = await db.from("offers").select("card_id, amount").in("card_id", cardIds).eq("status", "pending").gt("expires_at", new Date().toISOString())
+    // Aggregate top offer per PLAYER (offers are player-scoped now). One
+    // query over open_offers covering every player with a live listing.
+    const playerIds = [...new Set(cards.map((c) => c.player_id))]
+    const { data: openOffersForListedPlayers } = playerIds.length > 0
+      ? await db.from("open_offers")
+          .select("player_id, price_per_card")
+          .in("player_id", playerIds)
+          .eq("status", "open")
+          .or(`expires_at.is.null,expires_at.gt.${now}`)
+      : { data: [] }
 
-    const offersByCard = new Map<string, { count: number; highest: number }>()
-    for (const o of offers || []) {
-      const e = offersByCard.get(o.card_id)
-      if (e) { e.count++; e.highest = Math.max(e.highest, Number(o.amount)) }
-      else offersByCard.set(o.card_id, { count: 1, highest: Number(o.amount) })
+    const offersByPlayer = new Map<string, { count: number; highest: number }>()
+    for (const o of openOffersForListedPlayers || []) {
+      const amt = Number(o.price_per_card)
+      const e = offersByPlayer.get(o.player_id)
+      if (e) { e.count++; e.highest = Math.max(e.highest, amt) }
+      else offersByPlayer.set(o.player_id, { count: 1, highest: amt })
     }
 
     const listings = cards.map((c) => {
       const player = getPlayerById(c.player_id)
       if (!player) return null
-      const oi = offersByCard.get(c.id)
+      const oi = offersByPlayer.get(c.player_id)
       return {
         cardId: c.id, playerId: c.player_id, sellerId: c.owner_id,
         sellerName: userMap.get(c.owner_id) || "Unknown",
         price: Number(c.list_price), mintNumber: c.mint_number,
         offerCount: oi?.count || 0, highestOffer: oi?.highest || null,
+        listExpiresAt: c.list_expires_at ?? null,
         player: { name: player.name, shortName: player.shortName, nationality: player.nationality, nationalityCode: player.nationalityCode, position: player.position, rarity: player.rank, rating: player.rating, stats: player.stats },
       }
     }).filter(Boolean)
@@ -229,8 +254,9 @@ export async function POST(req: NextRequest) {
 
     switch (action) {
       case "list": {
-        const { cardId, price } = body
+        const { cardId, price, durationDays } = body
         if (!cardId || !price || price < 0.01 || price > 99999.99) return NextResponse.json({ error: "cardId and price ($0.01 - $99,999.99) required" }, { status: 400 })
+        const expiresAt = resolveExpiresAt(durationDays)
 
         // Verify caller owns this card + check lockout + ensure token_id exists
         const { data: card } = await db.from("player_cards").select("owner_id, is_listed, listable_after, token_id").eq("id", cardId).single()
@@ -285,12 +311,14 @@ export async function POST(req: NextRequest) {
           }
         }
 
-        await db.from("player_cards").update({ is_listed: true, list_price: price }).eq("id", cardId)
-        return NextResponse.json({ success: true })
+        await db.from("player_cards")
+          .update({ is_listed: true, list_price: price, list_expires_at: expiresAt })
+          .eq("id", cardId)
+        return NextResponse.json({ success: true, expiresAt })
       }
 
       case "update-price": {
-        const { cardId, price } = body
+        const { cardId, price, durationDays } = body
         if (!cardId || !price || price < 0.01 || price > 99999.99) {
           return NextResponse.json({ error: "cardId and price ($0.01 - $99,999.99) required" }, { status: 400 })
         }
@@ -299,8 +327,11 @@ export async function POST(req: NextRequest) {
         if (card.owner_id !== userId) return NextResponse.json({ error: "You don't own this card" }, { status: 403 })
         if (!card.is_listed) return NextResponse.json({ error: "Card is not currently listed" }, { status: 400 })
 
-        await db.from("player_cards").update({ list_price: price }).eq("id", cardId)
-        return NextResponse.json({ success: true })
+        // durationDays is optional on update — if omitted, leave expiry alone
+        const update: { list_price: number; list_expires_at?: string } = { list_price: price }
+        if (durationDays !== undefined) update.list_expires_at = resolveExpiresAt(durationDays)
+        await db.from("player_cards").update(update).eq("id", cardId)
+        return NextResponse.json({ success: true, expiresAt: update.list_expires_at })
       }
 
       case "cancel": {
@@ -309,9 +340,12 @@ export async function POST(req: NextRequest) {
         const { data: card } = await db.from("player_cards").select("owner_id").eq("id", cardId).single()
         if (!card || card.owner_id !== userId) return NextResponse.json({ error: "Not your card" }, { status: 403 })
 
-        await db.from("player_cards").update({ is_listed: false, list_price: null }).eq("id", cardId)
-        // Cancel pending offers too
-        await db.from("offers").update({ status: "cancelled" }).eq("card_id", cardId).eq("status", "pending")
+        // Only clear the listing — offers are player-scoped (stored in
+        // open_offers) and survive this card being un-listed. Buyers still
+        // want the player regardless of whose listing they first saw.
+        await db.from("player_cards")
+          .update({ is_listed: false, list_price: null, list_expires_at: null })
+          .eq("id", cardId)
         return NextResponse.json({ success: true })
       }
 
@@ -371,131 +405,163 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: true, onChain: { nft: nftResult, trade: tradeResult } })
       }
 
+      // ------------------------------------------------------------------
+      // OFFERS (player-level)
+      //
+      // An "offer" is a buyer saying "I'll pay $X for any copy of player P,
+      // expiring in N days." All offer actions operate on `open_offers`.
+      // The card-specific `offers` table is legacy — new writes never touch
+      // it, so cancelling/selling a specific listing never orphans an offer.
+      // The frontend still passes cardId for discoverability (resolve the
+      // player from the card you clicked), but the offer itself is
+      // player-scoped.
+      // ------------------------------------------------------------------
       case "offer": {
-        const { cardId, playerId, amount } = body
-        if (!cardId || !amount || amount < 0.01) return NextResponse.json({ error: "Missing fields or amount too low" }, { status: 400 })
+        const { cardId, playerId: playerIdFromBody, amount, durationDays } = body
+        if (!amount || amount < 0.01) return NextResponse.json({ error: "Amount too low" }, { status: 400 })
+        if (!cardId && !playerIdFromBody) return NextResponse.json({ error: "cardId or playerId required" }, { status: 400 })
 
-        // Verify card exists and isn't yours
-        const { data: card } = await db.from("player_cards").select("owner_id").eq("id", cardId).single()
-        if (!card) return NextResponse.json({ error: "Card not found" }, { status: 404 })
-        if (card.owner_id === userId) return NextResponse.json({ error: "Can't offer on your own card" }, { status: 400 })
+        // Resolve player id. If client sent a cardId (typical — user clicked a
+        // specific listing), pull the player off that card.
+        let resolvedPlayerId: string | null = typeof playerIdFromBody === "string" ? playerIdFromBody : null
+        let targetCardOwnerId: string | null = null
+        if (cardId) {
+          const { data: card } = await db.from("player_cards").select("owner_id, player_id").eq("id", cardId).single()
+          if (!card) return NextResponse.json({ error: "Card not found" }, { status: 404 })
+          if (card.owner_id === userId) return NextResponse.json({ error: "Can't offer on your own card" }, { status: 400 })
+          resolvedPlayerId = resolvedPlayerId || card.player_id
+          targetCardOwnerId = card.owner_id
+        }
+        if (!resolvedPlayerId) return NextResponse.json({ error: "Could not resolve playerId" }, { status: 400 })
 
-        // Check for duplicate pending offer from same user (exclude expired)
-        const { data: existingOffer } = await db.from("offers")
-          .select("id").eq("card_id", cardId).eq("buyer_id", userId).eq("status", "pending").gt("expires_at", new Date().toISOString()).single()
-        if (existingOffer) return NextResponse.json({ error: "You already have a pending offer on this card" }, { status: 400 })
+        // One open offer per (buyer, player). If the buyer already has one
+        // active, tell them to use update-offer instead.
+        const { data: existing } = await db.from("open_offers")
+          .select("id").eq("buyer_id", userId).eq("player_id", resolvedPlayerId)
+          .eq("status", "open").maybeSingle()
+        if (existing) return NextResponse.json({ error: "You already have an active offer on this player — update or cancel it first" }, { status: 400 })
 
-        await db.from("offers").insert({
-          card_id: cardId, player_id: playerId || "", buyer_id: userId, amount,
+        const expiresAt = resolveExpiresAt(durationDays)
+        const { error: insErr } = await db.from("open_offers").insert({
+          buyer_id: userId,
+          player_id: resolvedPlayerId,
+          price_per_card: amount,
+          quantity: 1,
+          filled: 0,
+          status: "open",
+          expires_at: expiresAt,
         })
+        if (insErr) return NextResponse.json({ error: insErr.message }, { status: 500 })
 
-        // Notify card owner
-        const offeredPlayer = getPlayerById(playerId || "")
-        notifyOfferReceived(card.owner_id, offeredPlayer?.shortName || "card", amount).catch((e) => logger.warn("Offer notification failed", { error: String(e) }))
-
-        return NextResponse.json({ success: true })
+        // Notify the seller who sparked this (if it was a listing-sourced offer).
+        if (targetCardOwnerId) {
+          const player = getPlayerById(resolvedPlayerId)
+          notifyOfferReceived(targetCardOwnerId, player?.shortName || "card", amount)
+            .catch((e) => logger.warn("Offer notification failed", { error: String(e) }))
+        }
+        return NextResponse.json({ success: true, expiresAt })
       }
 
       case "update-offer": {
-        // Buyer updates the amount on their own pending offer on a card.
-        const { cardId, amount } = body
-        if (!cardId || !amount || amount < 0.01) return NextResponse.json({ error: "Missing fields or amount too low" }, { status: 400 })
+        // Updates the buyer's open offer on a player. Accepts either cardId
+        // (client resolves player from it) or playerId directly.
+        const { cardId, playerId: playerIdFromBody, amount, durationDays } = body
+        if (!amount || amount < 0.01) return NextResponse.json({ error: "Amount too low" }, { status: 400 })
 
-        const { data: existing } = await db.from("offers")
-          .select("id, buyer_id")
-          .eq("card_id", cardId)
-          .eq("buyer_id", userId)
-          .eq("status", "pending")
-          .gt("expires_at", new Date().toISOString())
-          .single()
-        if (!existing) return NextResponse.json({ error: "No pending offer to update" }, { status: 404 })
+        let resolvedPlayerId: string | null = typeof playerIdFromBody === "string" ? playerIdFromBody : null
+        if (!resolvedPlayerId && cardId) {
+          const { data: card } = await db.from("player_cards").select("player_id").eq("id", cardId).single()
+          resolvedPlayerId = card?.player_id ?? null
+        }
+        if (!resolvedPlayerId) return NextResponse.json({ error: "Could not resolve playerId" }, { status: 400 })
 
-        await db.from("offers").update({ amount }).eq("id", existing.id)
-        return NextResponse.json({ success: true })
+        const { data: existing } = await db.from("open_offers")
+          .select("id")
+          .eq("buyer_id", userId).eq("player_id", resolvedPlayerId)
+          .eq("status", "open").maybeSingle()
+        if (!existing) return NextResponse.json({ error: "No active offer to update" }, { status: 404 })
+
+        const update: { price_per_card: number; expires_at?: string } = { price_per_card: amount }
+        if (durationDays !== undefined) update.expires_at = resolveExpiresAt(durationDays)
+        await db.from("open_offers").update(update).eq("id", existing.id)
+        return NextResponse.json({ success: true, expiresAt: update.expires_at })
       }
 
       case "cancel-offer": {
-        // Buyer cancels (withdraws) their own pending offer. Distinct from
-        // decline-offer, which is the seller refusing one (now UI-hidden but
-        // kept for admin tooling).
-        const { cardId, offerId } = body
-        if (!cardId && !offerId) return NextResponse.json({ error: "cardId or offerId required" }, { status: 400 })
+        // Cancels the buyer's active offer on a player.
+        const { cardId, playerId: playerIdFromBody, offerId } = body
+        if (!cardId && !playerIdFromBody && !offerId) {
+          return NextResponse.json({ error: "cardId, playerId, or offerId required" }, { status: 400 })
+        }
 
-        const query = db.from("offers")
-          .select("id")
+        let resolvedPlayerId: string | null = typeof playerIdFromBody === "string" ? playerIdFromBody : null
+        if (!resolvedPlayerId && !offerId && cardId) {
+          const { data: card } = await db.from("player_cards").select("player_id").eq("id", cardId).single()
+          resolvedPlayerId = card?.player_id ?? null
+        }
+
+        let offerIdToCancel = offerId as string | undefined
+        if (!offerIdToCancel) {
+          if (!resolvedPlayerId) return NextResponse.json({ error: "Could not resolve playerId" }, { status: 400 })
+          const { data: existing } = await db.from("open_offers")
+            .select("id").eq("buyer_id", userId).eq("player_id", resolvedPlayerId)
+            .eq("status", "open").maybeSingle()
+          if (!existing) return NextResponse.json({ error: "No active offer to cancel" }, { status: 404 })
+          offerIdToCancel = existing.id
+        }
+
+        await db.from("open_offers")
+          .update({ status: "cancelled" })
+          .eq("id", offerIdToCancel!)
           .eq("buyer_id", userId)
-          .eq("status", "pending")
-        const { data: offer } = offerId
-          ? await query.eq("id", offerId).single()
-          : await query.eq("card_id", cardId).gt("expires_at", new Date().toISOString()).single()
-        if (!offer) return NextResponse.json({ error: "No pending offer to cancel" }, { status: 404 })
-
-        await db.from("offers").update({ status: "cancelled" }).eq("id", offer.id)
         return NextResponse.json({ success: true })
       }
 
       case "get-my-offer-for-card": {
-        // Returns the caller's own pending offer on a card (if any).
-        const { cardId } = body
-        if (!cardId) return NextResponse.json({ error: "cardId required" }, { status: 400 })
+        // Resolves card → player, then returns the caller's open offer on
+        // that player (if any). Kept under this name for backward compat
+        // with the card modal which passes cardId.
+        const { cardId, playerId: playerIdFromBody } = body
+        if (!cardId && !playerIdFromBody) return NextResponse.json({ error: "cardId or playerId required" }, { status: 400 })
 
-        const { data: offer } = await db.from("offers")
-          .select("id, card_id, player_id, buyer_id, amount, status, expires_at, created_at")
-          .eq("card_id", cardId)
+        let resolvedPlayerId: string | null = typeof playerIdFromBody === "string" ? playerIdFromBody : null
+        if (!resolvedPlayerId && cardId) {
+          const { data: card } = await db.from("player_cards").select("player_id").eq("id", cardId).single()
+          resolvedPlayerId = card?.player_id ?? null
+        }
+        if (!resolvedPlayerId) return NextResponse.json({ offer: null })
+
+        const now = new Date().toISOString()
+        const { data: offer } = await db.from("open_offers")
+          .select("id, player_id, buyer_id, price_per_card, expires_at, created_at")
+          .eq("player_id", resolvedPlayerId)
           .eq("buyer_id", userId)
-          .eq("status", "pending")
-          .gt("expires_at", new Date().toISOString())
-          .single()
+          .eq("status", "open")
+          .or(`expires_at.is.null,expires_at.gt.${now}`)
+          .maybeSingle()
 
         if (!offer) return NextResponse.json({ offer: null })
         return NextResponse.json({
           offer: {
-            id: offer.id, cardId: offer.card_id, playerId: offer.player_id,
-            buyerId: offer.buyer_id, amount: offer.amount, status: offer.status,
-            expiresAt: offer.expires_at, createdAt: offer.created_at,
+            id: offer.id,
+            cardId: cardId ?? null,
+            playerId: offer.player_id,
+            buyerId: offer.buyer_id,
+            amount: Number(offer.price_per_card),
+            status: "pending",
+            expiresAt: offer.expires_at,
+            createdAt: offer.created_at,
           },
         })
       }
 
       case "get-my-outgoing-offers": {
-        // Offers I've made (card-specific + open). Used by the "My Offers"
-        // sub-tab in the Offers view so card-specific offers surface there.
         const now = new Date().toISOString()
-
-        const { data: cardOffers } = await db.from("offers")
-          .select("id, card_id, player_id, amount, status, expires_at, created_at")
-          .eq("buyer_id", userId)
-          .eq("status", "pending")
-          .gt("expires_at", now)
-          .order("created_at", { ascending: false })
-
-        // Enrich with card + listing info so the UI can show "still listed"
-        const cardIds = [...new Set((cardOffers || []).map((o) => o.card_id))]
-        const { data: cards } = cardIds.length > 0
-          ? await db.from("player_cards").select("id, player_id, owner_id, is_listed, list_price").in("id", cardIds)
-          : { data: [] }
-        const cardMap = new Map((cards || []).map((c) => [c.id, c]))
-
-        const enrichedCardOffers = (cardOffers || []).map((o) => {
-          const card = cardMap.get(o.card_id)
-          return {
-            type: "card_offer" as const,
-            id: o.id,
-            cardId: o.card_id,
-            playerId: o.player_id || card?.player_id || "",
-            amount: Number(o.amount),
-            expiresAt: o.expires_at,
-            createdAt: o.created_at,
-            cardIsListed: card?.is_listed ?? false,
-            cardListPrice: card?.list_price != null ? Number(card.list_price) : null,
-            sellerId: card?.owner_id || null,
-          }
-        })
-
         const { data: openOffers } = await db.from("open_offers")
-          .select("id, player_id, price_per_card, quantity, filled, status, created_at")
+          .select("id, player_id, price_per_card, quantity, filled, status, expires_at, created_at")
           .eq("buyer_id", userId)
           .eq("status", "open")
+          .or(`expires_at.is.null,expires_at.gt.${now}`)
           .order("created_at", { ascending: false })
 
         const enrichedOpenOffers = (openOffers || []).map((o) => ({
@@ -506,70 +572,37 @@ export async function POST(req: NextRequest) {
           quantity: o.quantity,
           filled: o.filled,
           remaining: o.quantity - o.filled,
+          expiresAt: o.expires_at,
           createdAt: o.created_at,
         }))
 
-        return NextResponse.json({ cardOffers: enrichedCardOffers, openOffers: enrichedOpenOffers })
+        // cardOffers is kept in the response shape for the client's sake,
+        // but it's always empty now — all offers are player-level.
+        return NextResponse.json({ cardOffers: [], openOffers: enrichedOpenOffers })
       }
 
       case "get-my-incoming-offers": {
-        // Offers received on my cards (card-specific) + open offers that
-        // target players I own cards of. Shown in the "On My Cards" sub-tab.
         const now = new Date().toISOString()
 
-        // 1. All my cards (grouped by player so we can match open offers)
         const { data: myCards } = await db.from("player_cards")
           .select("id, player_id, is_listed, list_price")
           .eq("owner_id", userId)
-        const myCardIds = (myCards || []).map((c) => c.id)
         const myPlayerIds = [...new Set((myCards || []).map((c) => c.player_id))]
 
-        // 2. Card-specific offers on those cards
-        const { data: cardOffers } = myCardIds.length > 0
-          ? await db.from("offers")
-              .select("id, card_id, player_id, buyer_id, amount, expires_at, created_at")
-              .in("card_id", myCardIds)
-              .eq("status", "pending")
-              .gt("expires_at", now)
-              .order("amount", { ascending: false })
-          : { data: [] }
-
-        // 3. Open offers anyone posted for players I own
         const { data: openOffers } = myPlayerIds.length > 0
           ? await db.from("open_offers")
-              .select("id, buyer_id, player_id, price_per_card, quantity, filled, status, created_at")
+              .select("id, buyer_id, player_id, price_per_card, quantity, filled, status, expires_at, created_at")
               .in("player_id", myPlayerIds)
               .eq("status", "open")
+              .or(`expires_at.is.null,expires_at.gt.${now}`)
               .order("price_per_card", { ascending: false })
           : { data: [] }
 
-        // Enrich with buyer names
-        const buyerIds = [
-          ...new Set([...(cardOffers || []).map((o) => o.buyer_id), ...(openOffers || []).map((o) => o.buyer_id)]),
-        ]
+        const buyerIds = [...new Set((openOffers || []).map((o) => o.buyer_id))]
         const { data: buyers } = buyerIds.length > 0
           ? await db.from("users").select("id, display_name").in("id", buyerIds)
           : { data: [] }
         const buyerMap = new Map((buyers || []).map((b) => [b.id, b.display_name]))
-
-        const cardMap = new Map((myCards || []).map((c) => [c.id, c]))
-
-        const shapedCardOffers = (cardOffers || []).map((o) => {
-          const card = cardMap.get(o.card_id)
-          return {
-            type: "card_offer" as const,
-            id: o.id,
-            cardId: o.card_id,
-            playerId: o.player_id || card?.player_id || "",
-            buyerId: o.buyer_id,
-            buyerName: buyerMap.get(o.buyer_id) || "Unknown",
-            amount: Number(o.amount),
-            expiresAt: o.expires_at,
-            createdAt: o.created_at,
-            cardIsListed: card?.is_listed ?? false,
-            cardListPrice: card?.list_price != null ? Number(card.list_price) : null,
-          }
-        })
 
         const shapedOpenOffers = (openOffers || []).map((o) => ({
           type: "open_offer" as const,
@@ -581,50 +614,52 @@ export async function POST(req: NextRequest) {
           quantity: o.quantity,
           filled: o.filled,
           remaining: o.quantity - o.filled,
+          expiresAt: o.expires_at,
           createdAt: o.created_at,
         }))
 
-        return NextResponse.json({ cardOffers: shapedCardOffers, openOffers: shapedOpenOffers })
+        return NextResponse.json({ cardOffers: [], openOffers: shapedOpenOffers })
       }
 
       case "accept-offer": {
-        const { offerId, cardId, buyerId, amount } = body
-        if (!offerId || !cardId || !buyerId || !amount) return NextResponse.json({ error: "Missing fields" }, { status: 400 })
+        // Seller accepts an open offer by filling it with their specific card.
+        // Thin wrapper over the fill_open_offer RPC — kept under this name
+        // because that's what the card modal's "Accept" button calls.
+        const { offerId, cardId } = body
+        if (!offerId || !cardId) return NextResponse.json({ error: "offerId and cardId required" }, { status: 400 })
 
-        // Atomic offer acceptance via Postgres RPC — prevents double-accept race
-        const { data: rpcResult, error: rpcErr } = await db.rpc("execute_offer_accept", {
-          p_seller_id:      userId,
-          p_offer_id:       offerId,
-          p_card_id:        cardId,
-          p_expected_amount: amount,
-          p_buyer_id:       buyerId,
-          p_max_cards:      30,
+        const { data: rpcResult, error: rpcErr } = await db.rpc("fill_open_offer", {
+          p_seller_id: userId,
+          p_offer_id: offerId,
+          p_card_id: cardId,
+          p_fee_rate: MARKETPLACE_FEE_RATE,
+          p_prize_share: PRIZE_POOL_FEE_SHARE,
         })
-
         if (rpcErr) {
-          logger.error("execute_offer_accept RPC error", { error: rpcErr.message, offerId, cardId })
+          logger.error("fill_open_offer RPC error", { error: rpcErr.message, offerId, cardId })
           return NextResponse.json({ error: "Accept failed. Please try again." }, { status: 500 })
         }
 
-        const result = rpcResult as { success?: boolean; error?: string; code?: string; player_id?: string }
-
+        const result = rpcResult as { success?: boolean; error?: string; code?: string; buyer_id?: string; player_id?: string; price?: number }
         if (!result?.success) {
           const statusMap: Record<string, number> = {
-            CARD_NOT_FOUND: 404, NOT_OWNER: 403, OFFER_NOT_FOUND: 404,
-            OFFER_STALE: 400, OFFER_EXPIRED: 400, BUYER_MISMATCH: 400,
-            AMOUNT_MISMATCH: 409, CARD_LIMIT: 400,
+            NOT_FOUND: 404, NOT_OPEN: 400, ALREADY_FILLED: 400,
+            CARD_NOT_FOUND: 404, NOT_OWNER: 403, CARD_LIMIT: 400,
+            INSUFFICIENT_BALANCE: 400, EXPIRED: 400,
           }
           const status = statusMap[result?.code || ""] || 400
           return NextResponse.json({ error: result?.error || "Accept failed" }, { status })
         }
 
+        const buyerId = result.buyer_id!
+        const price = Number(result.price || 0)
         const playerName = getPlayerById(result.player_id || "")?.shortName || "card"
-        notifyOfferAccepted(buyerId, playerName, amount).catch((e) => logger.warn("Offer-accept notification failed", { error: String(e) }))
-        notifyCardSold(userId, playerName, amount).catch((e) => logger.warn("Offer-accept seller notification failed", { error: String(e) }))
+        notifyOfferAccepted(buyerId, playerName, price).catch((e) => logger.warn("Offer-accept notification failed", { error: String(e) }))
+        notifyCardSold(userId, playerName, price).catch((e) => logger.warn("Offer-accept seller notification failed", { error: String(e) }))
 
         // On-chain settlement — run sequentially to avoid admin wallet nonce conflicts
         try {
-          await settleTrade(db, buyerId, userId, amount)
+          await settleTrade(db, buyerId, userId, price)
           await settleCardTransfer(db, cardId, userId, buyerId)
         } catch (e) {
           logger.warn("On-chain offer settlement failed", { error: String(e) })
@@ -633,44 +668,47 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: true })
       }
 
+      // decline-offer kept as a no-op for old client builds — UI no longer
+      // surfaces it, buyers can cancel their own offers and sellers just
+      // ignore what they don't want.
       case "decline-offer": {
-        const { offerId } = body
-
-        // Verify caller owns the card that was offered on
-        const { data: offer } = await db.from("offers").select("card_id").eq("id", offerId).single()
-        if (!offer) return NextResponse.json({ error: "Offer not found" }, { status: 404 })
-
-        const { data: card } = await db.from("player_cards").select("owner_id").eq("id", offer.card_id).single()
-        if (!card || card.owner_id !== userId) return NextResponse.json({ error: "Not your card" }, { status: 403 })
-
-        await db.from("offers").update({ status: "declined" }).eq("id", offerId)
         return NextResponse.json({ success: true })
       }
 
       case "get-offers": {
+        // Seller-side view: "what offers exist on the player of this card?"
+        // All open offers for the player, sorted by price DESC. Includes my
+        // own historical rows (e.g. my card's player happens to be offered
+        // by someone). The modal uses this to let the seller pick whose
+        // offer to fill.
         const { cardId } = body
-        const { data } = await db.from("offers")
-          .select("id, card_id, player_id, buyer_id, amount, status, expires_at, created_at")
-          .eq("card_id", cardId)
-          .eq("status", "pending")
-          .gt("expires_at", new Date().toISOString())
-          .order("amount", { ascending: false })
+        if (!cardId) return NextResponse.json({ error: "cardId required" }, { status: 400 })
 
-        // Get buyer names
+        const { data: card } = await db.from("player_cards").select("player_id").eq("id", cardId).single()
+        if (!card?.player_id) return NextResponse.json({ offers: [] })
+
+        const now = new Date().toISOString()
+        const { data } = await db.from("open_offers")
+          .select("id, player_id, buyer_id, price_per_card, expires_at, created_at")
+          .eq("player_id", card.player_id)
+          .eq("status", "open")
+          .or(`expires_at.is.null,expires_at.gt.${now}`)
+          .order("price_per_card", { ascending: false })
+
         const buyerIds = [...new Set((data || []).map((o) => o.buyer_id))]
         const { data: buyers } = buyerIds.length > 0
           ? await db.from("users").select("id, display_name").in("id", buyerIds)
           : { data: [] }
-        const buyerMap = new Map(buyers?.map((b) => [b.id, b.display_name]) || [])
+        const buyerMap = new Map((buyers || []).map((b) => [b.id, b.display_name]))
 
         return NextResponse.json({
           offers: (data || []).map((o) => ({
             id: o.id,
-            cardId: o.card_id,
+            cardId, // client-provided context, not from the offer row
             playerId: o.player_id,
             buyerId: o.buyer_id,
-            amount: o.amount,
-            status: o.status,
+            amount: Number(o.price_per_card),
+            status: "pending",
             expiresAt: o.expires_at,
             createdAt: o.created_at,
             buyerName: buyerMap.get(o.buyer_id) || "Unknown",

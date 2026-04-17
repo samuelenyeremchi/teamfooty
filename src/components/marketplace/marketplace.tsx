@@ -14,8 +14,9 @@ import { useAppStore } from "@/lib/store"
 import { useAuth } from "@/lib/auth"
 import {
   fetchListings, ListingData, createOpenOffer, getOpenOffers, fillOpenOffer, cancelOpenOffer, refreshUserCards,
-  getMyOutgoingOffers, getMyIncomingOffers, cancelOffer,
+  getMyOutgoingOffers, getMyIncomingOffers, cancelOffer, getMyOfferForCard,
   type OpenOffer, type OutgoingCardOffer, type OutgoingOpenOffer, type IncomingCardOffer, type IncomingOpenOffer,
+  type OfferData,
 } from "@/lib/marketplace"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { getPlayerById } from "@/data/players"
@@ -139,6 +140,32 @@ export function Marketplace() {
   // (not tied to a specific listing), we open the modal on the offers tab
   // using the floor listing as a stand-in. Offers are player-scoped anyway.
   const [offerModalListing, setOfferModalListing] = useState<ListingData | null>(null)
+  // The viewer's own open offer on the player currently being browsed in the
+  // picker, so we can flip the CTA to "Edit Offer ($X)" when it exists.
+  const [pickerMyOffer, setPickerMyOffer] = useState<OfferData | null>(null)
+
+  // Clear the barter "cards to offer" selection whenever the target player
+  // changes (or is cleared). Without this, opening the barter form a second
+  // time leaks the prior session's picks into the new proposal.
+  useEffect(() => {
+    setBarterSelected(new Set())
+  }, [offerPlayer])
+
+  // Fetch the viewer's open offer on the player whose picker is currently
+  // open, so the footer CTA can show "Edit Offer ($X)" instead of "Make
+  // Offer on …" when one already exists. Picker closed = clear.
+  useEffect(() => {
+    if (!listingGroupPicker || listingGroupPicker.length === 0 || !userId) {
+      setPickerMyOffer(null)
+      return
+    }
+    let cancelled = false
+    getMyOfferForCard(authFetch, listingGroupPicker[0].cardId, userId).then((o) => {
+      if (!cancelled) setPickerMyOffer(o)
+    })
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listingGroupPicker, userId])
 
   const loadBarterOffers = async (playerId?: string) => {
     setBarterLoadError(null)
@@ -261,6 +288,13 @@ export function Marketplace() {
       refreshUserCards(userId).then((freshCards) => {
         if (freshCards.length > 0) useAppStore.setState({ cards: freshCards })
       })
+      // After any offer/listing action (accept, buy, cancel, etc.), the
+      // Offers tab state goes stale — a seller who just accepted an offer
+      // would otherwise still see that offer in "On My Cards" until they
+      // manually tab-flipped. Refresh both sides.
+      loadMyIncomingOffers()
+      loadMyOutgoingOffers()
+      loadOpenOffers()
     }
   }
 
@@ -1010,23 +1044,36 @@ export function Marketplace() {
       )}
 
       {/* Group picker — shown when a Browse tile has multiple listings for
-          the same player. User picks one to proceed into the full modal.
-          Displays at most 4 rows inline; the rest scroll. Also offers a
-          "Make Offer" CTA for a player-level offer on the collection. */}
+          the same player. Other sellers' listings are the primary buy list;
+          if the viewer is also selling copies of this player we split those
+          off into their own section with update/cancel entry points. The
+          footer CTA flips between "Make Offer" and "Edit Offer ($X)" based
+          on whether the viewer already has an open offer on the player. */}
       {listingGroupPicker && listingGroupPicker.length > 0 && (() => {
-        const sorted = [...listingGroupPicker].sort((a, b) => {
+        const mine = listingGroupPicker.filter((l) => l.sellerId === userId)
+        const others = listingGroupPicker.filter((l) => l.sellerId !== userId)
+        const sortFn = (a: ListingData, b: ListingData) => {
           switch (pickerSort) {
             case "price-asc": return a.price - b.price
             case "price-desc": return b.price - a.price
             case "mint-asc": return a.mintNumber - b.mintNumber
             case "mint-desc": return b.mintNumber - a.mintNumber
           }
-        })
-        const floor = [...listingGroupPicker].sort((a, b) => a.price - b.price)[0]
+        }
+        const sortedOthers = [...others].sort(sortFn)
+        const sortedMine = [...mine].sort(sortFn)
+        const floor = [...others].sort((a, b) => a.price - b.price)[0] ?? listingGroupPicker[0]
+        const playerName = listingGroupPicker[0].card.player.shortName
         // Row height is ~h-14 (56px) with an 8px space-y gap — show 4 rows.
         const visibleRowPx = 56
         const gapPx = 8
-        const maxHeight = sorted.length > 4 ? visibleRowPx * 4 + gapPx * 3 : undefined
+        const maxHeight = sortedOthers.length > 4 ? visibleRowPx * 4 + gapPx * 3 : undefined
+        // A viewer who owns a copy of this player should see the CTA swap to
+        // whatever action matches their offer state; otherwise show Make Offer
+        // (but suppress the CTA entirely if they're only a seller and have no
+        // offer — there's nothing to do on the player-level side).
+        const iOwnACopy = cards.some((c) => c.playerId === listingGroupPicker[0].playerId)
+        const canMakeOffer = !iOwnACopy || !!pickerMyOffer
         return (
           <div
             className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4"
@@ -1040,9 +1087,7 @@ export function Marketplace() {
             >
               <div className="p-5">
                 <div className="flex items-start justify-between mb-1 gap-3">
-                  <h3 className="text-white font-bold text-lg">
-                    {listingGroupPicker[0].card.player.shortName}
-                  </h3>
+                  <h3 className="text-white font-bold text-lg">{playerName}</h3>
                   <select
                     aria-label="Sort listings"
                     value={pickerSort}
@@ -1056,40 +1101,70 @@ export function Marketplace() {
                   </select>
                 </div>
                 <p className="text-muted text-xs mb-4">
-                  {listingGroupPicker.length} listings — pick one to buy, or make an offer on any copy
+                  {listingGroupPicker.length} listing{listingGroupPicker.length === 1 ? "" : "s"}
+                  {sortedOthers.length > 0 && !iOwnACopy && " — pick one to buy, or make an offer on any copy"}
+                  {sortedOthers.length > 0 && iOwnACopy && " — pick one to buy"}
+                  {sortedOthers.length === 0 && mine.length > 0 && " — only your listings for this player"}
                 </p>
-                <div
-                  className="space-y-2 overflow-y-auto pr-1"
-                  style={{ maxHeight }}
-                >
-                  {sorted.map((l) => (
-                    <button
-                      key={l.cardId}
-                      onClick={() => { setSelectedListing(l); setListingGroupPicker(null) }}
-                      className="w-full bg-background rounded-xl px-4 py-3 flex items-center justify-between hover:bg-white/5 transition-colors text-left"
-                    >
-                      <div>
-                        <p className="text-white text-sm font-bold">${l.price.toFixed(2)}</p>
-                        <p className="text-muted text-xs">
-                          Mint #{l.mintNumber} · {l.sellerName}
-                        </p>
-                      </div>
-                      <div className="text-primary text-xs font-semibold">Buy →</div>
-                    </button>
-                  ))}
-                </div>
-                {sorted.length > 4 && (
-                  <p className="text-muted text-[10px] text-center mt-2">Scroll to see all {sorted.length} listings</p>
+
+                {sortedOthers.length > 0 && (
+                  <div className="space-y-2 overflow-y-auto pr-1" style={{ maxHeight }}>
+                    {sortedOthers.map((l) => (
+                      <button
+                        key={l.cardId}
+                        onClick={() => { setSelectedListing(l); setListingGroupPicker(null) }}
+                        className="w-full bg-background rounded-xl px-4 py-3 flex items-center justify-between hover:bg-white/5 transition-colors text-left"
+                      >
+                        <div>
+                          <p className="text-white text-sm font-bold">${l.price.toFixed(2)}</p>
+                          <p className="text-muted text-xs">Mint #{l.mintNumber} · {l.sellerName}</p>
+                        </div>
+                        <div className="text-primary text-xs font-semibold">Buy →</div>
+                      </button>
+                    ))}
+                  </div>
                 )}
-                {/* Player-level offer — opens the modal on the Offers tab
-                    using the floor listing as context. Offers apply to any
-                    copy of the player, so the specific listing doesn't matter. */}
-                <button
-                  onClick={() => { setOfferModalListing(floor); setListingGroupPicker(null) }}
-                  className="w-full mt-4 bg-primary/10 border border-primary/20 rounded-xl py-2.5 text-primary text-sm font-semibold hover:bg-primary/20 transition-colors"
-                >
-                  Make Offer on Any {listingGroupPicker[0].card.player.shortName}
-                </button>
+                {sortedOthers.length > 4 && (
+                  <p className="text-muted text-[10px] text-center mt-2">Scroll to see all {sortedOthers.length} other listings</p>
+                )}
+
+                {/* The viewer's own listings, visually split off so they
+                    don't act like buyable rows. Clicking routes into the
+                    owner modal on the List tab for quick update/cancel. */}
+                {sortedMine.length > 0 && (
+                  <div className={cn(sortedOthers.length > 0 && "mt-4 pt-4 border-t border-card-border/60")}>
+                    <p className="text-muted text-[10px] uppercase tracking-wide mb-2">Your listing{sortedMine.length === 1 ? "" : "s"}</p>
+                    <div className="space-y-2">
+                      {sortedMine.map((l) => (
+                        <button
+                          key={l.cardId}
+                          onClick={() => { setSelectedListing(l); setListingGroupPicker(null) }}
+                          className="w-full bg-primary/5 border border-primary/20 rounded-xl px-4 py-3 flex items-center justify-between hover:bg-primary/10 transition-colors text-left"
+                        >
+                          <div>
+                            <p className="text-white text-sm font-bold">${l.price.toFixed(2)}</p>
+                            <p className="text-muted text-xs">Mint #{l.mintNumber} · You</p>
+                          </div>
+                          <div className="text-primary text-xs font-semibold">Update / Cancel →</div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Player-level offer CTA — hidden when user owns a copy and
+                    hasn't made an offer (they can't buy their own stock and
+                    there's nothing to edit). */}
+                {canMakeOffer && (
+                  <button
+                    onClick={() => { setOfferModalListing(floor); setListingGroupPicker(null) }}
+                    className="w-full mt-4 bg-primary/10 border border-primary/20 rounded-xl py-2.5 text-primary text-sm font-semibold hover:bg-primary/20 transition-colors"
+                  >
+                    {pickerMyOffer
+                      ? `Edit Offer ($${pickerMyOffer.amount.toFixed(2)})`
+                      : `Make Offer on Any ${playerName}`}
+                  </button>
+                )}
               </div>
               <button
                 onClick={() => setListingGroupPicker(null)}
@@ -1184,7 +1259,18 @@ export function Marketplace() {
                     setConfirmAction({ title: "Accept Trade", message: `Accept this barter? You will trade your ${detailPlayer?.shortName} for ${bo.offeredCount} cards.`, action: async () => {
                       const myCard = cards.find((c) => c.playerId === barterDetailPlayer)
                       if (!myCard || !userId) return
-                      await authFetch("/api/barter", { method: "POST", body: JSON.stringify({ action: "accept-open-barter", userId, offerId: bo.id, cardId: myCard.id }) })
+                      const res = await authFetch("/api/barter", { method: "POST", body: JSON.stringify({ action: "accept-open-barter", userId, offerId: bo.id, cardId: myCard.id }) })
+                      const data = await res.json().catch(() => ({}))
+                      // Flag on-chain failures so the user can retry from the
+                      // barter-negotiate modal instead of silently leaving
+                      // NFTs unsynced.
+                      if (data?.success && data.onChain?.success === false) {
+                        setConfirmAction({
+                          title: "On-chain sync pending",
+                          message: "The trade completed in-game but the NFT transfer didn't settle. Open the barter to retry on-chain.",
+                          action: () => { setNegotiateOffer(bo) },
+                        })
+                      }
                       setBarterDetailPlayer(null)
                       loadBarterOffers()
                     }})

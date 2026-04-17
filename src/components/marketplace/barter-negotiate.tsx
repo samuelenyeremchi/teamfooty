@@ -34,6 +34,9 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
   const [processing, setProcessing] = useState(false)
   const [expandedMsg, setExpandedMsg] = useState<string | null>(null)
   const [showNegotiate, setShowNegotiate] = useState(false)
+  // When a trade commits in DB but the NFT transfer fails, we stash the
+  // barter id so the UI can offer a one-click retry.
+  const [needsChainRetry, setNeedsChainRetry] = useState<string | null>(null)
 
   const wantedPlayer = getPlayerById(offer.wanted_player_id)
   const myCardOfWantedPlayer = cards.find((c) => c.playerId === offer.wanted_player_id)
@@ -97,12 +100,44 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
         }
         if (res) {
           const data = await res.json()
-          setStatus(data.success ? "Trade complete! Cards swapped." : (data.error || "Failed"))
-          if (data.success) setTimeout(() => { onAction(); onClose() }, 1500)
+          if (data.success) {
+            // DB swap landed. If the on-chain half failed the cards are yours
+            // in-game but the NFTs haven't moved — let the user trigger a
+            // retry instead of silently leaving on-chain out of sync.
+            const onChainOk = data.onChain?.success !== false
+            if (onChainOk) {
+              setStatus("Trade complete! Cards swapped.")
+              setTimeout(() => { onAction(); onClose() }, 1500)
+            } else {
+              setStatus("Cards swapped in-game. NFT sync is still pending — tap Retry to settle on-chain.")
+              setNeedsChainRetry(offer.id)
+              onAction()
+            }
+          } else {
+            setStatus(data.error || "Failed")
+          }
         }
         setProcessing(false)
       }
     )
+  }
+
+  const handleRetryOnChain = async (offerId: string) => {
+    setProcessing(true)
+    setStatus("Retrying on-chain transfer…")
+    const res = await authFetch("/api/barter", {
+      method: "POST",
+      body: JSON.stringify({ action: "retry-on-chain-barter", userId, offerId }),
+    })
+    const data = await res.json()
+    if (data.success) {
+      setStatus("On-chain sync complete!")
+      setNeedsChainRetry(null)
+      setTimeout(() => { onAction(); onClose() }, 1500)
+    } else {
+      setStatus(data.onChain?.errors?.[0] || data.error || "Retry failed — try again later.")
+    }
+    setProcessing(false)
   }
 
   const handleNegotiate = () => {
@@ -178,8 +213,24 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
         <div className="p-6 space-y-5">
           {/* Status */}
           {status && (
-            <div className={cn("rounded-xl p-3 text-center", status.includes("complete") || status.includes("sent") || status.includes("updated") ? "bg-primary/10 text-primary" : "bg-red-500/10 text-red-400")}>
+            <div className={cn(
+              "rounded-xl p-3 text-center",
+              status.includes("complete") || status.includes("sent") || status.includes("updated")
+                ? "bg-primary/10 text-primary"
+                : needsChainRetry
+                  ? "bg-amber-500/10 text-amber-400"
+                  : "bg-red-500/10 text-red-400",
+            )}>
               <p className="text-sm font-medium">{status}</p>
+              {needsChainRetry && (
+                <button
+                  onClick={() => handleRetryOnChain(needsChainRetry)}
+                  disabled={processing}
+                  className="mt-2 text-xs font-semibold underline underline-offset-2 hover:text-amber-300 disabled:opacity-50"
+                >
+                  {processing ? "Retrying…" : "Retry on-chain"}
+                </button>
+              )}
             </div>
           )}
 

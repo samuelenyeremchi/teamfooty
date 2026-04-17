@@ -426,8 +426,18 @@ export async function POST(req: NextRequest) {
         const acceptorIsProposer = barter.proposer_id === userId
         const otherParty = acceptorIsProposer ? barter.counter_by : barter.proposer_id
 
+        // The two cards we'll commit to `accepted_card_id` depend on who
+        // accepted — we want the wanted-player card id recorded either way
+        // so the retry sweep can reconstruct the swap without guessing.
+        let acceptedCardId: string | undefined
+        let acceptedByUserId: string | undefined
+
         if (acceptorIsProposer) {
-          // Proposer accepts counter: give counter_card_ids to counter_by, get wanted card
+          // Proposer accepts counter:
+          //   * proposer currently owns counter_card_ids (counter_by demanded them)
+          //   * counter_by currently owns the wanted-player card
+          //   * swap: counter_card_ids  (proposer → counter_by)
+          //           wanted card       (counter_by → proposer)
           const { data: counterCard } = await db.from("player_cards").select("id")
             .eq("owner_id", barter.counter_by).eq("player_id", barter.wanted_player_id).limit(1).single()
           if (!counterCard) return NextResponse.json({ error: "Counter-offerer no longer has the wanted card" }, { status: 400 })
@@ -435,8 +445,8 @@ export async function POST(req: NextRequest) {
           const { data: swapResult, error: swapErr } = await db.rpc("execute_barter_swap", {
             p_give_card_ids: barter.counter_card_ids || [],
             p_receive_card_ids: [counterCard.id],
-            p_giver_id: barter.counter_by,
-            p_receiver_id: userId,
+            p_giver_id: userId,                  // proposer gives their counter_card_ids
+            p_receiver_id: barter.counter_by,    // counter_by gives the wanted card back
             p_offer_id: acceptCounterId,
           })
           if (swapErr) {
@@ -445,8 +455,12 @@ export async function POST(req: NextRequest) {
           }
           const sr = swapResult as { success?: boolean; error?: string }
           if (!sr?.success) return NextResponse.json({ error: sr?.error || "Swap failed" }, { status: 400 })
+
+          acceptedCardId = counterCard.id
+          acceptedByUserId = userId
         } else {
-          // Counter-party accepts: they give the wanted card, get proposer's offered cards
+          // Counter-party accepts (backs off their counter and takes the
+          // original offer): they give the wanted card, get offered_card_ids.
           if (!acceptCardId) return NextResponse.json({ error: "cardId required" }, { status: 400 })
 
           const { data: swapResult, error: swapErr } = await db.rpc("execute_barter_swap", {
@@ -462,12 +476,18 @@ export async function POST(req: NextRequest) {
           }
           const sr = swapResult as { success?: boolean; error?: string }
           if (!sr?.success) return NextResponse.json({ error: sr?.error || "Swap failed" }, { status: 400 })
+
+          acceptedCardId = acceptCardId
+          acceptedByUserId = userId
         }
 
-        // Mark the counter-accept in DB + pending on-chain. Same ledger
-        // pattern as accept-open-barter so the retry sweep can find it.
+        // Mark the counter-accept in DB + pending on-chain. Also record
+        // accepted_by / accepted_card_id so the retry sweep can reconstruct
+        // the swap direction without re-deriving it from state.
         await db.from("open_barter_offers").update({
           counter_status: "accepted",
+          accepted_by: acceptedByUserId,
+          accepted_card_id: acceptedCardId,
           on_chain_status: "pending",
           on_chain_attempt_count: 1,
         }).eq("id", acceptCounterId)
@@ -476,12 +496,21 @@ export async function POST(req: NextRequest) {
         if (otherParty) notifyUser(otherParty, "offer_accepted", "Barter Complete!", "Your barter negotiation concluded. Cards swapped!").catch((e) => logger.warn("Barter side-effect failed", { error: String(e) }))
 
         // On-chain NFT transfers — capture and persist the outcome.
+        // Direction matches the DB swap above.
         let onChain: OnChainSettleResult = { success: true, txHashes: [], errors: [] }
         try {
           if (acceptorIsProposer) {
-            onChain = await settleBarterOnChain(db, barter.counter_card_ids || [], [acceptCardId || ""].filter(Boolean), barter.counter_by, userId)
+            // proposer → counter_by: counter_card_ids
+            // counter_by → proposer: accepted wanted card
+            onChain = await settleBarterOnChain(
+              db, barter.counter_card_ids || [], [acceptedCardId!], userId, barter.counter_by,
+            )
           } else {
-            onChain = await settleBarterOnChain(db, [acceptCardId || ""].filter(Boolean), barter.offered_card_ids || [], userId, barter.proposer_id)
+            // counter-party → proposer: wanted card
+            // proposer → counter-party: offered_card_ids
+            onChain = await settleBarterOnChain(
+              db, [acceptedCardId!], barter.offered_card_ids || [], userId, barter.proposer_id,
+            )
           }
         } catch (e) {
           onChain = { success: false, txHashes: [], errors: [`threw: ${String(e)}`] }
@@ -589,23 +618,29 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ error: "Not a participant in this barter" }, { status: 403 })
         }
 
-        // Reconstruct the swap sides from the barter row. Counter-accepted
-        // takes priority because it supersedes the original offer.
+        // Reconstruct the swap direction from the barter row, keyed on who
+        // committed the accept (accepted_by). Counter-accepted takes
+        // priority because it supersedes the original offer.
         let giverCards: string[]
         let receiverCards: string[]
         let giverId: string
         let receiverId: string
-        if (barter.counter_status === "accepted" && barter.counter_card_ids) {
-          // In a counter-accept, the counter_by gave `counter_card_ids` and
-          // received the proposer's wanted-player card — but the swap was
-          // actually symmetric: proposer got counter_card_ids, counter_by
-          // got proposer's original offered cards (legacy) or the wanted
-          // card. We just re-run the same combined direction from the
-          // original accept code path — giver=counter_by, receiver=proposer.
-          giverCards = barter.counter_card_ids
-          receiverCards = barter.accepted_card_id ? [barter.accepted_card_id] : []
-          giverId = barter.counter_by!
-          receiverId = barter.proposer_id
+        if (barter.counter_status === "accepted" && barter.accepted_by && barter.accepted_card_id) {
+          if (barter.accepted_by === barter.proposer_id) {
+            // Proposer accepted the counter: they gave counter_card_ids and
+            // received the wanted-player card from counter_by.
+            giverCards = barter.counter_card_ids || []
+            receiverCards = [barter.accepted_card_id]
+            giverId = barter.proposer_id
+            receiverId = barter.counter_by!
+          } else {
+            // Counter-party backed off their counter and took the original
+            // offer: they gave the wanted card, got offered_card_ids.
+            giverCards = [barter.accepted_card_id]
+            receiverCards = barter.offered_card_ids || []
+            giverId = barter.accepted_by
+            receiverId = barter.proposer_id
+          }
         } else if (barter.accepted_by && barter.accepted_card_id) {
           // Direct accept: accepted_by gave accepted_card_id, got proposer's offered_card_ids
           giverCards = [barter.accepted_card_id]

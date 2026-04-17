@@ -61,6 +61,7 @@ export interface PlayerCard {
   ownerId: string
   isListed: boolean
   listPrice?: number | null
+  listExpiresAt?: string | null  // ISO string when the listing auto-ages off
   acquiredAt: Date
   listableAfter?: Date    // V2: 48-hour marketplace lockout
   rankHistory?: RankHistoryEntry[]

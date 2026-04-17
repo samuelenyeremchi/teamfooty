@@ -118,10 +118,22 @@ export async function makeOffer(authFetch: AuthFetch, cardId: string, playerId: 
   return marketplaceAction(authFetch, { action: "offer", cardId, playerId, amount, userId })
 }
 
+export async function updateOffer(authFetch: AuthFetch, cardId: string, amount: number, userId: string) {
+  return marketplaceAction(authFetch, { action: "update-offer", cardId, amount, userId })
+}
+
+export async function cancelOffer(authFetch: AuthFetch, cardId: string, userId: string) {
+  return marketplaceAction(authFetch, { action: "cancel-offer", cardId, userId })
+}
+
 export async function acceptOffer(authFetch: AuthFetch, offerId: string, cardId: string, buyerId: string, amount: number, userId: string) {
   return marketplaceAction(authFetch, { action: "accept-offer", offerId, cardId, buyerId, amount, userId })
 }
 
+/**
+ * Seller-side "decline". UI no longer exposes this (offers just expire), but
+ * the endpoint and helper stay for admin tooling and as an escape hatch.
+ */
 export async function declineOffer(authFetch: AuthFetch, offerId: string, userId: string) {
   return marketplaceAction(authFetch, { action: "decline-offer", offerId, userId })
 }
@@ -136,6 +148,107 @@ export async function getOffersForCard(authFetch: AuthFetch, cardId: string, use
     return data.offers || []
   } catch {
     return []
+  }
+}
+
+/** Returns the caller's own pending offer on a card, if any. */
+export async function getMyOfferForCard(authFetch: AuthFetch, cardId: string, userId: string): Promise<OfferData | null> {
+  try {
+    const res = await authFetch("/api/marketplace", {
+      method: "POST",
+      body: JSON.stringify({ action: "get-my-offer-for-card", cardId, userId }),
+    })
+    const data = await res.json()
+    return data.offer ?? null
+  } catch {
+    return null
+  }
+}
+
+// ============================================
+// AGGREGATED OFFER FEEDS (for Offers tab)
+// ============================================
+
+export interface OutgoingCardOffer {
+  type: "card_offer"
+  id: string
+  cardId: string
+  playerId: string
+  amount: number
+  expiresAt: string
+  createdAt: string
+  cardIsListed: boolean
+  cardListPrice: number | null
+  sellerId: string | null
+}
+
+export interface OutgoingOpenOffer {
+  type: "open_offer"
+  id: string
+  playerId: string
+  pricePerCard: number
+  quantity: number
+  filled: number
+  remaining: number
+  createdAt: string
+}
+
+export interface IncomingCardOffer {
+  type: "card_offer"
+  id: string
+  cardId: string
+  playerId: string
+  buyerId: string
+  buyerName: string
+  amount: number
+  expiresAt: string
+  createdAt: string
+  cardIsListed: boolean
+  cardListPrice: number | null
+}
+
+export interface IncomingOpenOffer {
+  type: "open_offer"
+  id: string
+  playerId: string
+  buyerId: string
+  buyerName: string
+  pricePerCard: number
+  quantity: number
+  filled: number
+  remaining: number
+  createdAt: string
+}
+
+export async function getMyOutgoingOffers(
+  authFetch: AuthFetch,
+  userId: string,
+): Promise<{ cardOffers: OutgoingCardOffer[]; openOffers: OutgoingOpenOffer[] }> {
+  try {
+    const res = await authFetch("/api/marketplace", {
+      method: "POST",
+      body: JSON.stringify({ action: "get-my-outgoing-offers", userId }),
+    })
+    const data = await res.json()
+    return { cardOffers: data.cardOffers || [], openOffers: data.openOffers || [] }
+  } catch {
+    return { cardOffers: [], openOffers: [] }
+  }
+}
+
+export async function getMyIncomingOffers(
+  authFetch: AuthFetch,
+  userId: string,
+): Promise<{ cardOffers: IncomingCardOffer[]; openOffers: IncomingOpenOffer[] }> {
+  try {
+    const res = await authFetch("/api/marketplace", {
+      method: "POST",
+      body: JSON.stringify({ action: "get-my-incoming-offers", userId }),
+    })
+    const data = await res.json()
+    return { cardOffers: data.cardOffers || [], openOffers: data.openOffers || [] }
+  } catch {
+    return { cardOffers: [], openOffers: [] }
   }
 }
 

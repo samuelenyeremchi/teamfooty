@@ -16,10 +16,35 @@ import {
   type OfferData,
 } from "@/lib/marketplace"
 
-/** Compact pill group for picking a duration. Used by both list and offer forms. */
-function DurationPicker({ value, onChange }: { value: number; onChange: (d: number) => void }) {
+/** Compact pill group for picking a duration. Used by both list and offer forms.
+ *  When `allowKeep` is true, a "Keep current" pill is prepended — selected by
+ *  default when updating an existing listing/offer so the expiry stays put
+ *  unless the user explicitly picks a new duration. */
+function DurationPicker({
+  value,
+  onChange,
+  allowKeep = false,
+}: {
+  value: number | null
+  onChange: (d: number | null) => void
+  allowKeep?: boolean
+}) {
   return (
     <div className="flex flex-wrap gap-1">
+      {allowKeep && (
+        <button
+          type="button"
+          onClick={() => onChange(null)}
+          className={cn(
+            "px-2 py-1 rounded-md text-[11px] font-semibold border transition-colors",
+            value === null
+              ? "bg-primary text-white border-primary"
+              : "bg-background text-muted border-card-border hover:text-white"
+          )}
+        >
+          Keep
+        </button>
+      )}
       {OFFER_DURATION_OPTIONS.map((opt) => (
         <button
           key={opt.days}
@@ -48,17 +73,21 @@ interface CardDetailModalProps {
   sellerName?: string
   /** Highest active offer on this card (for display under price). Optional. */
   topOffer?: number | null
+  /** Force the modal to open on a specific tab — useful when a "Make Offer"
+   *  button needs to bypass the Details view and land straight on Offers. */
+  initialTab?: "details" | "list" | "offers"
   onAction?: () => void
 }
 
-export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, sellerName, topOffer, onAction }: CardDetailModalProps) {
+export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, sellerName, topOffer, initialTab, onAction }: CardDetailModalProps) {
   const { isAuthenticated, login } = useAuth()
   const { userId } = useAppStore()
   const authFetch = useAuthFetch()
   // If the owner is opening a card that's already listed, land them directly on
-  // the list tab so editing/cancelling is one click away.
+  // the list tab so editing/cancelling is one click away. An explicit
+  // `initialTab` prop wins over this heuristic.
   const [activeTab, setActiveTab] = useState<"details" | "list" | "offers">(
-    isOwned && card.isListed ? "list" : "details"
+    initialTab ?? (isOwned && card.isListed ? "list" : "details")
   )
   const [priceHistory, setPriceHistory] = useState<{ price: number; date: string }[]>([])
   const [priceStats, setPriceStats] = useState<{ current: number; low: number; high: number; avg: number; trades: number } | null>(null)
@@ -87,8 +116,12 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
   }, [activeTab, card.isListed, card.listPrice])
   const [offerAmount, setOfferAmount] = useState("")
   // Duration (in days) used for both listings and offers. UI picker below.
-  const [listDurationDays, setListDurationDays] = useState<number>(DEFAULT_DURATION_DAYS)
-  const [offerDurationDays, setOfferDurationDays] = useState<number>(DEFAULT_DURATION_DAYS)
+  // `null` means "keep current expiry" — only shown when updating an existing
+  // listing/offer so a price edit doesn't silently reset the expiry clock.
+  const [listDurationDays, setListDurationDays] = useState<number | null>(
+    card.isListed ? null : DEFAULT_DURATION_DAYS
+  )
+  const [offerDurationDays, setOfferDurationDays] = useState<number | null>(DEFAULT_DURATION_DAYS)
   const [processing, setProcessing] = useState(false)
   const [status, setStatus] = useState<string | null>(null)
   const [offers, setOffers] = useState<OfferData[]>([])
@@ -96,6 +129,10 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
   // The caller's own pending offer on this card (null = none). Used to show
   // Update/Cancel instead of Make Offer when the buyer already bid.
   const [myOffer, setMyOffer] = useState<OfferData | null>(null)
+  // Offer view/edit split: when the buyer already has an offer we land on a
+  // read-only view (banner + Edit / Cancel buttons). The input + duration
+  // picker only mount after they click Edit.
+  const [offerEditMode, setOfferEditMode] = useState(false)
 
   const player = card.player
 
@@ -118,7 +155,12 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
     getMyOfferForCard(authFetch, card.id, userId).then((o) => {
       if (!cancelled) {
         setMyOffer(o)
-        if (o && !offerAmount) setOfferAmount(o.amount.toString())
+        if (o) {
+          if (!offerAmount) setOfferAmount(o.amount.toString())
+          // Existing offer → default to "keep current" so a price change
+          // doesn't silently reset the offer expiry.
+          setOfferDurationDays(null)
+        }
       }
     })
     return () => { cancelled = true }
@@ -144,7 +186,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
     setProcessing(true)
     setStatus("Listing your card...")
 
-    const result = await listCard(authFetch, card.id, parseFloat(listPrice), userId, listDurationDays)
+    const result = await listCard(authFetch, card.id, parseFloat(listPrice), userId, listDurationDays ?? DEFAULT_DURATION_DAYS)
     if (result.success) {
       setStatus(`Listed ${player.shortName} for $${listPrice}!`)
       setTimeout(refreshAndClose, 1500)
@@ -181,7 +223,11 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
     }
     setProcessing(true)
     setStatus("Updating price...")
-    const result = await updateListingPrice(authFetch, card.id, next, userId, listDurationDays)
+    // Omit durationDays when user chose "Keep" so the API leaves expiry alone.
+    const result = await updateListingPrice(
+      authFetch, card.id, next, userId,
+      listDurationDays ?? undefined,
+    )
     if (result.success) {
       setStatus(`Price updated to $${next.toFixed(2)}.`)
       setTimeout(refreshAndClose, 1000)
@@ -214,14 +260,17 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
 
     setProcessing(true)
     // If the user already has a pending offer, update it; otherwise create.
+    // On update, omit durationDays when "Keep" is selected so expiry is preserved.
+    // On create, default to the standard window if somehow null.
     const result = myOffer
-      ? await updateOffer(authFetch, card.id, amt, userId, offerDurationDays)
-      : await makeOffer(authFetch, card.id, card.playerId, amt, userId, offerDurationDays)
+      ? await updateOffer(authFetch, card.id, amt, userId, offerDurationDays ?? undefined)
+      : await makeOffer(authFetch, card.id, card.playerId, amt, userId, offerDurationDays ?? DEFAULT_DURATION_DAYS)
     if (result.success) {
       setStatus(myOffer ? `Offer updated to $${amt.toFixed(2)}.` : `Offer of $${amt.toFixed(2)} sent!`)
       // Refresh our own offer state so button flips to Update/Cancel
       const refreshed = await getMyOfferForCard(authFetch, card.id, userId)
       setMyOffer(refreshed)
+      setOfferEditMode(false)
       loadOffers()
     } else {
       setStatus(result.error || "Failed to send offer.")
@@ -307,13 +356,17 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
           </div>
         )}
 
-        {/* Tabs for owned cards */}
-        {isOwned && userId && (
+        {/* Tabs. Owners get Details / List / Offers; non-owners get Details / Offers
+            so they can navigate back from the offers view. */}
+        {userId && (
           <div className="flex gap-1 mx-6 mb-4 bg-background rounded-lg p-1">
-            {(["details", "list", "offers"] as const).map((tab) => (
+            {(isOwned
+              ? (["details", "list", "offers"] as const)
+              : (["details", "offers"] as const)
+            ).map((tab) => (
               <button
                 key={tab}
-                onClick={() => { setActiveTab(tab); if (tab === "offers") loadOffers() }}
+                onClick={() => { setActiveTab(tab); if (tab === "offers" && isOwned) loadOffers() }}
                 className={cn(
                   "flex-1 py-2 rounded-md text-sm font-semibold capitalize transition-all",
                   activeTab === tab ? "bg-primary text-white" : "text-muted hover:text-white"
@@ -327,7 +380,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
 
         <div className="px-6 pb-6">
           {/* Details tab */}
-          {(activeTab === "details" || !isOwned) && (
+          {activeTab === "details" && (
             <div className="space-y-3">
               <div className="grid grid-cols-3 gap-3">
                 <div className="bg-background rounded-xl p-3 text-center">
@@ -423,6 +476,9 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                       <span>Platform fee (5%)</span>
                       <span>${(listingPrice * 0.05).toFixed(2)}</span>
                     </div>
+                    {card.listExpiresAt && formatRelativeExpiry(card.listExpiresAt) && (
+                      <p className="text-muted text-[10px] mt-1">Listing {formatRelativeExpiry(card.listExpiresAt)}</p>
+                    )}
                     {sellerName && <p className="text-muted text-xs mt-2">Sold by {sellerName}</p>}
                   </div>
                   <div className="flex gap-3">
@@ -473,9 +529,13 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
               </div>
               <div>
                 <p className="text-muted text-sm mb-2">
-                  {card.isListed ? "Extend listing for" : "Listing expires in"}
+                  {card.isListed ? "Extend listing" : "Listing expires in"}
                 </p>
-                <DurationPicker value={listDurationDays} onChange={setListDurationDays} />
+                <DurationPicker
+                  value={listDurationDays}
+                  onChange={setListDurationDays}
+                  allowKeep={card.isListed}
+                />
               </div>
               {card.isListed ? (
                 <div className="flex gap-3">
@@ -548,43 +608,64 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                   <p className="text-muted text-[11px] italic -mt-1">
                     Offers apply to any <span className="text-white">{player.shortName}</span> card — not just this listing.
                   </p>
-                  <div>
-                    <label htmlFor="offer-amount-input" className="text-muted text-sm block mb-2">
-                      {myOffer ? "New amount (USD)" : "Your offer (USD)"}
-                    </label>
-                    <div className="relative">
-                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted">$</span>
-                      <input
-                        id="offer-amount-input"
-                        type="number"
-                        step="0.01"
-                        min="0.01"
-                        value={offerAmount}
-                        onChange={(e) => setOfferAmount(e.target.value)}
-                        placeholder="0.00"
-                        className="w-full bg-background border border-card-border rounded-xl pl-8 pr-4 py-3 text-white text-lg font-bold focus:outline-none focus:border-primary"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <p className="text-muted text-sm mb-2">
-                      {myOffer ? "Extend offer for" : "Offer expires in"}
-                    </p>
-                    <DurationPicker value={offerDurationDays} onChange={setOfferDurationDays} />
-                  </div>
-                  {myOffer ? (
+
+                  {/* View mode: pending offer exists and user hasn't clicked Edit.
+                      Keeps the modal tidy — no input or duration picker until
+                      the user explicitly asks to edit. */}
+                  {myOffer && !offerEditMode ? (
                     <div className="flex gap-3">
-                      <Button className="flex-1" onClick={handleMakeOffer} disabled={processing || !offerAmount}>
-                        {processing ? "Updating..." : "Update Offer"}
+                      <Button className="flex-1" onClick={() => setOfferEditMode(true)} disabled={processing}>
+                        Edit Offer
                       </Button>
                       <Button variant="outline" className="flex-1" onClick={handleCancelMyOffer} disabled={processing}>
                         {processing ? "..." : "Cancel Offer"}
                       </Button>
                     </div>
                   ) : (
-                    <Button className="w-full" onClick={handleMakeOffer} disabled={processing || !offerAmount}>
-                      {processing ? "Sending..." : "Send Offer"}
-                    </Button>
+                    <>
+                      <div>
+                        <label htmlFor="offer-amount-input" className="text-muted text-sm block mb-2">
+                          {myOffer ? "New amount (USD)" : "Your offer (USD)"}
+                        </label>
+                        <div className="relative">
+                          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted">$</span>
+                          <input
+                            id="offer-amount-input"
+                            type="number"
+                            step="0.01"
+                            min="0.01"
+                            value={offerAmount}
+                            onChange={(e) => setOfferAmount(e.target.value)}
+                            placeholder="0.00"
+                            className="w-full bg-background border border-card-border rounded-xl pl-8 pr-4 py-3 text-white text-lg font-bold focus:outline-none focus:border-primary"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <p className="text-muted text-sm mb-2">
+                          {myOffer ? "Extend offer" : "Offer expires in"}
+                        </p>
+                        <DurationPicker
+                          value={offerDurationDays}
+                          onChange={setOfferDurationDays}
+                          allowKeep={!!myOffer}
+                        />
+                      </div>
+                      {myOffer ? (
+                        <div className="flex gap-3">
+                          <Button className="flex-1" onClick={handleMakeOffer} disabled={processing || !offerAmount}>
+                            {processing ? "Updating..." : "Update Offer"}
+                          </Button>
+                          <Button variant="outline" className="flex-1" onClick={() => setOfferEditMode(false)} disabled={processing}>
+                            Back
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button className="w-full" onClick={handleMakeOffer} disabled={processing || !offerAmount}>
+                          {processing ? "Sending..." : "Send Offer"}
+                        </Button>
+                      )}
+                    </>
                   )}
                 </div>
               )}

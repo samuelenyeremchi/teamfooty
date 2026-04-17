@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
       .order("created_at", { ascending: false })
       .limit(10)
 
-    let recentSales: { playerName: string; rating: number; rank: string; price: number; buyer: string; timeAgo: string }[] = []
+    let recentSales: { cardId: string; playerId: string; playerName: string; rating: number; rank: string; price: number; buyer: string; timeAgo: string }[] = []
 
     if (tradesRaw && tradesRaw.length > 0) {
       // Get card details
@@ -60,6 +60,8 @@ export async function GET(req: NextRequest) {
         const player = playerId ? getPlayerById(playerId) : null
         const hoursAgo = Math.floor((Date.now() - new Date(t.created_at).getTime()) / (1000 * 60 * 60))
         return {
+          cardId: t.card_id,
+          playerId: playerId || "",
           playerName: player?.shortName || "Unknown",
           rating: player?.rating || 0,
           rank: player?.rank || "squad-player",

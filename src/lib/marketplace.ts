@@ -61,6 +61,7 @@ export async function fetchListings(): Promise<{ listings: ListingData[]; stats:
           ownerId: l.sellerId,
           isListed: true,
           listPrice: l.price,
+          listExpiresAt: (l.listExpiresAt as string | null) ?? null,
           acquiredAt: new Date(),
         },
       }

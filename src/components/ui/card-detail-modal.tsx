@@ -662,7 +662,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                         </div>
                       ) : (
                         <Button className="w-full" onClick={handleMakeOffer} disabled={processing || !offerAmount}>
-                          {processing ? "Sending..." : "Send Offer"}
+                          {processing ? "Sending..." : "Make Offer"}
                         </Button>
                       )}
                     </>

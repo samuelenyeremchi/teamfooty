@@ -118,8 +118,13 @@ export function Marketplace() {
   const [myOutgoingOpenOffers, setMyOutgoingOpenOffers] = useState<OutgoingOpenOffer[]>([])
   const [myIncomingCardOffers, setMyIncomingCardOffers] = useState<IncomingCardOffer[]>([])
   const [myIncomingOpenOffers, setMyIncomingOpenOffers] = useState<IncomingOpenOffer[]>([])
-  const [offerSearch, setOfferSearch] = useState("")
-  const [offerPlayer, setOfferPlayer] = useState<string | null>(null)
+  // Seed offerSearch/offerPlayer from URL so deep-links like
+  // /marketplace?tab=barter&wantedPlayerId=p-fwd-mbappe pre-select the
+  // target — used by the composite modal's barter CTA.
+  const initialWantedPlayerId = searchParams.get("wantedPlayerId")
+  const initialWantedPlayer = initialWantedPlayerId ? ALL_PLAYERS.find((p) => p.id === initialWantedPlayerId) : undefined
+  const [offerSearch, setOfferSearch] = useState(initialWantedPlayer?.shortName || "")
+  const [offerPlayer, setOfferPlayer] = useState<string | null>(initialWantedPlayerId)
   const [offerPrice, setOfferPrice] = useState("")
   const [offerQty, setOfferQty] = useState("1")
   const [offerStatus, setOfferStatus] = useState<string | null>(null)

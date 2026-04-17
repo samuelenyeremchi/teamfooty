@@ -5,6 +5,7 @@ import { useState, useEffect } from "react"
 import { useAppStore } from "@/lib/store"
 import { useAuth } from "@/lib/auth"
 import { PlayerCardComponent } from "@/components/ui/player-card"
+import { CompositeCardModal } from "@/components/ui/composite-card-modal"
 import { Button } from "@/components/ui/button"
 import { usePrizePool } from "@/lib/use-prize-pool"
 import { ALL_PLAYERS } from "@/data/players"
@@ -12,6 +13,7 @@ import { cn } from "@/lib/utils"
 import { WORLD_CUP_START, getCountdown } from "@/lib/utils"
 import { Countdown } from "@/components/landing/countdown"
 import { Skeleton } from "@/components/ui/skeleton"
+import type { PlayerCard } from "@/types"
 
 // Top-rated players by position (static data — replaced by real scores once tournament starts)
 const TOP_BY_POSITION = [
@@ -47,6 +49,9 @@ export function Dashboard() {
   const [data, setData] = useState<DashboardData>({ top10: [], recentSales: [], userRank: null, totalUsers: 0 })
   const [dashLoading, setDashLoading] = useState(true)
   const [dashError, setDashError] = useState(false)
+  // Clicking a card in the collection strip opens the composite modal so users
+  // can list / view offers / negotiate barter inline without routing away.
+  const [selectedCard, setSelectedCard] = useState<PlayerCard | null>(null)
 
   const starterSlots = ["gk", "def1", "def2", "def3", "mid1", "mid2", "mid3", "fwd1"] as const
   const startersAssigned = starterSlots.filter((s) => squad[s] !== null).length
@@ -249,7 +254,12 @@ export function Dashboard() {
                   .slice(0, 6)
                   .map((card) => (
                     <div key={card.id} className="flex-shrink-0">
-                      <PlayerCardComponent player={card.player} card={card} size="sm" />
+                      <PlayerCardComponent
+                        player={card.player}
+                        card={card}
+                        size="sm"
+                        onClick={() => setSelectedCard(card)}
+                      />
                     </div>
                   ))}
               </div>
@@ -318,6 +328,13 @@ export function Dashboard() {
           )}
         </div>
       </div>
+
+      {selectedCard && (
+        <CompositeCardModal
+          card={selectedCard}
+          onClose={() => setSelectedCard(null)}
+        />
+      )}
     </div>
   )
 }

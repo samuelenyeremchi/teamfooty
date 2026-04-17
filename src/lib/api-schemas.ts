@@ -11,14 +11,31 @@ const positiveNumber = z.number().positive()
 const marketplaceBase = z.object({ action: z.string(), userId: uuid })
 
 export const marketplaceSchemas = {
-  list: marketplaceBase.extend({ action: z.literal("list"), cardId: uuid, price: positiveNumber }),
-  "update-price": marketplaceBase.extend({ action: z.literal("update-price"), cardId: uuid, price: positiveNumber }),
+  list: marketplaceBase.extend({ action: z.literal("list"), cardId: uuid, price: positiveNumber, durationDays: z.number().int().optional() }),
+  "update-price": marketplaceBase.extend({ action: z.literal("update-price"), cardId: uuid, price: positiveNumber, durationDays: z.number().int().optional() }),
   cancel: marketplaceBase.extend({ action: z.literal("cancel"), cardId: uuid }),
   buy: marketplaceBase.extend({ action: z.literal("buy"), cardId: uuid, sellerId: uuid, price: positiveNumber }),
-  offer: marketplaceBase.extend({ action: z.literal("offer"), cardId: uuid, playerId: z.string().optional(), amount: positiveNumber }),
-  "update-offer": marketplaceBase.extend({ action: z.literal("update-offer"), cardId: uuid, amount: positiveNumber }),
-  "cancel-offer": marketplaceBase.extend({ action: z.literal("cancel-offer"), cardId: uuid.optional(), offerId: uuid.optional() }),
-  "accept-offer": marketplaceBase.extend({ action: z.literal("accept-offer"), offerId: uuid, cardId: uuid, buyerId: uuid, amount: positiveNumber }),
+  offer: marketplaceBase.extend({
+    action: z.literal("offer"),
+    cardId: uuid.optional(),
+    playerId: z.string().optional(),
+    amount: positiveNumber,
+    durationDays: z.number().int().optional(),
+  }),
+  "update-offer": marketplaceBase.extend({
+    action: z.literal("update-offer"),
+    cardId: uuid.optional(),
+    playerId: z.string().optional(),
+    amount: positiveNumber,
+    durationDays: z.number().int().optional(),
+  }),
+  "cancel-offer": marketplaceBase.extend({
+    action: z.literal("cancel-offer"),
+    cardId: uuid.optional(),
+    playerId: z.string().optional(),
+    offerId: uuid.optional(),
+  }),
+  "accept-offer": marketplaceBase.extend({ action: z.literal("accept-offer"), offerId: uuid, cardId: uuid }),
   "decline-offer": marketplaceBase.extend({ action: z.literal("decline-offer"), offerId: uuid }),
   "get-offers": marketplaceBase.extend({ action: z.literal("get-offers"), cardId: uuid }),
   "get-my-offer-for-card": marketplaceBase.extend({ action: z.literal("get-my-offer-for-card"), cardId: uuid }),

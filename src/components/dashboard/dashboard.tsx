@@ -214,7 +214,11 @@ export function Dashboard() {
                 ))
               ) : data.recentSales.length > 0 ? (
                 data.recentSales.map((sale, i) => (
-                  <div key={i} className="bg-background rounded-xl px-4 py-3 flex items-center justify-between">
+                  <Link
+                    key={i}
+                    href={`/marketplace?q=${encodeURIComponent(sale.playerName)}`}
+                    className="bg-background rounded-xl px-4 py-3 flex items-center justify-between hover:bg-white/5 transition-colors"
+                  >
                     <div className="flex items-center gap-3">
                       <div className={cn(
                         "w-8 h-8 rounded-lg flex items-center justify-center text-[10px] font-black",
@@ -234,7 +238,7 @@ export function Dashboard() {
                       <p className="text-primary font-bold text-sm">${sale.price.toFixed(2)}</p>
                       <p className="text-muted text-[10px]">{sale.timeAgo}</p>
                     </div>
-                  </div>
+                  </Link>
                 ))
               ) : (
                 <p className="text-muted text-sm text-center py-4">No trades yet. Be the first to buy or sell!</p>

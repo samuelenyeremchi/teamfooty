@@ -37,6 +37,23 @@ export function getCountdown(targetDate: Date): {
   }
 }
 
+/**
+ * Render a time-to-expiry ISO string as "expires in 5d / 3h / 12m", or
+ * "expired" once it's in the past. Returns null for empty input.
+ */
+export function formatRelativeExpiry(iso: string | null | undefined): string | null {
+  if (!iso) return null
+  const ms = new Date(iso).getTime() - Date.now()
+  if (!Number.isFinite(ms)) return null
+  if (ms <= 0) return "expired"
+  const days = Math.floor(ms / 86_400_000)
+  if (days >= 1) return `expires in ${days}d`
+  const hours = Math.floor(ms / 3_600_000)
+  if (hours >= 1) return `expires in ${hours}h`
+  const mins = Math.max(1, Math.floor(ms / 60_000))
+  return `expires in ${mins}m`
+}
+
 export const WORLD_CUP_START = new Date("2026-06-11T00:00:00Z")
 export const WORLD_CUP_END = new Date("2026-07-19T23:59:59Z")
 

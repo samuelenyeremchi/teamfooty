@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { useState, useEffect } from "react"
 import { cn } from "@/lib/utils"
 import { Button } from "./button"
@@ -9,6 +9,8 @@ import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { ConfirmModal } from "./confirm-modal"
+import { CompositeCardModal } from "./composite-card-modal"
+import type { PlayerCard } from "@/types"
 
 const navItems = [
   { href: "/", label: "Home", icon: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" },
@@ -25,12 +27,30 @@ interface Notification {
   message: string
   read: boolean
   created_at: string
+  /** Structured context set by the notification creators (card_id / player_id / etc.).
+   *  Used by the dropdown click handler to deep-link into the composite modal. */
+  data?: {
+    cardId?: string
+    playerId?: string
+    playerName?: string
+    price?: number
+    amount?: number
+  } | null
+}
+
+/** Which composite-modal slide each notification type should land on. */
+function slideForType(type: string): "details" | "offers" | "barter" {
+  if (type === "offer_received") return "offers"
+  if (type === "offer_accepted") return "details"
+  if (type === "barter_update") return "barter"
+  return "details"
 }
 
 export function Navbar() {
   const pathname = usePathname()
+  const router = useRouter()
   const { isAuthenticated, displayName, login, logout } = useAuth()
-  const { userId } = useAppStore()
+  const { userId, cards } = useAppStore()
   const authFetch = useAuthFetch()
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [showNotifications, setShowNotifications] = useState(false)
@@ -39,6 +59,8 @@ export function Navbar() {
   const [nameInput, setNameInput] = useState("")
   const [nameStatus, setNameStatus] = useState<string | null>(null)
   const [showSignoutConfirm, setShowSignoutConfirm] = useState(false)
+  // Composite modal opened from a notification deep-link
+  const [notifCard, setNotifCard] = useState<{ card: PlayerCard; slide: "details" | "offers" | "barter" } | null>(null)
 
   const unreadCount = notifications.filter((n) => !n.read).length
 
@@ -69,6 +91,37 @@ export function Navbar() {
       body: JSON.stringify({ action: "mark-all-read", userId }),
     })
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
+  }
+
+  // Click handler for a single notification row. Marks it read, then
+  // deep-links to the most useful destination: composite modal if we can
+  // resolve the target card in the user's collection, else a filtered
+  // marketplace view based on playerId.
+  const handleNotifClick = async (n: Notification) => {
+    setShowNotifications(false)
+    // Mark read (don't block UI on the round trip)
+    if (!n.read) {
+      setNotifications((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: true } : x)))
+      fetch("/api/notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "mark-read", notificationId: n.id, userId }),
+      }).catch(() => {})
+    }
+    // Composite modal for card-scoped notifications the user still owns
+    if (n.data?.cardId) {
+      const match = cards.find((c) => c.id === n.data?.cardId)
+      if (match) {
+        setNotifCard({ card: match, slide: slideForType(n.type) })
+        return
+      }
+    }
+    // Fallback: filter marketplace by the referenced player
+    if (n.data?.playerName) {
+      router.push(`/marketplace?q=${encodeURIComponent(n.data.playerName)}`)
+      return
+    }
+    if (n.type === "barter_update") router.push("/marketplace?tab=barter")
   }
 
   return (
@@ -141,11 +194,12 @@ export function Navbar() {
                               <p className="text-muted text-sm text-center py-8">No notifications yet</p>
                             ) : (
                               notifications.slice(0, 20).map((notif) => (
-                                <div
+                                <button
                                   key={notif.id}
+                                  onClick={() => handleNotifClick(notif)}
                                   className={cn(
-                                    "px-4 py-3 border-b border-card-border/50 hover:bg-white/5 transition-colors",
-                                    !notif.read && "bg-primary/5"
+                                    "w-full text-left px-4 py-3 border-b border-card-border/50 hover:bg-white/5 transition-colors",
+                                    !notif.read && "bg-primary/5",
                                   )}
                                 >
                                   <div className="flex items-start gap-2">
@@ -158,7 +212,7 @@ export function Navbar() {
                                       </p>
                                     </div>
                                   </div>
-                                </div>
+                                </button>
                               ))
                             )}
                           </div>
@@ -335,6 +389,14 @@ export function Navbar() {
           variant="danger"
           onConfirm={() => { setShowSignoutConfirm(false); setShowSettings(false); logout() }}
           onCancel={() => setShowSignoutConfirm(false)}
+        />
+      )}
+
+      {notifCard && (
+        <CompositeCardModal
+          card={notifCard.card}
+          initialSlide={notifCard.slide}
+          onClose={() => setNotifCard(null)}
         />
       )}
     </>

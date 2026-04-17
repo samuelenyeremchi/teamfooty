@@ -12,6 +12,7 @@ import { useAuthFetch } from "@/lib/auth-fetch"
 import {
   listCard, buyCard, makeOffer, updateOffer, cancelOffer, getOffersForCard,
   getMyOfferForCard, acceptOffer, cancelListing, updateListingPrice, refreshUserCards,
+  retryOnChainTrade,
   OFFER_DURATION_OPTIONS, DEFAULT_DURATION_DAYS,
   type OfferData,
 } from "@/lib/marketplace"
@@ -133,6 +134,9 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
   // read-only view (banner + Edit / Cancel buttons). The input + duration
   // picker only mount after they click Edit.
   const [offerEditMode, setOfferEditMode] = useState(false)
+  // When a buy / accept / fill commits in DB but the on-chain half fails,
+  // we stash the trade id so the UI can offer a one-click retry.
+  const [tradeRetryId, setTradeRetryId] = useState<string | null>(null)
 
   const player = card.player
 
@@ -245,10 +249,33 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
 
     const result = await buyCard(authFetch, card.id, card.ownerId, listingPrice!, userId)
     if (result.success) {
-      setStatus(`Purchased ${player.shortName}!`)
-      setTimeout(refreshAndClose, 1500)
+      // DB-level purchase landed. If the NFT/USDC leg failed, surface a
+      // retry instead of the usual "Purchased!" green path.
+      if (result.onChain && result.onChain.success === false && result.tradeId) {
+        setStatus(`Purchased ${player.shortName} in-game. NFT sync is still pending — tap Retry to settle on-chain.`)
+        setTradeRetryId(result.tradeId)
+        onAction?.()
+      } else {
+        setStatus(`Purchased ${player.shortName}!`)
+        setTimeout(refreshAndClose, 1500)
+      }
     } else {
       setStatus(result.error || "Purchase failed. Try again.")
+    }
+    setProcessing(false)
+  }
+
+  const handleRetryOnChain = async () => {
+    if (!tradeRetryId) return
+    setProcessing(true)
+    setStatus("Retrying on-chain settlement…")
+    const r = await retryOnChainTrade(authFetch, tradeRetryId)
+    if (r.success) {
+      setStatus("On-chain sync complete!")
+      setTradeRetryId(null)
+      setTimeout(refreshAndClose, 1200)
+    } else {
+      setStatus(r.onChain?.errors?.[0] || r.error || "Retry failed — try again later.")
     }
     setProcessing(false)
   }
@@ -301,8 +328,14 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
     setStatus("Accepting offer...")
     const result = await acceptOffer(authFetch, offer.id, card.id, userId)
     if (result.success) {
-      setStatus(`Sold ${player.shortName} for $${offer.amount}!`)
-      setTimeout(refreshAndClose, 1500)
+      if (result.onChain && result.onChain.success === false && result.tradeId) {
+        setStatus(`Sold ${player.shortName} in-game. NFT sync is still pending — tap Retry to settle on-chain.`)
+        setTradeRetryId(result.tradeId)
+        onAction?.()
+      } else {
+        setStatus(`Sold ${player.shortName} for $${offer.amount}!`)
+        setTimeout(refreshAndClose, 1500)
+      }
     } else {
       setStatus(result.error || "Failed to accept offer.")
     }
@@ -344,15 +377,27 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
           ))}
         </div>
 
-        {/* Status message */}
+        {/* Status message. Retry banner (amber) when the trade committed in
+            DB but the on-chain leg failed — user can re-run settlement. */}
         {status && (
           <div className={cn(
             "mx-6 mb-4 border rounded-xl p-3 text-center",
-            status.includes("fail") || status.includes("error") || status.includes("can't")
-              ? "bg-red-500/10 border-red-500/20 text-red-400"
-              : "bg-primary/10 border-primary/20 text-primary"
+            tradeRetryId
+              ? "bg-amber-500/10 border-amber-500/30 text-amber-400"
+              : status.includes("fail") || status.includes("error") || status.includes("can't")
+                ? "bg-red-500/10 border-red-500/20 text-red-400"
+                : "bg-primary/10 border-primary/20 text-primary",
           )}>
             <p className="text-sm font-medium">{status}</p>
+            {tradeRetryId && (
+              <button
+                onClick={handleRetryOnChain}
+                disabled={processing}
+                className="mt-2 text-xs font-semibold underline underline-offset-2 hover:text-amber-300 disabled:opacity-50"
+              >
+                {processing ? "Retrying…" : "Retry on-chain"}
+              </button>
+            )}
           </div>
         )}
 

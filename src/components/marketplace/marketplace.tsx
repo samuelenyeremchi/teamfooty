@@ -133,6 +133,12 @@ export function Marketplace() {
   // When a user taps a player group in Browse that has >1 listing, we open
   // this mini-picker before committing to a specific listing's modal.
   const [listingGroupPicker, setListingGroupPicker] = useState<ListingData[] | null>(null)
+  // Sort order inside the multi-listing picker (small, self-contained state).
+  const [pickerSort, setPickerSort] = useState<"price-asc" | "price-desc" | "mint-asc" | "mint-desc">("price-asc")
+  // When the user wants to make a general offer on a player from the picker
+  // (not tied to a specific listing), we open the modal on the offers tab
+  // using the floor listing as a stand-in. Offers are player-scoped anyway.
+  const [offerModalListing, setOfferModalListing] = useState<ListingData | null>(null)
 
   const loadBarterOffers = async (playerId?: string) => {
     setBarterLoadError(null)
@@ -1004,52 +1010,97 @@ export function Marketplace() {
       )}
 
       {/* Group picker — shown when a Browse tile has multiple listings for
-          the same player. User picks one to proceed into the full modal. */}
-      {listingGroupPicker && listingGroupPicker.length > 0 && (
-        <div
-          className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4"
-          onClick={() => setListingGroupPicker(null)}
-        >
+          the same player. User picks one to proceed into the full modal.
+          Displays at most 4 rows inline; the rest scroll. Also offers a
+          "Make Offer" CTA for a player-level offer on the collection. */}
+      {listingGroupPicker && listingGroupPicker.length > 0 && (() => {
+        const sorted = [...listingGroupPicker].sort((a, b) => {
+          switch (pickerSort) {
+            case "price-asc": return a.price - b.price
+            case "price-desc": return b.price - a.price
+            case "mint-asc": return a.mintNumber - b.mintNumber
+            case "mint-desc": return b.mintNumber - a.mintNumber
+          }
+        })
+        const floor = [...listingGroupPicker].sort((a, b) => a.price - b.price)[0]
+        // Row height is ~h-14 (56px) with an 8px space-y gap — show 4 rows.
+        const visibleRowPx = 56
+        const gapPx = 8
+        const maxHeight = sorted.length > 4 ? visibleRowPx * 4 + gapPx * 3 : undefined
+        return (
           <div
-            role="dialog"
-            aria-modal="true"
-            className="bg-card border border-card-border rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4"
+            onClick={() => setListingGroupPicker(null)}
           >
-            <div className="p-5">
-              <h3 className="text-white font-bold text-lg mb-1">
-                {listingGroupPicker[0].card.player.shortName}
-              </h3>
-              <p className="text-muted text-xs mb-4">
-                {listingGroupPicker.length} listings — pick the one you want to buy
-              </p>
-              <div className="space-y-2">
-                {listingGroupPicker.map((l) => (
-                  <button
-                    key={l.cardId}
-                    onClick={() => { setSelectedListing(l); setListingGroupPicker(null) }}
-                    className="w-full bg-background rounded-xl px-4 py-3 flex items-center justify-between hover:bg-white/5 transition-colors text-left"
-                  >
-                    <div>
-                      <p className="text-white text-sm font-bold">${l.price.toFixed(2)}</p>
-                      <p className="text-muted text-xs">
-                        Mint #{l.mintNumber} · {l.sellerName}
-                      </p>
-                    </div>
-                    <div className="text-primary text-xs font-semibold">Buy →</div>
-                  </button>
-                ))}
-              </div>
-            </div>
-            <button
-              onClick={() => setListingGroupPicker(null)}
-              className="w-full py-3 text-muted text-sm hover:text-white transition-colors border-t border-card-border"
+            <div
+              role="dialog"
+              aria-modal="true"
+              className="bg-card border border-card-border rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto"
+              onClick={(e) => e.stopPropagation()}
             >
-              Close
-            </button>
+              <div className="p-5">
+                <div className="flex items-start justify-between mb-1 gap-3">
+                  <h3 className="text-white font-bold text-lg">
+                    {listingGroupPicker[0].card.player.shortName}
+                  </h3>
+                  <select
+                    aria-label="Sort listings"
+                    value={pickerSort}
+                    onChange={(e) => setPickerSort(e.target.value as typeof pickerSort)}
+                    className="bg-background border border-card-border rounded-lg text-[11px] text-muted px-2 py-1 focus:outline-none focus:border-primary"
+                  >
+                    <option value="price-asc">Price ↑</option>
+                    <option value="price-desc">Price ↓</option>
+                    <option value="mint-asc">Mint # ↑</option>
+                    <option value="mint-desc">Mint # ↓</option>
+                  </select>
+                </div>
+                <p className="text-muted text-xs mb-4">
+                  {listingGroupPicker.length} listings — pick one to buy, or make an offer on any copy
+                </p>
+                <div
+                  className="space-y-2 overflow-y-auto pr-1"
+                  style={{ maxHeight }}
+                >
+                  {sorted.map((l) => (
+                    <button
+                      key={l.cardId}
+                      onClick={() => { setSelectedListing(l); setListingGroupPicker(null) }}
+                      className="w-full bg-background rounded-xl px-4 py-3 flex items-center justify-between hover:bg-white/5 transition-colors text-left"
+                    >
+                      <div>
+                        <p className="text-white text-sm font-bold">${l.price.toFixed(2)}</p>
+                        <p className="text-muted text-xs">
+                          Mint #{l.mintNumber} · {l.sellerName}
+                        </p>
+                      </div>
+                      <div className="text-primary text-xs font-semibold">Buy →</div>
+                    </button>
+                  ))}
+                </div>
+                {sorted.length > 4 && (
+                  <p className="text-muted text-[10px] text-center mt-2">Scroll to see all {sorted.length} listings</p>
+                )}
+                {/* Player-level offer — opens the modal on the Offers tab
+                    using the floor listing as context. Offers apply to any
+                    copy of the player, so the specific listing doesn't matter. */}
+                <button
+                  onClick={() => { setOfferModalListing(floor); setListingGroupPicker(null) }}
+                  className="w-full mt-4 bg-primary/10 border border-primary/20 rounded-xl py-2.5 text-primary text-sm font-semibold hover:bg-primary/20 transition-colors"
+                >
+                  Make Offer on Any {listingGroupPicker[0].card.player.shortName}
+                </button>
+              </div>
+              <button
+                onClick={() => setListingGroupPicker(null)}
+                className="w-full py-3 text-muted text-sm hover:text-white transition-colors border-t border-card-border"
+              >
+                Close
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        )
+      })()}
 
       {selectedListing && (
         <CardDetailModal
@@ -1059,6 +1110,20 @@ export function Marketplace() {
           listingPrice={selectedListing.sellerId !== userId && selectedListing.sellerName !== "You" ? selectedListing.price : undefined}
           sellerName={selectedListing.sellerId !== userId && selectedListing.sellerName !== "You" ? selectedListing.sellerName : undefined}
           topOffer={selectedListing.highestOffer ?? null}
+          onAction={handleAction}
+        />
+      )}
+
+      {/* Player-level offer from the listing picker — opens modal on Offers tab. */}
+      {offerModalListing && (
+        <CardDetailModal
+          card={offerModalListing.card}
+          onClose={() => setOfferModalListing(null)}
+          isOwned={false}
+          listingPrice={offerModalListing.price}
+          sellerName={offerModalListing.sellerName}
+          topOffer={offerModalListing.highestOffer ?? null}
+          initialTab="offers"
           onAction={handleAction}
         />
       )}

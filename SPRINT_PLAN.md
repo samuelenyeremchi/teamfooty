@@ -1,0 +1,538 @@
+# TeamFooty — 10-Day Launch Sprint
+
+> **Anchor date:** Friday April 17, 2026
+> **Day 0 (rest + rotation):** Saturday April 18
+> **Sprint Day 1:** Sunday April 19
+> **Sprint Day 10:** Tuesday April 28
+> **WC kickoff:** Thursday June 11 (55 days out at sprint start, 44 at sprint end)
+> **Launch target:** 3+ weeks before WC kickoff — sprint-end + buffer
+> **Mode:** Solo founder + Claude Code. Elon-push timeline — slippage expected, non-slip items flagged.
+
+---
+
+## North Star
+
+Ship a **credible V1 for World Cup 2026** that earns the right to Season 26/27. The goal is not "perfect" — it is *hardened, honest, and retentive enough* that a fan who lands on it during the group stage chooses to come back for matchday 2.
+
+---
+
+## Locked Decisions
+
+| Area | Decision |
+|---|---|
+| Prize pool (WC 2026) | **Non-cash** — free packs + guaranteed Elite cards. No money in, no money out. |
+| Prize pool (S26/27+) | **Cash** via 50% of marketplace fee revenue, per the existing spec. |
+| Chain | **Base Sepolia** through WC 2026. Mainnet decision deferred. |
+| Paid services | **Suspended** this sprint — no API-Football paid tier, no designer hire, no audit spend. Free tiers only. Integrations stubbed for swap-in later. |
+| ToS / Privacy Policy | **Deferred post-launch.** Focus on product. |
+| Art | Self-designed silhouette + representative (non-licensed) national-team colors. Upgrade post-sprint when budget lands. |
+| Match data | Keep **football-data.org free tier**. Be honest in-UI about which stats are estimated. Abstract behind interface so paid swap-in is a one-file change. |
+| Legal posture | Age gate + geo warning for obvious jurisdictions (DE/UK/US). Don't break big laws. Ignore small ones for now. |
+
+---
+
+## What We Are NOT Building This Sprint
+
+Moved to the post-sprint queue so we stop worrying about them:
+
+- Full private-league UX (schema primitives only this sprint)
+- In-app AI onboarding agent
+- Smart-contract audit (Sepolia only, so not needed yet)
+- Gnosis Safe multisig on admin ownership (post-sprint, pre-mainnet)
+- Full test coverage (money-path minimum only)
+- On-chain prize-pool deposits (non-cash WC = DB-only accrual is fine)
+- ToS / Privacy Policy / GDPR cookie banner
+- AI-gen player portraits
+- Designer-hired jersey templates
+- Paid match-data API integration
+- Mainnet deploy
+- Full geo-blocking / jurisdiction compliance
+- Stats history per player match-by-match
+
+---
+
+## Non-Slip vs Slippable
+
+**Non-slip (must ship by Day 10, no exceptions):**
+- Auth-bypass fix (`api-auth.ts` unverified prod path)
+- Server-side squad validation
+- Admin secret decoupled from admin private key
+- Prize pool reframing copy + one-time faucet semantics
+- Rate limiting on every mutating route
+- Orphan cleanup on burn / sale
+- Burn-phase admin trigger
+- Stress test + runbook
+
+**Slippable (nice to have, acceptable post-sprint):**
+- Referral system
+- Public profiles
+- Composite-card bio slide
+- Private-leagues schema (design matters more than code)
+- Push notifications
+- Onboarding coach marks
+- Share-card wiring
+
+If Day 1 or Day 2 (security) slips, *everything else slips with them*. Non-negotiable sequencing.
+
+---
+
+## Day 0 — Saturday April 18 (Rest + Rotation)
+
+Goal: walk into Day 1 with a clean, secure baseline and a clear head.
+
+**Security rotation (2–3h, do it early):**
+- [ ] `git log --all --full-history -S "PRIVATE_KEY"` + same for `SUPABASE_SERVICE_ROLE_KEY`, `PRIVY_APP_SECRET`. Any hit = that secret is burned, rotate.
+- [ ] Rotate `PRIVY_APP_SECRET` in Privy dashboard. Update Vercel env.
+- [ ] Rotate `SUPABASE_SERVICE_ROLE_KEY` in Supabase dashboard. Update Vercel env.
+- [ ] Rotate `SCORING_API_SECRET` to a fresh 32-byte hex. Update Vercel env.
+- [ ] Rotate `CRON_SECRET` to a fresh 32-byte hex. Update Vercel env.
+- [ ] Generate **fresh admin EOA** (MetaMask). Store the seed phrase in a password manager. Do NOT rotate contract ownership yet — we do that Day 10 after staging the script.
+- [ ] Generate a new `ADMIN_API_SECRET` (32-byte hex, fully independent of the admin private key). Add to Vercel env.
+- [ ] Verify `.gitignore` covers `env.local`, `.env`, `.env.*`.
+- [ ] Delete any local `.env.local.bak` / copies.
+
+**Free-tier accounts (30 min):**
+- [ ] Upstash Redis free tier — grab `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`.
+- [ ] Confirm Sentry free tier still active + DSN valid.
+- [ ] Confirm football-data.org free tier key works (`FOOTBALL_DATA_API_KEY` already in env.local).
+
+**Housekeeping (1h):**
+- [ ] Create a `sprint/day-1` branch off `main` for Sunday's work.
+- [ ] Clear laptop notifications, silence Slack / email, pre-plan meals.
+- [ ] Rest. Sleep 8 hours. Day 1 is long.
+
+---
+
+## Day 1 — Sunday April 19 (Security Quick Wins + Copy)
+
+Theme: harden the base and flip the narrative (non-cash prize framing).
+
+**Security (non-slip):**
+- [ ] **Auth bypass fix** — `src/lib/api-auth.ts:40–43`. In production, if Privy client is not configured, return `{ authenticated: false }` — never `"unverified"`. Add explicit `NODE_ENV` guard. (30 min)
+- [ ] Remove any code paths that special-case `privyId === "unverified"` to skip ownership checks. (30 min)
+- [ ] Admin gate rewrite — all `/api/admin/*` routes must check `ADMIN_API_SECRET` only. Drop any "first 10 chars of admin private key" comparison. (30 min)
+
+**Correctness (non-slip):**
+- [ ] Rename `applyCapitalMultiplier` → `applyCaptainMultiplier` in `src/lib/scoring.ts` + all refs. (5 min)
+- [ ] **Server-side squad validation** in `src/app/api/squad/route.ts`: enforce exactly 1 GK / 3 DEF / 3 MID / 1 FWD, each card's position matches its slot, captain is one of the 8 starters, no duplicate card IDs. Return 400 with clear error. (1.5h)
+- [ ] Matchday classification — replace `matchday <= 3` numeric check in `src/lib/scoring-pipeline.ts` with a `stage` enum (`'group' | 'ro32' | 'ro16' | 'qf' | 'sf' | 'final'`). Map from API-Football / football-data response. (1h)
+
+**Copy + reframing (non-slip):**
+- [ ] Drop **"free-to-play"** everywhere. Grep: `free.to.play`, `free-to-play`, `Free to Play`. Replace with "free during Season Zero (World Cup 2026)". (30 min)
+- [ ] Landing page — rewrite prize-pool CTA. From "Win prizes" → "Compete for exclusive Elite cards + free packs". Copy update only, no new components. (1h)
+- [ ] Rules page — add clear "Season Zero (WC 2026) is non-cash. Future seasons will award cash from marketplace fees." paragraph. (30 min)
+- [ ] Faucet semantics — change from daily to **one-time per user, ever**. Flag on `users` table (`has_claimed_faucet BOOLEAN DEFAULT FALSE`). Update `/api/balance` + UI. (1.5h)
+
+**UX fixes (slippable but cheap):**
+- [ ] Buyer-side fee disclosure — `src/components/ui/composite-card-modal.tsx` around line 551. Show `Total: $X.XX (seller receives $Y after 5% platform fee)`. (1h)
+- [ ] Unbury barter — add to primary nav (mobile bottom nav + desktop top nav). Update `how-it-works.tsx` with a 5th step: "Barter cards directly — no cash needed". (1.5h)
+- [ ] Unify burn — delete `/burn` route, keep Profile Forge tab, add redirect from `/burn` → `/profile#forge`. Remove the duplicate rendering. (1h)
+- [ ] Guest landing nav — lock `/marketplace` and `/leaderboard` behind sign-in interstitial. Current state is a rage-click. (1h)
+
+**Ship:**
+- [ ] Deploy. Smoke test every page signed-out + signed-in. (30 min)
+- [ ] Commit message: `Day 1: security + reframing`.
+
+**Day 1 estimate:** ~10h of work. Aggressive. Cut buyer-fee disclosure or barter promotion to Day 2 if time runs out.
+
+---
+
+## Day 2 — Monday April 20 (Observability + Rate Limiting + Admin Hardening)
+
+Theme: stop flying blind.
+
+**Rate limiting (non-slip):**
+- [ ] Install `@upstash/ratelimit` + `@upstash/redis`. (15 min)
+- [ ] Replace in-memory `checkRateLimit` in `src/lib/api-auth.ts` with Upstash-backed sliding-window limiter. Keyed on `userId` when authed, `ip` when not. (2h)
+- [ ] Apply to every mutating route: `/api/pack`, `/api/balance`, `/api/mint`, `/api/user`, `/api/squad`, `/api/marketplace`, `/api/barter`, `/api/burn`, `/api/admin/*`. Per-route limits: `/api/pack` 1/hour, `/api/balance` 1/day, admin 30/min, others 60/min. (1.5h)
+- [ ] Add rate-limit error UI — toast with "Slow down — try again in X seconds". (30 min)
+
+**Observability (non-slip):**
+- [ ] Request ID middleware — generate UUID per request, attach to log context + return as `x-request-id` response header. (1h)
+- [ ] Sentry `beforeSend` PII scrubber — drop `email`, `walletAddress`, `privyId` from breadcrumbs. (45 min)
+- [ ] Sentry dashboard — three tiles: pack-claim success rate, trade-settlement success rate, scoring-pipeline success rate. Alerts at <95% over 15 min. (1.5h)
+
+**Admin hardening (non-slip):**
+- [ ] New `admin_audit_log` table: `id, admin_actor, endpoint, payload_hash, ip, user_agent, result, created_at`. Migration. (30 min)
+- [ ] Wrap every `/api/admin/*` handler with `logAdminAction()` helper. (1h)
+- [ ] Remove `adminAddress` from `/api/admin/diagnose-transfer` response. (10 min)
+- [ ] Draft (do not execute) contract-ownership rotation script: `scripts/rotate-admin.ts`. Reads new EOA from env, calls `transferOwnership` on both contracts. Dry-run mode default. Execute Day 10. (1.5h)
+
+**Migration safety net:**
+- [ ] Add startup assertion in `src/lib/supabase-server.ts` that probes for required columns (`trades.on_chain_status`, `users.has_claimed_faucet`, `admin_audit_log` table). Fail fast with clear error if missing. (1h)
+
+**Ship:**
+- [ ] Deploy. Verify Upstash limits by hammering `/api/pack` from a throwaway account. (30 min)
+
+**Day 2 estimate:** ~10h. If slipping, push migration safety net to Day 3.
+
+---
+
+## Day 3 — Tuesday April 21 (State Hygiene + Prize Pool + Burn Trigger)
+
+Theme: fix the cracks where data drifts. Build the pieces that WC-night operators need.
+
+**Orphan cleanup (non-slip):**
+- [ ] Extend `cleanup_card_refs` RPC (Supabase) — on burn, atomically: clear squad slots, cancel listings (`is_listed = false`), cancel open offers for that card, settle pending barter offers referencing that card. Single transaction. (2h)
+- [ ] Extend the buy RPC (`execute_card_purchase`) — on successful transfer, auto-clear any squad slot the seller had for that card. Already partially handled, verify it's atomic. (1h)
+- [ ] Regression test harness — given a card in {squad, listing, barter, open offer}, burn it, assert all references gone. Single Vitest file. (1.5h)
+
+**Rank history (slippable):**
+- [ ] Populate `rank_history` at pack mint: write `{season: 'wc2026', rank, acquired_at, source: 'pack'}`. (45 min)
+- [ ] Populate `rank_history` on burn-for-reissue: source `'forge'`. (30 min)
+- [ ] Surface in composite modal Details slide — collapse to "No history yet" when empty. (45 min)
+
+**Prize pool v1 (non-slip, but non-cash flavor):**
+- [ ] New `prize_distributions` table: `id, tournament_id, phase ('group' | 'final'), rank, user_id, reward_type ('pack' | 'elite_card'), reward_ref, status ('queued' | 'delivered'), awarded_at`. (30 min)
+- [ ] Admin function `distributeGroupStageRewards()` — reads leaderboard at end of group stage, queues top-N packs + one guaranteed-Elite pack for top 10. (2h)
+- [ ] Delivery worker — on next user load, if they have queued rewards, auto-deliver via existing pack-mint flow + notification. (1.5h)
+- [ ] Documented: WC 2026 prizes = packs + Elite cards. Cash model wired but disabled for WC via feature flag `PRIZE_MODEL = 'non_cash' | 'cash'`. (30 min)
+
+**Burn trigger (non-slip):**
+- [ ] New `tournament_state` table: `id, phase, eliminated_teams JSONB, advancing_teams JSONB, updated_at`. (20 min)
+- [ ] `/api/admin/set-tournament-phase` — accepts either explicit lists OR auto-computes from `match_scores` standings when phase flips from `'group'` to `'ro32'`. (2h)
+- [ ] Rewrite `src/lib/burn.ts` `isBurnMechanicActive` to read `tournament_state` instead of hardcoded constants. (30 min)
+
+**Ship:**
+- [ ] Deploy. Smoke test: manual `set-tournament-phase` call on staging, verify burn unlocks. (30 min)
+
+**Day 3 estimate:** ~11h. Aggressive. Rank history slips to Day 7 if needed.
+
+---
+
+## Day 4 — Wednesday April 22 (Honest Match Data + GK Stat Schema)
+
+Theme: no paid API this sprint. Be honest. Build the abstraction so the swap is trivial later.
+
+**Match-data abstraction (non-slip):**
+- [ ] New interface `src/lib/match-data/provider.ts`: `getFixtures(tournamentId)`, `getFixturePlayerStats(fixtureId)`, `getCompletedFixtures(since)`. (1h)
+- [ ] Implement `FootballDataProvider` (current free tier) against the interface. (1.5h)
+- [ ] Implement `StubApiFootballProvider` — same interface, no-op/throw, ready for a 1-line swap when budget arrives. (30 min)
+- [ ] Scoring pipeline reads from the provider, not from direct `football-data.ts` calls. (1h)
+
+**Honesty in UI (non-slip):**
+- [ ] Every defensive / technical stat that comes from `buildMatchStatsFromBasicData` (RNG-backed) gets tagged `source: 'estimated'` in the points breakdown. (1h)
+- [ ] Scoring breakdown modal — show `Real stats` vs `Estimated stats` split. "We'll upgrade to full per-player data when our data partner comes online." (1.5h)
+- [ ] Rules page — add "Data sources" section naming football-data.org + the known gaps. (30 min)
+
+**GK vs outfield stats (non-slip):**
+- [ ] Extend `Player` type: discriminated union on `position`. GK gets `{diving, handling, kicking, reflexes, speed, positioning}`. Outfield keeps `{pac, sho, pas, dri, def, phy}`. (1h)
+- [ ] Migration for existing seed data — map current outfield stats onto GK schema for existing GK cards (reflexes ← pac, handling ← def, etc.). One-shot migration script. (1h)
+- [ ] `PlayerCardComponent` branches on position to render the right stat grid. (1.5h)
+- [ ] Composite modal Details slide — same branching. (1h)
+
+**Roster ingestion (non-slip prep):**
+- [ ] Script `scripts/sync-roster.ts` — given a JSON of FIFA-announced squads, upserts players + registers new ones on-chain in batches. Dry-run default. (2h)
+- [ ] README entry for "on FIFA squad announcement day, run this". Include contingency for players cut (their existing cards stay tradable but flagged "Did Not Make Final Squad"). (30 min)
+
+**Ship:**
+- [ ] Deploy. Verify scoring breakdown renders correctly for GK and outfield. (30 min)
+
+**Day 4 estimate:** ~12h. Heavy. Roster sync script slips to Day 8 if needed.
+
+---
+
+## Day 5 — Thursday April 23 (Notifications + To-Dos + Free-Tier Push)
+
+Theme: the single highest-leverage retention feature. All free-tier.
+
+**Web push infra (non-slip):**
+- [ ] Generate VAPID keys (free). Store public in env, private in Vercel env. (15 min)
+- [ ] Service worker `public/sw.js` — register, listen for push events, show notification with click-to-deep-link. (2h)
+- [ ] `user_push_subscriptions` table — `user_id, endpoint, p256dh, auth, created_at, disabled_at`. RLS: user can read/write own only. (30 min)
+- [ ] Subscription prompt — after first pack claim, modal "Get notified when your players score?". Toggle in settings. (2h)
+- [ ] Dispatcher — extend `notifyUser()` in `src/lib/notifications.ts` to also iterate push subscriptions and send via `web-push` package (free, no external service). (1.5h)
+
+**Notification types (non-slip):**
+- [ ] `offer_received`, `offer_accepted`, `offer_countered`, `offer_expiring_soon` (1h left)
+- [ ] `barter_offer_received`, `barter_counter_received`
+- [ ] `match_starting` (60 min before a fixture with any user-squad player)
+- [ ] `captain_scored` (immediate during/after match when scoring pipeline runs)
+- [ ] `pack_available` (if we ever re-open claim)
+- [ ] Each type has a deep-link. (2h total)
+
+**Match-starting cron (non-slip):**
+- [ ] Vercel cron — hourly `GET /api/cron/upcoming-matches` gated by `CRON_SECRET`. Finds fixtures in next 60 min, loads all squads containing those players, fires push. (1.5h)
+- [ ] Deduplication — `notifications.external_ref = 'fixture_<id>_<user_id>'` + unique constraint. (30 min)
+
+**In-app to-do panel (slippable):**
+- [ ] `TodoBar` component on dashboard: dismissable chips for `{claim pack, build squad, set captain, 2 offers expiring, 3 unread notifications}`. Reads from user state + notifications. (2.5h)
+- [ ] Dismissal persists per-user in `user_todos_dismissed` JSONB column. (45 min)
+
+**Ship:**
+- [ ] Deploy. Subscribe + self-test push from desktop Chrome + iOS Safari. (45 min)
+
+**Day 5 estimate:** ~13h. Heaviest day. If iOS push is flaky, desktop-only is acceptable for V1.
+
+---
+
+## Day 6 — Friday April 24 (Onboarding + Per-Page Help + Public Profiles)
+
+Theme: the casual fan lands, understands, stays.
+
+**First-run walkthrough (slippable):**
+- [ ] Coach marks — 4 steps on first authenticated visit: (1) claim pack, (2) build squad, (3) pick captain, (4) visit marketplace. Dismissable. (2.5h)
+- [ ] `users.onboarding_completed_at` column + migration. (15 min)
+- [ ] State per step persisted; user can resume if they close mid-flow. (1h)
+
+**Per-page help (slippable):**
+- [ ] Question-mark icon next to settings gear on every route. Click opens a per-page modal with a short "What is this page for?" plus 3–5 bullet hints. (2h)
+- [ ] Seed copy for 8 routes: profile, team, marketplace, leaderboard, rules, forge (burn), dashboard, landing. (1.5h)
+- [ ] Architecture note: the icon is a single shared component reading from a `HELP_COPY` map keyed on route. Easy to extend. (20 min)
+
+**Public profiles (slippable):**
+- [ ] Handle uniqueness — unique index on `users.display_name` (case-insensitive). Add conflict UI on first-sign-in display-name form. (1h)
+- [ ] `/u/[handle]` page — read-only collection, squad preview, rank, points. Reuse `/api/collection` with a public flag. (2.5h)
+- [ ] Share button on own profile: copies `/u/you` URL. (30 min)
+- [ ] Noindex on default. Allow user to opt-in to indexing post-launch. (15 min)
+
+**Share card wiring (slippable):**
+- [ ] Verify `share-card.tsx` actually fires somewhere — wire to pack-opening completion + rank-achievement moments + squad-saved. (1.5h)
+- [ ] Open-Graph images — `@vercel/og` server-rendered card image at `/api/og/pack?user=X&cards=...`. Renders a shareable image for Twitter/WhatsApp previews. (2h)
+- [ ] Copy-to-clipboard fallback for browsers without Web Share API. (30 min)
+
+**Ship:**
+- [ ] Deploy. Create throwaway account and run through onboarding end-to-end. (45 min)
+
+**Day 6 estimate:** ~12h. If onboarding is time-constrained, ship coach marks + help icon only; defer public profiles to Day 8.
+
+---
+
+## Day 7 — Saturday April 25 (Composite Card Redesign + Bio Content + Referrals)
+
+Theme: make silhouette cards feel special. Build the growth loop.
+
+**Composite card — bio / fun fact slide (slippable but high-impact):**
+- [ ] Extend `Player` type with `bio: string | null`, `funFacts: string[]`. (15 min)
+- [ ] `players_bios.json` seed file — write bios for top 50 players (Mbappé, Haaland, Bellingham, etc.). ~100 words each. Mix stats + personality + World Cup moments. Do this yourself (no designer). (3h)
+- [ ] Composite modal — either a 4th slide ("Story") or merge into Details slide with a collapsible "About" section. Pick the 4th slide option (cleaner gesture). (2h)
+- [ ] Show a random fun fact as a micro-banner at the top of the Story slide. (45 min)
+
+**Attribute visualization (slippable):**
+- [ ] Radar chart for the 6-stat grid — hand-rolled SVG (no new dependency). (2h)
+- [ ] Branches on GK vs outfield stat labels (from Day 4). (30 min)
+
+**Referral system (slippable):**
+- [ ] `user_referrals` table — `referrer_id, referee_id, created_at, first_trade_at, reward_delivered_at, reward_ref`. (30 min)
+- [ ] Privy sign-up pipeline reads `?ref=<code>` from URL, resolves to `referrer_id`, writes the row. (1.5h)
+- [ ] Reward hook — on referee's first completed trade, queue a bonus pack for both referrer and referee. Both receive notification. (2h)
+- [ ] Invite UI on profile — copyable link with ref code, share buttons, progress meter showing `3 of 5 friends joined → unlocks Squad Slot badge`. (2h)
+- [ ] Tier rewards: 1 ref = badge, 3 refs = extra squad-slot visual, 5 refs = captain-slot unlock, 10 refs = guaranteed-Elite bonus pack. Badges-only for this sprint; actual squad-slot logic post-sprint. (1h)
+
+**Ship:**
+- [ ] Deploy. Self-test: sign up with a ref link on a throwaway account, complete a trade, verify both get a pack. (45 min)
+
+**Day 7 estimate:** ~13h. Bio writing is the biggest variable — seed only top 20 if time is tight.
+
+---
+
+## Day 8 — Sunday April 26 (Private-League Primitives + Art Pass)
+
+Theme: get the data model right so post-WC private leagues don't require a migration. Self-design the art.
+
+**Schema primitives (non-slip, design matters most):**
+- [ ] `leagues` table — `id, name, slug, created_by, season_id, is_public, invite_code, max_members, payout_rules JSONB, created_at`. (30 min)
+- [ ] `league_members` table — `league_id, user_id, joined_at, role ('owner' | 'member')`. (20 min)
+- [ ] `league_invites` table — `id, league_id, code, created_by, used_at, used_by`. (20 min)
+- [ ] RLS on all three — owner can modify, members can read. (45 min)
+- [ ] API stubs: `POST /api/leagues` (create), `POST /api/leagues/join` (join by code), `GET /api/leagues/:id` (read). Stubs return `201 { league }` but no UI yet. (1.5h)
+
+**Season-bound cards (non-slip for future migration safety):**
+- [ ] Add `season_id TEXT NOT NULL DEFAULT 'wc2026'` to `player_cards`. Backfill. (30 min)
+- [ ] Add `is_persistent BOOLEAN` to `players` (top-5 leagues + WC roster = persistent). Backfill. (30 min)
+- [ ] Document the carry-over rule: post-WC, non-persistent players' cards become burn-only for same-class exchange. No code yet, just a MD note. (15 min)
+
+**Art self-pass (slippable, time-boxed):**
+- [ ] Card background: national-team color gradient (flag colors, not kit colors). Store per-nation in a `NATION_COLORS` map. (2h)
+- [ ] Silhouette treatment: single shared SVG silhouette with a stylized crest placeholder (geometric badge derived from flag pattern, not federation logo). (2h)
+- [ ] Card front — show player number + short name prominently. If no photo, the card reads as a "kit + number" instead of "missing portrait". (1.5h)
+- [ ] Rarity glow — verify it still reads against the new backgrounds (gold/purple/blue/slate). (45 min)
+
+**Stretch — minimal league UI (slippable):**
+- [ ] Create-league form on a hidden `/leagues/new` route. Not linked in nav. Proof-of-concept only. (1.5h)
+
+**Ship:**
+- [ ] Deploy. Self-review card visuals against the previous design. (30 min)
+
+**Day 8 estimate:** ~11h. Art self-pass is the riskiest — time-box to 6h and ship whatever state it's in. Ugly-but-shipped beats pretty-but-blocked.
+
+---
+
+## Day 9 — Monday April 27 (Money-Path Tests + Stress Test)
+
+Theme: earn the right to launch.
+
+**Test setup (non-slip):**
+- [ ] Install Vitest + @vitest/ui (dev deps only, no runtime cost). (15 min)
+- [ ] `vitest.config.ts` with a `src/**/*.spec.ts` glob. (10 min)
+- [ ] CI stub — add `npm test` to `package.json`. Plain node test runner. (10 min)
+
+**Money-path tests (non-slip):**
+- [ ] `pack-generator.spec.ts` — asserts for: 2/8/25/65 distribution over 10k packs (within tolerance), 1 GK minimum, no more than 2 from same nation, correct position counts. (2h)
+- [ ] `scoring.spec.ts` — one known-case per position × event: FWD goal = 4, MID goal = 5, GK clean sheet = 4, captain 1.5×, weighted group 35 / knockout 65. Pull from the 10 known cases in prior stress tests (2022 WC reconstructions). (2.5h)
+- [ ] `marketplace.spec.ts` — direct call to `execute_card_purchase` RPC via supabase-js: happy path, insufficient balance, card already sold. Integration test against a test schema. (2.5h)
+- [ ] `barter-flow.spec.ts` — giver offers → receiver accepts → cards swap, ownership flipped, rows locked. (1.5h)
+
+**Stress test (non-slip):**
+- [ ] `k6` or Artillery (free, open-source). Write 3 scenarios: (1) 500 concurrent pack claims, (2) 100 concurrent buys of 10 different cards, (3) 200 concurrent offer creations. (2h)
+- [ ] Run against a staging Vercel preview. Record breaking points. (1h)
+- [ ] Fix the top 3 things that break — expected: admin-wallet nonce collision, Supabase connection pool exhaustion, rate-limiter false positives. (3h)
+
+**Ship:**
+- [ ] Deploy. Re-run stress test after fixes. (45 min)
+
+**Day 9 estimate:** ~13h. If pack-generator tests pass on first run, redirect time to marketplace coverage — that's where money is actually moving.
+
+---
+
+## Day 10 — Tuesday April 28 (Final Hardening + Launch Prep)
+
+Theme: ship-ready by end of day.
+
+**Security finale (non-slip):**
+- [ ] Execute admin-key rotation script from Day 2 — transfer ownership of `TeamFootyCards` + `TeamFootyPrizePool` to the new EOA (generated Day 0). (45 min)
+- [ ] Verify with `owner()` read calls on both contracts. (15 min)
+- [ ] Update `ADMIN_PRIVATE_KEY` in Vercel env. Smoke-test admin functions. (30 min)
+- [ ] Revoke old key (delete from 1Password, note on a separate stash in case of emergency for 30 days). (15 min)
+
+**Age gate + geo warning (non-slip, light):**
+- [ ] Sign-up flow — checkbox "I am 18 or older" + "I understand Season Zero is a free-to-play trading-card game with no cash prizes". Stored in `users.tos_accepted_at`, `users.age_confirmed_at`. (1.5h)
+- [ ] Geo-IP lookup via Vercel's `x-vercel-ip-country` header — for DE, show a one-time banner "Germany: Gambling laws require age verification. TeamFooty is free-to-play and awards no cash prizes during WC 2026." No hard block. (1h)
+- [ ] Same pattern for UK. For US states (GA, AZ, NY), same banner. (30 min)
+- [ ] These are shipped as informational warnings only — no legal review this sprint per your call. (0 min)
+
+**Runbook (non-slip):**
+- [ ] Single `OPERATIONS_RUNBOOK.md` — 8 scenarios with 1-paragraph response each: (1) scoring pipeline fails, (2) pack-mint stuck on-chain, (3) trade settlement repeatedly reverts, (4) Supabase down, (5) Privy down, (6) admin wallet runs out of gas, (7) leaderboard goes stale, (8) offer expired but not cleaned up. Each scenario: symptoms, diagnosis command, remediation. (3h)
+
+**Final UI sweep (slippable):**
+- [ ] Landing rewrite — remove any remaining "prize", "winnings", "cash" copy. Reframe to "compete, collect, trade, own". (1h)
+- [ ] Mobile pass — top 5 pages on a real iPhone: landing, profile, team, marketplace, leaderboard. Fix anything obviously broken. (2h)
+- [ ] Final dead-link sweep — every link in the footer + nav + help resolves. (30 min)
+
+**QA (non-slip):**
+- [ ] End-to-end manual test: fresh Privy signup → claim pack → build squad → list a card → accept offer → barter → view public profile → receive push notification. Record any friction. (2h)
+- [ ] Fix top 3 friction points. (2h)
+
+**Launch ready:**
+- [ ] Tag `v1.0.0-rc1`. Announce internally (self) the sprint is done. (15 min)
+- [ ] Reflect. What slipped. What to pull in during the buffer week. (1h)
+
+**Day 10 estimate:** ~14h. Heaviest. If mobile pass is rough, ship desktop-first and flag mobile as a buffer-week priority.
+
+---
+
+## Post-Sprint Queue (Buffer Week: April 29 – May 5)
+
+Items ready to tackle if budget lands or sprint items slipped:
+
+**Paid-service swap-ins (day-of when budget lands):**
+- [ ] **API-Football / SportMonks paid tier** — drop key in Vercel env, swap `FootballDataProvider` for `ApiFootballProvider`. Expected delta: per-player defensive stats become real. UI can drop "estimated" labels.
+- [ ] **Designer — silhouette in jerseys** — brief a designer on Dribbble/Behance for ~200 silhouettes at $3–5 each. Swap SVG assets into `public/players/silhouettes/`. Zero code change if the file naming convention is kept.
+- [ ] **AI portrait upgrade** — Midjourney run for top-50 players. Replace silhouettes on a per-player basis. Can be gradual.
+
+**Private leagues UX:**
+- [ ] Create-league form + invite modal + member list + sub-leaderboard. Schema is there (Day 8), just UI work. ~1 week.
+- [ ] Season-bound card toggle per league. Payout rules UI.
+
+**Deeper tests:**
+- [ ] Increase coverage to scoring-pipeline integration test with recorded fixtures.
+- [ ] Add Playwright E2E for three critical flows: pack-claim, team-save, buy-card.
+
+**Content:**
+- [ ] Bios for remaining players past top-50.
+- [ ] Stats history per player (match-by-match breakdowns).
+- [ ] Fun facts expansion.
+
+**Retention loops:**
+- [ ] In-app AI help agent — starts as simple FAQ bot with route-awareness.
+- [ ] Weekly digest email ("here's how your squad did this week").
+- [ ] Streak rewards (consecutive days logged in).
+
+**Pre-mainnet (for Season 26/27 planning):**
+- [ ] Smart-contract audit. Start conversations now; typical lead time 2–4 weeks.
+- [ ] Gnosis Safe multisig on contract ownership.
+- [ ] Real on-chain prize-pool deposits (per-trade or daily sweep).
+- [ ] ToS + Privacy Policy + age-verification hard gate + jurisdiction-aware geo-blocking.
+- [ ] KYC-light for cash withdrawals (Sumsub or Persona integration).
+
+---
+
+## Risks + Honest Notes
+
+**1. 10 days is a lot.** 11h–14h/day solo. My estimate: 70% of this lands, 30% slips. That is normal and acceptable. What's NOT acceptable: security items (Day 1–2) slipping silently. If Sunday–Monday run long, push *everything* else back; do not deprioritize Days 1–2.
+
+**2. free-tier match data is genuinely inferior.** Defensive stats are RNG. The honest-UI labeling on Day 4 is a stopgap. Users who care about scoring accuracy will notice within a week. Be ready to swap providers the moment budget lands — the provider abstraction makes it a 1-file change.
+
+**3. Self-designed art will not be great.** Accept this. The bio slide (Day 7) is the load-bearing piece that makes cards feel owned-worthy even with plain visuals. Prioritize bio content over art polish when torn.
+
+**4. Solo cadence is brittle.** One bad day = whole sprint slips. Build a buffer habit: if a day runs >12h, stop, sleep, and move that day's remainder to the buffer week. No heroics at 2am.
+
+**5. FIFA roster announcement timing.** Unknown. Historically mid-May — which means data *might not be in* by sprint end. The `sync-roster.ts` script (Day 4) exists to handle same-day ingestion when announcement lands. Current player seed stays as a pre-announcement placeholder.
+
+**6. Push notifications on iOS.** PWA push only works on iOS 16.4+ and requires the user to "Add to Home Screen" first. Desktop push is reliable; iOS is flaky. V1 targets desktop-reliable; iOS is best-effort.
+
+**7. Non-cash framing is the legal shield.** Do not break it during the sprint. No copy anywhere that says "win cash" or "prize pool" in dollar terms. Every mention of pool rewards → "exclusive packs + guaranteed Elite cards". Holding this line is non-negotiable until Season 26/27 lawyer-reviewed launch.
+
+---
+
+## Pre-Sprint Checklist (Before Sunday Morning)
+
+**Friday (today, April 17):**
+- [ ] Confirm Upstash Redis free tier account ready.
+- [ ] Verify football-data.org key still works.
+- [ ] Decide: ship with current 158-player seed or wait for FIFA announcement? (Rec: ship with current; refresh on announcement day.)
+
+**Saturday (Day 0, April 18):**
+- [ ] Full secret rotation per Day 0 checklist above.
+- [ ] New admin EOA generated + seed in password manager.
+- [ ] `git log` for historical secret leaks.
+- [ ] `sprint/day-1` branch created.
+- [ ] 8h sleep before Day 1.
+
+**Sunday morning (Day 1 start):**
+- [ ] Coffee. Laptop on. Claude Code open. First task: auth bypass fix.
+
+---
+
+## Daily Cadence (Stick To This)
+
+| Time | Activity |
+|---|---|
+| Start of day | Re-read the day's section in this file. Confirm non-slip items. |
+| Every 2h | Commit + push to `sprint/day-N` branch. |
+| End of day | Merge to `main`. Deploy. Smoke test. Update this file's checkboxes. |
+| End of day (last 15 min) | Write 3 bullets in `PROGRESS.md`: what shipped, what slipped, what's first tomorrow. |
+
+---
+
+## Success Criteria
+
+Sprint is a success if, by end of Day 10, a fresh user can:
+
+1. Sign up, claim a pack, see 11 cards they understand (with stats + bio).
+2. Build a squad with server-enforced validation.
+3. List, buy, offer, and barter cards without hitting a trust-breaking UI bug.
+4. Receive push notifications when their captain scores.
+5. See a leaderboard that updates from real football-data.org match results (with estimated-stats labeled honestly).
+6. Understand that Season Zero (WC 2026) is non-cash; future seasons will be cash.
+7. Invite a friend via referral link and have both get a bonus pack.
+8. Burn eliminated players for new cards after the group stage (admin-triggered).
+
+If all 8 work end-to-end on a throwaway account on April 28, the sprint shipped.
+
+---
+
+## Appendix — Quick Links
+
+- `CLAUDE.md` — project bible
+- `PROGRESS.md` — session-by-session progress log (daily sprint updates go here)
+- `SESSION_STATE.md` — handoff notes for new Claude sessions
+- `TESTING.md` — manual test checklist (update as tests go from manual → automated)
+- `DEPLOY.md` — deployment steps
+- `OPERATIONS_RUNBOOK.md` — (to be created Day 10)
+
+
+
+
+
+

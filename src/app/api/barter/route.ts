@@ -13,13 +13,28 @@ import { logger } from "@/lib/logger"
 import { barterSchemas, parseBody } from "@/lib/api-schemas"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
-// Transfer a batch of cards on-chain, minting any that the sender doesn't hold
+/** Aggregated outcome of a barter's on-chain half.
+ *  - `success` means every token the swap needed either transferred or was
+ *    minted-to-recipient successfully.
+ *  - Failures are collected per-leg so we can write them to the barter row
+ *    and expose them for retry. */
+type OnChainSettleResult = {
+  success: boolean
+  txHashes: string[]
+  errors: string[]
+}
+
+// Transfer a batch of cards on-chain, minting any that the sender doesn't hold.
+// Returns aggregated tx hashes + any errors per leg. When the sender is missing
+// a token but the mint-to-recipient recovery succeeds, we still count it as a
+// success — the receiver gets their NFT either way.
 async function transferOrMintBatch(
   fromWallet: string,
   toWallet: string,
   tokenIds: number[]
-) {
-  if (tokenIds.length === 0 || !areContractsDeployed()) return
+): Promise<OnChainSettleResult> {
+  const out: OnChainSettleResult = { success: true, txHashes: [], errors: [] }
+  if (tokenIds.length === 0 || !areContractsDeployed()) return out
   const publicClient = getPublicClient()
 
   // Check which tokens the sender actually holds on-chain
@@ -48,7 +63,9 @@ async function transferOrMintBatch(
   // (bypasses eth_estimateGas rejections) and an on-chain revert check.
   if (heldTokenIds.length > 0) {
     const result = await transferCardsBatch(fromWallet, toWallet, heldTokenIds)
-    if (!result.success) {
+    if (result.success) {
+      if (result.txHash) out.txHashes.push(result.txHash)
+    } else {
       logger.warn("Barter batch transfer failed, falling back to mint", { error: result.error, tokenIds: heldTokenIds })
       // Transfer reverted/errored: mint these directly to the recipient so the swap still settles
       unheldTokenIds.push(...heldTokenIds)
@@ -59,22 +76,30 @@ async function transferOrMintBatch(
   // Sequential to avoid admin-wallet nonce races.
   for (const tid of unheldTokenIds) {
     const r = await mintCardToUser(toWallet, tid)
-    if (!r.success) {
+    if (r.success) {
+      if (r.txHash) out.txHashes.push(r.txHash)
+    } else {
+      out.success = false
+      out.errors.push(`token=${tid}: ${r.error ?? "mint failed"}`)
       logger.warn("Barter direct mint failed", { tokenId: tid, error: r.error, txHash: r.txHash })
     }
   }
+
+  return out
 }
 
-// On-chain NFT swap for barter trades
+// On-chain NFT swap for barter trades. Returns aggregated status from both
+// legs so the caller can record it on the barter row and surface it to the UI.
 async function settleBarterOnChain(
   db: SupabaseClient,
   giverCardIds: string[],
   receiverCardIds: string[],
   giverId: string,
   receiverId: string
-) {
+): Promise<OnChainSettleResult> {
+  const out: OnChainSettleResult = { success: true, txHashes: [], errors: [] }
   const allCardIds = [...giverCardIds, ...receiverCardIds].filter(Boolean)
-  if (allCardIds.length === 0) return
+  if (allCardIds.length === 0) return out
 
   const { data: cards } = await db.from("player_cards").select("id, token_id").in("id", allCardIds)
   const tokenMap = new Map(cards?.map((c) => [c.id, c.token_id]) || [])
@@ -82,15 +107,21 @@ async function settleBarterOnChain(
   const { data: users } = await db.from("users").select("id, wallet_address").in("id", [giverId, receiverId])
   const giverWallet = users?.find((u) => u.id === giverId)?.wallet_address
   const receiverWallet = users?.find((u) => u.id === receiverId)?.wallet_address
-  if (!giverWallet || !receiverWallet) return
+  if (!giverWallet || !receiverWallet) {
+    return { success: false, txHashes: [], errors: [`missing wallet: giver=${!!giverWallet} receiver=${!!receiverWallet}`] }
+  }
 
   // Transfer giver's cards → receiver (mint if sender doesn't hold on-chain)
   // Run sequentially to avoid admin wallet nonce collisions
   const giverTokenIds = giverCardIds.map((id) => tokenMap.get(id)).filter(Boolean) as number[]
   if (giverTokenIds.length > 0) {
     try {
-      await transferOrMintBatch(giverWallet, receiverWallet, giverTokenIds)
+      const r = await transferOrMintBatch(giverWallet, receiverWallet, giverTokenIds)
+      out.txHashes.push(...r.txHashes)
+      if (!r.success) { out.success = false; out.errors.push(...r.errors.map((e) => `giver→receiver: ${e}`)) }
     } catch (e) {
+      out.success = false
+      out.errors.push(`giver→receiver threw: ${String(e)}`)
       logger.warn("Barter on-chain (giver→receiver) failed", { error: String(e) })
     }
   }
@@ -99,11 +130,32 @@ async function settleBarterOnChain(
   const receiverTokenIds = receiverCardIds.map((id) => tokenMap.get(id)).filter(Boolean) as number[]
   if (receiverTokenIds.length > 0) {
     try {
-      await transferOrMintBatch(receiverWallet, giverWallet, receiverTokenIds)
+      const r = await transferOrMintBatch(receiverWallet, giverWallet, receiverTokenIds)
+      out.txHashes.push(...r.txHashes)
+      if (!r.success) { out.success = false; out.errors.push(...r.errors.map((e) => `receiver→giver: ${e}`)) }
     } catch (e) {
+      out.success = false
+      out.errors.push(`receiver→giver threw: ${String(e)}`)
       logger.warn("Barter on-chain (receiver→giver) failed", { error: String(e) })
     }
   }
+
+  return out
+}
+
+// Write the on-chain settlement result onto the barter row so the UI can
+// surface failures and a retry sweep can find them.
+async function recordOnChainResult(
+  db: SupabaseClient,
+  offerId: string,
+  result: OnChainSettleResult,
+) {
+  await db.from("open_barter_offers").update({
+    on_chain_status: result.success ? "settled" : "failed",
+    on_chain_tx_hashes: result.txHashes.length ? result.txHashes : null,
+    on_chain_error: result.errors.length ? result.errors.join(" | ").slice(0, 2000) : null,
+    on_chain_settled_at: result.success ? new Date().toISOString() : null,
+  }).eq("id", offerId)
 }
 
 // Perceived value score for sorting offers
@@ -257,7 +309,15 @@ export async function POST(req: NextRequest) {
         const swapRes = swapResult as { success?: boolean; error?: string }
         if (!swapRes?.success) return NextResponse.json({ error: swapRes?.error || "Swap failed" }, { status: 400 })
 
-        await db.from("open_barter_offers").update({ accepted_by: userId, accepted_card_id: myCardId }).eq("id", acceptId)
+        // Mark the barter accepted + the chain half pending. The row now
+        // acts as a ledger: if we crash between here and on-chain settle,
+        // the retry sweep will pick it up.
+        await db.from("open_barter_offers").update({
+          accepted_by: userId,
+          accepted_card_id: myCardId,
+          on_chain_status: "pending",
+          on_chain_attempt_count: 1,
+        }).eq("id", acceptId)
         await db.from("barter_messages").insert({ barter_offer_id: acceptId, sender_id: userId, message_type: "accept" })
 
         // Adjust OTHER open barter offers that referenced any swapped cards
@@ -269,11 +329,22 @@ export async function POST(req: NextRequest) {
         const wantedPlayer = getPlayerById(barter.wanted_player_id)
         notifyUser(barter.proposer_id, "offer_accepted", "Barter Accepted!", `Your barter for ${wantedPlayer?.shortName || "a card"} was accepted!`).catch((e) => logger.warn("Barter side-effect failed", { error: String(e) }))
 
-        // On-chain NFT transfers — await so it completes before function terminates
-        try { await settleBarterOnChain(db, [myCardId], barter.offered_card_ids, userId, barter.proposer_id) }
-        catch (e) { logger.warn("On-chain barter transfer failed", { error: String(e) }) }
+        // On-chain NFT transfers — capture aggregated result and persist it so
+        // a failure is observable (not log-and-swallow). DB state is already
+        // authoritative for gameplay; this lets us retry the chain side.
+        let onChain: OnChainSettleResult = { success: true, txHashes: [], errors: [] }
+        try {
+          onChain = await settleBarterOnChain(db, [myCardId], barter.offered_card_ids, userId, barter.proposer_id)
+        } catch (e) {
+          onChain = { success: false, txHashes: [], errors: [`threw: ${String(e)}`] }
+          logger.warn("On-chain barter transfer failed", { error: String(e) })
+        }
+        await recordOnChainResult(db, acceptId, onChain)
+        if (!onChain.success) {
+          logger.error("Barter DB committed but on-chain failed — retry pending", { offerId: acceptId, errors: onChain.errors })
+        }
 
-        return NextResponse.json({ success: true })
+        return NextResponse.json({ success: true, onChain })
       }
 
       // ============================================
@@ -393,23 +464,35 @@ export async function POST(req: NextRequest) {
           if (!sr?.success) return NextResponse.json({ error: sr?.error || "Swap failed" }, { status: 400 })
         }
 
-        await db.from("open_barter_offers").update({ counter_status: "accepted" }).eq("id", acceptCounterId)
+        // Mark the counter-accept in DB + pending on-chain. Same ledger
+        // pattern as accept-open-barter so the retry sweep can find it.
+        await db.from("open_barter_offers").update({
+          counter_status: "accepted",
+          on_chain_status: "pending",
+          on_chain_attempt_count: 1,
+        }).eq("id", acceptCounterId)
         await db.from("barter_messages").insert({ barter_offer_id: acceptCounterId, sender_id: userId, message_type: "accept" })
 
         if (otherParty) notifyUser(otherParty, "offer_accepted", "Barter Complete!", "Your barter negotiation concluded. Cards swapped!").catch((e) => logger.warn("Barter side-effect failed", { error: String(e) }))
 
-        // On-chain NFT transfers — await so it completes before function terminates
+        // On-chain NFT transfers — capture and persist the outcome.
+        let onChain: OnChainSettleResult = { success: true, txHashes: [], errors: [] }
         try {
           if (acceptorIsProposer) {
-            await settleBarterOnChain(db, barter.counter_card_ids || [], [acceptCardId || ""].filter(Boolean), barter.counter_by, userId)
+            onChain = await settleBarterOnChain(db, barter.counter_card_ids || [], [acceptCardId || ""].filter(Boolean), barter.counter_by, userId)
           } else {
-            await settleBarterOnChain(db, [acceptCardId || ""].filter(Boolean), barter.offered_card_ids || [], userId, barter.proposer_id)
+            onChain = await settleBarterOnChain(db, [acceptCardId || ""].filter(Boolean), barter.offered_card_ids || [], userId, barter.proposer_id)
           }
         } catch (e) {
+          onChain = { success: false, txHashes: [], errors: [`threw: ${String(e)}`] }
           logger.warn("On-chain counter-accept transfer failed", { error: String(e) })
         }
+        await recordOnChainResult(db, acceptCounterId, onChain)
+        if (!onChain.success) {
+          logger.error("Counter-accept DB committed but on-chain failed — retry pending", { offerId: acceptCounterId, errors: onChain.errors })
+        }
 
-        return NextResponse.json({ success: true })
+        return NextResponse.json({ success: true, onChain })
       }
 
       // ============================================
@@ -476,6 +559,77 @@ export async function POST(req: NextRequest) {
         await db.from("open_barter_offers").update({ status: "cancelled" }).eq("id", cancelId)
         await db.from("barter_messages").insert({ barter_offer_id: cancelId, sender_id: userId, message_type: "cancel" })
         return NextResponse.json({ success: true })
+      }
+
+      // ============================================
+      // RETRY on-chain settlement for a barter whose DB swap committed but
+      // whose NFT transfers failed. Callable by either participant of the
+      // barter. Idempotent — if chain is already settled we're a no-op.
+      // ============================================
+      case "retry-on-chain-barter": {
+        const { offerId: retryId } = body
+        if (!retryId) return NextResponse.json({ error: "offerId required" }, { status: 400 })
+
+        const { data: barter } = await db.from("open_barter_offers")
+          .select("*").eq("id", retryId).single()
+        if (!barter) return NextResponse.json({ error: "Barter not found" }, { status: 404 })
+        if (barter.on_chain_status === "settled") {
+          return NextResponse.json({ success: true, alreadySettled: true })
+        }
+
+        // Only the two parties involved can retry. For counter-accepts the
+        // parties are proposer + counter_by; for direct accepts it's
+        // proposer + accepted_by.
+        const participants = new Set([
+          barter.proposer_id,
+          barter.accepted_by,
+          barter.counter_by,
+        ].filter(Boolean) as string[])
+        if (!participants.has(userId)) {
+          return NextResponse.json({ error: "Not a participant in this barter" }, { status: 403 })
+        }
+
+        // Reconstruct the swap sides from the barter row. Counter-accepted
+        // takes priority because it supersedes the original offer.
+        let giverCards: string[]
+        let receiverCards: string[]
+        let giverId: string
+        let receiverId: string
+        if (barter.counter_status === "accepted" && barter.counter_card_ids) {
+          // In a counter-accept, the counter_by gave `counter_card_ids` and
+          // received the proposer's wanted-player card — but the swap was
+          // actually symmetric: proposer got counter_card_ids, counter_by
+          // got proposer's original offered cards (legacy) or the wanted
+          // card. We just re-run the same combined direction from the
+          // original accept code path — giver=counter_by, receiver=proposer.
+          giverCards = barter.counter_card_ids
+          receiverCards = barter.accepted_card_id ? [barter.accepted_card_id] : []
+          giverId = barter.counter_by!
+          receiverId = barter.proposer_id
+        } else if (barter.accepted_by && barter.accepted_card_id) {
+          // Direct accept: accepted_by gave accepted_card_id, got proposer's offered_card_ids
+          giverCards = [barter.accepted_card_id]
+          receiverCards = barter.offered_card_ids || []
+          giverId = barter.accepted_by
+          receiverId = barter.proposer_id
+        } else {
+          return NextResponse.json({ error: "Barter not in a settled-in-DB state" }, { status: 400 })
+        }
+
+        await db.from("open_barter_offers").update({
+          on_chain_status: "pending",
+          on_chain_attempt_count: (barter.on_chain_attempt_count ?? 0) + 1,
+        }).eq("id", retryId)
+
+        let onChain: OnChainSettleResult = { success: true, txHashes: [], errors: [] }
+        try {
+          onChain = await settleBarterOnChain(db, giverCards, receiverCards, giverId, receiverId)
+        } catch (e) {
+          onChain = { success: false, txHashes: [], errors: [`threw: ${String(e)}`] }
+        }
+        await recordOnChainResult(db, retryId, onChain)
+
+        return NextResponse.json({ success: onChain.success, onChain })
       }
 
       // ============================================

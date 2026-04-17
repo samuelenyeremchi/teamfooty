@@ -80,10 +80,28 @@ export async function fetchListings(): Promise<{ listings: ListingData[]; stats:
 // AUTHENTICATED ACTIONS
 // ============================================
 
+/** Structured on-chain settlement result, mirrored from the server. When
+ *  `success` is false, the DB committed but the NFT/USDC transfer didn't —
+ *  the UI should offer a retry. */
+export interface OnChainResult {
+  success: boolean
+  txHashes: string[]
+  errors: string[]
+}
+
+export interface MarketplaceActionResult {
+  success: boolean
+  error?: string
+  /** Trade row id, present on buy/accept-offer/fill-open-offer responses. */
+  tradeId?: string
+  /** Aggregated NFT + USDC settlement outcome. */
+  onChain?: OnChainResult
+}
+
 async function marketplaceAction(
   authFetch: AuthFetch,
   body: Record<string, unknown>
-): Promise<{ success: boolean; error?: string }> {
+): Promise<MarketplaceActionResult> {
   try {
     const res = await authFetch("/api/marketplace", {
       method: "POST",
@@ -98,6 +116,10 @@ async function marketplaceAction(
   } catch (err) {
     return { success: false, error: String(err) }
   }
+}
+
+export async function retryOnChainTrade(authFetch: AuthFetch, tradeId: string) {
+  return marketplaceAction(authFetch, { action: "retry-on-chain-trade", tradeId })
 }
 
 /** Durations the UI offers and the backend accepts. */

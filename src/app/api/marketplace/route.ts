@@ -25,6 +25,15 @@ function resolveExpiresAt(durationDays: unknown): string {
   return new Date(Date.now() + d * 24 * 60 * 60 * 1000).toISOString()
 }
 
+/** Aggregated outcome of a trade's on-chain half (NFT + USDC). Persisted on
+ *  the trade row so failures are retryable, mirroring migration 020's pattern
+ *  for barter. */
+type OnChainSettleResult = {
+  success: boolean
+  txHashes: string[]
+  errors: string[]
+}
+
 // On-chain NFT transfer: move ERC-1155 card from seller → buyer.
 //
 // Strategy: try the transfer first. If it reverts with InsufficientBalance
@@ -41,23 +50,23 @@ async function settleCardTransfer(
   cardId: string,
   fromUserId: string,
   toUserId: string,
-): Promise<{ status: string; detail?: string; txHash?: string }> {
+): Promise<{ status: string; detail?: string; txHash?: string; success: boolean }> {
   const { data: card } = await db.from("player_cards").select("token_id").eq("id", cardId).single()
-  if (!card?.token_id) return { status: "skipped", detail: "token_id is null" }
+  if (!card?.token_id) return { status: "skipped", detail: "token_id is null", success: false }
 
   const { data: users } = await db.from("users").select("id, wallet_address").in("id", [fromUserId, toUserId])
   const fromWallet = users?.find((u) => u.id === fromUserId)?.wallet_address
   const toWallet = users?.find((u) => u.id === toUserId)?.wallet_address
-  if (!toWallet) return { status: "skipped", detail: "buyer wallet missing" }
-  if (!fromWallet) return { status: "skipped", detail: "seller wallet missing" }
+  if (!toWallet) return { status: "skipped", detail: "buyer wallet missing", success: false }
+  if (!fromWallet) return { status: "skipped", detail: "seller wallet missing", success: false }
 
-  if (!getAdminAddress()) return { status: "skipped", detail: "no admin client" }
+  if (!getAdminAddress()) return { status: "skipped", detail: "no admin client", success: false }
 
   // Attempt 1: just transfer. Most of the time the seller already has the NFT
   // (from pack mint or listing JIT mint) and this is the only chain call.
   const first = await transferCard(fromWallet, toWallet, card.token_id)
   if (first.success) {
-    return { status: "transferred", detail: `seller=${fromWallet} buyer=${toWallet}`, txHash: first.txHash }
+    return { status: "transferred", detail: `seller=${fromWallet} buyer=${toWallet}`, txHash: first.txHash, success: true }
   }
 
   // Insufficient-balance recovery: the seller's on-chain copy is missing.
@@ -75,7 +84,7 @@ async function settleCardTransfer(
     }
     const retry = await transferCard(fromWallet, toWallet, card.token_id)
     if (retry.success) {
-      return { status: "transferred_after_mint", detail: `seller=${fromWallet} buyer=${toWallet}`, txHash: retry.txHash }
+      return { status: "transferred_after_mint", detail: `seller=${fromWallet} buyer=${toWallet}`, txHash: retry.txHash, success: true }
     }
     logger.error("settleCardTransfer: retry transfer reverted after mint-to-seller", {
       cardId, tokenId: card.token_id, fromWallet, toWallet,
@@ -107,15 +116,19 @@ async function mintDirectToBuyer(
   toWallet: string,
   tokenId: number,
   reason: string,
-): Promise<{ status: string; detail?: string; txHash?: string }> {
+): Promise<{ status: string; detail?: string; txHash?: string; success: boolean }> {
   const r = await mintCardToUser(toWallet, tokenId)
-  if (r.success) return { status: "minted_to_buyer", detail: reason, txHash: r.txHash }
-  return { status: "error", detail: `${reason}; mint-to-buyer also failed: ${r.error}`, txHash: r.txHash }
+  if (r.success) return { status: "minted_to_buyer", detail: reason, txHash: r.txHash, success: true }
+  return { status: "error", detail: `${reason}; mint-to-buyer also failed: ${r.error}`, txHash: r.txHash, success: false }
 }
 
 // On-chain trade settlement: transfer MockUSDC from buyer to seller (minus fee)
 // Fee is tracked in DB (not transferred on-chain to save time within Vercel's 10s limit)
-async function settleTrade(db: SupabaseClient, buyerId: string, sellerId: string, price: number) {
+async function settleTrade(db: SupabaseClient, buyerId: string, sellerId: string, price: number): Promise<{
+  success: boolean
+  txHash?: string
+  error?: string
+}> {
   const fee = price * MARKETPLACE_FEE_RATE
   const sellerAmount = price - fee
 
@@ -125,11 +138,74 @@ async function settleTrade(db: SupabaseClient, buyerId: string, sellerId: string
 
   if (!buyerWallet || !sellerWallet) {
     logger.warn("settleTrade: missing wallets", { buyerWallet: !!buyerWallet, sellerWallet: !!sellerWallet })
-    return
+    return { success: false, error: `missing wallet: buyer=${!!buyerWallet} seller=${!!sellerWallet}` }
   }
 
   const r = await transferMockUsdc(buyerWallet, sellerWallet, sellerAmount)
-  if (!r.success) logger.warn("USDC transfer failed", { error: r.error })
+  if (!r.success) {
+    logger.warn("USDC transfer failed", { error: r.error })
+    return { success: false, txHash: r.txHash, error: r.error }
+  }
+  return { success: true, txHash: r.txHash }
+}
+
+/** Run both legs of a trade's on-chain settlement and aggregate the result.
+ *  `cardFromId`/`cardToId` are the card-transfer direction; `usdcFromId`/
+ *  `usdcToId` are the USDC direction (usually the mirror image). */
+async function settleTradeOnChain(
+  db: SupabaseClient,
+  cardId: string,
+  sellerId: string,
+  buyerId: string,
+  price: number,
+): Promise<OnChainSettleResult> {
+  const out: OnChainSettleResult = { success: true, txHashes: [], errors: [] }
+
+  // NFT leg. settleCardTransfer already handles the mint-recovery paths,
+  // so success=false here means every recovery attempt also failed.
+  try {
+    const nft = await settleCardTransfer(db, cardId, sellerId, buyerId)
+    if (nft.txHash) out.txHashes.push(nft.txHash)
+    if (!nft.success) {
+      out.success = false
+      out.errors.push(`nft: ${nft.status}${nft.detail ? ` (${nft.detail})` : ""}`)
+    }
+  } catch (e) {
+    out.success = false
+    out.errors.push(`nft threw: ${String(e)}`)
+  }
+
+  // USDC leg. Sequential after NFT to avoid admin-wallet nonce races.
+  try {
+    const trade = await settleTrade(db, buyerId, sellerId, price)
+    if (trade.txHash) out.txHashes.push(trade.txHash)
+    if (!trade.success) {
+      out.success = false
+      out.errors.push(`usdc: ${trade.error ?? "failed"}`)
+    }
+  } catch (e) {
+    out.success = false
+    out.errors.push(`usdc threw: ${String(e)}`)
+  }
+
+  return out
+}
+
+/** Write the on-chain settlement outcome back onto the trade row so retries
+ *  and audits can find failed settlements. Mirrors recordOnChainResult in
+ *  the barter route. */
+async function recordTradeOnChainResult(
+  db: SupabaseClient,
+  tradeId: string | undefined,
+  result: OnChainSettleResult,
+) {
+  if (!tradeId) return
+  await db.from("trades").update({
+    on_chain_status: result.success ? "settled" : "failed",
+    on_chain_tx_hashes: result.txHashes.length ? result.txHashes : null,
+    on_chain_error: result.errors.length ? result.errors.join(" | ").slice(0, 2000) : null,
+    on_chain_settled_at: result.success ? new Date().toISOString() : null,
+  }).eq("id", tradeId)
 }
 
 // ============================================
@@ -368,7 +444,7 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ error: "Purchase failed. Please try again." }, { status: 500 })
         }
 
-        const result = rpcResult as { success?: boolean; error?: string; code?: string; seller_id?: string; player_id?: string }
+        const result = rpcResult as { success?: boolean; error?: string; code?: string; trade_id?: string; seller_id?: string; player_id?: string }
 
         if (!result?.success) {
           const statusMap: Record<string, number> = {
@@ -385,24 +461,24 @@ export async function POST(req: NextRequest) {
         notifyCardSold(result.seller_id || sellerId, playerName, price).catch((e) => logger.warn("Post-buy seller notification failed", { error: String(e) }))
         notifyCardBought(userId, playerName, price).catch((e) => logger.warn("Post-buy buyer notification failed", { error: String(e) }))
 
-        // On-chain settlement — NFT first (most critical), then USDC
-        let nftResult: { status: string; detail?: string } = { status: "not_attempted" }
-        let tradeResult = "not_attempted"
-
-        try {
-          nftResult = await settleCardTransfer(db, cardId, result.seller_id || sellerId, userId)
-        } catch (e) {
-          nftResult = { status: "error", detail: String(e) }
+        // Flag the trade row pending on-chain so a crash before settle still
+        // leaves a breadcrumb the retry sweep can pick up.
+        if (result.trade_id) {
+          await db.from("trades").update({
+            on_chain_status: "pending",
+            on_chain_attempt_count: 1,
+          }).eq("id", result.trade_id)
         }
 
-        try {
-          await settleTrade(db, userId, result.seller_id || sellerId, price)
-          tradeResult = "ok"
-        } catch (e) {
-          tradeResult = `error: ${String(e)}`
+        // On-chain settlement — NFT first (most critical), then USDC.
+        // Result is recorded on the trade row so failures are retryable.
+        const onChain = await settleTradeOnChain(db, cardId, result.seller_id || sellerId, userId, price)
+        await recordTradeOnChainResult(db, result.trade_id, onChain)
+        if (!onChain.success) {
+          logger.error("Buy DB committed but on-chain failed — retry pending", { tradeId: result.trade_id, errors: onChain.errors })
         }
 
-        return NextResponse.json({ success: true, onChain: { nft: nftResult, trade: tradeResult } })
+        return NextResponse.json({ success: true, tradeId: result.trade_id, onChain })
       }
 
       // ------------------------------------------------------------------
@@ -640,7 +716,7 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ error: "Accept failed. Please try again." }, { status: 500 })
         }
 
-        const result = rpcResult as { success?: boolean; error?: string; code?: string; buyer_id?: string; player_id?: string; price?: number }
+        const result = rpcResult as { success?: boolean; error?: string; code?: string; trade_id?: string; buyer_id?: string; player_id?: string; price?: number }
         if (!result?.success) {
           const statusMap: Record<string, number> = {
             NOT_FOUND: 404, NOT_OPEN: 400, ALREADY_FILLED: 400,
@@ -657,15 +733,20 @@ export async function POST(req: NextRequest) {
         notifyOfferAccepted(buyerId, playerName, price).catch((e) => logger.warn("Offer-accept notification failed", { error: String(e) }))
         notifyCardSold(userId, playerName, price).catch((e) => logger.warn("Offer-accept seller notification failed", { error: String(e) }))
 
-        // On-chain settlement — run sequentially to avoid admin wallet nonce conflicts
-        try {
-          await settleTrade(db, buyerId, userId, price)
-          await settleCardTransfer(db, cardId, userId, buyerId)
-        } catch (e) {
-          logger.warn("On-chain offer settlement failed", { error: String(e) })
+        if (result.trade_id) {
+          await db.from("trades").update({
+            on_chain_status: "pending",
+            on_chain_attempt_count: 1,
+          }).eq("id", result.trade_id)
         }
 
-        return NextResponse.json({ success: true })
+        const onChain = await settleTradeOnChain(db, cardId, userId, buyerId, price)
+        await recordTradeOnChainResult(db, result.trade_id, onChain)
+        if (!onChain.success) {
+          logger.error("Offer-accept DB committed but on-chain failed — retry pending", { tradeId: result.trade_id, errors: onChain.errors })
+        }
+
+        return NextResponse.json({ success: true, tradeId: result.trade_id, onChain })
       }
 
       // decline-offer kept as a no-op for old client builds — UI no longer
@@ -787,7 +868,7 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ error: "Fill failed. Please try again." }, { status: 500 })
         }
 
-        const result = rpcResult as { success?: boolean; error?: string; code?: string; buyer_id?: string; player_id?: string; price?: number }
+        const result = rpcResult as { success?: boolean; error?: string; code?: string; trade_id?: string; buyer_id?: string; player_id?: string; price?: number }
         if (!result?.success) {
           const statusMap: Record<string, number> = {
             NOT_FOUND: 404, NOT_OPEN: 400, ALREADY_FILLED: 400,
@@ -802,20 +883,23 @@ export async function POST(req: NextRequest) {
         notifyCardSold(userId, fillPlayer?.shortName || "card", result.price || 0).catch((e) => logger.warn("Post-fill seller notification failed", { error: String(e) }))
         notifyCardBought(result.buyer_id || "", fillPlayer?.shortName || "card", result.price || 0).catch((e) => logger.warn("Post-fill buyer notification failed", { error: String(e) }))
 
-        // On-chain settlement — use after() so Vercel keeps function alive
-        // On-chain settlement — run sequentially to avoid admin wallet nonce conflicts
-        try {
-          if (result.buyer_id && result.price) {
-            await settleTrade(db, result.buyer_id, userId, result.price)
-          }
-          if (result.buyer_id) {
-            await settleCardTransfer(db, fillCardId, userId, result.buyer_id)
-          }
-        } catch (e) {
-          logger.warn("On-chain fill settlement failed", { error: String(e) })
+        if (result.trade_id) {
+          await db.from("trades").update({
+            on_chain_status: "pending",
+            on_chain_attempt_count: 1,
+          }).eq("id", result.trade_id)
         }
 
-        return NextResponse.json({ success: true })
+        let onChain: OnChainSettleResult = { success: true, txHashes: [], errors: [] }
+        if (result.buyer_id && result.price) {
+          onChain = await settleTradeOnChain(db, fillCardId, userId, result.buyer_id, result.price)
+        }
+        await recordTradeOnChainResult(db, result.trade_id, onChain)
+        if (!onChain.success) {
+          logger.error("Fill DB committed but on-chain failed — retry pending", { tradeId: result.trade_id, errors: onChain.errors })
+        }
+
+        return NextResponse.json({ success: true, tradeId: result.trade_id, onChain })
       }
 
       case "get-open-offers": {
@@ -834,6 +918,39 @@ export async function POST(req: NextRequest) {
             ...o, buyerName: ooBuyerMap.get(o.buyer_id) || "Unknown", remaining: o.quantity - o.filled,
           })),
         })
+      }
+
+      // ============================================
+      // RETRY on-chain settlement for a trade whose DB swap committed but
+      // whose NFT/USDC transfers failed. Callable by either buyer or seller.
+      // Idempotent — already-settled trades return early with a flag.
+      // ============================================
+      case "retry-on-chain-trade": {
+        const { tradeId } = body
+        if (!tradeId) return NextResponse.json({ error: "tradeId required" }, { status: 400 })
+
+        const { data: trade } = await db.from("trades")
+          .select("id, card_id, seller_id, buyer_id, price, on_chain_status, on_chain_attempt_count")
+          .eq("id", tradeId).single()
+        if (!trade) return NextResponse.json({ error: "Trade not found" }, { status: 404 })
+        if (trade.on_chain_status === "settled") {
+          return NextResponse.json({ success: true, alreadySettled: true })
+        }
+        if (trade.seller_id !== userId && trade.buyer_id !== userId) {
+          return NextResponse.json({ error: "Not a participant in this trade" }, { status: 403 })
+        }
+
+        await db.from("trades").update({
+          on_chain_status: "pending",
+          on_chain_attempt_count: (trade.on_chain_attempt_count ?? 0) + 1,
+        }).eq("id", tradeId)
+
+        const onChain = await settleTradeOnChain(
+          db, trade.card_id, trade.seller_id, trade.buyer_id, Number(trade.price),
+        )
+        await recordTradeOnChainResult(db, tradeId, onChain)
+
+        return NextResponse.json({ success: onChain.success, onChain })
       }
 
       default:

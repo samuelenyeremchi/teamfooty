@@ -304,10 +304,13 @@ export async function POST(req: NextRequest) {
         })
         if (swapErr) {
           logger.error("execute_barter_swap RPC error", { error: swapErr.message, offerId: acceptId })
-          return NextResponse.json({ error: "Swap failed. Please try again." }, { status: 500 })
+          return NextResponse.json({ error: `Swap failed: ${swapErr.message}` }, { status: 500 })
         }
-        const swapRes = swapResult as { success?: boolean; error?: string }
-        if (!swapRes?.success) return NextResponse.json({ error: swapRes?.error || "Swap failed" }, { status: 400 })
+        const swapRes = swapResult as { success?: boolean; error?: string; code?: string }
+        if (!swapRes?.success) {
+          logger.warn("execute_barter_swap returned error", { result: swapRes, offerId: acceptId })
+          return NextResponse.json({ error: swapRes?.error || "Swap failed", code: swapRes?.code }, { status: 400 })
+        }
 
         // Mark the barter accepted + the chain half pending. The row now
         // acts as a ledger: if we crash between here and on-chain settle,
@@ -450,11 +453,14 @@ export async function POST(req: NextRequest) {
             p_offer_id: acceptCounterId,
           })
           if (swapErr) {
-            logger.error("accept-counter swap RPC error", { error: swapErr.message })
-            return NextResponse.json({ error: "Swap failed" }, { status: 500 })
+            logger.error("accept-counter swap RPC error", { error: swapErr.message, offerId: acceptCounterId })
+            return NextResponse.json({ error: `Swap failed: ${swapErr.message}` }, { status: 500 })
           }
-          const sr = swapResult as { success?: boolean; error?: string }
-          if (!sr?.success) return NextResponse.json({ error: sr?.error || "Swap failed" }, { status: 400 })
+          const sr = swapResult as { success?: boolean; error?: string; code?: string }
+          if (!sr?.success) {
+            logger.warn("accept-counter swap returned error", { result: sr, offerId: acceptCounterId })
+            return NextResponse.json({ error: sr?.error || "Swap failed", code: sr?.code }, { status: 400 })
+          }
 
           acceptedCardId = counterCard.id
           acceptedByUserId = userId
@@ -471,11 +477,14 @@ export async function POST(req: NextRequest) {
             p_offer_id: acceptCounterId,
           })
           if (swapErr) {
-            logger.error("accept-counter swap RPC error", { error: swapErr.message })
-            return NextResponse.json({ error: "Swap failed" }, { status: 500 })
+            logger.error("accept-counter swap RPC error", { error: swapErr.message, offerId: acceptCounterId })
+            return NextResponse.json({ error: `Swap failed: ${swapErr.message}` }, { status: 500 })
           }
-          const sr = swapResult as { success?: boolean; error?: string }
-          if (!sr?.success) return NextResponse.json({ error: sr?.error || "Swap failed" }, { status: 400 })
+          const sr = swapResult as { success?: boolean; error?: string; code?: string }
+          if (!sr?.success) {
+            logger.warn("accept-counter swap returned error", { result: sr, offerId: acceptCounterId })
+            return NextResponse.json({ error: sr?.error || "Swap failed", code: sr?.code }, { status: 400 })
+          }
 
           acceptedCardId = acceptCardId
           acceptedByUserId = userId

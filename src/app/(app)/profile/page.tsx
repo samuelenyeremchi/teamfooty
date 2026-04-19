@@ -15,6 +15,8 @@ import { refreshUserCards } from "@/lib/marketplace"
 import { cn } from "@/lib/utils"
 import { Skeleton } from "@/components/ui/skeleton"
 import { PushToggle } from "@/components/notifications/push-toggle"
+import { HelpButton } from "@/components/ui/help-button"
+import { ShareProfileButton } from "@/components/profile/share-profile-button"
 
 export default function ProfilePage() {
   const router = useRouter()
@@ -217,11 +219,18 @@ export default function ProfilePage() {
               </span>
             </div>
             <div className="min-w-0">
-              <h2 className="text-lg sm:text-2xl font-black text-white truncate">{displayName}</h2>
-              <p className="text-muted text-sm">
-                {hasClaimed ? `${cards.length} cards` : "No pack claimed yet"}
-                {startersAssigned > 0 && ` / ${startersAssigned}/8 starters`}
-              </p>
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg sm:text-2xl font-black text-white truncate">{displayName}</h2>
+                <HelpButton name="profile" size="sm" />
+              </div>
+              <div className="flex items-center gap-3 mt-0.5">
+                <p className="text-muted text-sm">
+                  {hasClaimed ? `${cards.length} cards` : "No pack claimed yet"}
+                  {startersAssigned > 0 && ` / ${startersAssigned}/8 starters`}
+                </p>
+                <span className="text-muted/30">·</span>
+                <ShareProfileButton userId={userId} />
+              </div>
               {isDemoMode && (
                 <span className="text-[10px] bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded-full font-semibold">
                   Demo Mode

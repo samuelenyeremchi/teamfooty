@@ -4,6 +4,7 @@ import { generatePack } from "@/lib/pack-generator"
 
 export const maxDuration = 60
 import { verifyAuth } from "@/lib/api-auth"
+import { enforceRateLimit } from "@/lib/rate-limit"
 import { mintCardsForUser } from "@/lib/chain"
 import { areContractsDeployed } from "@/lib/contracts"
 import { logger } from "@/lib/logger"
@@ -38,6 +39,9 @@ async function resolveWalletAddress(
 // POST /api/pack — claim a free pack
 // Creates 11 player_cards rows in Supabase
 export async function POST(req: NextRequest) {
+  const rl = await enforceRateLimit(req, "pack")
+  if (rl) return rl
+
   const db = getServiceClient()
   if (!db) {
     logger.error("Pack API: DB client unavailable", { hint: "Check SUPABASE_SERVICE_ROLE_KEY env var" })

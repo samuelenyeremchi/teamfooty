@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { verifyAuth } from "@/lib/api-auth"
+import { enforceRateLimit } from "@/lib/rate-limit"
 import { logger } from "@/lib/logger"
 
 // GET /api/notifications?userId=xxx — fetch own notifications (auth required)
@@ -39,6 +40,9 @@ export async function GET(req: NextRequest) {
 
 // POST /api/notifications — mark as read (auth required) or create (server-internal)
 export async function POST(req: NextRequest) {
+  const rl = await enforceRateLimit(req, "mutation")
+  if (rl) return rl
+
   const db = getServiceClient()
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
 

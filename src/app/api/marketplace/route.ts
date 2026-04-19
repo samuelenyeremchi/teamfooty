@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient, getAnonClient } from "@/lib/supabase-server"
 import { getPlayerById } from "@/data/players"
-import { verifyAuth, checkRateLimit } from "@/lib/api-auth"
+import { verifyAuth } from "@/lib/api-auth"
+import { enforceRateLimit } from "@/lib/rate-limit"
 import { notifyCardSold, notifyCardBought, notifyOfferReceived, notifyOfferAccepted } from "@/lib/notifications"
 import { logger } from "@/lib/logger"
 import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
@@ -290,11 +291,8 @@ const PUBLIC_POST_ACTIONS = new Set(["get-open-offers"])
 // POST /api/marketplace — authenticated actions (+ public reads)
 // ============================================
 export async function POST(req: NextRequest) {
-  // Rate limit
-  const rateCheck = checkRateLimit(req)
-  if (!rateCheck.allowed) {
-    return NextResponse.json({ error: "Rate limit exceeded. Try again in a minute." }, { status: 429 })
-  }
+  const rl = await enforceRateLimit(req, "trade")
+  if (rl) return rl
 
   const db = getServiceClient()
   if (!db) return NextResponse.json({ error: "Database not configured" }, { status: 500 })

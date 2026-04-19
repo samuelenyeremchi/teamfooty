@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { verifyAuth } from "@/lib/api-auth"
+import { enforceRateLimit } from "@/lib/rate-limit"
 import { logger } from "@/lib/logger"
 import { userPatchSchema, userPostSchema, parseBody } from "@/lib/api-schemas"
 
 // PATCH /api/user — update display name (auth required)
 export async function PATCH(req: NextRequest) {
+  const rl = await enforceRateLimit(req, "mutation")
+  if (rl) return rl
+
   const db = getServiceClient()
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
 
@@ -38,6 +42,9 @@ export async function PATCH(req: NextRequest) {
 // POST /api/user — resolve or create user from Privy ID
 // Returns the Supabase UUID for this user
 export async function POST(req: NextRequest) {
+  const rl = await enforceRateLimit(req, "mutation")
+  if (rl) return rl
+
   const db = getServiceClient()
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
 

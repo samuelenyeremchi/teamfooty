@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { verifyAuth } from "@/lib/api-auth"
+import { enforceRateLimit } from "@/lib/rate-limit"
 import { logger } from "@/lib/logger"
 import { mintCardsForUser } from "@/lib/chain"
 
@@ -19,6 +20,9 @@ function playerIdToTokenId(playerId: string): number {
 }
 
 export async function POST(req: NextRequest) {
+  const rl = await enforceRateLimit(req, "mint")
+  if (rl) return rl
+
   const auth = await verifyAuth(req)
   if (!auth.authenticated) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })

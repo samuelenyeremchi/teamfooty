@@ -47,6 +47,53 @@ export interface PlayerStats {
   physical: number
 }
 
+// Display labels are position-dependent. Outfield cards show the classic FIFA
+// six (PAC/SHO/PAS/DRI/DEF/PHY). Goalkeepers show the GK-specific six
+// (DIV/HAN/KIC/REF/SPD/POS). The underlying PlayerStats values stay the
+// same — pace→diving, shooting→handling, passing→kicking, dribbling→reflexes,
+// defending→speed, physical→positioning — so no seed-data migration is
+// needed today. When the paid stats feed lands we'll populate real per-GK
+// stats via the same six-slot shape.
+export interface StatDisplayEntry {
+  /** Short label rendered on the card (3 chars, caps). */
+  label: string
+  /** Full name shown in tooltips / modal tooltips. */
+  fullName: string
+  /** Numeric value 0-99. */
+  value: number
+}
+
+const OUTFIELD_LABELS: readonly [string, string][] = [
+  ["PAC", "Pace"],
+  ["SHO", "Shooting"],
+  ["PAS", "Passing"],
+  ["DRI", "Dribbling"],
+  ["DEF", "Defending"],
+  ["PHY", "Physical"],
+]
+
+const GK_LABELS: readonly [string, string][] = [
+  ["DIV", "Diving"],
+  ["HAN", "Handling"],
+  ["KIC", "Kicking"],
+  ["REF", "Reflexes"],
+  ["SPD", "Speed"],
+  ["POS", "Positioning"],
+]
+
+export function getStatDisplay(player: Player): StatDisplayEntry[] {
+  const labels = player.position === "GK" ? GK_LABELS : OUTFIELD_LABELS
+  const values = [
+    player.stats.pace,
+    player.stats.shooting,
+    player.stats.passing,
+    player.stats.dribbling,
+    player.stats.defending,
+    player.stats.physical,
+  ]
+  return labels.map(([label, fullName], i) => ({ label, fullName, value: values[i] }))
+}
+
 export interface RankHistoryEntry {
   season: string          // e.g. "World Cup 2026", "2026/27 Season"
   rank: PlayerRank

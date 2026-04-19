@@ -4,6 +4,7 @@ import { useState, useMemo } from "react"
 import { PlayerCard, Position, Squad } from "@/types"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Button } from "@/components/ui/button"
+import { HelpButton } from "@/components/ui/help-button"
 import { cn } from "@/lib/utils"
 
 interface TeamBuilderProps {
@@ -205,7 +206,10 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
   return (
     <div className="max-w-6xl mx-auto p-4">
       <div className="text-center mb-6">
-        <h2 className="text-3xl font-black text-white mb-2">Build Your Squad</h2>
+        <div className="flex items-center justify-center gap-3 mb-2">
+          <h2 className="text-3xl font-black text-white">Build Your Squad</h2>
+          <HelpButton name="team" size="sm" />
+        </div>
         <p className="text-muted">Choose your formation and select your starting 8 + 3 bench</p>
       </div>
 

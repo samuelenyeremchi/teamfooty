@@ -20,6 +20,12 @@ const STARTER_SLOTS: { slot: "gk" | "def1" | "def2" | "def3" | "mid1" | "mid2" |
 
 const EXTRA_SLOTS = ["def4", "mid4", "fwd2", "fwd3"] as const
 
+// Default competition users play in during Season Zero. S26/27 will
+// accept other values (EPL, La Liga, UCL, etc.); for now we validate
+// against this allowlist to fail fast if the client sends junk.
+const ALLOWED_COMPETITIONS = new Set(["wc2026"])
+const DEFAULT_COMPETITION = "wc2026"
+
 // POST /api/squad — save squad (1-3-3-1 formation only)
 // Allows partial squads (users build incrementally) but every populated
 // slot must match its required position, no card can appear twice, and the
@@ -38,6 +44,16 @@ export async function POST(req: NextRequest) {
     const body = await req.json()
     const { userId, squad } = body
     if (!userId || !squad) return NextResponse.json({ error: "userId and squad required" }, { status: 400 })
+
+    // Which competition this squad belongs to. Client defaults to wc2026;
+    // S26/27 flips when we add more competitions + a client picker.
+    const competitionId: string = (squad.competitionId as string) || DEFAULT_COMPETITION
+    if (!ALLOWED_COMPETITIONS.has(competitionId)) {
+      return NextResponse.json(
+        { error: `Unknown competitionId "${competitionId}"` },
+        { status: 400 },
+      )
+    }
 
     if (auth.privyId && auth.privyId !== "unverified") {
       const { data: authUser } = await db.from("users").select("id").eq("privy_id", auth.privyId).single()
@@ -116,6 +132,7 @@ export async function POST(req: NextRequest) {
 
     await db.from("squads").upsert({
       user_id: userId,
+      competition_id: competitionId,
       formation_id: formationId,
       gk_card_id: squad.gk || null,
       def1_card_id: squad.def1 || null,
@@ -133,7 +150,7 @@ export async function POST(req: NextRequest) {
       bench2_card_id: benchCardIds[1] || null,
       bench3_card_id: benchCardIds[2] || null,
       captain_card_id: captainCardId,
-    }, { onConflict: "user_id" })
+    }, { onConflict: "user_id,competition_id" })
 
     return NextResponse.json({ success: true })
   } catch (err) {

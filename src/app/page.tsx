@@ -11,7 +11,7 @@ import { AuthSyncProvider } from "@/lib/auth-sync"
 import { useAuth } from "@/lib/auth"
 
 function HomeContent() {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, login } = useAuth()
 
   // Authenticated users see the dashboard
   if (isAuthenticated) {
@@ -25,7 +25,8 @@ function HomeContent() {
     )
   }
 
-  // Guests see the landing page
+  // Guests see the landing page. Marketplace/Leaderboard links trigger
+  // sign-in instead of navigating to the auth wall — no rage-clicks.
   return (
     <main className="min-h-screen">
       <nav className="fixed top-0 left-0 right-0 z-40 bg-background/60 backdrop-blur-xl border-b border-card-border/50">
@@ -36,12 +37,30 @@ function HomeContent() {
             </span>
             <div className="hidden sm:flex items-center gap-6 text-sm text-muted">
               <a href="#how-it-works" className="hover:text-white transition-colors">How It Works</a>
-              <a href="/marketplace" className="hover:text-white transition-colors">Marketplace</a>
-              <a href="/leaderboard" className="hover:text-white transition-colors">Leaderboard</a>
+              <button
+                type="button"
+                onClick={login}
+                className="hover:text-white transition-colors"
+                title="Sign in to browse the marketplace"
+              >
+                Marketplace
+              </button>
+              <button
+                type="button"
+                onClick={login}
+                className="hover:text-white transition-colors"
+                title="Sign in to view the leaderboard"
+              >
+                Leaderboard
+              </button>
             </div>
-            <a href="/profile" className="bg-primary text-primary-foreground px-5 py-2 rounded-xl font-semibold text-sm hover:bg-primary/90 transition-colors btn-glow">
+            <button
+              type="button"
+              onClick={login}
+              className="bg-primary text-primary-foreground px-5 py-2 rounded-xl font-semibold text-sm hover:bg-primary/90 transition-colors btn-glow"
+            >
               Get Started
-            </a>
+            </button>
           </div>
         </div>
       </nav>

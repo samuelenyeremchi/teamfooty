@@ -34,7 +34,7 @@ export function Hero() {
 
         <p className="text-lg sm:text-xl text-muted max-w-2xl mx-auto mb-8 leading-relaxed">
           Claim your free pack of player cards. Build your dream squad.
-          Trade on the marketplace. Compete for the prize pool.
+          Trade on the marketplace. Compete for exclusive cards.
         </p>
 
         {/* CTA Buttons */}

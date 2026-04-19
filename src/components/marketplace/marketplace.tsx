@@ -308,15 +308,16 @@ export function Marketplace() {
       <div className="mb-6">
         <h2 className="text-3xl font-black text-white mb-2">Marketplace</h2>
         <p className="text-muted">
-          Buy and sell player cards. 5% of every trade funds the prize pool.
+          Buy, sell, or barter player cards. Cash trades pay a 5% fee that fuels Season Zero rewards — barters are free.
         </p>
       </div>
 
       {/* Stats banner */}
       <div className="bg-gradient-to-r from-primary/10 to-accent/10 border border-primary/20 rounded-2xl p-4 mb-6 grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div>
-          <p className="text-muted text-xs">Prize Pool</p>
+          <p className="text-muted text-xs">Season Pool</p>
           <p className="text-white font-black text-xl">${stats.prizePool > 0 ? stats.prizePool.toFixed(2) : prizePoolBalance}</p>
+          <p className="text-muted text-[10px] mt-0.5 leading-tight">Preview — pays out S26/27</p>
         </div>
         <div>
           <p className="text-muted text-xs">Listings</p>

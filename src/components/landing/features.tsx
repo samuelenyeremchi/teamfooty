@@ -1,10 +1,6 @@
 "use client"
 
-import { usePrizePool } from "@/lib/use-prize-pool"
-
 export function Features() {
-  const { balance } = usePrizePool()
-
   return (
     <section className="py-24 px-4 sm:px-6 bg-gradient-to-b from-background via-card/30 to-background">
       <div className="max-w-6xl mx-auto">
@@ -13,13 +9,13 @@ export function Features() {
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-primary/5 to-transparent card-shimmer" />
           <div className="relative z-10 text-center">
             <p className="text-primary text-sm font-semibold uppercase tracking-wider mb-2">
-              Current Prize Pool
+              Season Zero Rewards
             </p>
             <p className="text-5xl sm:text-7xl font-black text-white mb-2">
-              ${balance}
+              Packs + Elite Cards
             </p>
             <p className="text-muted text-sm">
-              Every trade grows the prize pool. 5% fee on each sale. 50% goes to winners.
+              World Cup 2026 is Season Zero — play free, compete for exclusive packs and guaranteed Elite cards. No cash prizes this season.
             </p>
           </div>
         </div>
@@ -40,7 +36,7 @@ export function Features() {
             <div className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
               <span className="text-3xl">&#128176;</span>
             </div>
-            <h3 className="text-xl font-bold text-white mb-2">Free to Play</h3>
+            <h3 className="text-xl font-bold text-white mb-2">Free for Season Zero</h3>
             <p className="text-muted text-sm">
               Every user gets a free starter pack. No entry fee, no hidden costs. Trading is optional — you can compete with just your starter pack. But trading makes it better.
             </p>
@@ -50,9 +46,9 @@ export function Features() {
             <div className="w-16 h-16 bg-accent/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
               <span className="text-3xl">&#127942;</span>
             </div>
-            <h3 className="text-xl font-bold text-white mb-2">Win Real Prizes</h3>
+            <h3 className="text-xl font-bold text-white mb-2">Exclusive Rewards</h3>
             <p className="text-muted text-sm">
-              The prize pool grows with every trade. Top 30% of players earn a share. 10% paid after groups, 90% after the final. Full transparency — pool size visible in-app.
+              Top performers earn exclusive packs and guaranteed Elite cards. First drop after the group stage, second drop after the final. Season Zero rewards are cards, not cash.
             </p>
           </div>
         </div>

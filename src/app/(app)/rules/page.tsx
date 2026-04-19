@@ -14,7 +14,7 @@ export default function RulesPage() {
           <li className="flex gap-3"><span className="text-primary font-black">3.</span> Choose a captain (earns 1.5x points)</li>
           <li className="flex gap-3"><span className="text-primary font-black">4.</span> Trade cards on the marketplace to improve your team</li>
           <li className="flex gap-3"><span className="text-primary font-black">5.</span> Earn fantasy points from real World Cup performances</li>
-          <li className="flex gap-3"><span className="text-primary font-black">6.</span> Top performers win a share of the prize pool</li>
+          <li className="flex gap-3"><span className="text-primary font-black">6.</span> Top performers earn exclusive packs + guaranteed Elite cards</li>
         </ol>
       </Section>
 
@@ -124,22 +124,25 @@ export default function RulesPage() {
         </div>
       </Section>
 
-      {/* Prize Pool */}
-      <Section title="Prizes & Rewards">
-        <p className="text-muted text-sm mb-4">
-          Prizes are funded by marketplace trading fees (5% per trade, 50% to pool).
-          But it&apos;s not just money — top performers also earn exclusive card rewards for the upcoming club season.
-        </p>
+      {/* Season Zero Rewards */}
+      <Section title="Season Zero Rewards (World Cup 2026)">
+        <div className="bg-primary/10 border border-primary/30 rounded-xl p-4 mb-4">
+          <p className="text-primary font-bold text-sm mb-1">Season Zero is non-cash.</p>
+          <p className="text-muted text-sm">
+            World Cup 2026 is our first season — free to play, no entry fees, no cash prizes.
+            All rewards are exclusive cards: free packs and guaranteed Elite cards for the upcoming 2026/27 club season.
+          </p>
+        </div>
 
-        <h4 className="text-white font-bold text-sm mb-3">Prize Tiers (After Tournament)</h4>
+        <h4 className="text-white font-bold text-sm mb-3">Reward Tiers (After Tournament)</h4>
         <div className="space-y-2 mb-6">
           <div className="bg-gradient-to-r from-yellow-500/10 to-transparent border border-yellow-500/20 rounded-xl p-4">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-yellow-400 font-bold">Top 10%</p>
-                <p className="text-muted text-xs">Share of the prize pool (ETH)</p>
+                <p className="text-muted text-xs">Elite Bundle — free pack + guaranteed Elite card</p>
               </div>
-              <span className="text-yellow-400 font-black text-lg">$$</span>
+              <span className="text-yellow-400 font-black text-lg">Bundle</span>
             </div>
           </div>
           <div className="bg-gradient-to-r from-purple-500/10 to-transparent border border-purple-500/20 rounded-xl p-4">
@@ -175,16 +178,18 @@ export default function RulesPage() {
           </div>
         </div>
 
-        <h4 className="text-white font-bold text-sm mb-3">Prize Pool Mechanics</h4>
+        <h4 className="text-white font-bold text-sm mb-3">Season Pool — Preview of 2026/27</h4>
+        <p className="text-muted text-sm mb-3">
+          The Season Pool you see accumulating during World Cup 2026 is real — it's 50% of every marketplace fee. For Season Zero it funds the reward card supply. <strong className="text-white">Starting with the 2026/27 club season it pays out in cash</strong> to top performers in the open leaderboard and Open-mode private leagues.
+        </p>
         <div className="grid grid-cols-2 gap-4 text-sm mb-4">
-          <Stat label="Fee per trade" value="5%" />
-          <Stat label="Fee to prize pool" value="50%" />
-          <Stat label="After group stage" value="10% paid out" />
-          <Stat label="After final" value="90% paid out" />
+          <Stat label="Fee per cash trade" value="5%" />
+          <Stat label="Fee share to pool" value="50%" />
+          <Stat label="Season Zero payout" value="Cards only" />
+          <Stat label="S26/27+ payout" value="Cash + cards" />
         </div>
-        <p className="text-muted text-sm">
-          Fully transparent — pool size visible on-chain at all times.
-          Every trade you make grows the prize pool for everyone.
+        <p className="text-muted text-xs">
+          The Season Pool balance is visible on the dashboard and marketplace. Watch it grow — next season it's yours to compete for.
         </p>
       </Section>
 
@@ -230,7 +235,7 @@ export default function RulesPage() {
       {/* Barter Trading */}
       <Section title="Barter Trading">
         <p className="text-muted text-sm mb-3">
-          Trade cards directly with other users — <strong className="text-primary">no fees</strong>. Barter trades do not contribute to the prize pool.
+          Trade cards directly with other users — <strong className="text-primary">no fees, no cash</strong>. Pure skill: use your football brain to find the swap that upgrades your squad. Barter trades never touch the Season Pool.
         </p>
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div className="bg-background rounded-xl p-3 text-center">

@@ -69,44 +69,55 @@ export function PushToggle({ userId, hideBeforeClaim = false, hasClaimed = true 
   }
 
   return (
-    <div className="bg-card border border-card-border rounded-xl p-3 flex items-center justify-between gap-3">
-      <div className="flex items-center gap-2 min-w-0">
-        <span className="text-lg">{state === "granted" ? "🔔" : "🔕"}</span>
-        <div className="min-w-0">
-          <p className="text-white text-sm font-semibold truncate">
-            {state === "granted" ? "Match alerts on" : "Get match alerts"}
-          </p>
-          <p className="text-muted text-[11px] leading-tight">
-            {state === "granted"
-              ? "We'll ping you when your captain scores or offers land."
-              : state === "denied"
-                ? "You blocked notifications. Allow them in your browser settings."
-                : "Know the moment your captain scores or offers arrive."}
-          </p>
+    <div className="bg-card border border-card-border rounded-xl p-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-lg">{state === "granted" ? "🔔" : "🔕"}</span>
+          <div className="min-w-0">
+            <p className="text-white text-sm font-semibold truncate">
+              {state === "granted" ? "Match alerts on" : "Get match alerts"}
+            </p>
+            <p className="text-muted text-[11px] leading-tight">
+              {state === "granted"
+                ? "We'll ping you when your captain scores or offers land."
+                : state === "denied"
+                  ? "You blocked notifications. Allow them in your browser settings."
+                  : "Know the moment your captain scores or offers arrive."}
+            </p>
+          </div>
+        </div>
+        <div className="shrink-0">
+          {state === "granted" ? (
+            <button
+              onClick={handleDisable}
+              disabled={pending}
+              className="text-xs text-muted hover:text-white transition-colors disabled:opacity-50"
+            >
+              Turn off
+            </button>
+          ) : state === "denied" ? (
+            <span className="text-xs text-muted">Blocked</span>
+          ) : (
+            <button
+              onClick={handleEnable}
+              disabled={pending || state === "loading"}
+              className="bg-primary/90 hover:bg-primary text-primary-foreground text-xs font-semibold px-3 py-1.5 rounded-lg disabled:opacity-50"
+            >
+              {pending ? "…" : "Enable"}
+            </button>
+          )}
         </div>
       </div>
-      <div className="shrink-0">
-        {state === "granted" ? (
-          <button
-            onClick={handleDisable}
-            disabled={pending}
-            className="text-xs text-muted hover:text-white transition-colors disabled:opacity-50"
-          >
-            Turn off
-          </button>
-        ) : state === "denied" ? (
-          <span className="text-xs text-muted">Blocked</span>
-        ) : (
-          <button
-            onClick={handleEnable}
-            disabled={pending || state === "loading"}
-            className="bg-primary/90 hover:bg-primary text-primary-foreground text-xs font-semibold px-3 py-1.5 rounded-lg disabled:opacity-50"
-          >
-            {pending ? "…" : "Enable"}
-          </button>
-        )}
-      </div>
-      {message && <p className="sr-only" role="status">{message}</p>}
+      {message && (
+        <p
+          className={`text-[11px] mt-2 ${
+            state === "granted" ? "text-primary" : "text-amber-400"
+          }`}
+          role="status"
+        >
+          {message}
+        </p>
+      )}
     </div>
   )
 }

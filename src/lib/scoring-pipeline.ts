@@ -196,13 +196,17 @@ async function insertMatchScore(
   }, { onConflict: "player_id,match_id" })
 }
 
-// Update ALL user scores based on their squad + match_scores
+// Update ALL user scores based on their squad + match_scores.
+// Scoped to the WC 2026 competition — S26/27 will iterate per competition
+// and call this per scope instead of a single flat sweep.
 async function updateAllUserScores() {
   if (!getDB()) return
 
-  // Get all squads
+  // Only squads in the WC 2026 competition score against WC match data.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: squads } = await (getDB()!.from("squads") as any).select("*")
+  const { data: squads } = await (getDB()!.from("squads") as any)
+    .select("*")
+    .eq("competition_id", "wc2026")
   if (!squads || squads.length === 0) return
 
   for (const squad of squads) {

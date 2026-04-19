@@ -108,15 +108,15 @@ export default function ProfilePage() {
     setTimeout(() => setFaucetMsg(null), 3000)
   }
 
-  const [profileTab, setProfileTab] = useState<"collection" | "forge">("collection")
-
-  // Initialize tab from ?tab=forge so the /burn redirect lands in the Forge.
-  useEffect(() => {
-    if (typeof window === "undefined") return
-    const params = new URLSearchParams(window.location.search)
-    const tab = params.get("tab")
-    if (tab === "forge") setProfileTab("forge")
-  }, [])
+  // Initialize tab from ?tab=forge so the /burn redirect lands in the Forge
+  // without a visible tab-switch flash. Lazy initializer runs once before the
+  // first paint; typeof-window guard keeps it SSR-safe.
+  const [profileTab, setProfileTab] = useState<"collection" | "forge">(() => {
+    if (typeof window === "undefined") return "collection"
+    return new URLSearchParams(window.location.search).get("tab") === "forge"
+      ? "forge"
+      : "collection"
+  })
 
   // Burn state
   const [burnMode, setBurnMode] = useState<"upward" | "downward" | "retirement">("upward")

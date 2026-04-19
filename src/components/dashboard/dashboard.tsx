@@ -132,7 +132,7 @@ export function Dashboard() {
         <StatCard
           label="Season Pool"
           value={`$${prizePool}`}
-          sub="Fuels Season Zero rewards"
+          sub="Cash payouts start S26/27"
           color="text-primary"
         />
         <StatCard
@@ -368,7 +368,7 @@ export function Dashboard() {
           <div className="bg-gradient-to-b from-primary/10 to-card border border-primary/30 rounded-2xl p-6 text-center">
             <p className="text-primary text-sm font-semibold uppercase tracking-wider mb-1">Season Zero Rewards</p>
             <p className="text-2xl font-black text-white">Packs + Elite Cards</p>
-            <p className="text-muted text-xs mt-1">Top performers win exclusive cards</p>
+            <p className="text-muted text-xs mt-1">Top performers win exclusive cards. Cash payouts launch S26/27 — watch the Season Pool grow.</p>
           </div>
 
           {/* Not signed in CTA */}

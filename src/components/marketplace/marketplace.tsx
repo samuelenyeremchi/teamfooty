@@ -317,6 +317,7 @@ export function Marketplace() {
         <div>
           <p className="text-muted text-xs">Season Pool</p>
           <p className="text-white font-black text-xl">${stats.prizePool > 0 ? stats.prizePool.toFixed(2) : prizePoolBalance}</p>
+          <p className="text-muted text-[10px] mt-0.5 leading-tight">Preview — pays out S26/27</p>
         </div>
         <div>
           <p className="text-muted text-xs">Listings</p>

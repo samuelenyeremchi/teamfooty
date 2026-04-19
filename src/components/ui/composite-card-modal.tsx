@@ -615,6 +615,8 @@ function OffersSlide({
         <div className="space-y-2 max-h-[232px] overflow-y-auto pr-1">
           {sorted.map((oo) => {
             const mine = oo.buyer_id === myOffer?.buyer_id
+            const price = Number(oo.price_per_card)
+            const sellerNet = price * (1 - MARKETPLACE_FEE_RATE)
             return (
               <div
                 key={oo.id}
@@ -624,8 +626,13 @@ function OffersSlide({
                 )}
               >
                 <div>
-                  <p className="text-white font-bold text-sm">${Number(oo.price_per_card).toFixed(2)}</p>
-                  <p className="text-muted text-[11px]">{mine ? "You" : oo.buyerName}</p>
+                  <p className="text-white font-bold text-sm">${price.toFixed(2)}</p>
+                  <p className="text-muted text-[11px]">
+                    {mine ? "You" : oo.buyerName}
+                    {isOwned && !mine && (
+                      <> · you net ${sellerNet.toFixed(2)}</>
+                    )}
+                  </p>
                 </div>
                 {isOwned && !mine && (
                   <Button size="sm" onClick={() => onAcceptOffer(oo)} disabled={processing}>

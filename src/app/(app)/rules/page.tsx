@@ -14,7 +14,7 @@ export default function RulesPage() {
           <li className="flex gap-3"><span className="text-primary font-black">3.</span> Choose a captain (earns 1.5x points)</li>
           <li className="flex gap-3"><span className="text-primary font-black">4.</span> Trade cards on the marketplace to improve your team</li>
           <li className="flex gap-3"><span className="text-primary font-black">5.</span> Earn fantasy points from real World Cup performances</li>
-          <li className="flex gap-3"><span className="text-primary font-black">6.</span> Top performers win a share of the prize pool</li>
+          <li className="flex gap-3"><span className="text-primary font-black">6.</span> Top performers earn exclusive packs + guaranteed Elite cards</li>
         </ol>
       </Section>
 
@@ -178,18 +178,18 @@ export default function RulesPage() {
           </div>
         </div>
 
-        <h4 className="text-white font-bold text-sm mb-3">Future Seasons (2026/27 onward)</h4>
+        <h4 className="text-white font-bold text-sm mb-3">Season Pool — Preview of 2026/27</h4>
         <p className="text-muted text-sm mb-3">
-          Starting with the 2026/27 club season, 50% of marketplace trading fees will accumulate as a cash reward pool for top performers. Season Zero fees are used to fund reward card supply and infrastructure.
+          The Season Pool you see accumulating during World Cup 2026 is real — it's 50% of every marketplace fee. For Season Zero it funds the reward card supply. <strong className="text-white">Starting with the 2026/27 club season it pays out in cash</strong> to top performers in the open leaderboard and Open-mode private leagues.
         </p>
         <div className="grid grid-cols-2 gap-4 text-sm mb-4">
-          <Stat label="Fee per trade" value="5%" />
-          <Stat label="Fee share (S26/27+)" value="50%" />
-          <Stat label="After group stage" value="10% paid" />
-          <Stat label="After final" value="90% paid" />
+          <Stat label="Fee per cash trade" value="5%" />
+          <Stat label="Fee share to pool" value="50%" />
+          <Stat label="Season Zero payout" value="Cards only" />
+          <Stat label="S26/27+ payout" value="Cash + cards" />
         </div>
         <p className="text-muted text-xs">
-          Marketplace fee accumulation is fully transparent — total visible on-chain.
+          The Season Pool balance is visible on the dashboard and marketplace. Watch it grow — next season it's yours to compete for.
         </p>
       </Section>
 
@@ -235,7 +235,7 @@ export default function RulesPage() {
       {/* Barter Trading */}
       <Section title="Barter Trading">
         <p className="text-muted text-sm mb-3">
-          Trade cards directly with other users — <strong className="text-primary">no fees</strong>. Barter trades do not contribute to the prize pool.
+          Trade cards directly with other users — <strong className="text-primary">no fees, no cash</strong>. Pure skill: use your football brain to find the swap that upgrades your squad. Barter trades never touch the Season Pool.
         </p>
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div className="bg-background rounded-xl p-3 text-center">

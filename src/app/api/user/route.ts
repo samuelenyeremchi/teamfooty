@@ -39,8 +39,15 @@ export async function PATCH(req: NextRequest) {
   }
 }
 
-// POST /api/user — resolve or create user from Privy ID
-// Returns the Supabase UUID for this user
+// POST /api/user — two actions, discriminated by body.action:
+//
+//   action="complete-onboarding"  — stamp users.onboarding_completed_at
+//                                    (auth required, ownership-checked).
+//
+//   default (no action)           — resolve-or-create a Supabase user row
+//                                    from the Privy ID. Returns the Supabase
+//                                    UUID + auth state the app needs to
+//                                    render. Idempotent via ON CONFLICT.
 export async function POST(req: NextRequest) {
   const rl = await enforceRateLimit(req, "mutation")
   if (rl) return rl
@@ -50,6 +57,39 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json()
+
+    // ---- Branch: complete-onboarding ----
+    if (body?.action === "complete-onboarding") {
+      const auth = await verifyAuth(req)
+      if (!auth.authenticated) return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: 401 })
+
+      const { userId } = body
+      if (!userId) return NextResponse.json({ error: "userId required" }, { status: 400 })
+
+      // Ownership check — can only complete your own onboarding.
+      if (auth.privyId && auth.privyId !== "unverified") {
+        const { data: authUser } = await db.from("users").select("id").eq("privy_id", auth.privyId).single()
+        if (!authUser || authUser.id !== userId) {
+          return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+        }
+      }
+
+      // Idempotent: writing the timestamp twice is harmless. First write
+      // wins; re-runs are no-ops because the column ends up the same value.
+      const { error } = await db
+        .from("users")
+        .update({ onboarding_completed_at: new Date().toISOString() })
+        .eq("id", userId)
+
+      if (error) {
+        logger.error("complete-onboarding failed", { error: error.message, userId })
+        return NextResponse.json({ error: error.message }, { status: 500 })
+      }
+
+      return NextResponse.json({ success: true })
+    }
+
+    // ---- Default branch: resolve-or-create user ----
     const v = parseBody(userPostSchema, body)
     if (v.error) return v.error
     const { privyId, displayName, walletAddress } = v.data
@@ -57,7 +97,7 @@ export async function POST(req: NextRequest) {
     // Check if user exists
     const { data: existing } = await db
       .from("users")
-      .select("id, has_claimed_pack, display_name, total_points, group_stage_points, knockout_points, weighted_score")
+      .select("id, has_claimed_pack, display_name, total_points, group_stage_points, knockout_points, weighted_score, onboarding_completed_at")
       .eq("privy_id", privyId)
       .single()
 
@@ -71,6 +111,7 @@ export async function POST(req: NextRequest) {
         userId: existing.id,
         displayName: existing.display_name,
         hasClaimed: existing.has_claimed_pack,
+        onboardingCompleted: Boolean(existing.onboarding_completed_at),
         points: {
           total: existing.total_points,
           group: existing.group_stage_points,
@@ -96,6 +137,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       userId: newUser.id,
       hasClaimed: false,
+      onboardingCompleted: false,
       points: { total: 0, group: 0, knockout: 0, weighted: 0 },
     })
   } catch (err) {

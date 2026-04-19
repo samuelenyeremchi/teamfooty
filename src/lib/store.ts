@@ -11,6 +11,8 @@ interface AppState {
   isAuthenticated: boolean
   isSyncing: boolean         // true while resolveUser is in progress
   hasClaimed: boolean
+  /** null = unknown (not yet synced). true/false = known. */
+  onboardingCompleted: boolean | null
   userPoints: { total: number; group: number; knockout: number; weighted: number }
 
   // Cards
@@ -62,6 +64,7 @@ export const useAppStore = create<AppState>()(
       isAuthenticated: false,
       isSyncing: false,
       hasClaimed: false,
+      onboardingCompleted: null,
       userPoints: { total: 0, group: 0, knockout: 0, weighted: 0 },
       cards: [],
       squad: {
@@ -93,6 +96,7 @@ export const useAppStore = create<AppState>()(
           isAuthenticated: false,
           isSyncing: false,
           hasClaimed: false,
+          onboardingCompleted: null,
           userPoints: { total: 0, group: 0, knockout: 0, weighted: 0 },
           cards: [],
           squad: {

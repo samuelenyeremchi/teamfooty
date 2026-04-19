@@ -1,9 +1,13 @@
 import { cn } from "@/lib/utils"
+import { HelpButton } from "@/components/ui/help-button"
 
 export default function RulesPage() {
   return (
     <div className="max-w-3xl mx-auto p-4 pt-8">
-      <h1 className="text-3xl font-black text-white mb-2">Game Rules</h1>
+      <div className="flex items-center gap-3 mb-2">
+        <h1 className="text-3xl font-black text-white">Game Rules</h1>
+        <HelpButton name="rules" size="sm" />
+      </div>
       <p className="text-muted mb-8">Everything you need to know about TeamFooty: World Cup 2026</p>
 
       {/* How It Works */}

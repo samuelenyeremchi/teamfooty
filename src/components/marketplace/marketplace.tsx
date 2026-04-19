@@ -8,6 +8,7 @@ import { CardDetailModal } from "@/components/ui/card-detail-modal"
 import { usePrizePool } from "@/lib/use-prize-pool"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { HelpButton } from "@/components/ui/help-button"
 import { cn, formatRelativeExpiry } from "@/lib/utils"
 import { ALL_PLAYERS } from "@/data/players"
 import { useAppStore } from "@/lib/store"
@@ -306,7 +307,10 @@ export function Marketplace() {
   return (
     <div className="max-w-7xl mx-auto p-4">
       <div className="mb-6">
-        <h2 className="text-3xl font-black text-white mb-2">Marketplace</h2>
+        <div className="flex items-center gap-3 mb-2">
+          <h2 className="text-3xl font-black text-white">Marketplace</h2>
+          <HelpButton name="marketplace" size="sm" />
+        </div>
         <p className="text-muted">
           Buy, sell, or barter player cards. Cash trades pay a 5% fee that fuels Season Zero rewards — barters are free.
         </p>

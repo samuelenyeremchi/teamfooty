@@ -8,6 +8,8 @@
 // Server-only. Clients should hit `/api/tournament-state` (or equivalent)
 // to learn whether burn is active, never import this directly.
 
+import "server-only"
+
 import { PlayerCard, Player } from "@/types"
 import { ALL_PLAYERS } from "@/data/players"
 import { getServiceClient } from "./supabase-server"

@@ -1,6 +1,7 @@
 // Notification helpers — called from API routes after actions.
 // Creates notification rows in Supabase + fans out to Web Push subscriptions.
 
+import { after } from "next/server"
 import { getServiceClient } from "./supabase-server"
 import { logger } from "./logger"
 import { dispatchPushToUser } from "./push-server"
@@ -57,23 +58,31 @@ export async function notifyUser(
     logger.error("Failed to create notification", { type, userId, error: err instanceof Error ? err.message : String(err) })
   }
 
-  // Best-effort push fan-out. Intentionally NOT awaited — the DB row is the
-  // canonical delivery, push is a garnish. Awaiting here would make every
-  // trade/offer/barter route pay the push-dispatch latency (3+ devices ×
-  // ~200ms each) before returning. dispatchPushToUser swallows its own
-  // errors so an unhandled rejection can't reach here.
-  void dispatchPushToUser(userId, {
-    title,
-    body: message,
-    tag: type,
-    url: deepLinkForType(type, data),
-    data: data || undefined,
-  }).catch((err) => {
-    logger.warn("push dispatch failed", {
-      type,
-      userId,
-      error: err instanceof Error ? err.message : String(err),
-    })
+  // Push fan-out happens AFTER the HTTP response is sent — Next.js keeps
+  // the serverless function alive until after() resolves, so we don't pay
+  // the latency cost on the caller's response time but the push dispatch
+  // still reliably completes. Plain fire-and-forget (`void ...`) got
+  // frozen mid-request on Vercel after the response shipped; after()
+  // explicitly reserves the function lifetime for post-response work.
+  //
+  // dispatchPushToUser swallows its own errors; the .catch is belt-and-
+  // braces for any pathological case.
+  after(async () => {
+    try {
+      await dispatchPushToUser(userId, {
+        title,
+        body: message,
+        tag: type,
+        url: deepLinkForType(type, data),
+        data: data || undefined,
+      })
+    } catch (err) {
+      logger.warn("push dispatch failed", {
+        type,
+        userId,
+        error: err instanceof Error ? err.message : String(err),
+      })
+    }
   })
 }
 

@@ -70,6 +70,124 @@ export async function getMatchById(matchId: number): Promise<FDMatch | null> {
   } catch { return null }
 }
 
+// ============================================
+// Match events: real goals + assists + cards
+// ============================================
+//
+// /matches/{id} returns goals[] and bookings[] with player names attached.
+// We use these to drive REAL goal/assist/card counts per player into the
+// scoring pipeline (instead of zeros, which was the previous behavior).
+
+export interface FDPlayerRef {
+  id: number
+  name: string
+}
+
+export interface FDGoalEvent {
+  minute: number
+  type: "REGULAR" | "OWN" | "PENALTY"
+  team: { id: number; name: string; tla?: string }
+  scorer: FDPlayerRef
+  assist: FDPlayerRef | null
+}
+
+export interface FDBookingEvent {
+  minute: number
+  team: { id: number; name: string; tla?: string }
+  player: FDPlayerRef
+  card: "YELLOW" | "RED" | "YELLOW_RED"
+}
+
+export interface FDMatchDetail {
+  id: number
+  status: string
+  homeTeam: { id: number; tla?: string; name?: string }
+  awayTeam: { id: number; tla?: string; name?: string }
+  goals?: FDGoalEvent[]
+  bookings?: FDBookingEvent[]
+}
+
+export async function getMatchEvents(matchId: number): Promise<{
+  goals: FDGoalEvent[]
+  bookings: FDBookingEvent[]
+} | null> {
+  if (!API_KEY) return null
+  try {
+    const res = await fetch(`${API_BASE}/matches/${matchId}`, {
+      headers: headers(),
+      next: { revalidate: 300 },
+    })
+    if (!res.ok) {
+      logger.warn("getMatchEvents non-OK", { matchId, status: res.status })
+      return null
+    }
+    const data = (await res.json()) as FDMatchDetail
+    return {
+      goals: data.goals ?? [],
+      bookings: data.bookings ?? [],
+    }
+  } catch (err) {
+    logger.warn("getMatchEvents fetch error", { matchId, error: err instanceof Error ? err.message : String(err) })
+    return null
+  }
+}
+
+// Normalize a player name for fuzzy comparison. football-data tends to
+// return diacritics + full names ("Vinícius Júnior"); our seed often uses
+// short names ("Vinícius Jr"). Match by lowercased, diacritic-stripped,
+// punctuation-stripped, whitespace-collapsed string.
+export function normalizePlayerName(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")  // strip diacritics
+    .toLowerCase()
+    .replace(/[.\-']/g, "")
+    .replace(/\b(jr|junior|sr|senior|iii?|iv)\b/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+}
+
+// Tally per-player goals / assists / cards from a match's events. Players
+// are matched by normalized name within the team — the caller filters to
+// the relevant team's players first.
+export interface PlayerEventTally {
+  goals: number
+  assists: number
+  ownGoals: number
+  yellowCards: number
+  redCards: number  // direct reds AND second yellows
+}
+
+export function tallyPlayerEvents(
+  playerName: string,
+  events: { goals: FDGoalEvent[]; bookings: FDBookingEvent[] },
+): PlayerEventTally {
+  const target = normalizePlayerName(playerName)
+  const tally: PlayerEventTally = {
+    goals: 0,
+    assists: 0,
+    ownGoals: 0,
+    yellowCards: 0,
+    redCards: 0,
+  }
+  for (const g of events.goals) {
+    const scorer = normalizePlayerName(g.scorer.name)
+    if (scorer === target) {
+      if (g.type === "OWN") tally.ownGoals++
+      else tally.goals++
+    }
+    if (g.assist && normalizePlayerName(g.assist.name) === target) {
+      tally.assists++
+    }
+  }
+  for (const b of events.bookings) {
+    if (normalizePlayerName(b.player.name) !== target) continue
+    if (b.card === "YELLOW") tally.yellowCards++
+    else if (b.card === "RED" || b.card === "YELLOW_RED") tally.redCards++
+  }
+  return tally
+}
+
 // Get standings (group tables)
 export async function getStandings(): Promise<unknown[]> {
   if (!API_KEY) return []

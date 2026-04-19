@@ -87,6 +87,11 @@ interface DiffResult {
 }
 
 function diffRosters(input: InputSquad[]): DiffResult {
+  // Track which nationalities the operator actually included. Cut detection
+  // only fires for these — running the script with a single team's squad
+  // shouldn't flag every other-nation player as "cut".
+  const nationsInInput = new Set<string>(input.map((s) => s.nationalityCode))
+
   // Build lookup by (nationalityCode, normalized name) for existing.
   const existingByKey = new Map<string, { name: string; shortName: string; nationalityCode: string; position: Position }>()
   const existingSeenInInput = new Set<string>()
@@ -130,12 +135,11 @@ function diffRosters(input: InputSquad[]): DiffResult {
 
   const cutPlayers: DiffResult["cutPlayers"] = []
   for (const [key, val] of existingByKey.entries()) {
-    if (!existingSeenInInput.has(key)) {
-      // Existing player is NOT in the final roster. Could be: cut from the
-      // national squad, retired, or we have a player from a nation that
-      // didn't even qualify this year. Either way, flag for review.
-      cutPlayers.push(val)
-    }
+    if (existingSeenInInput.has(key)) continue
+    // Only flag as cut if the operator included this nation in input.
+    // A player from a nation not in input is unrelated to this run.
+    if (!nationsInInput.has(val.nationalityCode)) continue
+    cutPlayers.push(val)
   }
 
   return {
@@ -217,6 +221,44 @@ function main() {
   if (!Array.isArray(input)) {
     console.error("Input must be an array of squad objects")
     process.exit(1)
+  }
+
+  // Defensive shape validation. Without this, a missing `players` array
+  // throws deep inside diffRosters with a confusing error.
+  const VALID_POSITIONS: Position[] = ["GK", "DEF", "MID", "FWD"]
+  for (let i = 0; i < input.length; i++) {
+    const s = input[i] as Partial<InputSquad> | undefined
+    if (!s || typeof s !== "object") {
+      console.error(`Item ${i}: not an object`)
+      process.exit(1)
+    }
+    if (typeof s.nationalityCode !== "string" || s.nationalityCode.length === 0) {
+      console.error(`Item ${i}: missing or empty nationalityCode`)
+      process.exit(1)
+    }
+    if (typeof s.nationality !== "string" || s.nationality.length === 0) {
+      console.error(`Item ${i} (${s.nationalityCode}): missing or empty nationality`)
+      process.exit(1)
+    }
+    if (!Array.isArray(s.players)) {
+      console.error(`Item ${i} (${s.nationalityCode}): players must be an array`)
+      process.exit(1)
+    }
+    for (let j = 0; j < s.players.length; j++) {
+      const p = s.players[j] as Partial<InputPlayer> | undefined
+      if (!p || typeof p !== "object") {
+        console.error(`Item ${i} (${s.nationalityCode}) player ${j}: not an object`)
+        process.exit(1)
+      }
+      if (typeof p.name !== "string" || p.name.length === 0) {
+        console.error(`Item ${i} (${s.nationalityCode}) player ${j}: missing name`)
+        process.exit(1)
+      }
+      if (typeof p.position !== "string" || !VALID_POSITIONS.includes(p.position as Position)) {
+        console.error(`Item ${i} (${s.nationalityCode}) player ${j} (${p.name}): position must be one of GK/DEF/MID/FWD, got "${p.position}"`)
+        process.exit(1)
+      }
+    }
   }
 
   const diff = diffRosters(input)

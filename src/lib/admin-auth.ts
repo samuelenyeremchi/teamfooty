@@ -3,6 +3,7 @@
 // Never accept any prefix of ADMIN_PRIVATE_KEY — the private key must
 // only ever be used to sign transactions, not as an HTTP secret.
 
+import type { NextResponse } from "next/server"
 import { getServiceClient } from "./supabase-server"
 import { logger } from "./logger"
 
@@ -40,9 +41,13 @@ export interface LogAdminActionOpts {
 }
 
 /**
- * Write one row to `admin_audit_log`. Fire-and-forget — failures are logged
- * but never propagated. Payload is hashed (SHA-256) so the audit trail shows
- * that a specific body was submitted without storing secrets or PII.
+ * Write one row to `admin_audit_log`. Callers should `await` this before
+ * returning the HTTP response — in serverless (Vercel) the function instance
+ * can be torn down as soon as the response is sent, cancelling any DB write
+ * still in flight. Don't fire-and-forget.
+ *
+ * The function itself swallows errors (audit failures shouldn't break ops);
+ * the await just ensures the write completes before serverless teardown.
  */
 export async function logAdminAction(opts: LogAdminActionOpts): Promise<void> {
   try {
@@ -77,6 +82,41 @@ export async function logAdminAction(opts: LogAdminActionOpts): Promise<void> {
     logger.warn("admin audit log insert failed", {
       error: err instanceof Error ? err.message : String(err),
       endpoint: opts.endpoint,
+    })
+  }
+}
+
+/**
+ * Wrap an authenticated admin handler so the audit row records the ACTUAL
+ * final HTTP status and any error message. Uses try/finally so every return
+ * path (including early returns and thrown errors) is accounted for.
+ *
+ * Usage:
+ *   return auditAdminCall({ req, endpoint, body, secret }, async () => {
+ *     // handler body — returns NextResponse
+ *   })
+ */
+export async function auditAdminCall<T extends NextResponse>(
+  meta: { req: Request; endpoint: string; body: unknown; secret: unknown },
+  handler: () => Promise<T>,
+): Promise<T> {
+  let status = 500
+  let errorMsg: string | undefined
+  try {
+    const response = await handler()
+    status = response.status
+    return response
+  } catch (err) {
+    errorMsg = err instanceof Error ? err.message : String(err)
+    throw err
+  } finally {
+    await logAdminAction({
+      req: meta.req,
+      endpoint: meta.endpoint,
+      payload: meta.body,
+      secret: meta.secret,
+      status,
+      error: errorMsg,
     })
   }
 }

@@ -3,7 +3,7 @@ import { ALL_PLAYERS } from "@/data/players"
 import { getAdminWalletClient, getPublicClient } from "@/lib/chain"
 import { CONTRACTS } from "@/lib/contracts"
 import { logger } from "@/lib/logger"
-import { isAdminSecretValid, logAdminAction } from "@/lib/admin-auth"
+import { isAdminSecretValid, logAdminAction, auditAdminCall } from "@/lib/admin-auth"
 import { enforceRateLimit } from "@/lib/rate-limit"
 
 // Deterministic token ID from player ID (must match mint API logic)
@@ -24,77 +24,80 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => ({ secret: "" }))
   const secret = body?.secret
+  const endpoint = "/api/admin/register-players"
+
   if (!isAdminSecretValid(secret)) {
-    logAdminAction({ req, endpoint: "/api/admin/register-players", payload: null, secret, status: 401, error: "Unauthorized" })
+    await logAdminAction({ req, endpoint, payload: null, secret, status: 401, error: "Unauthorized" })
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
-  logAdminAction({ req, endpoint: "/api/admin/register-players", payload: body, secret, status: 200 })
 
-  const client = getAdminWalletClient()
-  if (!client) return NextResponse.json({ error: "ADMIN_PRIVATE_KEY not configured" }, { status: 500 })
+  return auditAdminCall({ req, endpoint, body, secret }, async () => {
+    const client = getAdminWalletClient()
+    if (!client) return NextResponse.json({ error: "ADMIN_PRIVATE_KEY not configured" }, { status: 500 })
 
-  try {
-    const publicClient = getPublicClient()
+    try {
+      const publicClient = getPublicClient()
 
-    // Check which players are already registered (remainingSupply > 0 means registered)
-    const allTokenIds = ALL_PLAYERS.map((p) => ({ playerId: p.id, tokenId: playerIdToTokenId(p.id) }))
+      // Check which players are already registered (remainingSupply > 0 means registered)
+      const allTokenIds = ALL_PLAYERS.map((p) => ({ playerId: p.id, tokenId: playerIdToTokenId(p.id) }))
 
-    const unregistered: { playerId: string; tokenId: number }[] = []
-    for (const entry of allTokenIds) {
-      try {
-        const supply = await publicClient.readContract({
-          address: CONTRACTS.playerCards.address,
-          abi: CONTRACTS.playerCards.abi,
-          functionName: "remainingSupply",
-          args: [BigInt(entry.tokenId)],
-        })
-        if (Number(supply) === 0) {
+      const unregistered: { playerId: string; tokenId: number }[] = []
+      for (const entry of allTokenIds) {
+        try {
+          const supply = await publicClient.readContract({
+            address: CONTRACTS.playerCards.address,
+            abi: CONTRACTS.playerCards.abi,
+            functionName: "remainingSupply",
+            args: [BigInt(entry.tokenId)],
+          })
+          if (Number(supply) === 0) {
+            unregistered.push(entry)
+          }
+        } catch {
+          // Can't check — assume unregistered
           unregistered.push(entry)
         }
-      } catch {
-        // Can't check — assume unregistered
-        unregistered.push(entry)
       }
-    }
 
-    if (unregistered.length === 0) {
-      return NextResponse.json({ success: true, message: "All players already registered", totalPlayers: ALL_PLAYERS.length, registered: 0 })
-    }
-
-    // Batch register only unregistered players
-    const BATCH_SIZE = 50
-    const results: string[] = []
-
-    for (let i = 0; i < unregistered.length; i += BATCH_SIZE) {
-      const batch = unregistered.slice(i, i + BATCH_SIZE)
-      const batchTokenIds = batch.map((e) => BigInt(e.tokenId))
-      const batchSupplies = batch.map(() => BigInt(10000))
-
-      try {
-        const txHash = await client.writeContract({
-          address: CONTRACTS.playerCards.address,
-          abi: CONTRACTS.playerCards.abi,
-          functionName: "registerPlayers",
-          args: [batchTokenIds, batchSupplies],
-        })
-        results.push(txHash)
-        logger.info(`Registered players batch ${i / BATCH_SIZE + 1}`, { txHash, count: batch.length })
-      } catch (err) {
-        logger.error(`Failed to register batch ${i / BATCH_SIZE + 1}`, { error: err instanceof Error ? err.message : String(err) })
-        results.push(`FAILED: ${err instanceof Error ? err.message : String(err)}`)
+      if (unregistered.length === 0) {
+        return NextResponse.json({ success: true, message: "All players already registered", totalPlayers: ALL_PLAYERS.length, registered: 0 })
       }
-    }
 
-    return NextResponse.json({
-      success: true,
-      totalPlayers: ALL_PLAYERS.length,
-      alreadyRegistered: ALL_PLAYERS.length - unregistered.length,
-      newlyRegistered: unregistered.length,
-      batches: results.length,
-      txHashes: results,
-    })
-  } catch (err) {
-    logger.error("Register players error", { error: err instanceof Error ? err.message : String(err) })
-    return NextResponse.json({ error: String(err) }, { status: 500 })
-  }
+      // Batch register only unregistered players
+      const BATCH_SIZE = 50
+      const results: string[] = []
+
+      for (let i = 0; i < unregistered.length; i += BATCH_SIZE) {
+        const batch = unregistered.slice(i, i + BATCH_SIZE)
+        const batchTokenIds = batch.map((e) => BigInt(e.tokenId))
+        const batchSupplies = batch.map(() => BigInt(10000))
+
+        try {
+          const txHash = await client.writeContract({
+            address: CONTRACTS.playerCards.address,
+            abi: CONTRACTS.playerCards.abi,
+            functionName: "registerPlayers",
+            args: [batchTokenIds, batchSupplies],
+          })
+          results.push(txHash)
+          logger.info(`Registered players batch ${i / BATCH_SIZE + 1}`, { txHash, count: batch.length })
+        } catch (err) {
+          logger.error(`Failed to register batch ${i / BATCH_SIZE + 1}`, { error: err instanceof Error ? err.message : String(err) })
+          results.push(`FAILED: ${err instanceof Error ? err.message : String(err)}`)
+        }
+      }
+
+      return NextResponse.json({
+        success: true,
+        totalPlayers: ALL_PLAYERS.length,
+        alreadyRegistered: ALL_PLAYERS.length - unregistered.length,
+        newlyRegistered: unregistered.length,
+        batches: results.length,
+        txHashes: results,
+      })
+    } catch (err) {
+      logger.error("Register players error", { error: err instanceof Error ? err.message : String(err) })
+      return NextResponse.json({ error: String(err) }, { status: 500 })
+    }
+  })
 }

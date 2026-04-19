@@ -54,6 +54,20 @@ function redactObject(obj: unknown, depth = 0): unknown {
   if (depth > 6 || obj === null || obj === undefined) return obj
   if (typeof obj === "string") return redactString(obj)
   if (Array.isArray(obj)) return obj.map((x) => redactObject(x, depth + 1))
+  // Preserve built-in objects whose own enumerable properties are empty
+  // (Date, Error, RegExp). Recursing into them with Object.entries returns
+  // nothing and loses the original data. Keep their useful shape instead.
+  if (obj instanceof Date) return obj.toISOString()
+  if (obj instanceof RegExp) return obj.toString()
+  if (obj instanceof Error) {
+    return {
+      name: obj.name,
+      message: redactString(obj.message),
+      // stack often carries file paths and wallet/user context — redact strings
+      // but keep it for debugging.
+      stack: obj.stack ? redactString(obj.stack) : undefined,
+    }
+  }
   if (typeof obj === "object") {
     const out: Record<string, unknown> = {}
     for (const [k, v] of Object.entries(obj as Record<string, unknown>)) {

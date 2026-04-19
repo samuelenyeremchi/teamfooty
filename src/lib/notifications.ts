@@ -1,8 +1,39 @@
-// Notification helpers — called from API routes after actions
-// Creates notification rows in Supabase
+// Notification helpers — called from API routes after actions.
+// Creates notification rows in Supabase + fans out to Web Push subscriptions.
 
 import { getServiceClient } from "./supabase-server"
 import { logger } from "./logger"
+import { dispatchPushToUser } from "./push-server"
+
+// Route types to the in-app deep-link that makes sense for that notification.
+// Navbar's click handler also peels off cardId/playerId to open the composite
+// modal on the relevant slide — see slideForType in navbar.tsx.
+function deepLinkForType(type: string, data?: Record<string, unknown>): string {
+  switch (type) {
+    case "trade_sold":
+    case "trade_bought":
+      return "/profile"
+    case "offer_received":
+    case "offer_accepted":
+    case "offer_countered":
+    case "offer_expiring_soon":
+      return "/marketplace?tab=offers"
+    case "barter_offer_received":
+    case "barter_counter_received":
+    case "barter_update":
+      return "/marketplace?tab=barter"
+    case "match_starting":
+    case "captain_scored":
+      return "/team"
+    case "reward_queued":
+      return "/profile"
+    default:
+      if (data && typeof data.playerName === "string") {
+        return `/marketplace?q=${encodeURIComponent(data.playerName)}`
+      }
+      return "/"
+  }
+}
 
 export async function notifyUser(
   userId: string,
@@ -24,6 +55,25 @@ export async function notifyUser(
     })
   } catch (err) {
     logger.error("Failed to create notification", { type, userId, error: err instanceof Error ? err.message : String(err) })
+  }
+
+  // Best-effort push fan-out. Runs only if VAPID is configured + the user
+  // has active subscriptions. Failures are swallowed by the dispatcher —
+  // the in-app notification row is the canonical delivery.
+  try {
+    await dispatchPushToUser(userId, {
+      title,
+      body: message,
+      tag: type,
+      url: deepLinkForType(type, data),
+      data: data || undefined,
+    })
+  } catch (err) {
+    logger.warn("push dispatch failed", {
+      type,
+      userId,
+      error: err instanceof Error ? err.message : String(err),
+    })
   }
 }
 

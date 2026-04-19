@@ -73,14 +73,14 @@ export function HelpButton({ name, size = "md", className }: HelpButtonProps) {
 function HelpModal({ content, onClose }: { content: HelpContent; onClose: () => void }) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 backdrop-blur-sm p-4 pt-[10vh] overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 backdrop-blur-sm p-4 pt-[10vh] overflow-y-auto text-left"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="help-modal-title"
     >
       <div
-        className="bg-card border border-card-border rounded-2xl shadow-xl max-w-md w-full p-6"
+        className="bg-card border border-card-border rounded-2xl shadow-xl max-w-md w-full p-6 text-left"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 mb-3">

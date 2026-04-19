@@ -104,12 +104,12 @@ export function CoachMarks({ userId, hasCompletedOnboarding, onFinished }: Coach
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 text-left"
       role="dialog"
       aria-modal="true"
       aria-labelledby="onboarding-step-title"
     >
-      <div className="bg-card border border-card-border rounded-2xl shadow-xl max-w-md w-full p-6 relative">
+      <div className="bg-card border border-card-border rounded-2xl shadow-xl max-w-md w-full p-6 relative text-left">
         {/* Skip */}
         <button
           type="button"

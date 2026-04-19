@@ -6,6 +6,7 @@ import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Button } from "@/components/ui/button"
 import { HelpButton } from "@/components/ui/help-button"
 import { cn } from "@/lib/utils"
+import { FORMATIONS, type FormationConfig, type FormationId } from "@/lib/formations"
 
 interface TeamBuilderProps {
   cards: PlayerCard[]
@@ -18,24 +19,8 @@ interface TeamBuilderProps {
   }
 }
 
-// All supported formations: GK is always 1, total outfield = 7
-type FormationId = "1-3-3-1" | "1-3-2-2" | "1-2-3-2" | "1-2-2-3"
-
-interface FormationConfig {
-  id: FormationId
-  label: string
-  description: string
-  def: number
-  mid: number
-  fwd: number
-}
-
-const FORMATIONS: FormationConfig[] = [
-  { id: "1-3-3-1", label: "1-3-3-1", description: "Balanced", def: 3, mid: 3, fwd: 1 },
-  { id: "1-3-2-2", label: "1-3-2-2", description: "Solid defense, twin strikers", def: 3, mid: 2, fwd: 2 },
-  { id: "1-2-3-2", label: "1-2-3-2", description: "Midfield control", def: 2, mid: 3, fwd: 2 },
-  { id: "1-2-2-3", label: "1-2-2-3", description: "All-out attack", def: 2, mid: 2, fwd: 3 },
-]
+// FormationId + FormationConfig + FORMATIONS moved to @/lib/formations so
+// the server-side squad validator stays in sync.
 
 interface Slot {
   key: string

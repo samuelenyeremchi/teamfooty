@@ -275,17 +275,26 @@ async function updateSingleUserScore(squad: {
   def1_card_id: string | null
   def2_card_id: string | null
   def3_card_id: string | null
+  def4_card_id: string | null
   mid1_card_id: string | null
   mid2_card_id: string | null
   mid3_card_id: string | null
+  mid4_card_id: string | null
   fwd1_card_id: string | null
+  fwd2_card_id: string | null
+  fwd3_card_id: string | null
   captain_card_id: string | null
 }) {
   if (!getDB()) return
 
+  // Read every possible starter slot column. The squad API nulls out any
+  // slot not used by the chosen formation, so filtering Boolean correctly
+  // yields exactly the 8 active starters regardless of formation.
   const starterCardIds = [
-    squad.gk_card_id, squad.def1_card_id, squad.def2_card_id, squad.def3_card_id,
-    squad.mid1_card_id, squad.mid2_card_id, squad.mid3_card_id, squad.fwd1_card_id,
+    squad.gk_card_id,
+    squad.def1_card_id, squad.def2_card_id, squad.def3_card_id, squad.def4_card_id,
+    squad.mid1_card_id, squad.mid2_card_id, squad.mid3_card_id, squad.mid4_card_id,
+    squad.fwd1_card_id, squad.fwd2_card_id, squad.fwd3_card_id,
   ].filter(Boolean)
 
   if (starterCardIds.length === 0) return

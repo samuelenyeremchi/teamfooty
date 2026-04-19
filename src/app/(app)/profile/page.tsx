@@ -266,10 +266,14 @@ export default function ProfilePage() {
       </div>
 
       {/* Push notification opt-in. Hidden pre-claim so new users aren't
-          hit with a permission prompt before they've done anything. */}
-      <div className="mb-4">
-        <PushToggle userId={userId} hasClaimed={hasClaimed} hideBeforeClaim />
-      </div>
+          hit with a permission prompt before they've done anything. The
+          wrapper conditional avoids a visible mb-4 gap when the toggle
+          renders null. */}
+      {hasClaimed && (
+        <div className="mb-4">
+          <PushToggle userId={userId} hasClaimed={hasClaimed} />
+        </div>
+      )}
 
       {/* To Do List */}
       <ProfileTodoList userId={userId} cards={cards} squad={squad} hasClaimed={hasClaimed} authFetch={authFetch} />

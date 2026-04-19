@@ -85,12 +85,18 @@ export function Navbar() {
 
   const markAllRead = async () => {
     if (!userId) return
-    await fetch("/api/notifications", {
+    // Must use authFetch — the mark-all-read action requires Privy auth
+    // on the server. Plain fetch drops the Authorization header and the
+    // server returns 401, so the DB never updates and the UI reverts on
+    // the next poll/reload even though the optimistic update flips read
+    // to true locally.
+    const res = await authFetch("/api/notifications", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "mark-all-read", userId }),
     })
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
+    if (res.ok) {
+      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
+    }
   }
 
   // Click handler for a single notification row. Marks it read, then
@@ -99,12 +105,12 @@ export function Navbar() {
   // marketplace view based on playerId.
   const handleNotifClick = async (n: Notification) => {
     setShowNotifications(false)
-    // Mark read (don't block UI on the round trip)
+    // Mark read (don't block UI on the round trip). Uses authFetch so the
+    // server accepts the mutation — plain fetch gets a 401.
     if (!n.read) {
       setNotifications((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: true } : x)))
-      fetch("/api/notifications", {
+      authFetch("/api/notifications", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "mark-read", notificationId: n.id, userId }),
       }).catch(() => {})
     }

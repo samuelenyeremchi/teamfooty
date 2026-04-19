@@ -30,7 +30,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "TeamFooty | Fantasy Football World Cup 2026",
     description:
-      "Claim your free pack. Build. Trade. Win. FIFA World Cup 2026.",
+      "Claim your free pack. Build. Trade. Compete. FIFA World Cup 2026.",
   },
 };
 

@@ -37,8 +37,12 @@ export async function verifyAuth(request: Request): Promise<AuthResult> {
 
   const client = getPrivyClient()
   if (!client) {
-    if (process.env.NODE_ENV === "production") {
-      logger.error("Privy server auth not configured in production — rejecting request")
+    // Dev-only fallback. Anything that is NOT "development" (production,
+    // preview, test, undefined NODE_ENV, anything else) fails closed — prevents
+    // a misconfigured deploy from silently granting authenticated-but-anonymous
+    // access.
+    if (process.env.NODE_ENV !== "development") {
+      logger.error("Privy server auth not configured — rejecting request", { nodeEnv: process.env.NODE_ENV })
       return { authenticated: false, privyId: null, error: "Auth not configured" }
     }
     logger.warn("Privy server auth not configured — dev-mode fallback (no ownership enforcement)")

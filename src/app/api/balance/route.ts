@@ -66,34 +66,72 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "faucet") {
-      // Season Zero faucet is one-time per user. Any prior faucet transaction
-      // blocks further claims — even if the user's balance is now zero.
-      const { count: priorClaims } = await db
-        .from("balance_transactions")
-        .select("*", { count: "exact", head: true })
-        .eq("user_id", userId)
-        .eq("type", "faucet")
+      const description = `Season Zero one-time $${FAUCET_AMOUNT} faucet`
 
-      if ((priorClaims ?? 0) > 0) {
-        return NextResponse.json(
-          { error: "Faucet already claimed. Season Zero grants $100 once per account.", code: "ALREADY_CLAIMED" },
-          { status: 409 },
-        )
-      }
-
-      const { data: user } = await db.from("users").select("balance").eq("id", userId).single()
-      if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 })
-
-      const newBalance = Number(user.balance || 0) + FAUCET_AMOUNT
-      await db.from("users").update({ balance: newBalance }).eq("id", userId)
-      await db.from("balance_transactions").insert({
-        user_id: userId,
-        type: "faucet",
-        amount: FAUCET_AMOUNT,
-        description: `Season Zero one-time $${FAUCET_AMOUNT} faucet`,
+      // Preferred path: atomic RPC (migration 023). Both the transaction row
+      // and the balance update happen in a single DB transaction, and the
+      // unique partial index on balance_transactions(user_id) WHERE type='faucet'
+      // guarantees only one row can ever exist per user — no TOCTOU race.
+      const { data: rpcResult, error: rpcErr } = await db.rpc("claim_season_zero_faucet", {
+        p_user_id: userId,
+        p_amount: FAUCET_AMOUNT,
+        p_description: description,
       })
 
-      // Mint MockUSDC on-chain — await so it completes before function terminates
+      let newBalance: number
+
+      if (!rpcErr && rpcResult) {
+        const result = rpcResult as { success?: boolean; code?: string; balance?: number }
+        if (!result.success) {
+          if (result.code === "ALREADY_CLAIMED") {
+            return NextResponse.json(
+              { error: "Faucet already claimed. Season Zero grants $100 once per account.", code: "ALREADY_CLAIMED" },
+              { status: 409 },
+            )
+          }
+          if (result.code === "USER_NOT_FOUND") {
+            return NextResponse.json({ error: "User not found" }, { status: 404 })
+          }
+          return NextResponse.json({ error: "Faucet claim failed", code: result.code }, { status: 400 })
+        }
+        newBalance = Number(result.balance ?? 0)
+      } else {
+        // Fallback: RPC not deployed yet. Use insert-then-update and rely on
+        // the unique index (from the same migration) to reject double-claims.
+        // This path is race-safe IFF the index exists; log loudly if not.
+        logger.warn("claim_season_zero_faucet RPC unavailable, using insert-first fallback", {
+          error: rpcErr?.message,
+          hint: "Apply migration 023_one_time_faucet.sql in Supabase SQL Editor",
+        })
+
+        const { error: insertErr } = await db.from("balance_transactions").insert({
+          user_id: userId,
+          type: "faucet",
+          amount: FAUCET_AMOUNT,
+          description,
+        })
+
+        if (insertErr) {
+          // 23505 is Postgres unique_violation — the partial index caught a
+          // duplicate claim, which is exactly the protection we want.
+          if (insertErr.code === "23505") {
+            return NextResponse.json(
+              { error: "Faucet already claimed. Season Zero grants $100 once per account.", code: "ALREADY_CLAIMED" },
+              { status: 409 },
+            )
+          }
+          logger.error("Faucet transaction insert failed", { error: insertErr.message })
+          return NextResponse.json({ error: "Faucet claim failed" }, { status: 500 })
+        }
+
+        const { data: user } = await db.from("users").select("balance").eq("id", userId).single()
+        if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 })
+        newBalance = Number(user.balance || 0) + FAUCET_AMOUNT
+        await db.from("users").update({ balance: newBalance }).eq("id", userId)
+      }
+
+      // Mint MockUSDC on-chain — await so it completes before function terminates.
+      // Failure is logged but doesn't reverse the DB claim; DB is source of truth.
       const { data: userWallet } = await db.from("users").select("wallet_address").eq("id", userId).single()
       if (userWallet?.wallet_address) {
         try {

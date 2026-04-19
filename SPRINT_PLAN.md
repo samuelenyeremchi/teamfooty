@@ -16,18 +16,68 @@ Ship a **credible V1 for World Cup 2026** that earns the right to Season 26/27. 
 
 ---
 
+## Product Thesis
+
+Games are about fun, not commerce. The fun in TeamFooty is:
+
+- Building a smart squad you believe in.
+- Spotting undervalued players nobody else saw — rewarded by real match performance.
+- Captain picks that pop off on matchday.
+- Topping the leaderboard of your group chat.
+
+Every major web3 game that died optimized for token velocity over engagement. We will not repeat that mistake. The marketplace exists because *trading adds craft*; fees exist because they *fund rewards without entry fees*. Neither is the point.
+
+**Design and copy implications threaded through the sprint:**
+
+- Lead with skill, not dollars. "Find the players your rivals missed." Not "Win the prize pool."
+- Barter is a **first-class mechanic**, not a secondary feature. Free, social, skill-expressive. Promote it accordingly.
+- Leaderboard competition — especially private-league competition — is the retention lever. Build for it.
+- Where a choice is between "more economic friction" and "more fun," pick fun.
+
+---
+
 ## Locked Decisions
 
 | Area | Decision |
 |---|---|
+| Product thesis | **Fun over commerce.** Copy and design foreground the craft (squad-building, barter, leaderboard) over trading mechanics. |
 | Prize pool (WC 2026) | **Non-cash** — free packs + guaranteed Elite cards. No money in, no money out. |
 | Prize pool (S26/27+) | **Cash** via 50% of marketplace fee revenue, per the existing spec. |
+| League modes | Two modes, chosen at league creation, **locked for the season**: **Casual** (barter only, no cash, no fees) and **Open** (cash + barter, 5% fee on cash trades). Default for new leagues = Casual. |
+| League card boundedness | Cards minted inside a private league are season-bound AND league-bound. They cannot leave that league's internal marketplace. Enforced architecturally: **league cards are off-chain** (Supabase `league_cards`), **main-collection cards remain on-chain** (ERC-1155). No migration path between the two systems. |
+| Private-league money | When a league opts into Open mode, cash settlements still move **on-chain** (MockUSDC on Sepolia, eventual USDC on mainnet). Card ownership flip is DB-only. Money stays verifiable; league cards stay cheap to mint. |
 | Chain | **Base Sepolia** through WC 2026. Mainnet decision deferred. |
 | Paid services | **Suspended** this sprint — no API-Football paid tier, no designer hire, no audit spend. Free tiers only. Integrations stubbed for swap-in later. |
 | ToS / Privacy Policy | **Deferred post-launch.** Focus on product. |
 | Art | Self-designed silhouette + representative (non-licensed) national-team colors. Upgrade post-sprint when budget lands. |
 | Match data | Keep **football-data.org free tier**. Be honest in-UI about which stats are estimated. Abstract behind interface so paid swap-in is a one-file change. |
 | Legal posture | Age gate + geo warning for obvious jurisdictions (DE/UK/US). Don't break big laws. Ignore small ones for now. |
+
+---
+
+## Architecture: On-Chain vs Off-Chain Split
+
+Two distinct card systems, designed to never mix:
+
+**Main collection (on-chain, ERC-1155):**
+- Every card claimed from the global free pack or bought/bartered on the open marketplace.
+- Lives in the existing `TeamFootyCards` contract. Tradeable anywhere (in-app, OpenSea eventually).
+- Persistent across seasons (per the top-5-leagues carry rule).
+- Real ownership. Verifiable.
+
+**League cards (off-chain, Supabase):**
+- Minted freely into private leagues. No gas, no contract interaction.
+- Season-bound AND league-bound: cannot leave the league they were minted into. Burned or archived at season end.
+- Live in the `league_cards` table. No on-chain counterpart exists.
+- In an Open-mode league, cash trades for these cards still settle **on-chain** (MockUSDC transfer) — only the card flip is DB-only. Money stays verifiable.
+
+**Why this split:**
+- League cards are ceremonial NFTs for users who won't ever sell them externally. On-chain minting would be a tax on casual play, counter to the "fun over commerce" thesis.
+- Keeps the main contract immutable and shippable (no redeploy / migration).
+- Legal shield stays intact: a Casual-mode league with pure barter and off-chain cards is unambiguously just a game.
+- Leakage prevention is trivial — the two systems share no code path.
+
+**What this rules out:** users *cannot* "bring" a main-collection card into a private league to use as a tradeable asset. If you want a player in your league, you mint them into the league's supply. This is deliberate. Private leagues are self-contained economies.
 
 ---
 
@@ -330,12 +380,25 @@ Theme: make silhouette cards feel special. Build the growth loop.
 
 Theme: get the data model right so post-WC private leagues don't require a migration. Self-design the art.
 
-**Schema primitives (non-slip, design matters most):**
-- [ ] `leagues` table — `id, name, slug, created_by, season_id, is_public, invite_code, max_members, payout_rules JSONB, created_at`. (30 min)
+**League schema (non-slip, design matters most):**
+
+Two league modes, locked at creation. Schema must support both without migrations.
+
+- [ ] `leagues` table — `id, name, slug, created_by, season_id, mode TEXT CHECK (mode IN ('casual', 'open')) NOT NULL, is_public, invite_code, max_members, payout_rules JSONB, created_at`. Default new leagues to `mode = 'casual'`. (30 min)
 - [ ] `league_members` table — `league_id, user_id, joined_at, role ('owner' | 'member')`. (20 min)
-- [ ] `league_invites` table — `id, league_id, code, created_by, used_at, used_by`. (20 min)
-- [ ] RLS on all three — owner can modify, members can read. (45 min)
-- [ ] API stubs: `POST /api/leagues` (create), `POST /api/leagues/join` (join by code), `GET /api/leagues/:id` (read). Stubs return `201 { league }` but no UI yet. (1.5h)
+- [ ] `league_invites` table — `id, league_id, code, created_by, used_at, used_by, expires_at`. (20 min)
+- [ ] `league_cards` table — **off-chain league-bound cards.** `id, league_id, owner_id, player_id, rank, mint_number, acquired_at, is_listed BOOLEAN DEFAULT FALSE, list_price NUMERIC, source TEXT ('pack' | 'barter' | 'cash_trade')`. No on-chain counterpart — these cards exist only in Supabase. Unique index on `(league_id, player_id, mint_number)`. (45 min)
+- [ ] `league_trades` table — records barters and (in Open-mode) cash trades. `id, league_id, card_id, from_user, to_user, type ('barter' | 'cash'), amount_usdc NUMERIC NULL, onchain_tx_hash TEXT NULL, settled_at`. Cash trades in Open-mode leagues reference an **on-chain MockUSDC transfer** via `onchain_tx_hash`; the card flip is DB-only. (30 min)
+- [ ] RLS on all four — members can read their league's rows; only owner can modify league settings; only members can create trades / list cards. Non-members get zero visibility. (1h)
+- [ ] API stubs (return `201` but UX is post-sprint):
+  - `POST /api/leagues` — create with `{ name, mode, max_members }`
+  - `POST /api/leagues/join` — join by invite code
+  - `GET /api/leagues/:id` — read league + members + standings
+  - `POST /api/leagues/:id/barter` — propose a barter within the league
+  - `POST /api/leagues/:id/trade` — cash trade (Open-mode only; fails with 400 in Casual)
+  (2h)
+- [ ] Seed script — create one Casual and one Open league on localhost for testing. (30 min)
+- [ ] Documented boundary: main-collection `player_cards` and `league_cards` share **no code path**. A user cannot "bring" a main-collection card into a league; leagues mint their own supply. Write this as a comment on both tables. (15 min)
 
 **Season-bound cards (non-slip for future migration safety):**
 - [ ] Add `season_id TEXT NOT NULL DEFAULT 'wc2026'` to `player_cards`. Backfill. (30 min)
@@ -430,9 +493,20 @@ Items ready to tackle if budget lands or sprint items slipped:
 - [ ] **Designer — silhouette in jerseys** — brief a designer on Dribbble/Behance for ~200 silhouettes at $3–5 each. Swap SVG assets into `public/players/silhouettes/`. Zero code change if the file naming convention is kept.
 - [ ] **AI portrait upgrade** — Midjourney run for top-50 players. Replace silhouettes on a per-player basis. Can be gradual.
 
-**Private leagues UX:**
-- [ ] Create-league form + invite modal + member list + sub-leaderboard. Schema is there (Day 8), just UI work. ~1 week.
-- [ ] Season-bound card toggle per league. Payout rules UI.
+**Private leagues UX (post-sprint):**
+- [ ] Create-league form: pick mode (Casual / Open), max members, invite flow.
+- [ ] League dashboard: members list, sub-leaderboard, standings, recent activity.
+- [ ] League card inventory view — separate from main profile collection.
+- [ ] League marketplace — listings + barter UI scoped to league members only.
+- [ ] Casual mode: barter-only interactions (no cash button, no list-price field).
+- [ ] Open mode: both cash and barter, with on-chain MockUSDC settlement for cash trades.
+- [ ] Payout rules UI (Open mode): owner can set split (50/30/20 etc.) for league-internal rewards.
+- [ ] End-of-season archive: freeze league cards, export final standings.
+
+**Multi-party barter + coincidence-of-wants (post-sprint):**
+- [ ] 3-way barter (A→B→C→A) UI for the case where bilateral barter can't find matches.
+- [ ] "Wants board" — users post what they're looking for; system auto-suggests matching barters.
+- [ ] Mid-season faucet pack in casual leagues (one per member) — keeps people unstuck when all their cards are wrong positions.
 
 **Deeper tests:**
 - [ ] Increase coverage to scoring-pipeline integration test with recorded fixtures.

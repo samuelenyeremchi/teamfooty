@@ -63,7 +63,7 @@ export function CoachMarks({ userId, hasCompletedOnboarding, onFinished }: Coach
   const [step, setStep] = useState(0)
   const [persisting, setPersisting] = useState(false)
 
-  const finish = useCallback(async (via: "complete" | "skip", href?: string) => {
+  const finish = useCallback(async (href?: string) => {
     if (persisting) return
     setPersisting(true)
     // Fire-and-forget the persist — the UX shouldn't wait for network.
@@ -79,14 +79,12 @@ export function CoachMarks({ userId, hasCompletedOnboarding, onFinished }: Coach
     }
     onFinished()
     if (href) router.push(href)
-    // via-'skip' just closes; 'complete' routes to the final CTA (handled above).
-    void via
   }, [persisting, userId, authFetch, onFinished, router])
 
   // Keyboard navigation: Esc skips, Arrow keys cycle.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") finish("skip")
+      if (e.key === "Escape") finish()
       else if (e.key === "ArrowRight" && step < STEPS.length - 1) setStep(step + 1)
       else if (e.key === "ArrowLeft" && step > 0) setStep(step - 1)
     }
@@ -113,7 +111,7 @@ export function CoachMarks({ userId, hasCompletedOnboarding, onFinished }: Coach
         {/* Skip */}
         <button
           type="button"
-          onClick={() => finish("skip")}
+          onClick={() => finish()}
           className="absolute top-3 right-3 text-muted hover:text-white transition-colors text-xs"
           aria-label="Skip onboarding"
         >
@@ -132,7 +130,7 @@ export function CoachMarks({ userId, hasCompletedOnboarding, onFinished }: Coach
         {/* CTA */}
         <button
           type="button"
-          onClick={() => finish("complete", current.cta.href)}
+          onClick={() => finish(current.cta.href)}
           className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold py-3 rounded-xl transition-colors mb-4"
         >
           {current.cta.label}

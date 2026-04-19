@@ -48,7 +48,7 @@ export function Features() {
             </div>
             <h3 className="text-xl font-bold text-white mb-2">Exclusive Rewards</h3>
             <p className="text-muted text-sm">
-              Top performers earn exclusive packs and guaranteed Elite cards. First drop after the group stage, second drop after the final. Season Zero rewards are cards, not cash.
+              Top performers earn exclusive packs and guaranteed Elite cards for Season 1 (2026/27). Season Zero rewards are cards, not cash.
             </p>
           </div>
         </div>

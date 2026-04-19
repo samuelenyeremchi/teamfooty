@@ -46,6 +46,7 @@ Every major web3 game that died optimized for token velocity over engagement. We
 | League modes | Two modes, chosen at league creation, **locked for the season**: **Casual** (barter only, no cash, no fees) and **Open** (cash + barter, 5% fee on cash trades). Default for new leagues = Casual. |
 | League card boundedness | Cards minted inside a private league are season-bound AND league-bound. They cannot leave that league's internal marketplace. Enforced architecturally: **league cards are off-chain** (Supabase `league_cards`), **main-collection cards remain on-chain** (ERC-1155). No migration path between the two systems. |
 | Private-league money | When a league opts into Open mode, cash settlements still move **on-chain** (MockUSDC on Sepolia, eventual USDC on mainnet). Card ownership flip is DB-only. Money stays verifiable; league cards stay cheap to mint. |
+| Multi-competition model (S26/27+) | **Option A — unified cards, per-competition rosters.** One player = one card, one marketplace. Users enter as many competitions as they want (EPL, La Liga, Bundesliga, Serie A, Ligue 1, UCL, private leagues). Each competition has its own squad + leaderboard. A header toggle switches the app's view between competitions the user is in. Cards are eligible for a competition if the player's club participates — computed, not stored per-card. Entering more competitions naturally requires a larger collection (each competition needs its own 8-card starting squad with zero cross-league player overlap at the domestic level). |
 | Chain | **Base Sepolia** through WC 2026. Mainnet decision deferred. |
 | Paid services | **Suspended** this sprint — no API-Football paid tier, no designer hire, no audit spend. Free tiers only. Integrations stubbed for swap-in later. |
 | ToS / Privacy Policy | **Deferred post-launch.** Focus on product. |
@@ -78,6 +79,44 @@ Two distinct card systems, designed to never mix:
 - Leakage prevention is trivial — the two systems share no code path.
 
 **What this rules out:** users *cannot* "bring" a main-collection card into a private league to use as a tradeable asset. If you want a player in your league, you mint them into the league's supply. This is deliberate. Private leagues are self-contained economies.
+
+---
+
+## Architecture: The Competitions Model (S26/27+)
+
+WC 2026 runs a single implicit competition. Starting S26/27, multiple competitions run concurrently: the five domestic top leagues (EPL, La Liga, Bundesliga, Serie A, Ligue 1), UCL, and every active private league. The architecture treats them all uniformly.
+
+**One collection, many rosters:**
+- A user owns a single collection of cards (`player_cards`).
+- For every competition they enter, they build an independent starting squad (`competition_squads`).
+- The same card can appear in multiple squads simultaneously if the player is eligible for each competition (Man City's striker is eligible for both EPL and UCL).
+- Zero friction to enter more competitions — but entering more competitions naturally demands a larger collection (EPL and La Liga share zero players, so each needs its own 8 starters).
+
+**Eligibility is computed, not stored:**
+- `isEligible(card, competition) := card.player.club ∈ competition.participating_clubs`
+- No per-card per-competition row. Participating clubs are a property of the competition, updated when seasons turn over.
+
+**One marketplace:**
+- Every main-collection card trades in one unified market regardless of which competitions it's eligible for.
+- Liquidity stays deep. A Ligue 1 player is tradeable whether the buyer plays Ligue 1 or UCL or neither (collector demand).
+- The marketplace UI shows eligibility tags on cards ("EPL · UCL · ...") so buyers know what their purchase unlocks for them.
+
+**The competition toggle:**
+- Global header control: "Currently viewing: EPL ▾".
+- Dropdown lists every competition the user has entered (domestic leagues, UCL, private leagues).
+- Switching re-contextualizes `/team` (their squad for that competition), `/leaderboard` (that competition's standings), and filters `/marketplace` (highlights cards eligible for the active competition while keeping the full market visible).
+- `/profile` stays universal — shows the whole collection + total points across competitions.
+
+**Private leagues as child competitions:**
+- Every private league references a parent competition (`leagues.parent_competition_id`). Scoring uses the parent's match data.
+- A private EPL league with 10 friends is an EPL sub-competition — its leaderboard ranks members by their EPL points.
+- Casual vs Open mode is orthogonal; applies equally to any parent competition.
+
+**Rewards scope per competition:**
+- Each public competition accumulates its own Season Pool from its own marketplace activity (to be decided — could also be one unified pool that pays out across all competitions). Deferred to S26/27 prize-pool design.
+- Private leagues distribute per their own `payout_rules` set at creation.
+
+**Sprint implication (now, not post-sprint):** Day 8 adds `competition_id TEXT NOT NULL DEFAULT 'wc2026'` to the `squads` table. WC squads become "squads in the wc2026 competition." S26/27 launch = insert new competition rows + users create new squads. Zero migration pain when we flip.
 
 ---
 
@@ -405,6 +444,16 @@ Two league modes, locked at creation. Schema must support both without migration
 - [ ] Add `is_persistent BOOLEAN` to `players` (top-5 leagues + WC roster = persistent). Backfill. (30 min)
 - [ ] Document the carry-over rule: post-WC, non-persistent players' cards become burn-only for same-class exchange. No code yet, just a MD note. (15 min)
 
+**Competition model bootstrap (non-slip — defensive schema for S26/27):**
+
+Making the WC squad competition-aware now means S26/27's multi-competition launch is a data-only migration — no code change to the squad API. See the Architecture: Competitions Model section.
+
+- [ ] Add `competition_id TEXT NOT NULL DEFAULT 'wc2026'` to `squads`. Backfill existing rows. Update PK or add unique index to `(user_id, competition_id)`. (30 min)
+- [ ] Update `src/app/api/squad/route.ts` and the squad Zustand store to always include/read `competition_id`, defaulting to `'wc2026'` client-side. (1h)
+- [ ] Update the scoring pipeline (`src/lib/scoring-pipeline.ts`) to scope "find the user's squad" by `competition_id = 'wc2026'` so it works unchanged once more competitions exist. (30 min)
+- [ ] Seed a single `competitions` table row for `wc2026` (minimum: id, name, start_date, end_date). Don't build the full competitions table schema yet — just enough that the foreign key can point somewhere. (15 min)
+- [ ] Document in SPRINT_PLAN post-sprint queue: S26/27 adds `competition_entries`, `competition_squads` (separate per-competition roster table, or union with `squads` via composite PK), and the header toggle UI. (5 min)
+
 **Art self-pass (slippable, time-boxed):**
 - [ ] Card background: national-team color gradient (flag colors, not kit colors). Store per-nation in a `NATION_COLORS` map. (2h)
 - [ ] Silhouette treatment: single shared SVG silhouette with a stylized crest placeholder (geometric badge derived from flag pattern, not federation logo). (2h)
@@ -507,6 +556,70 @@ Items ready to tackle if budget lands or sprint items slipped:
 - [ ] 3-way barter (A→B→C→A) UI for the case where bilateral barter can't find matches.
 - [ ] "Wants board" — users post what they're looking for; system auto-suggests matching barters.
 - [ ] Mid-season faucet pack in casual leagues (one per member) — keeps people unstuck when all their cards are wrong positions.
+
+**S26/27 multi-competition build-out (target: July–August 2026):**
+- [ ] `competitions` table full schema — `id, name, type ('domestic' | 'continental' | 'world_cup' | 'private'), season_id, start_date, end_date, participating_clubs JSONB, is_public, parent_competition_id NULL`.
+- [ ] `competition_entries` table — `user_id, competition_id, joined_at`. Users can enter unlimited public competitions; private leagues enforce membership separately.
+- [ ] Refactor `squads` → `competition_squads` (or keep the composite-PK shape from Day 8 and add behaviour on top). A user has N squads — one per competition they've entered.
+- [ ] Eligibility helper `isCardEligibleIn(card, competition)` on both server and client — computed from `player.club_id ∈ competition.participating_clubs`.
+- [ ] Header competition toggle component: persistent dropdown in `Navbar`, stores active competition in Zustand + URL, re-contextualizes `/team`, `/leaderboard`, filter on `/marketplace`.
+- [ ] Per-competition leaderboards — one query template, `competition_id` is the scope.
+- [ ] Per-competition scoring pipelines — pick match data source per competition (EPL fixtures vs UCL fixtures vs Bundesliga), run weighted scoring per source.
+- [ ] MAX_CARDS_PER_USER bump — current 30 is tight for users in 2+ domestic competitions. Scale with number of active entries, or lift the cap entirely for public competitions.
+- [ ] Onboarding for new competitions — "Join EPL 2026/27?" prompt on home at season start.
+
+**S26/27 Season Pool mechanics (locked):**
+
+Six pools run in parallel (EPL, La Liga, Bundesliga, Serie A, Ligue 1, UCL). Trade fees route by player's "primary competition" per the attribution rules below. Platform subsidy floor for UCL = wait-and-see after one full season of fee data.
+
+- [ ] **Fee routing table** implemented in the trade-fee RPC. Each trade computes the player's current competition status and splits the fee accordingly:
+
+  | Player class | UCL phase | Domestic pool | UCL pool |
+  |---|---|---|---|
+  | Pure T5 (club not in UCL) | any | 100% | 0% |
+  | UCL-only (non-T5 club) | any | 0% | 100% |
+  | Dual-eligible (T5 + in UCL) | pre-UCL / post-final | 100% | 0% |
+  | Dual-eligible | UCL group stage | 80% | 20% |
+  | Dual-eligible | UCL knockouts (R16+) | 60% | 40% |
+  | Dual-eligible, **club eliminated from UCL** | post-elimination | 100% | 0% |
+
+- [ ] `player.ucl_status_this_season` view / computed column — enum `{not_in_ucl, group_stage, knockouts, eliminated}`. Updated by the scoring pipeline whenever UCL fixtures resolve. Consumed by the trade-fee RPC.
+- [ ] `competitions.phase` column (enum: `pre-start`, `group`, `knockouts`, `complete`) — single source of truth for the UCL phase used in the fee table.
+- [ ] Fee-attribution unit tests — one case per row of the table above. Regression gate for any future tweak.
+
+**S26/27 pack mechanics (locked):**
+
+Two paid pack events per season. Supply-capped. One purchase per user per event. Post-event buyers (new signups) can catch up by buying both on signup.
+
+- [ ] **Pack 1 — League packs.** One per domestic league (EPL, La Liga, Bundesliga, Serie A, Ligue 1). User picks their league when buying. Composition = full roster of clubs playing in that league this season.
+- [ ] **Pack 2 — UCL pack.** Ships at UCL group-stage kickoff (~weeks after pack 1). Composition = every player on every club competing in UCL this season, regardless of T5 membership. Single selection criterion: "plays UCL this season."
+- [ ] Pack pricing — cheap but non-zero (~$2–5). Anti-bot by design.
+- [ ] Per-pack supply cap per season. Hard number TBD based on projected signups; once sold out, only barter/trade to get more. Cards persist across seasons so supply compounds if uncapped.
+- [ ] New-user catch-up: signups after pack 1 or pack 2 has shipped can buy both on signup — one league pack (their choice) + UCL pack. Limited to one-of-each ever per user.
+- [ ] Pack-2 revenue direction: **100% to UCL pool** (first UCL-pool-beef mechanic; revisit if data shows UCL pool still thin after pack-2 ship).
+
+**S26/27 burn-for-equivalent-class (locked, window-gated):**
+
+Cards whose player is no longer in T5 or UCL (transferred out, retired, club relegated/eliminated from all supported competitions) can be burned for a random same-rank active-season player. Burn is gated to transfer-window periods to match the real-world rhythm of support-status changes and prevent mid-season speculation.
+
+- [ ] Burn window schedule:
+  - **Summer transfer window** (typically June–August in Europe): burn OPEN.
+  - +1 week after summer window closes: burn still OPEN (catch-up grace).
+  - From ~late August through December: burn **CLOSED**.
+  - **January transfer window**: burn OPEN.
+  - +1 week after January window closes: burn still OPEN.
+  - From ~early February through late May: burn **CLOSED**.
+  - Cycle repeats each season.
+- [ ] `isBurnWindowOpen()` helper, driven by a `transfer_windows` config table (`season_id, window ('summer' | 'january'), opens_at, closes_at`). Burn UI reads from this; shows "Burn window opens on {date}" when closed.
+- [ ] Burn replacement = **fully random** from active-season players of the same rank. No user pick, no reroll. Keeps the mechanic unexploitable.
+- [ ] "Active-season" definition: players whose club participates in any supported competition (T5 or UCL) this season. A World-Class burn can return any active-season WC regardless of competition — the owner then uses the card wherever eligible.
+- [ ] UI: burn page shows a countdown to the next open/close boundary. During open windows, show list of user's unsupported cards with "Burn for random replacement" CTA per rank.
+
+**S26/27 cross-season card persistence:**
+
+- [ ] Cards minted in season N carry to season N+1 with `season_id` unchanged (reflecting the season they were minted in) but `is_active_this_season` computed from the player's current club vs current season competitions.
+- [ ] Pack supply caps are set per season — existing cards count against effective "total supply of this player" but don't reduce new-season pack-1/pack-2 allocations. Rare players get rarer over time because base supply doesn't churn.
+- [ ] Post-season scheduled job: recompute every card's `is_supported_this_season` based on the new season's T5 + UCL club lists, notify users whose cards became unsupported so they can burn at the next open window.
 
 **Deeper tests:**
 - [ ] Increase coverage to scoring-pipeline integration test with recorded fixtures.

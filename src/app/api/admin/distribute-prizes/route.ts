@@ -102,6 +102,31 @@ export async function POST(req: NextRequest) {
     }
 
     const total = users.length
+    const topUserScore = Number(users[0].weighted_score) || 0
+    const scoresAllZero = topUserScore === 0
+
+    // Guard against ranking on zero-scores. With every user at 0, the
+    // deterministic tiebreaker falls through to id (UUID order), which is
+    // arbitrary. Operator must acknowledge via confirmZeroScores: true.
+    if (scoresAllZero && body?.confirmZeroScores !== true) {
+      return NextResponse.json(
+        {
+          error: "Every user has weighted_score = 0 — ranking would be by UUID order, not merit.",
+          code: "ZERO_SCORES",
+          hint: "Run the scoring pipeline first, or pass confirmZeroScores: true to force.",
+          totalUsers: total,
+        },
+        { status: 409 },
+      )
+    }
+
+    if (scoresAllZero) {
+      logger.warn("distribute-prizes running with zero weighted_scores (operator-forced)", {
+        tournamentId,
+        phase,
+        totalUsers: total,
+      })
+    }
 
     // Users who already have a queued row for this tournament + phase are
     // skipped. Admin can cancel + re-run if tiers need to change.

@@ -57,24 +57,24 @@ export async function notifyUser(
     logger.error("Failed to create notification", { type, userId, error: err instanceof Error ? err.message : String(err) })
   }
 
-  // Best-effort push fan-out. Runs only if VAPID is configured + the user
-  // has active subscriptions. Failures are swallowed by the dispatcher —
-  // the in-app notification row is the canonical delivery.
-  try {
-    await dispatchPushToUser(userId, {
-      title,
-      body: message,
-      tag: type,
-      url: deepLinkForType(type, data),
-      data: data || undefined,
-    })
-  } catch (err) {
+  // Best-effort push fan-out. Intentionally NOT awaited — the DB row is the
+  // canonical delivery, push is a garnish. Awaiting here would make every
+  // trade/offer/barter route pay the push-dispatch latency (3+ devices ×
+  // ~200ms each) before returning. dispatchPushToUser swallows its own
+  // errors so an unhandled rejection can't reach here.
+  void dispatchPushToUser(userId, {
+    title,
+    body: message,
+    tag: type,
+    url: deepLinkForType(type, data),
+    data: data || undefined,
+  }).catch((err) => {
     logger.warn("push dispatch failed", {
       type,
       userId,
       error: err instanceof Error ? err.message : String(err),
     })
-  }
+  })
 }
 
 /**

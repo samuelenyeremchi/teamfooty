@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react"
 import { cn } from "@/lib/utils"
 import { Skeleton } from "@/components/ui/skeleton"
+import { HelpButton } from "@/components/ui/help-button"
 import { supabase, isDemoMode } from "@/lib/supabase"
 import { useAppStore } from "@/lib/store"
 
@@ -104,7 +105,10 @@ export function Leaderboard() {
   return (
     <div className="max-w-4xl mx-auto p-4">
       <div className="mb-8">
-        <h2 className="text-3xl font-black text-white mb-2">Leaderboard</h2>
+        <div className="flex items-center gap-3 mb-2">
+          <h2 className="text-3xl font-black text-white">Leaderboard</h2>
+          <HelpButton name="leaderboard" size="sm" />
+        </div>
         <p className="text-muted">
           Top performers earn exclusive packs + Elite cards
           {isLive && <span className="text-primary ml-2">Live</span>}

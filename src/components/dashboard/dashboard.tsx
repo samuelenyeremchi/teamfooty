@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils"
 import { WORLD_CUP_START, getCountdown } from "@/lib/utils"
 import { Countdown } from "@/components/landing/countdown"
 import { Skeleton } from "@/components/ui/skeleton"
+import { HelpButton } from "@/components/ui/help-button"
 import { fetchCardById, fetchListings } from "@/lib/marketplace"
 import type { PlayerCard } from "@/types"
 
@@ -121,9 +122,12 @@ export function Dashboard() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-20">
       {/* Welcome header */}
       <div className="mb-8">
-        <h1 className="text-2xl sm:text-3xl font-black text-white">
-          {isAuthenticated ? `Welcome back, ${displayName}` : "Welcome to TeamFooty"}
-        </h1>
+        <div className="flex items-start gap-3">
+          <h1 className="text-2xl sm:text-3xl font-black text-white">
+            {isAuthenticated ? `Welcome back, ${displayName}` : "Welcome to TeamFooty"}
+          </h1>
+          <HelpButton name="dashboard" size="sm" className="mt-1" />
+        </div>
         <p className="text-muted text-sm mt-1">FIFA World Cup 2026 Fantasy Football</p>
       </div>
 

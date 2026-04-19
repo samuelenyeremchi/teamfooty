@@ -3,7 +3,8 @@ import { getServiceClient } from "@/lib/supabase-server"
 import { mintCardToUser, getPublicClient } from "@/lib/chain"
 import { CONTRACTS, areContractsDeployed } from "@/lib/contracts"
 import { logger } from "@/lib/logger"
-import { isAdminSecretValid } from "@/lib/admin-auth"
+import { isAdminSecretValid, logAdminAction } from "@/lib/admin-auth"
+import { enforceRateLimit } from "@/lib/rate-limit"
 
 export const maxDuration = 60
 
@@ -14,10 +15,16 @@ export const maxDuration = 60
 // Use this when a pack-claim mint silently failed (eg. wallet wasn't synced)
 // or when migrating from a stale chain state.
 export async function POST(req: NextRequest) {
-  const { secret } = await req.json().catch(() => ({ secret: "" }))
+  const rl = await enforceRateLimit(req, "admin")
+  if (rl) return rl
+
+  const body = await req.json().catch(() => ({ secret: "" }))
+  const secret = body?.secret
   if (!isAdminSecretValid(secret)) {
+    logAdminAction({ req, endpoint: "/api/admin/remint-cards", payload: null, secret, status: 401, error: "Unauthorized" })
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
+  logAdminAction({ req, endpoint: "/api/admin/remint-cards", payload: body, secret, status: 200 })
 
   const db = getServiceClient()
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })

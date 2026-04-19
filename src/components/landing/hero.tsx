@@ -33,8 +33,8 @@ export function Hero() {
         </h1>
 
         <p className="text-lg sm:text-xl text-muted max-w-2xl mx-auto mb-8 leading-relaxed">
-          Claim your free pack of player cards. Build your dream squad.
-          Trade on the marketplace. Compete for exclusive cards.
+          Claim your pack of player cards. Build your dream squad.
+          Trade for unnoticed gems on the marketplace. Compete for exclusive cards.
         </p>
 
         {/* CTA Buttons */}

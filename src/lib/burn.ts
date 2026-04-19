@@ -1,48 +1,124 @@
-// Burn Mechanic
-// After group stage: burn eliminated team cards → receive knockout mini-pack
-// Burn 3 eliminated cards → get 3 cards from advancing teams
+// Burn mechanic helpers.
+//
+// Replaces the earlier hardcoded-arrays design. The live source of truth
+// is the `tournament_state` table (see migration 025). These helpers read
+// from it, with in-process caching so we don't hammer Supabase on every
+// card-list render.
+//
+// Server-only. Clients should hit `/api/tournament-state` (or equivalent)
+// to learn whether burn is active, never import this directly.
 
 import { PlayerCard, Player } from "@/types"
 import { ALL_PLAYERS } from "@/data/players"
+import { getServiceClient } from "./supabase-server"
+import { logger } from "./logger"
 
-// Teams eliminated after group stage (will be updated live during tournament)
-// For now, empty — populated when group stage results come in
-const ELIMINATED_TEAMS: string[] = []
-
-// Teams that advanced to knockout stage
-const ADVANCING_TEAMS: string[] = []
-
-export function setEliminatedTeams(teams: string[]) {
-  ELIMINATED_TEAMS.length = 0
-  ELIMINATED_TEAMS.push(...teams)
+export interface TournamentState {
+  id: string
+  phase: "pre-start" | "group" | "ro32" | "ro16" | "qf" | "sf" | "final" | "complete"
+  eliminatedTeams: string[]
+  advancingTeams: string[]
 }
 
-export function setAdvancingTeams(teams: string[]) {
-  ADVANCING_TEAMS.length = 0
-  ADVANCING_TEAMS.push(...teams)
+// Short in-process cache. Tournament state changes rarely (on admin action);
+// reading once a minute is plenty fresh and cuts Supabase reads dramatically.
+const CACHE_TTL_MS = 60_000
+
+interface CacheEntry {
+  value: TournamentState
+  expiresAt: number
 }
 
-export function isEliminatedPlayer(player: Player): boolean {
-  return ELIMINATED_TEAMS.includes(player.nationalityCode)
+const stateCache = new Map<string, CacheEntry>()
+
+export function invalidateTournamentStateCache(tournamentId = "wc2026") {
+  stateCache.delete(tournamentId)
 }
 
-export function getEliminatedCards(cards: PlayerCard[]): PlayerCard[] {
-  return cards.filter((c) => isEliminatedPlayer(c.player))
+export async function getTournamentState(
+  tournamentId = "wc2026",
+): Promise<TournamentState> {
+  const now = Date.now()
+  const cached = stateCache.get(tournamentId)
+  if (cached && cached.expiresAt > now) return cached.value
+
+  const db = getServiceClient()
+  if (!db) {
+    // Dev fallback: no DB configured, pretend the tournament hasn't started.
+    return { id: tournamentId, phase: "pre-start", eliminatedTeams: [], advancingTeams: [] }
+  }
+
+  const { data, error } = await db
+    .from("tournament_state")
+    .select("id, phase, eliminated_teams, advancing_teams")
+    .eq("id", tournamentId)
+    .maybeSingle()
+
+  if (error) {
+    logger.warn("tournament_state read failed", { error: error.message, tournamentId })
+    return { id: tournamentId, phase: "pre-start", eliminatedTeams: [], advancingTeams: [] }
+  }
+
+  const state: TournamentState = {
+    id: tournamentId,
+    phase: (data?.phase as TournamentState["phase"]) ?? "pre-start",
+    eliminatedTeams: Array.isArray(data?.eliminated_teams) ? (data!.eliminated_teams as string[]) : [],
+    advancingTeams: Array.isArray(data?.advancing_teams) ? (data!.advancing_teams as string[]) : [],
+  }
+
+  stateCache.set(tournamentId, { value: state, expiresAt: now + CACHE_TTL_MS })
+  return state
 }
 
-export function getActiveCards(cards: PlayerCard[]): PlayerCard[] {
-  return cards.filter((c) => !isEliminatedPlayer(c.player))
+// Burn unlocks once the group stage has concluded — i.e., phase has moved
+// past 'group' AND we have at least one eliminated team recorded. Both
+// checks are defensive: phase alone could be flipped without lists; lists
+// alone don't imply phase was intentionally flipped.
+export async function isBurnMechanicActive(tournamentId = "wc2026"): Promise<boolean> {
+  const state = await getTournamentState(tournamentId)
+  const phaseUnlocksBurn = state.phase !== "pre-start" && state.phase !== "group"
+  return phaseUnlocksBurn && state.eliminatedTeams.length > 0 && state.advancingTeams.length > 0
 }
 
-// Generate a mini-pack from advancing team players
-export function generateBurnRewardCards(
+export async function isEliminatedPlayer(player: Player, tournamentId = "wc2026"): Promise<boolean> {
+  const state = await getTournamentState(tournamentId)
+  return state.eliminatedTeams.includes(player.nationalityCode)
+}
+
+export async function getEliminatedCards(cards: PlayerCard[], tournamentId = "wc2026"): Promise<PlayerCard[]> {
+  const state = await getTournamentState(tournamentId)
+  const eliminated = new Set(state.eliminatedTeams)
+  return cards.filter((c) => eliminated.has(c.player.nationalityCode))
+}
+
+export async function getActiveCards(cards: PlayerCard[], tournamentId = "wc2026"): Promise<PlayerCard[]> {
+  const state = await getTournamentState(tournamentId)
+  const eliminated = new Set(state.eliminatedTeams)
+  return cards.filter((c) => !eliminated.has(c.player.nationalityCode))
+}
+
+// Synchronous variants for code paths that already have the state loaded
+// (e.g., scoring pipeline, batch jobs). Prefer these in hot loops.
+export function isEliminatedPlayerSync(player: Player, state: TournamentState): boolean {
+  return state.eliminatedTeams.includes(player.nationalityCode)
+}
+
+export function isPlayerAdvancingSync(player: Player, state: TournamentState): boolean {
+  return state.advancingTeams.includes(player.nationalityCode)
+}
+
+// Generate a mini-pack from advancing-team players for a burn reward.
+// Rarity weighting matches the base pack curves (WC 2% / Elite 8% / FT 25% / SP 65%).
+export async function generateBurnRewardCards(
   burnCount: number,
-  existingPlayerIds: Set<string>
-): Player[] {
+  existingPlayerIds: Set<string>,
+  tournamentId = "wc2026",
+): Promise<Player[]> {
+  const state = await getTournamentState(tournamentId)
+  const advancing = new Set(state.advancingTeams)
+
   const advancingPlayers = ALL_PLAYERS.filter(
-    (p) =>
-      ADVANCING_TEAMS.includes(p.nationalityCode) &&
-      !existingPlayerIds.has(p.id)
+    (p) => advancing.has(p.nationalityCode) && !existingPlayerIds.has(p.id),
   )
 
   if (advancingPlayers.length === 0) return []
@@ -50,26 +126,25 @@ export function generateBurnRewardCards(
   const rewards: Player[] = []
   const used = new Set<string>()
 
-  for (let i = 0; i < burnCount && advancingPlayers.length > 0; i++) {
+  for (let i = 0; i < burnCount; i++) {
     const available = advancingPlayers.filter((p) => !used.has(p.id))
     if (available.length === 0) break
 
-    // Weight by rank pull rates
     const roll = Math.random()
-    let pool = available
+    let pool: Player[]
     if (roll < 0.02) {
       pool = available.filter((p) => p.rank === "world-class")
-      if (pool.length === 0) pool = available
     } else if (roll < 0.10) {
       pool = available.filter((p) => p.rank === "elite")
-      if (pool.length === 0) pool = available
     } else if (roll < 0.35) {
       pool = available.filter((p) => p.rank === "first-team")
-      if (pool.length === 0) pool = available
     } else {
       pool = available.filter((p) => p.rank === "squad-player")
-      if (pool.length === 0) pool = available
     }
+
+    // Fall through to the full available set if the rolled rank has no one
+    // left in the advancing pool.
+    if (pool.length === 0) pool = available
 
     const picked = pool[Math.floor(Math.random() * pool.length)]
     rewards.push(picked)
@@ -77,9 +152,4 @@ export function generateBurnRewardCards(
   }
 
   return rewards
-}
-
-// Check if burn mechanic is active (only after group stage)
-export function isBurnMechanicActive(): boolean {
-  return ELIMINATED_TEAMS.length > 0 && ADVANCING_TEAMS.length > 0
 }

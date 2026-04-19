@@ -22,10 +22,11 @@ export function middleware(request: NextRequest) {
   return response
 }
 
-// Run on every route except Next internals, static assets, and common
-// public files. Matches Next's recommended exclusion pattern.
+// Run on every route except Next internals and static assets. The
+// extension-based tail-match keeps middleware off every image, font, and
+// stylesheet — middleware's job is request-id for pages + API, not assets.
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icon.svg|robots.txt|sitemap.xml).*)",
+    "/((?!_next/static|_next/image|favicon\\.ico|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp|avif|css|js|map|woff|woff2|ttf|eot|otf|txt|xml|json)$).*)",
   ],
 }

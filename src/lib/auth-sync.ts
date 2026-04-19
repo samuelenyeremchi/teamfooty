@@ -110,6 +110,14 @@ export function AuthSyncProvider() {
         if (data.points) {
           useAppStore.setState({ userPoints: data.points })
         }
+
+        // Store onboarding flag — undefined in legacy responses is treated
+        // as "unknown" so we don't flash the walkthrough to existing users
+        // whose row predates migration 030. Once the server starts returning
+        // onboardingCompleted we respect it.
+        if (typeof data.onboardingCompleted === "boolean") {
+          useAppStore.setState({ onboardingCompleted: data.onboardingCompleted })
+        }
       } else {
         // API returned a response but no userId (e.g. DB error, validation error)
         // Retry once after a short delay

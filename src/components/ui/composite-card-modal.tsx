@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import { motion, AnimatePresence, type PanInfo } from "framer-motion"
-import { type PlayerCard, RANK_LABELS, RANK_COLORS } from "@/types"
+import { type PlayerCard, RANK_LABELS, RANK_COLORS, getStatDisplay } from "@/types"
 import { PlayerCardComponent } from "./player-card"
 import { Button } from "./button"
 import { DurationPicker } from "./duration-picker"
@@ -435,18 +435,11 @@ function DetailsSlide({
   const { player } = card
   return (
     <div className="space-y-3">
-      {/* Stats */}
+      {/* Stats — relabeled for GK (DIV/HAN/KIC/REF/SPD/POS) */}
       <div className="grid grid-cols-6 gap-2">
-        {[
-          { label: "PAC", val: player.stats.pace },
-          { label: "SHO", val: player.stats.shooting },
-          { label: "PAS", val: player.stats.passing },
-          { label: "DRI", val: player.stats.dribbling },
-          { label: "DEF", val: player.stats.defending },
-          { label: "PHY", val: player.stats.physical },
-        ].map((s) => (
-          <div key={s.label} className="bg-background rounded-lg p-2 text-center">
-            <p className="text-white font-bold text-sm">{s.val}</p>
+        {getStatDisplay(player).map((s) => (
+          <div key={s.label} className="bg-background rounded-lg p-2 text-center" title={s.fullName}>
+            <p className="text-white font-bold text-sm">{s.value}</p>
             <p className="text-muted text-[9px]">{s.label}</p>
           </div>
         ))}

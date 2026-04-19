@@ -3,6 +3,10 @@
     {
       "path": "/api/scoring",
       "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/cron/upcoming-matches",
+      "schedule": "0 * * * *"
     }
   ]
 }

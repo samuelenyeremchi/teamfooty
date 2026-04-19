@@ -58,8 +58,7 @@ export const WORLD_CUP_START = new Date("2026-06-11T00:00:00Z")
 export const WORLD_CUP_END = new Date("2026-07-19T23:59:59Z")
 
 // Game balance constants
-export const FAUCET_AMOUNT = 100 // $100 mock USDC per claim
-export const FAUCET_COOLDOWN_HOURS = 24
+export const FAUCET_AMOUNT = 100 // $100 mock USDC — one-time per user for Season Zero
 export const MAX_CARDS_PER_USER = 30
 export const MARKETPLACE_FEE_RATE = 0.05 // 5% platform fee
 export const PRIZE_POOL_FEE_SHARE = 0.5 // 50% of fees go to prize pool

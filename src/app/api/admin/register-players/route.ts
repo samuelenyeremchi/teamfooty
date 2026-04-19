@@ -3,6 +3,7 @@ import { ALL_PLAYERS } from "@/data/players"
 import { getAdminWalletClient, getPublicClient } from "@/lib/chain"
 import { CONTRACTS } from "@/lib/contracts"
 import { logger } from "@/lib/logger"
+import { isAdminSecretValid } from "@/lib/admin-auth"
 
 // Deterministic token ID from player ID (must match mint API logic)
 function playerIdToTokenId(playerId: string): number {
@@ -18,7 +19,7 @@ function playerIdToTokenId(playerId: string): number {
 // Skips already-registered players. Safe to call multiple times.
 export async function POST(req: NextRequest) {
   const { secret } = await req.json().catch(() => ({ secret: "" }))
-  if (secret !== process.env.CRON_SECRET && secret !== process.env.ADMIN_PRIVATE_KEY?.slice(0, 10)) {
+  if (!isAdminSecretValid(secret)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 

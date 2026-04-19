@@ -99,7 +99,7 @@ export function calculateMatchPoints(stats: RawMatchStats): number {
   return Math.round(points * 10) / 10 // Round to 1 decimal
 }
 
-export function applyCapitalMultiplier(points: number, isCaptain: boolean): number {
+export function applyCaptainMultiplier(points: number, isCaptain: boolean): number {
   return isCaptain ? points * CAPTAIN_MULTIPLIER : points
 }
 
@@ -108,6 +108,18 @@ export function calculateWeightedScore(
   knockoutPoints: number
 ): number {
   return Math.round((groupStagePoints * SCORING_WEIGHT_GROUP + knockoutPoints * SCORING_WEIGHT_KNOCKOUT) * 10) / 10
+}
+
+// Canonical tournament stage derived from a matchday integer.
+// Group stage matchdays are 1–3; knockout matchdays 4–8 (R32 → Final).
+// Anything outside that range is rejected rather than silently bucketed.
+export type TournamentStage = "group" | "knockout" | "unknown"
+
+export function classifyMatchday(matchday: number): TournamentStage {
+  if (!Number.isFinite(matchday)) return "unknown"
+  if (matchday >= 1 && matchday <= 3) return "group"
+  if (matchday >= 4 && matchday <= 8) return "knockout"
+  return "unknown"
 }
 
 export function getRankGradient(rank: string): string {

@@ -130,9 +130,9 @@ export function Dashboard() {
       {/* Quick stats row */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8">
         <StatCard
-          label="Prize Pool"
+          label="Season Pool"
           value={`$${prizePool}`}
-          sub="Funded by trades"
+          sub="Fuels Season Zero rewards"
           color="text-primary"
         />
         <StatCard
@@ -364,18 +364,18 @@ export function Dashboard() {
             <Countdown />
           </div>
 
-          {/* Prize pool */}
+          {/* Season Zero rewards */}
           <div className="bg-gradient-to-b from-primary/10 to-card border border-primary/30 rounded-2xl p-6 text-center">
-            <p className="text-primary text-sm font-semibold uppercase tracking-wider mb-1">Prize Pool</p>
-            <p className="text-3xl font-black text-white">${prizePool}</p>
-            <p className="text-muted text-xs mt-1">Every trade grows the pool</p>
+            <p className="text-primary text-sm font-semibold uppercase tracking-wider mb-1">Season Zero Rewards</p>
+            <p className="text-2xl font-black text-white">Packs + Elite Cards</p>
+            <p className="text-muted text-xs mt-1">Top performers win exclusive cards</p>
           </div>
 
           {/* Not signed in CTA */}
           {!isAuthenticated && (
             <div className="bg-card border border-card-border rounded-2xl p-6 text-center">
               <h3 className="text-white font-bold mb-2">Join the Game</h3>
-              <p className="text-muted text-sm mb-4">Free to play. Claim your pack.</p>
+              <p className="text-muted text-sm mb-4">Free during Season Zero. Claim your pack.</p>
               <Button onClick={login} className="w-full">Sign In</Button>
             </div>
           )}

@@ -68,6 +68,7 @@ export default function ProfilePage() {
   const [balance, setBalance] = useState(0)
   const [balanceLoading, setBalanceLoading] = useState(true)
   const [claimingFaucet, setClaimingFaucet] = useState(false)
+  const [faucetClaimed, setFaucetClaimed] = useState(false)
   const [faucetMsg, setFaucetMsg] = useState<string | null>(null)
 
 
@@ -77,13 +78,16 @@ export default function ProfilePage() {
     setBalanceLoading(true)
     authFetch(`/api/balance?userId=${userId}`)
       .then((r) => r.json())
-      .then((d) => setBalance(d.balance || 0))
+      .then((d) => {
+        setBalance(d.balance || 0)
+        setFaucetClaimed(Boolean(d.faucetClaimed))
+      })
       .catch(() => {})
       .finally(() => setBalanceLoading(false))
   }, [userId, authFetch])
 
   const handleClaimFaucet = async () => {
-    if (!userId) return
+    if (!userId || faucetClaimed) return
     setClaimingFaucet(true)
     setFaucetMsg(null)
     try {
@@ -94,7 +98,8 @@ export default function ProfilePage() {
       const data = await res.json()
       if (data.success) {
         setBalance(data.balance)
-        setFaucetMsg("$100 claimed!")
+        setFaucetClaimed(true)
+        setFaucetMsg("$100 claimed! (one-time Season Zero grant)")
       } else {
         setFaucetMsg(data.error || "Failed to claim")
       }
@@ -104,6 +109,14 @@ export default function ProfilePage() {
   }
 
   const [profileTab, setProfileTab] = useState<"collection" | "forge">("collection")
+
+  // Initialize tab from ?tab=forge so the /burn redirect lands in the Forge.
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    const params = new URLSearchParams(window.location.search)
+    const tab = params.get("tab")
+    if (tab === "forge") setProfileTab("forge")
+  }, [])
 
   // Burn state
   const [burnMode, setBurnMode] = useState<"upward" | "downward" | "retirement">("upward")
@@ -237,9 +250,13 @@ export default function ProfilePage() {
                   <p className="text-2xl font-black text-green-400">${balance.toFixed(2)}</p>
                   <p className="text-muted text-xs">Balance (mock USDC)</p>
                 </div>
-                <Button size="sm" onClick={handleClaimFaucet} disabled={claimingFaucet} variant="outline">
-                  {claimingFaucet ? "Claiming..." : "Claim $100"}
-                </Button>
+                {faucetClaimed ? (
+                  <span className="text-muted text-xs italic">Faucet claimed</span>
+                ) : (
+                  <Button size="sm" onClick={handleClaimFaucet} disabled={claimingFaucet} variant="outline">
+                    {claimingFaucet ? "Claiming..." : "Claim $100"}
+                  </Button>
+                )}
               </div>
             )}
             {faucetMsg && <p className="text-primary text-xs mt-2">{faucetMsg}</p>}

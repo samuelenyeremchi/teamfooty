@@ -3,6 +3,7 @@
 // Without DSN, Sentry is a no-op — safe to deploy without it.
 
 import * as Sentry from "@sentry/nextjs"
+import { scrubPii } from "@/lib/sentry-scrubber"
 
 const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN
 
@@ -20,7 +21,14 @@ if (dsn) {
     tracesSampleRate: 0.1,
 
     integrations: [
-      Sentry.replayIntegration(),
+      Sentry.replayIntegration({
+        // Replay captures DOM. Mask all text by default so collected replays
+        // don't inadvertently surface emails / wallet addresses shown on-screen.
+        maskAllText: true,
+        blockAllMedia: true,
+      }),
     ],
+
+    beforeSend: scrubPii,
   })
 }

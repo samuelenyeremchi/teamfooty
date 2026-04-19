@@ -3,7 +3,8 @@ import { getServiceClient } from "@/lib/supabase-server"
 import { getAdminAddress, getAdminWalletClient, getPublicClient } from "@/lib/chain"
 import { CONTRACTS, BASE_SEPOLIA } from "@/lib/contracts"
 import { BaseError, ContractFunctionRevertedError, encodeFunctionData, toFunctionSelector } from "viem"
-import { isAdminSecretValid } from "@/lib/admin-auth"
+import { isAdminSecretValid, logAdminAction } from "@/lib/admin-auth"
+import { enforceRateLimit } from "@/lib/rate-limit"
 
 export const maxDuration = 60
 
@@ -20,11 +21,16 @@ export const maxDuration = 60
  * redacted from the response to limit blast radius if the secret leaks.
  */
 export async function POST(req: NextRequest) {
+  const rl = await enforceRateLimit(req, "admin")
+  if (rl) return rl
+
   const body = await req.json().catch(() => ({}))
   const secret = body?.secret
   if (!isAdminSecretValid(secret)) {
+    logAdminAction({ req, endpoint: "/api/admin/diagnose-transfer", payload: null, secret, status: 401, error: "Unauthorized" })
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
+  logAdminAction({ req, endpoint: "/api/admin/diagnose-transfer", payload: body, secret, status: 200 })
 
   const db = getServiceClient()
   const publicClient = getPublicClient()

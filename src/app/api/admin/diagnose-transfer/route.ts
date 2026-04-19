@@ -3,7 +3,7 @@ import { getServiceClient } from "@/lib/supabase-server"
 import { getAdminAddress, getAdminWalletClient, getPublicClient } from "@/lib/chain"
 import { CONTRACTS, BASE_SEPOLIA } from "@/lib/contracts"
 import { BaseError, ContractFunctionRevertedError, encodeFunctionData, toFunctionSelector } from "viem"
-import { isAdminSecretValid, logAdminAction } from "@/lib/admin-auth"
+import { isAdminSecretValid, logAdminAction, auditAdminCall } from "@/lib/admin-auth"
 import { enforceRateLimit } from "@/lib/rate-limit"
 
 export const maxDuration = 60
@@ -26,12 +26,14 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => ({}))
   const secret = body?.secret
+  const endpoint = "/api/admin/diagnose-transfer"
+
   if (!isAdminSecretValid(secret)) {
-    logAdminAction({ req, endpoint: "/api/admin/diagnose-transfer", payload: null, secret, status: 401, error: "Unauthorized" })
+    await logAdminAction({ req, endpoint, payload: null, secret, status: 401, error: "Unauthorized" })
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
-  logAdminAction({ req, endpoint: "/api/admin/diagnose-transfer", payload: body, secret, status: 200 })
 
+  return auditAdminCall({ req, endpoint, body, secret }, async () => {
   const db = getServiceClient()
   const publicClient = getPublicClient()
   const adminAddress = getAdminAddress()
@@ -262,4 +264,5 @@ export async function POST(req: NextRequest) {
   void getAdminWalletClient()
 
   return NextResponse.json(result, { status: 200 })
+  })
 }

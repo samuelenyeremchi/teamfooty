@@ -28,9 +28,14 @@ function authorize(req: NextRequest): boolean {
   return false
 }
 
+// Every possible starter slot column across all 4 supported formations.
+// Unused slots are always null so filtering Boolean yields the active
+// starter cards regardless of which formation the user picked.
 const STARTER_SLOT_COLUMNS = [
-  "gk_card_id", "def1_card_id", "def2_card_id", "def3_card_id",
-  "mid1_card_id", "mid2_card_id", "mid3_card_id", "fwd1_card_id",
+  "gk_card_id",
+  "def1_card_id", "def2_card_id", "def3_card_id", "def4_card_id",
+  "mid1_card_id", "mid2_card_id", "mid3_card_id", "mid4_card_id",
+  "fwd1_card_id", "fwd2_card_id", "fwd3_card_id",
   "captain_card_id",
 ] as const
 

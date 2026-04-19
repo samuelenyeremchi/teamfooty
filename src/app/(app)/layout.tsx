@@ -3,6 +3,7 @@
 import { Navbar } from "@/components/ui/navbar"
 import { ErrorBoundary } from "@/components/ui/error-boundary"
 import { OfflineIndicator } from "@/components/ui/offline-indicator"
+import { ServiceWorkerNavigator } from "@/components/notifications/sw-navigator"
 import { AuthSyncProvider } from "@/lib/auth-sync"
 import { isPrivyConfigured } from "@/lib/env"
 
@@ -16,6 +17,7 @@ export default function AppLayout({
       {/* Only mount AuthSyncProvider when Privy is configured */}
       {isPrivyConfigured() && <AuthSyncProvider />}
       <OfflineIndicator />
+      <ServiceWorkerNavigator />
       <Navbar />
       <main className="pt-16 pb-20 md:pb-8">
         <ErrorBoundary>

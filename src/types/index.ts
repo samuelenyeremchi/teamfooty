@@ -49,11 +49,19 @@ export interface PlayerStats {
 
 // Display labels are position-dependent. Outfield cards show the classic FIFA
 // six (PAC/SHO/PAS/DRI/DEF/PHY). Goalkeepers show the GK-specific six
-// (DIV/HAN/KIC/REF/SPD/POS). The underlying PlayerStats values stay the
-// same — pace→diving, shooting→handling, passing→kicking, dribbling→reflexes,
-// defending→speed, physical→positioning — so no seed-data migration is
-// needed today. When the paid stats feed lands we'll populate real per-GK
-// stats via the same six-slot shape.
+// (DIV/HAN/KIC/REF/SPD/POS).
+//
+// IMPORTANT: this is a label-only swap, not a semantic remap. The underlying
+// PlayerStats numeric values are POSITIONAL — slot 0 always renders as the
+// first label (PAC for outfield, DIV for GK), regardless of what the seed
+// author "meant" by it. For Season Zero we don't have real per-player
+// attribute data anyway, so the values are placeholders. When authoring GK
+// seed data, treat the slots as { pace=diving, shooting=handling,
+// passing=kicking, dribbling=reflexes, defending=speed, physical=positioning }
+// so the rendered numbers reflect GK-relevant skills.
+//
+// When a paid stats feed lands we'll author real per-GK stats into the same
+// six-slot shape and this nuance disappears.
 export interface StatDisplayEntry {
   /** Short label rendered on the card (3 chars, caps). */
   label: string

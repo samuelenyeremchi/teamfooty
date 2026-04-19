@@ -7,11 +7,21 @@
 
 import { ALL_PLAYERS } from "@/data/players"
 import { calculateMatchPoints, applyCaptainMultiplier, calculateWeightedScore, classifyMatchday } from "./scoring"
-import { getFinishedMatches, buildMatchStatsFromBasicData, stageToMatchday } from "./football-data"
+import {
+  getFinishedMatches,
+  buildMatchStatsFromBasicData,
+  stageToMatchday,
+  getMatchEvents,
+  tallyPlayerEvents,
+} from "./football-data"
 import { getMatchDataProvider } from "./match-data"
 import { generateMockTournament, MockMatch } from "./mock-tournament"
 import { getServiceClient } from "./supabase-server"
 import { logger } from "./logger"
+
+// Set of TLAs we've already warned about, so a single mismatch doesn't
+// spam the log on every cron tick.
+const WARNED_TLA_MISMATCHES = new Set<string>()
 
 // Get DB client — scoring runs server-side via API route
 function getDB() { return getServiceClient() }
@@ -80,31 +90,65 @@ async function processLiveMatches(): Promise<{ matchesScored: number; playersSco
     const homeGoals = match.score.fullTime.home || 0
     const awayGoals = match.score.fullTime.away || 0
 
-    // football-data.org free tier: we know goals/assists/cards per match
-    // but not per-player granularity without the paid tier
-    // For MVP: score all players from our database who match the team
     const homeTla = match.homeTeam.tla
     const awayTla = match.awayTeam.tla
 
-    // Find our players that match these teams
+    // Find our players that match these teams. If both sides come up empty,
+    // it's almost certainly a TLA-vs-nationalityCode mismatch — log once
+    // per offending TLA so the operator notices.
     const homePlayers = ALL_PLAYERS.filter((p) => p.nationalityCode === homeTla).slice(0, 11)
     const awayPlayers = ALL_PLAYERS.filter((p) => p.nationalityCode === awayTla).slice(0, 11)
 
-    // Score home players
+    if (homePlayers.length === 0 && !WARNED_TLA_MISMATCHES.has(homeTla)) {
+      WARNED_TLA_MISMATCHES.add(homeTla)
+      logger.warn("Scoring: no players match TLA — likely nationalityCode mismatch", {
+        tla: homeTla,
+        teamName: match.homeTeam.name,
+        hint: "Verify ALL_PLAYERS nationalityCode values match football-data.org TLAs",
+      })
+    }
+    if (awayPlayers.length === 0 && !WARNED_TLA_MISMATCHES.has(awayTla)) {
+      WARNED_TLA_MISMATCHES.add(awayTla)
+      logger.warn("Scoring: no players match TLA — likely nationalityCode mismatch", {
+        tla: awayTla,
+        teamName: match.awayTeam.name,
+        hint: "Verify ALL_PLAYERS nationalityCode values match football-data.org TLAs",
+      })
+    }
+
+    // Pull real per-event data: goals, assists, own goals, cards. One extra
+    // API call per match against /matches/{id}. Worth it — without this
+    // every player would score 0 goals / 0 assists, which is useless. If
+    // the call fails (rate limit, transient), fall back to zeros.
+    const events = await getMatchEvents(match.id)
+
+    // Score home players with real per-player tallies.
     for (const player of homePlayers) {
+      const tally = events
+        ? tallyPlayerEvents(player.name, events)
+        : { goals: 0, assists: 0, ownGoals: 0, yellowCards: 0, redCards: 0 }
       const stats = buildMatchStatsFromBasicData(
-        player.id, matchId, player.position, 90, 0, 0, 0, 0, awayGoals
+        player.id, matchId, player.position, 90,
+        tally.goals, tally.assists, tally.yellowCards, tally.redCards,
+        awayGoals,
       )
+      stats.ownGoals = tally.ownGoals
       const points = calculateMatchPoints(stats)
       await insertMatchScore(matchId, player.id, matchday, stats, points)
       playersScored++
     }
 
-    // Score away players
+    // Score away players.
     for (const player of awayPlayers) {
+      const tally = events
+        ? tallyPlayerEvents(player.name, events)
+        : { goals: 0, assists: 0, ownGoals: 0, yellowCards: 0, redCards: 0 }
       const stats = buildMatchStatsFromBasicData(
-        player.id, matchId, player.position, 90, 0, 0, 0, 0, homeGoals
+        player.id, matchId, player.position, 90,
+        tally.goals, tally.assists, tally.yellowCards, tally.redCards,
+        homeGoals,
       )
+      stats.ownGoals = tally.ownGoals
       const points = calculateMatchPoints(stats)
       await insertMatchScore(matchId, player.id, matchday, stats, points)
       playersScored++

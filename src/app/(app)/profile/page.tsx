@@ -14,6 +14,7 @@ import { useAuthFetch } from "@/lib/auth-fetch"
 import { refreshUserCards } from "@/lib/marketplace"
 import { cn } from "@/lib/utils"
 import { Skeleton } from "@/components/ui/skeleton"
+import { PushToggle } from "@/components/notifications/push-toggle"
 
 export default function ProfilePage() {
   const router = useRouter()
@@ -262,6 +263,12 @@ export default function ProfilePage() {
             {faucetMsg && <p className="text-primary text-xs mt-2">{faucetMsg}</p>}
           </div>
         </div>
+      </div>
+
+      {/* Push notification opt-in. Hidden pre-claim so new users aren't
+          hit with a permission prompt before they've done anything. */}
+      <div className="mb-4">
+        <PushToggle userId={userId} hasClaimed={hasClaimed} hideBeforeClaim />
       </div>
 
       {/* To Do List */}

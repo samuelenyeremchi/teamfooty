@@ -5,7 +5,7 @@
 // 2. MOCK: Uses mock tournament data for testing
 
 import { ALL_PLAYERS } from "@/data/players"
-import { calculateMatchPoints, applyCapitalMultiplier, calculateWeightedScore } from "./scoring"
+import { calculateMatchPoints, applyCaptainMultiplier, calculateWeightedScore, classifyMatchday } from "./scoring"
 import { getFinishedMatches, buildMatchStatsFromBasicData, stageToMatchday, isFootballDataConfigured } from "./football-data"
 import { generateMockTournament, MockMatch } from "./mock-tournament"
 import { getServiceClient } from "./supabase-server"
@@ -263,13 +263,12 @@ async function updateSingleUserScore(squad: {
   for (const score of scores) {
     let pts = Number(score.total_points)
     if (score.player_id === captainPlayerId) {
-      pts = applyCapitalMultiplier(pts, true)
+      pts = applyCaptainMultiplier(pts, true)
     }
-    if (score.matchday <= 3) {
-      groupPoints += pts
-    } else {
-      knockoutPoints += pts
-    }
+    const stage = classifyMatchday(score.matchday)
+    if (stage === "group") groupPoints += pts
+    else if (stage === "knockout") knockoutPoints += pts
+    else logger.warn("Scoring: ignoring score with unknown matchday", { matchday: score.matchday, playerId: score.player_id })
   }
 
   const totalPoints = Math.round((groupPoints + knockoutPoints) * 10) / 10

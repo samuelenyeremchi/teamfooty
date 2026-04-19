@@ -4,7 +4,11 @@
 
 ## What This Project Is
 
-**TeamFooty** — Free-to-play fantasy football for the 2026 FIFA World Cup. Users claim a free pack of 11 player cards, build squads of 8 starters in a **1-3-3-1 formation**, earn fantasy points from real match performance, and trade cards on a marketplace. 5% fee on every trade → 50% to prize pool, 50% platform. Cards are ERC-1155 on Base L2, but the UX hides all crypto (Privy embedded wallets, gas sponsored).
+**TeamFooty** — Fantasy football for the 2026 FIFA World Cup. Users claim a free pack of 11 player cards, build squads of 8 starters in a **1-3-3-1 formation**, earn fantasy points from real match performance, and trade/barter cards on a marketplace. Cards are ERC-1155 on Base L2 (Sepolia for WC 2026), UX hides all crypto (Privy embedded wallets, gas sponsored).
+
+**WC 2026 = "Season Zero" (non-cash).** Rewards are exclusive packs + guaranteed Elite cards. The Season Pool ($ visible in-app, 50% of marketplace fees) accumulates during WC as a **transparent preview** of the S26/27 mechanic — it pays out cards only for WC, cash starting S26/27.
+
+**Product thesis:** fun over commerce. Squad-building, barter craft, leaderboard competition. Private leagues support two modes: **Casual** (barter only, free) and **Open** (cash + barter, 5% fee on cash). League cards are off-chain (Supabase), main-collection cards stay on-chain. See `SPRINT_PLAN.md` for the architecture split.
 
 **Launch target:** Mid-May 2026 (kickoff June 11, 2026)
 

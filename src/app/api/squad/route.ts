@@ -2,8 +2,27 @@ import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { verifyAuth } from "@/lib/api-auth"
 import { logger } from "@/lib/logger"
+import { ALL_PLAYERS } from "@/data/players"
+import type { Position } from "@/types"
 
-// POST /api/squad — save squad (supports all formations)
+// Canonical 1-3-3-1 starter slots with the position each slot requires.
+const STARTER_SLOTS: { slot: "gk" | "def1" | "def2" | "def3" | "mid1" | "mid2" | "mid3" | "fwd1"; position: Position }[] = [
+  { slot: "gk", position: "GK" },
+  { slot: "def1", position: "DEF" },
+  { slot: "def2", position: "DEF" },
+  { slot: "def3", position: "DEF" },
+  { slot: "mid1", position: "MID" },
+  { slot: "mid2", position: "MID" },
+  { slot: "mid3", position: "MID" },
+  { slot: "fwd1", position: "FWD" },
+]
+
+const EXTRA_SLOTS = ["def4", "mid4", "fwd2", "fwd3"] as const
+
+// POST /api/squad — save squad (1-3-3-1 formation only)
+// Allows partial squads (users build incrementally) but every populated
+// slot must match its required position, no card can appear twice, and the
+// captain must be assigned to one of the 8 starter slots.
 export async function POST(req: NextRequest) {
   const db = getServiceClient()
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
@@ -21,47 +40,95 @@ export async function POST(req: NextRequest) {
       if (!authUser || authUser.id !== userId) return NextResponse.json({ error: "User ID mismatch" }, { status: 403 })
     }
 
-    // Validate card ownership — all card IDs must belong to this user
-    const cardIds = [
-      squad.gk, squad.def1, squad.def2, squad.def3, squad.def4,
-      squad.mid1, squad.mid2, squad.mid3, squad.mid4,
-      squad.fwd1, squad.fwd2, squad.fwd3,
-      ...(squad.bench || []),
-      squad.captainCardId,
-    ].filter(Boolean) as string[]
+    const formationId: string = squad.formationId || "1-3-3-1"
+    if (formationId !== "1-3-3-1") {
+      return NextResponse.json({ error: "Only 1-3-3-1 formation is supported" }, { status: 400 })
+    }
 
-    if (cardIds.length > 0) {
+    // Extra slots must be empty in 1-3-3-1
+    for (const extra of EXTRA_SLOTS) {
+      if (squad[extra]) {
+        return NextResponse.json({ error: `Slot ${extra} is not used in 1-3-3-1` }, { status: 400 })
+      }
+    }
+
+    // Collect every card ID the client submitted, in all slots
+    const starterCardIds = STARTER_SLOTS.map(({ slot }) => (squad[slot] as string | null) || null)
+    const benchCardIds: (string | null)[] = Array.isArray(squad.bench)
+      ? (squad.bench as (string | null)[]).slice(0, 3)
+      : []
+    const captainCardId: string | null = squad.captainCardId || null
+
+    const allCardIds = [...starterCardIds, ...benchCardIds, captainCardId].filter((v): v is string => Boolean(v))
+
+    // Duplicate detection — any single card can only appear once across the whole squad
+    const seen = new Set<string>()
+    for (const id of [...starterCardIds, ...benchCardIds].filter((v): v is string => Boolean(v))) {
+      if (seen.has(id)) {
+        return NextResponse.json({ error: "A card cannot appear in more than one slot" }, { status: 400 })
+      }
+      seen.add(id)
+    }
+
+    if (allCardIds.length > 0) {
+      // Fetch owned cards + their player_ids in a single query
       const { data: ownedCards } = await db
         .from("player_cards")
-        .select("id")
+        .select("id, player_id")
         .eq("owner_id", userId)
-        .in("id", cardIds)
-      const ownedIds = new Set(ownedCards?.map((c) => c.id) || [])
-      const unowned = cardIds.filter((id) => !ownedIds.has(id))
+        .in("id", allCardIds)
+
+      const ownedMap = new Map((ownedCards || []).map((c) => [c.id as string, c.player_id as string]))
+      const unowned = allCardIds.filter((id) => !ownedMap.has(id))
       if (unowned.length > 0) {
         return NextResponse.json({ error: `You don't own ${unowned.length} of the selected cards` }, { status: 403 })
+      }
+
+      // Position lookup from static player data
+      const playerPos = new Map(ALL_PLAYERS.map((p) => [p.id, p.position]))
+
+      // Every populated starter slot must match its required position
+      for (const { slot, position } of STARTER_SLOTS) {
+        const cardId = squad[slot] as string | undefined
+        if (!cardId) continue
+        const playerId = ownedMap.get(cardId)
+        const pos = playerId ? playerPos.get(playerId) : undefined
+        if (!pos) {
+          return NextResponse.json({ error: `Slot ${slot}: card has no known position` }, { status: 400 })
+        }
+        if (pos !== position) {
+          return NextResponse.json({ error: `Slot ${slot} requires ${position}, got ${pos}` }, { status: 400 })
+        }
+      }
+
+      // Captain must be one of the 8 starter cards
+      if (captainCardId) {
+        const starterIdSet = new Set(starterCardIds.filter((v): v is string => Boolean(v)))
+        if (!starterIdSet.has(captainCardId)) {
+          return NextResponse.json({ error: "Captain must be assigned to a starter slot" }, { status: 400 })
+        }
       }
     }
 
     await db.from("squads").upsert({
       user_id: userId,
-      formation_id: squad.formationId || "1-3-3-1",
+      formation_id: formationId,
       gk_card_id: squad.gk || null,
       def1_card_id: squad.def1 || null,
       def2_card_id: squad.def2 || null,
       def3_card_id: squad.def3 || null,
-      def4_card_id: squad.def4 || null,
+      def4_card_id: null,
       mid1_card_id: squad.mid1 || null,
       mid2_card_id: squad.mid2 || null,
       mid3_card_id: squad.mid3 || null,
-      mid4_card_id: squad.mid4 || null,
+      mid4_card_id: null,
       fwd1_card_id: squad.fwd1 || null,
-      fwd2_card_id: squad.fwd2 || null,
-      fwd3_card_id: squad.fwd3 || null,
-      bench1_card_id: squad.bench?.[0] || null,
-      bench2_card_id: squad.bench?.[1] || null,
-      bench3_card_id: squad.bench?.[2] || null,
-      captain_card_id: squad.captainCardId || null,
+      fwd2_card_id: null,
+      fwd3_card_id: null,
+      bench1_card_id: benchCardIds[0] || null,
+      bench2_card_id: benchCardIds[1] || null,
+      bench3_card_id: benchCardIds[2] || null,
+      captain_card_id: captainCardId,
     }, { onConflict: "user_id" })
 
     return NextResponse.json({ success: true })

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { logger } from "@/lib/logger"
+import { isAdminSecretValid } from "@/lib/admin-auth"
 
 export const maxDuration = 60
 
@@ -20,7 +21,7 @@ export const maxDuration = 60
  */
 export async function POST(req: NextRequest) {
   const { secret } = await req.json().catch(() => ({ secret: "" }))
-  if (secret !== process.env.CRON_SECRET && secret !== process.env.ADMIN_PRIVATE_KEY?.slice(0, 10)) {
+  if (!isAdminSecretValid(secret)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 

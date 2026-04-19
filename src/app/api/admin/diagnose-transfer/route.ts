@@ -3,6 +3,7 @@ import { getServiceClient } from "@/lib/supabase-server"
 import { getAdminAddress, getAdminWalletClient, getPublicClient } from "@/lib/chain"
 import { CONTRACTS, BASE_SEPOLIA } from "@/lib/contracts"
 import { BaseError, ContractFunctionRevertedError, encodeFunctionData, toFunctionSelector } from "viem"
+import { isAdminSecretValid } from "@/lib/admin-auth"
 
 export const maxDuration = 60
 
@@ -10,17 +11,18 @@ export const maxDuration = 60
  * POST /api/admin/diagnose-transfer
  *
  * Snapshot everything relevant to why an adminTransfer is reverting on-chain.
- * Gated on CRON_SECRET. Pass `{ cardId, buyerId }` to run a full simulation;
- * pass nothing to just report global contract state.
+ * Gated on ADMIN_API_SECRET (or legacy CRON_SECRET). Pass `{ cardId, buyerId }`
+ * to run a full simulation; pass nothing to just report global contract state.
  *
- * Returns contract owner, paused flag, admin address, balances on both sides,
- * a raw eth_call with the encoded adminTransfer calldata, and the simulated
- * error (with raw selector + hex data) when it reverts. No more guessing.
+ * Returns contract owner, paused flag, balances on both sides, a raw eth_call
+ * with the encoded adminTransfer calldata, and the simulated error (with raw
+ * selector + hex data) when it reverts. Admin wallet address is intentionally
+ * redacted from the response to limit blast radius if the secret leaks.
  */
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}))
   const secret = body?.secret
-  if (secret !== process.env.CRON_SECRET && secret !== process.env.ADMIN_PRIVATE_KEY?.slice(0, 10)) {
+  if (!isAdminSecretValid(secret)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
@@ -32,7 +34,7 @@ export async function POST(req: NextRequest) {
     chain: BASE_SEPOLIA.name,
     chainId: BASE_SEPOLIA.id,
     cardsContract: CONTRACTS.playerCards.address,
-    adminAddress,
+    adminIsConfigured: Boolean(adminAddress),
   }
 
   // 1. Contract code + selector presence check. The leading hypothesis for

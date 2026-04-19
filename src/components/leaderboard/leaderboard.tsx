@@ -106,7 +106,7 @@ export function Leaderboard() {
       <div className="mb-8">
         <h2 className="text-3xl font-black text-white mb-2">Leaderboard</h2>
         <p className="text-muted">
-          Top performers win a share of the prize pool
+          Top performers earn exclusive packs + Elite cards
           {isLive && <span className="text-primary ml-2">Live</span>}
         </p>
       </div>
@@ -155,7 +155,7 @@ export function Leaderboard() {
       {/* Prize tiers */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-6">
         {[
-          { tier: "Top 10%", reward: "Prize Pool", color: "text-yellow-400", bg: "bg-yellow-500/10", border: "border-yellow-500/20" },
+          { tier: "Top 10%", reward: "Elite Bundle", color: "text-yellow-400", bg: "bg-yellow-500/10", border: "border-yellow-500/20" },
           { tier: "Next 5%", reward: "Elite Card", color: "text-purple-400", bg: "bg-purple-500/10", border: "border-purple-500/20" },
           { tier: "Next 15%", reward: "Free Pack", color: "text-blue-400", bg: "bg-blue-500/10", border: "border-blue-500/20" },
           { tier: "All Players", reward: "Starter Pack", color: "text-muted", bg: "bg-white/5", border: "border-white/10" },

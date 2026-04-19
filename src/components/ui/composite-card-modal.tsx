@@ -6,7 +6,7 @@ import { type PlayerCard, RANK_LABELS, RANK_COLORS } from "@/types"
 import { PlayerCardComponent } from "./player-card"
 import { Button } from "./button"
 import { DurationPicker } from "./duration-picker"
-import { cn, formatRelativeExpiry } from "@/lib/utils"
+import { cn, formatRelativeExpiry, MARKETPLACE_FEE_RATE } from "@/lib/utils"
 import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
@@ -548,9 +548,16 @@ function DetailsSlide({
       ) : (
         <div className="space-y-2">
           {floorPrice != null ? (
-            <Button className="w-full" onClick={onBuyFloor} disabled={processing}>
-              {processing ? "Processing…" : `Buy at floor ($${floorPrice.toFixed(2)})`}
-            </Button>
+            <>
+              <Button className="w-full" onClick={onBuyFloor} disabled={processing}>
+                {processing ? "Processing…" : `Buy at floor ($${floorPrice.toFixed(2)})`}
+              </Button>
+              <p className="text-muted text-[11px] text-center leading-relaxed">
+                You pay <span className="text-white">${floorPrice.toFixed(2)}</span>.
+                Seller receives <span className="text-white">${(floorPrice * (1 - MARKETPLACE_FEE_RATE)).toFixed(2)}</span>
+                {" "}after a {Math.round(MARKETPLACE_FEE_RATE * 100)}% platform fee that fuels Season Zero rewards.
+              </p>
+            </>
           ) : (
             <p className="text-muted text-xs text-center py-2">No active listings for this player.</p>
           )}
@@ -608,6 +615,8 @@ function OffersSlide({
         <div className="space-y-2 max-h-[232px] overflow-y-auto pr-1">
           {sorted.map((oo) => {
             const mine = oo.buyer_id === myOffer?.buyer_id
+            const price = Number(oo.price_per_card)
+            const sellerNet = price * (1 - MARKETPLACE_FEE_RATE)
             return (
               <div
                 key={oo.id}
@@ -617,8 +626,13 @@ function OffersSlide({
                 )}
               >
                 <div>
-                  <p className="text-white font-bold text-sm">${Number(oo.price_per_card).toFixed(2)}</p>
-                  <p className="text-muted text-[11px]">{mine ? "You" : oo.buyerName}</p>
+                  <p className="text-white font-bold text-sm">${price.toFixed(2)}</p>
+                  <p className="text-muted text-[11px]">
+                    {mine ? "You" : oo.buyerName}
+                    {isOwned && !mine && (
+                      <> · you net ${sellerNet.toFixed(2)}</>
+                    )}
+                  </p>
                 </div>
                 {isOwned && !mine && (
                   <Button size="sm" onClick={() => onAcceptOffer(oo)} disabled={processing}>

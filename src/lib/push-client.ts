@@ -60,17 +60,29 @@ export async function subscribeToPush(
   userId: string,
   authFetch: (url: string, init?: RequestInit) => Promise<Response>,
 ): Promise<SubscribeResult> {
-  if (!isPushSupported()) return { ok: false, reason: "unsupported" }
+  if (!isPushSupported()) {
+    console.warn("[push] unsupported: no ServiceWorker / PushManager / Notification")
+    return { ok: false, reason: "unsupported" }
+  }
 
   const vapidPublic = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
-  if (!vapidPublic) return { ok: false, reason: "vapid-missing" }
+  if (!vapidPublic) {
+    console.warn("[push] NEXT_PUBLIC_VAPID_PUBLIC_KEY missing in client bundle — confirm env var is set and Vercel has redeployed since")
+    return { ok: false, reason: "vapid-missing" }
+  }
 
   const reg = await registerServiceWorker()
-  if (!reg) return { ok: false, reason: "sw-failed" }
+  if (!reg) {
+    console.warn("[push] service worker registration failed")
+    return { ok: false, reason: "sw-failed" }
+  }
 
   if (Notification.permission !== "granted") {
     const result = await Notification.requestPermission()
-    if (result !== "granted") return { ok: false, reason: "denied" }
+    if (result !== "granted") {
+      console.warn("[push] permission denied", { result })
+      return { ok: false, reason: "denied" }
+    }
   }
 
   let subscription: PushSubscription | null
@@ -83,7 +95,7 @@ export async function subscribeToPush(
       })
     }
   } catch (err) {
-    console.warn("PushManager.subscribe failed", err)
+    console.warn("[push] PushManager.subscribe failed", err)
     return { ok: false, reason: "subscribe-failed" }
   }
 
@@ -98,9 +110,14 @@ export async function subscribeToPush(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ userId, subscription: json }),
     })
-    if (!res.ok) return { ok: false, reason: "api-failed" }
+    if (!res.ok) {
+      const body = await res.text().catch(() => "(no body)")
+      console.warn("[push] /api/push/subscribe rejected", { status: res.status, body })
+      return { ok: false, reason: "api-failed" }
+    }
     return { ok: true }
-  } catch {
+  } catch (err) {
+    console.warn("[push] POST /api/push/subscribe threw", err)
     return { ok: false, reason: "api-failed" }
   }
 }

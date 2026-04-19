@@ -1,0 +1,54 @@
+# Hourly ping to /api/cron/upcoming-matches.
+#
+# Vercel Hobby plan caps built-in crons at daily, so we schedule this one
+# from GitHub Actions. Free within every reasonable limit (each run is a
+# single curl call, a few seconds). Scheduling can drift ±10 min vs. exact
+# cron time — the endpoint's 75-minute notification window absorbs that.
+#
+# One-time setup:
+#   1. Repo → Settings → Secrets and variables → Actions → New secret:
+#        CRON_SECRET   = same value as the Vercel env var
+#        APP_URL       = https://teamfooty.vercel.app  (or your prod URL)
+#   2. That's it — first run fires within the hour.
+#
+# Manual trigger:
+#   Repo → Actions → "upcoming-matches cron" → Run workflow.
+
+name: upcoming-matches cron
+
+on:
+  schedule:
+    # At the top of every hour (UTC).
+    - cron: "0 * * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  # Don't let two runs pile up if a previous one is still in flight.
+  group: upcoming-matches
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping /api/cron/upcoming-matches
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ secrets.APP_URL }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::error::CRON_SECRET repo secret is not set"
+            exit 1
+          fi
+          if [ -z "$APP_URL" ]; then
+            echo "::error::APP_URL repo secret is not set (e.g. https://teamfooty.vercel.app)"
+            exit 1
+          fi
+          # -f makes curl exit non-zero on 4xx/5xx so the job fails loudly
+          # on misconfigured secrets or a broken deploy.
+          curl -fsS \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$APP_URL/api/cron/upcoming-matches"
+          echo
+          echo "Ping complete."

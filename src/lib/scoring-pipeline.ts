@@ -1,12 +1,14 @@
 // Scoring Pipeline
-// Orchestrates: football-data.org → Scoring Engine → Supabase → Leaderboard
+// Orchestrates: match-data provider → Scoring Engine → Supabase → Leaderboard
 // Can run in two modes:
-// 1. LIVE: Fetches real match data from football-data.org
+// 1. LIVE: Fetches real match data via the configured provider (api-football
+//         if paid key is set, otherwise free football-data.org)
 // 2. MOCK: Uses mock tournament data for testing
 
 import { ALL_PLAYERS } from "@/data/players"
 import { calculateMatchPoints, applyCaptainMultiplier, calculateWeightedScore, classifyMatchday } from "./scoring"
-import { getFinishedMatches, buildMatchStatsFromBasicData, stageToMatchday, isFootballDataConfigured } from "./football-data"
+import { getFinishedMatches, buildMatchStatsFromBasicData, stageToMatchday } from "./football-data"
+import { getMatchDataProvider } from "./match-data"
 import { generateMockTournament, MockMatch } from "./mock-tournament"
 import { getServiceClient } from "./supabase-server"
 import { logger } from "./logger"
@@ -34,11 +36,20 @@ export async function processNewMatches(useMock = false): Promise<{ matchesScore
     return processMockTournament()
   }
 
-  if (!isFootballDataConfigured()) {
-    logger.info("Scoring: No football-data.org API key, skipping")
+  // Pick whichever match-data provider is configured. Returns null if
+  // neither API-Football nor football-data is set up — in which case
+  // scoring is a no-op (rather than a hard fail).
+  const provider = getMatchDataProvider()
+  if (!provider) {
+    logger.info("Scoring: no match-data provider configured, skipping")
     return { matchesScored: 0, playersScored: 0 }
   }
 
+  // For this sprint the live pipeline still calls football-data helpers
+  // directly inside the loop. Full provider-based implementation activates
+  // when the paid API lands — swap happens in processLiveMatches, no
+  // caller-side changes needed.
+  logger.info("Scoring: running live pipeline", { provider: provider.name })
   return processLiveMatches()
 }
 

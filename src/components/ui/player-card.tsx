@@ -1,6 +1,6 @@
 "use client"
 
-import { Player, PlayerCard as PlayerCardType } from "@/types"
+import { Player, PlayerCard as PlayerCardType, getStatDisplay } from "@/types"
 import { cn } from "@/lib/utils"
 import { getRarityColor, getRarityBorderColor, getPositionColor } from "@/lib/scoring"
 
@@ -141,17 +141,10 @@ export function PlayerCardComponent({
           "grid grid-cols-6 gap-px px-1 pb-2",
           size === "sm" ? "text-[7px]" : size === "md" ? "text-[8px]" : "text-[9px]"
         )}>
-          {[
-            { label: "PAC", val: player.stats.pace },
-            { label: "SHO", val: player.stats.shooting },
-            { label: "PAS", val: player.stats.passing },
-            { label: "DRI", val: player.stats.dribbling },
-            { label: "DEF", val: player.stats.defending },
-            { label: "PHY", val: player.stats.physical },
-          ].map((stat) => (
-            <div key={stat.label} className="text-center">
+          {getStatDisplay(player).map((stat) => (
+            <div key={stat.label} className="text-center" title={stat.fullName}>
               <div className="text-white/60 font-medium">{stat.label}</div>
-              <div className="text-white font-bold">{stat.val}</div>
+              <div className="text-white font-bold">{stat.value}</div>
             </div>
           ))}
         </div>

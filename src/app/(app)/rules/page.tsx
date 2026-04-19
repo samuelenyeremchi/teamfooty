@@ -124,6 +124,44 @@ export default function RulesPage() {
         </div>
       </Section>
 
+      {/* Data Sources — honesty about what's real vs estimated */}
+      <Section title="Data Sources">
+        <p className="text-muted text-sm mb-4">
+          We want you to trust your points. Here&apos;s exactly where every stat comes from during Season Zero.
+        </p>
+
+        <div className="bg-green-500/5 border border-green-500/20 rounded-xl p-4 mb-3">
+          <p className="text-green-400 font-bold text-sm mb-2">✓ Real match data</p>
+          <p className="text-muted text-xs mb-2">
+            Sourced directly from <a className="text-primary underline" href="https://www.football-data.org" target="_blank" rel="noreferrer">football-data.org</a>&rsquo;s public API.
+          </p>
+          <ul className="text-muted text-xs space-y-1 pl-4 list-disc">
+            <li>Goals, assists, and clean sheets</li>
+            <li>Yellow + red cards</li>
+            <li>Final scores, match stages, kickoff times</li>
+            <li>Team lineups and results</li>
+          </ul>
+        </div>
+
+        <div className="bg-amber-500/5 border border-amber-500/20 rounded-xl p-4 mb-3">
+          <p className="text-amber-400 font-bold text-sm mb-2">⚡ Estimated stats</p>
+          <p className="text-muted text-xs mb-2">
+            Our free-tier feed doesn&apos;t include detailed per-player actions. Until we upgrade to a paid feed, these are synthesized based on position + a starter&apos;s expected workload. They&apos;re consistent across all players but aren&apos;t real match actions.
+          </p>
+          <ul className="text-muted text-xs space-y-1 pl-4 list-disc">
+            <li>Tackles, interceptions, blocks, clearances (DEF)</li>
+            <li>Saves and penalty saves (GK)</li>
+            <li>Chances created, key passes, through balls, dribbles (MID)</li>
+            <li>Shots on target, big chances missed (FWD)</li>
+            <li>Pass completion percentage</li>
+          </ul>
+        </div>
+
+        <p className="text-muted text-xs">
+          We&apos;re upgrading to full per-player data before the 2026/27 season. When that lands, estimated stats become real and the points breakdown will say so on every card.
+        </p>
+      </Section>
+
       {/* Season Zero Rewards */}
       <Section title="Season Zero Rewards (World Cup 2026)">
         <div className="bg-primary/10 border border-primary/30 rounded-xl p-4 mb-4">

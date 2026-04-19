@@ -565,9 +565,61 @@ Items ready to tackle if budget lands or sprint items slipped:
 - [ ] Header competition toggle component: persistent dropdown in `Navbar`, stores active competition in Zustand + URL, re-contextualizes `/team`, `/leaderboard`, filter on `/marketplace`.
 - [ ] Per-competition leaderboards — one query template, `competition_id` is the scope.
 - [ ] Per-competition scoring pipelines — pick match data source per competition (EPL fixtures vs UCL fixtures vs Bundesliga), run weighted scoring per source.
-- [ ] Season Pool scope decision: one unified pool paying out across competitions, OR per-competition pools. Open question. Decide by May 2026 based on WC fee volume.
 - [ ] MAX_CARDS_PER_USER bump — current 30 is tight for users in 2+ domestic competitions. Scale with number of active entries, or lift the cap entirely for public competitions.
 - [ ] Onboarding for new competitions — "Join EPL 2026/27?" prompt on home at season start.
+
+**S26/27 Season Pool mechanics (locked):**
+
+Six pools run in parallel (EPL, La Liga, Bundesliga, Serie A, Ligue 1, UCL). Trade fees route by player's "primary competition" per the attribution rules below. Platform subsidy floor for UCL = wait-and-see after one full season of fee data.
+
+- [ ] **Fee routing table** implemented in the trade-fee RPC. Each trade computes the player's current competition status and splits the fee accordingly:
+
+  | Player class | UCL phase | Domestic pool | UCL pool |
+  |---|---|---|---|
+  | Pure T5 (club not in UCL) | any | 100% | 0% |
+  | UCL-only (non-T5 club) | any | 0% | 100% |
+  | Dual-eligible (T5 + in UCL) | pre-UCL / post-final | 100% | 0% |
+  | Dual-eligible | UCL group stage | 80% | 20% |
+  | Dual-eligible | UCL knockouts (R16+) | 60% | 40% |
+  | Dual-eligible, **club eliminated from UCL** | post-elimination | 100% | 0% |
+
+- [ ] `player.ucl_status_this_season` view / computed column — enum `{not_in_ucl, group_stage, knockouts, eliminated}`. Updated by the scoring pipeline whenever UCL fixtures resolve. Consumed by the trade-fee RPC.
+- [ ] `competitions.phase` column (enum: `pre-start`, `group`, `knockouts`, `complete`) — single source of truth for the UCL phase used in the fee table.
+- [ ] Fee-attribution unit tests — one case per row of the table above. Regression gate for any future tweak.
+
+**S26/27 pack mechanics (locked):**
+
+Two paid pack events per season. Supply-capped. One purchase per user per event. Post-event buyers (new signups) can catch up by buying both on signup.
+
+- [ ] **Pack 1 — League packs.** One per domestic league (EPL, La Liga, Bundesliga, Serie A, Ligue 1). User picks their league when buying. Composition = full roster of clubs playing in that league this season.
+- [ ] **Pack 2 — UCL pack.** Ships at UCL group-stage kickoff (~weeks after pack 1). Composition = every player on every club competing in UCL this season, regardless of T5 membership. Single selection criterion: "plays UCL this season."
+- [ ] Pack pricing — cheap but non-zero (~$2–5). Anti-bot by design.
+- [ ] Per-pack supply cap per season. Hard number TBD based on projected signups; once sold out, only barter/trade to get more. Cards persist across seasons so supply compounds if uncapped.
+- [ ] New-user catch-up: signups after pack 1 or pack 2 has shipped can buy both on signup — one league pack (their choice) + UCL pack. Limited to one-of-each ever per user.
+- [ ] Pack-2 revenue direction: **100% to UCL pool** (first UCL-pool-beef mechanic; revisit if data shows UCL pool still thin after pack-2 ship).
+
+**S26/27 burn-for-equivalent-class (locked, window-gated):**
+
+Cards whose player is no longer in T5 or UCL (transferred out, retired, club relegated/eliminated from all supported competitions) can be burned for a random same-rank active-season player. Burn is gated to transfer-window periods to match the real-world rhythm of support-status changes and prevent mid-season speculation.
+
+- [ ] Burn window schedule:
+  - **Summer transfer window** (typically June–August in Europe): burn OPEN.
+  - +1 week after summer window closes: burn still OPEN (catch-up grace).
+  - From ~late August through December: burn **CLOSED**.
+  - **January transfer window**: burn OPEN.
+  - +1 week after January window closes: burn still OPEN.
+  - From ~early February through late May: burn **CLOSED**.
+  - Cycle repeats each season.
+- [ ] `isBurnWindowOpen()` helper, driven by a `transfer_windows` config table (`season_id, window ('summer' | 'january'), opens_at, closes_at`). Burn UI reads from this; shows "Burn window opens on {date}" when closed.
+- [ ] Burn replacement = **fully random** from active-season players of the same rank. No user pick, no reroll. Keeps the mechanic unexploitable.
+- [ ] "Active-season" definition: players whose club participates in any supported competition (T5 or UCL) this season. A World-Class burn can return any active-season WC regardless of competition — the owner then uses the card wherever eligible.
+- [ ] UI: burn page shows a countdown to the next open/close boundary. During open windows, show list of user's unsupported cards with "Burn for random replacement" CTA per rank.
+
+**S26/27 cross-season card persistence:**
+
+- [ ] Cards minted in season N carry to season N+1 with `season_id` unchanged (reflecting the season they were minted in) but `is_active_this_season` computed from the player's current club vs current season competitions.
+- [ ] Pack supply caps are set per season — existing cards count against effective "total supply of this player" but don't reduce new-season pack-1/pack-2 allocations. Rare players get rarer over time because base supply doesn't churn.
+- [ ] Post-season scheduled job: recompute every card's `is_supported_this_season` based on the new season's T5 + UCL club lists, notify users whose cards became unsupported so they can burn at the next open window.
 
 **Deeper tests:**
 - [ ] Increase coverage to scoring-pipeline integration test with recorded fixtures.

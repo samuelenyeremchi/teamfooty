@@ -4,6 +4,7 @@ import { getMatches } from "@/lib/football-data"
 import { ALL_PLAYERS } from "@/data/players"
 import { notifyUser } from "@/lib/notifications"
 import { logger } from "@/lib/logger"
+import { enforceRateLimit } from "@/lib/rate-limit"
 
 // GET /api/cron/upcoming-matches
 //
@@ -40,6 +41,11 @@ const STARTER_SLOT_COLUMNS = [
 const NOTIFY_WINDOW_MINUTES = 75
 
 export async function GET(req: NextRequest) {
+  // Defense-in-depth: even with a valid CRON_SECRET, cap invocation rate.
+  // Stops a leaked secret from turning into an expensive DoS.
+  const rl = await enforceRateLimit(req, "admin")
+  if (rl) return rl
+
   if (!authorize(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }

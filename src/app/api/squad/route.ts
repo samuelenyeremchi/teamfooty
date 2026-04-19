@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { verifyAuth } from "@/lib/api-auth"
+import { enforceRateLimit } from "@/lib/rate-limit"
 import { logger } from "@/lib/logger"
 import { ALL_PLAYERS } from "@/data/players"
 import type { Position } from "@/types"
@@ -24,6 +25,9 @@ const EXTRA_SLOTS = ["def4", "mid4", "fwd2", "fwd3"] as const
 // slot must match its required position, no card can appear twice, and the
 // captain must be assigned to one of the 8 starter slots.
 export async function POST(req: NextRequest) {
+  const rl = await enforceRateLimit(req, "mutation")
+  if (rl) return rl
+
   const db = getServiceClient()
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
 

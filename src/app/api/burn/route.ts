@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
-import { verifyAuth, checkRateLimit } from "@/lib/api-auth"
+import { verifyAuth } from "@/lib/api-auth"
+import { enforceRateLimit } from "@/lib/rate-limit"
 import { ALL_PLAYERS, getPlayerById } from "@/data/players"
 import { type PlayerRank } from "@/types"
 import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
@@ -111,8 +112,8 @@ function pickRandomPlayerOfRank(rank: PlayerRank, exclude: Set<string>): string 
 // ============================================
 
 export async function POST(req: NextRequest) {
-  const rateCheck = checkRateLimit(req)
-  if (!rateCheck.allowed) return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 })
+  const rl = await enforceRateLimit(req, "trade")
+  if (rl) return rl
 
   const db = getServiceClient()
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { verifyAuth } from "@/lib/api-auth"
+import { enforceRateLimit } from "@/lib/rate-limit"
 import { logger } from "@/lib/logger"
 import { balanceFaucetSchema, parseBody } from "@/lib/api-schemas"
 import { FAUCET_AMOUNT } from "@/lib/utils"
@@ -41,6 +42,9 @@ export async function GET(req: NextRequest) {
 
 // POST /api/balance — claim faucet (auth required)
 export async function POST(req: NextRequest) {
+  const rl = await enforceRateLimit(req, "faucet")
+  if (rl) return rl
+
   const db = getServiceClient()
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
 

@@ -57,42 +57,5 @@ export async function verifyAuth(request: Request): Promise<AuthResult> {
   }
 }
 
-// Simple rate limiter (in-memory, per-IP)
-// Resets every windowMs. Not distributed — works for single Vercel instance.
-// For production scale, use Upstash Redis rate limiting.
-import { RATE_LIMIT_WINDOW_MS, RATE_LIMIT_MAX_REQUESTS } from "@/lib/utils"
-
-const rateLimitMap = new Map<string, { count: number; resetAt: number }>()
-const RATE_LIMIT_WINDOW = RATE_LIMIT_WINDOW_MS
-const RATE_LIMIT_MAX = RATE_LIMIT_MAX_REQUESTS
-
-export function checkRateLimit(request: Request): { allowed: boolean; remaining: number } {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-             request.headers.get("x-real-ip") ||
-             "unknown"
-
-  const now = Date.now()
-  const entry = rateLimitMap.get(ip)
-
-  if (!entry || now > entry.resetAt) {
-    rateLimitMap.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW })
-    return { allowed: true, remaining: RATE_LIMIT_MAX - 1 }
-  }
-
-  entry.count++
-  if (entry.count > RATE_LIMIT_MAX) {
-    return { allowed: false, remaining: 0 }
-  }
-
-  return { allowed: true, remaining: RATE_LIMIT_MAX - entry.count }
-}
-
-// Clean up old rate limit entries periodically
-if (typeof setInterval !== "undefined") {
-  setInterval(() => {
-    const now = Date.now()
-    for (const [key, val] of rateLimitMap.entries()) {
-      if (now > val.resetAt) rateLimitMap.delete(key)
-    }
-  }, RATE_LIMIT_WINDOW)
-}
+// Rate limiting moved to src/lib/rate-limit.ts (Upstash-backed, sliding window,
+// with in-memory fallback when Upstash credentials aren't configured).

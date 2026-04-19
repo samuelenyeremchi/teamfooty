@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
-import { verifyAuth, checkRateLimit } from "@/lib/api-auth"
+import { verifyAuth } from "@/lib/api-auth"
+import { enforceRateLimit } from "@/lib/rate-limit"
 
 export const maxDuration = 60
 import { transferCardsBatch, mintCardToUser, getPublicClient } from "@/lib/chain"
@@ -174,8 +175,8 @@ function calculateOfferValue(cardPlayerIds: string[]): number {
 const PUBLIC_ACTIONS = new Set(["get-open-barters"])
 
 export async function POST(req: NextRequest) {
-  const rateCheck = checkRateLimit(req)
-  if (!rateCheck.allowed) return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 })
+  const rl = await enforceRateLimit(req, "trade")
+  if (rl) return rl
 
   const db = getServiceClient()
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })

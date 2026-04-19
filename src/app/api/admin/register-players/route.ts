@@ -3,7 +3,8 @@ import { ALL_PLAYERS } from "@/data/players"
 import { getAdminWalletClient, getPublicClient } from "@/lib/chain"
 import { CONTRACTS } from "@/lib/contracts"
 import { logger } from "@/lib/logger"
-import { isAdminSecretValid } from "@/lib/admin-auth"
+import { isAdminSecretValid, logAdminAction } from "@/lib/admin-auth"
+import { enforceRateLimit } from "@/lib/rate-limit"
 
 // Deterministic token ID from player ID (must match mint API logic)
 function playerIdToTokenId(playerId: string): number {
@@ -18,10 +19,16 @@ function playerIdToTokenId(playerId: string): number {
 // POST /api/admin/register-players — register all players on the ERC-1155 contract
 // Skips already-registered players. Safe to call multiple times.
 export async function POST(req: NextRequest) {
-  const { secret } = await req.json().catch(() => ({ secret: "" }))
+  const rl = await enforceRateLimit(req, "admin")
+  if (rl) return rl
+
+  const body = await req.json().catch(() => ({ secret: "" }))
+  const secret = body?.secret
   if (!isAdminSecretValid(secret)) {
+    logAdminAction({ req, endpoint: "/api/admin/register-players", payload: null, secret, status: 401, error: "Unauthorized" })
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
+  logAdminAction({ req, endpoint: "/api/admin/register-players", payload: body, secret, status: 200 })
 
   const client = getAdminWalletClient()
   if (!client) return NextResponse.json({ error: "ADMIN_PRIVATE_KEY not configured" }, { status: 500 })

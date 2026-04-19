@@ -36,9 +36,9 @@ export const HELP_COPY: Record<string, HelpContent> = {
   },
   team: {
     title: "Build your squad",
-    intro: "1-3-3-1 formation. 8 starters earn points; 3 bench players are safety net.",
+    intro: "Pick a formation. 8 starters earn points; 3 bench players are safety net.",
     bullets: [
-      "Drag players into matching position slots: 1 GK, 3 DEF, 3 MID, 1 FWD.",
+      "Drag players into the matching position slots — GK, DEF, MID, FWD — based on your chosen formation.",
       "Pick a captain — their points are multiplied by 1.5×.",
       "Bench cards don't score, but they're ready to swap in if your collection changes.",
       "You can save a partial squad anytime and come back to it.",
@@ -47,12 +47,12 @@ export const HELP_COPY: Record<string, HelpContent> = {
   },
   marketplace: {
     title: "Marketplace",
-    intro: "Buy, sell, or barter player cards. Barter is free; cash trades fund the Season Pool.",
+    intro: "Buy, sell, or barter player cards. Barter is free; cash trades fund the prize pool.",
     bullets: [
       "Buy at floor for an instant purchase, or make an offer and wait.",
       "List your own cards — set a price and duration.",
       "Barter card-for-card with zero fees. The pure-craft path: use your football brain to spot uneven trades.",
-      "5% fee on cash trades. 50% of that fuels Season Zero rewards (and next season's cash pool).",
+      "5% fee on cash trades. 50% fuels the prize pool.",
     ],
     link: { label: "Full fee breakdown →", href: "/rules" },
   },

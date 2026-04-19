@@ -38,7 +38,7 @@ export function ShareCard({ type, cards, displayName, rank, totalPoints, totalUs
         return `Just claimed my free TeamFooty pack! ${cards?.length || 11} player cards for the #WorldCup2026 ⚽ ${url}`
       }
       case "team":
-        return `My TeamFooty squad is set for the World Cup! Think I can win the prize pool? 🏆 #WorldCup2026 ${url}`
+        return `My TeamFooty squad is set for the World Cup! Chasing exclusive Elite cards. 🏆 #WorldCup2026 ${url}`
       case "rank": {
         const pct = rank && totalUsers ? Math.round((rank / totalUsers) * 100) : null
         if (pct !== null && pct <= 10) {

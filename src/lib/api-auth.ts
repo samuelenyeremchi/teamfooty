@@ -37,9 +37,11 @@ export async function verifyAuth(request: Request): Promise<AuthResult> {
 
   const client = getPrivyClient()
   if (!client) {
-    // If Privy server SDK not configured, fall back to trusting the token
-    // This allows development without PRIVY_APP_SECRET
-    logger.warn("Privy server auth not configured — skipping token verification")
+    if (process.env.NODE_ENV === "production") {
+      logger.error("Privy server auth not configured in production — rejecting request")
+      return { authenticated: false, privyId: null, error: "Auth not configured" }
+    }
+    logger.warn("Privy server auth not configured — dev-mode fallback (no ownership enforcement)")
     return { authenticated: true, privyId: "unverified" }
   }
 

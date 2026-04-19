@@ -24,7 +24,7 @@ const steps = [
   {
     number: "03",
     title: "Trade to Improve",
-    description: "Buy and sell player cards on the marketplace. 5% of every trade funds the prize pool. Every trade makes the game bigger.",
+    description: "Buy and sell player cards on the marketplace — or barter card-for-card with zero fees. 5% fee on cash trades fuels Season Zero rewards.",
     icon: (
       <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
         <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
@@ -33,8 +33,8 @@ const steps = [
   },
   {
     number: "04",
-    title: "Win Prizes",
-    description: "Earn fantasy points as real World Cup matches are played. Top performers split the prize pool. 10% paid after groups, 90% after the final.",
+    title: "Earn Rewards",
+    description: "Earn fantasy points as real World Cup matches are played. Top performers win exclusive packs + guaranteed Elite cards. First drop after groups, second after the final.",
     icon: (
       <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
         <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 18.75h-9m9 0a3 3 0 013 3h-15a3 3 0 013-3m9 0v-3.375c0-.621-.503-1.125-1.125-1.125h-.871M7.5 18.75v-3.375c0-.621.504-1.125 1.125-1.125h.872m5.007 0H9.497m5.007 0a7.454 7.454 0 01-.982-3.172M9.497 14.25a7.454 7.454 0 00.981-3.172M5.25 4.236c-.982.143-1.954.317-2.916.52A6.003 6.003 0 007.73 9.728M5.25 4.236V4.5c0 2.108.966 3.99 2.48 5.228M5.25 4.236V2.721C7.456 2.41 9.71 2.25 12 2.25c2.291 0 4.545.16 6.75.47v1.516M18.75 4.236c.982.143 1.954.317 2.916.52A6.003 6.003 0 0116.27 9.728M18.75 4.236V4.5c0 2.108-.966 3.99-2.48 5.228m0 0a6.023 6.023 0 01-2.77.896 6.023 6.023 0 01-2.77-.896" />
@@ -52,7 +52,7 @@ export function HowItWorks() {
             How It Works
           </h2>
           <p className="text-muted text-lg max-w-xl mx-auto">
-            From sign-up to prize pool in four simple steps
+            From sign-up to Season Zero rewards in four simple steps
           </p>
         </div>
 

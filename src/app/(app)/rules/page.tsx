@@ -124,22 +124,25 @@ export default function RulesPage() {
         </div>
       </Section>
 
-      {/* Prize Pool */}
-      <Section title="Prizes & Rewards">
-        <p className="text-muted text-sm mb-4">
-          Prizes are funded by marketplace trading fees (5% per trade, 50% to pool).
-          But it&apos;s not just money — top performers also earn exclusive card rewards for the upcoming club season.
-        </p>
+      {/* Season Zero Rewards */}
+      <Section title="Season Zero Rewards (World Cup 2026)">
+        <div className="bg-primary/10 border border-primary/30 rounded-xl p-4 mb-4">
+          <p className="text-primary font-bold text-sm mb-1">Season Zero is non-cash.</p>
+          <p className="text-muted text-sm">
+            World Cup 2026 is our first season — free to play, no entry fees, no cash prizes.
+            All rewards are exclusive cards: free packs and guaranteed Elite cards for the upcoming 2026/27 club season.
+          </p>
+        </div>
 
-        <h4 className="text-white font-bold text-sm mb-3">Prize Tiers (After Tournament)</h4>
+        <h4 className="text-white font-bold text-sm mb-3">Reward Tiers (After Tournament)</h4>
         <div className="space-y-2 mb-6">
           <div className="bg-gradient-to-r from-yellow-500/10 to-transparent border border-yellow-500/20 rounded-xl p-4">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-yellow-400 font-bold">Top 10%</p>
-                <p className="text-muted text-xs">Share of the prize pool (ETH)</p>
+                <p className="text-muted text-xs">Elite Bundle — free pack + guaranteed Elite card</p>
               </div>
-              <span className="text-yellow-400 font-black text-lg">$$</span>
+              <span className="text-yellow-400 font-black text-lg">Bundle</span>
             </div>
           </div>
           <div className="bg-gradient-to-r from-purple-500/10 to-transparent border border-purple-500/20 rounded-xl p-4">
@@ -175,16 +178,18 @@ export default function RulesPage() {
           </div>
         </div>
 
-        <h4 className="text-white font-bold text-sm mb-3">Prize Pool Mechanics</h4>
+        <h4 className="text-white font-bold text-sm mb-3">Future Seasons (2026/27 onward)</h4>
+        <p className="text-muted text-sm mb-3">
+          Starting with the 2026/27 club season, 50% of marketplace trading fees will accumulate as a cash reward pool for top performers. Season Zero fees are used to fund reward card supply and infrastructure.
+        </p>
         <div className="grid grid-cols-2 gap-4 text-sm mb-4">
           <Stat label="Fee per trade" value="5%" />
-          <Stat label="Fee to prize pool" value="50%" />
-          <Stat label="After group stage" value="10% paid out" />
-          <Stat label="After final" value="90% paid out" />
+          <Stat label="Fee share (S26/27+)" value="50%" />
+          <Stat label="After group stage" value="10% paid" />
+          <Stat label="After final" value="90% paid" />
         </div>
-        <p className="text-muted text-sm">
-          Fully transparent — pool size visible on-chain at all times.
-          Every trade you make grows the prize pool for everyone.
+        <p className="text-muted text-xs">
+          Marketplace fee accumulation is fully transparent — total visible on-chain.
         </p>
       </Section>
 

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useAuthFetch } from "@/lib/auth-fetch"
 
 interface ReferralState {
@@ -16,17 +16,38 @@ export function ReferralPanel({ userId }: { userId: string | null }) {
   const [state, setState] = useState<ReferralState | null>(null)
   const [toast, setToast] = useState<string | null>(null)
 
+  const fetchState = useCallback(
+    (signal?: { cancelled: boolean }) => {
+      if (!userId) return
+      authFetch(`/api/referrals?userId=${userId}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!signal?.cancelled && data && data.refCode) setState(data)
+        })
+        .catch(() => {})
+    },
+    [userId, authFetch],
+  )
+
+  // Initial fetch + refresh when the tab regains focus. Without the
+  // visibilitychange listener, counts go stale between sessions — a user
+  // returning after friends joined sees yesterday's number until they
+  // hard-refresh. Cheap GET, auth-gated server-side.
   useEffect(() => {
     if (!userId) return
-    let cancelled = false
-    authFetch(`/api/referrals?userId=${userId}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!cancelled && data && data.refCode) setState(data)
-      })
-      .catch(() => {})
-    return () => { cancelled = true }
-  }, [userId, authFetch])
+    const signal = { cancelled: false }
+    fetchState(signal)
+    const onVisible = () => {
+      if (document.visibilityState === "visible") fetchState()
+    }
+    document.addEventListener("visibilitychange", onVisible)
+    window.addEventListener("focus", onVisible)
+    return () => {
+      signal.cancelled = true
+      document.removeEventListener("visibilitychange", onVisible)
+      window.removeEventListener("focus", onVisible)
+    }
+  }, [userId, fetchState])
 
   if (!userId || !state) return null
 

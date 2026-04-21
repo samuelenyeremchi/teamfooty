@@ -8,6 +8,7 @@ import { enforceRateLimit } from "@/lib/rate-limit"
 import { mintCardsForUser } from "@/lib/chain"
 import { areContractsDeployed } from "@/lib/contracts"
 import { logger } from "@/lib/logger"
+import { errorResponse, supabaseErrorResponse } from "@/lib/api-errors"
 
 // Deterministic token ID from player ID (must match mint API + register-players logic)
 function playerIdToTokenId(playerId: string): number {
@@ -74,9 +75,7 @@ export async function POST(req: NextRequest) {
       .eq("id", userId)
       .single()
 
-    if (userErr) {
-      return NextResponse.json({ error: `User lookup failed: ${userErr.message}. userId=${userId}` }, { status: 500 })
-    }
+    if (userErr) return supabaseErrorResponse(userErr, "Pack user lookup failed", { userId })
     if (!user) return NextResponse.json({ error: `User not found for id=${userId}` }, { status: 404 })
     if (user.has_claimed_pack) return NextResponse.json({ error: "Pack already claimed" }, { status: 400 })
 
@@ -124,7 +123,7 @@ export async function POST(req: NextRequest) {
     if (insertErr) {
       // Roll back the claim flag so user can retry
       await db.from("users").update({ has_claimed_pack: false }).eq("id", userId)
-      return NextResponse.json({ error: `Failed to insert cards: ${insertErr.message || JSON.stringify(insertErr)}` }, { status: 500 })
+      return supabaseErrorResponse(insertErr, "Pack card insert failed", { userId, cardCount: cardRows.length })
     }
 
     if (!insertedCards || insertedCards.length === 0) {
@@ -188,13 +187,8 @@ export async function POST(req: NextRequest) {
         error: mintStatus.error,
       },
     })
-  } catch (err: unknown) {
-    logger.error("Pack claim error", { error: err instanceof Error ? err.message : String(err) })
-    const message = err instanceof Error ? err.message
-      : typeof err === "object" && err !== null && "message" in err ? String((err as { message: unknown }).message)
-      : typeof err === "object" ? JSON.stringify(err)
-      : String(err)
-    return NextResponse.json({ error: message }, { status: 500 })
+  } catch (err) {
+    return errorResponse(err, "Pack claim error", { userId })
   }
 }
 

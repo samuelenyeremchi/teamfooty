@@ -75,7 +75,7 @@ export function AgeGate() {
           Before you play
         </h2>
         <p className="text-muted text-sm mb-5">
-          TeamFooty is a free-to-play fantasy football game. Two quick confirmations so you know what you&rsquo;re stepping into.
+          TeamFooty is a fantasy football game. Two quick confirmations so you know what you&rsquo;re stepping into.
         </p>
 
         <label className="flex items-start gap-3 mb-3 cursor-pointer select-none">

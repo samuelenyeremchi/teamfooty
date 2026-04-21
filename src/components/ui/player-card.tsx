@@ -3,19 +3,27 @@
 import { Player, PlayerCard as PlayerCardType, getStatDisplay } from "@/types"
 import { cn } from "@/lib/utils"
 import { getRarityColor, getRarityBorderColor, getPositionColor } from "@/lib/scoring"
-import { getNationGradient, kitNumberFor } from "@/lib/nation-colors"
+import { getNationGradient } from "@/lib/nation-colors"
 
-// Flag emoji from country code
+// Flag emoji from any ISO 3166-1 alpha-2 country code. We used to ship a
+// hardcoded 24-entry map which left 24+ WC teams showing the generic
+// white flag; this version composes the flag from regional-indicator
+// code points so every valid 2-letter code renders correctly.
+//
+// Special case: GB stays as the England (St George) tag sequence because
+// the seed data uses "GB" for England's team, not the UK. ISO-correct
+// purists would use GB-ENG, but the 2-letter convention is locked in.
+const ENGLAND_TAG = "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}"
+
 function getFlagEmoji(countryCode: string): string {
-  const flags: Record<string, string> = {
-    FR: "\u{1F1EB}\u{1F1F7}", GB: "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}", ES: "\u{1F1EA}\u{1F1F8}",
-    DE: "\u{1F1E9}\u{1F1EA}", BR: "\u{1F1E7}\u{1F1F7}", AR: "\u{1F1E6}\u{1F1F7}", PT: "\u{1F1F5}\u{1F1F9}",
-    NL: "\u{1F1F3}\u{1F1F1}", BE: "\u{1F1E7}\u{1F1EA}", HR: "\u{1F1ED}\u{1F1F7}", MA: "\u{1F1F2}\u{1F1E6}",
-    NO: "\u{1F1F3}\u{1F1F4}", UY: "\u{1F1FA}\u{1F1FE}", IT: "\u{1F1EE}\u{1F1F9}", US: "\u{1F1FA}\u{1F1F8}",
-    CA: "\u{1F1E8}\u{1F1E6}", NG: "\u{1F1F3}\u{1F1EC}", EG: "\u{1F1EA}\u{1F1EC}", CH: "\u{1F1E8}\u{1F1ED}",
-    MX: "\u{1F1F2}\u{1F1FD}", SN: "\u{1F1F8}\u{1F1F3}", ML: "\u{1F1F2}\u{1F1F1}", DZ: "\u{1F1E9}\u{1F1FF}",
-  }
-  return flags[countryCode] || "\u{1F3F3}\u{FE0F}"
+  if (!countryCode) return "\u{1F3F3}\u{FE0F}"
+  const code = countryCode.toUpperCase()
+  if (code === "GB") return ENGLAND_TAG
+  if (!/^[A-Z]{2}$/.test(code)) return "\u{1F3F3}\u{FE0F}"
+  // Regional Indicator Symbol: 0x1F1E6 + letter offset from A.
+  const base = 0x1F1E6
+  const a = "A".charCodeAt(0)
+  return String.fromCodePoint(base + code.charCodeAt(0) - a, base + code.charCodeAt(1) - a)
 }
 
 interface PlayerCardProps {
@@ -50,7 +58,6 @@ export function PlayerCardComponent({
   }
 
   const nation = getNationGradient(player.nationalityCode)
-  const kitNumber = kitNumberFor(player.id)
 
   return (
     <div
@@ -110,22 +117,11 @@ export function PlayerCardComponent({
         </div>
 
         {/* Player silhouette / avatar area.
-            Centered silhouette sits on a flag-tinted crest ring; the large
-            kit number floats behind, using the nation's primary color at
-            low alpha so it reads as a shirt graphic rather than competing
-            with the rating. If/when we get real portraits, swap the SVG. */}
+            Centered silhouette sits on a flag-tinted crest ring. If/when
+            we get real portraits, swap the SVG. The Day 8 kit-number
+            watermark was removed — pulled the eye away from the rating
+            without adding identity that the rank-glow + flag don't. */}
         <div className="flex-1 flex items-center justify-center relative">
-          {/* Oversized kit number watermark */}
-          <span
-            aria-hidden
-            className={cn(
-              "absolute font-black leading-none select-none pointer-events-none",
-              size === "sm" ? "text-5xl" : size === "md" ? "text-7xl" : "text-8xl",
-            )}
-            style={{ color: nation.from, opacity: 0.18 }}
-          >
-            {kitNumber}
-          </span>
           <div
             className={cn(
               "relative rounded-full flex items-center justify-center",

@@ -152,6 +152,14 @@ function ProfilePageInner() {
   // Replace: 1 card → 1 same rank replacement
 
   const toggleBurnCard = (id: string) => {
+    // Downward (Burn) and Retirement (Replace) are single-select. Clicking
+    // a new card replaces the current selection instead of adding to it;
+    // clicking the already-selected card clears it. Upward (Combine) keeps
+    // the multi-select set semantics (2–10 cards).
+    if (burnMode === "downward" || burnMode === "retirement") {
+      setBurnSelected((prev) => (prev.has(id) ? new Set() : new Set([id])))
+      return
+    }
     const next = new Set(burnSelected)
     next.has(id) ? next.delete(id) : next.add(id)
     setBurnSelected(next)

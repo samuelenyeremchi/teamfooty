@@ -215,24 +215,32 @@ export function Dashboard() {
                         key={player.id}
                         onClick={() => openPlayerFloor(player.id, player.shortName)}
                         disabled={openingCard === player.id}
-                        className="flex-shrink-0 bg-background rounded-xl p-3 w-36 sm:w-40 text-left hover:bg-foreground/5 transition-colors disabled:opacity-50"
+                        // Surface: elevated tier + subtle border so the card reads
+                        // as a distinct chip against the section's raised surface.
+                        // `bg-background` blended into the page color (looked
+                        // "transparent"); `bg-surface-elevated` gives proper
+                        // visual separation in both themes.
+                        className="flex-shrink-0 bg-surface-elevated border border-border-subtle rounded-md p-3 w-36 sm:w-40 text-left hover:border-foreground/20 transition-colors disabled:opacity-50"
                       >
-                        <div className="flex items-center gap-2 mb-1">
+                        <div className="flex items-center gap-2 mb-1.5">
                           <span className={cn(
-                            "text-sm font-black",
-                            i === 0 ? "text-yellow-400" : i === 1 ? "text-slate-300" : i === 2 ? "text-orange-400" : "text-muted"
+                            "font-display text-sm font-bold tabular",
+                            // Medal colours — gold/silver/bronze for 1/2/3. The
+                            // raw Tailwind values still work here since these are
+                            // semantic icons (medal ranks), not theme surfaces.
+                            i === 0 ? "text-amber-500" : i === 1 ? "text-slate-400" : i === 2 ? "text-orange-500" : "text-muted",
                           )}>
                             {i + 1}
                           </span>
                           <span className={cn(
-                            "text-[9px] font-bold px-1.5 py-0.5 rounded text-foreground",
-                            group.color
+                            "text-[10px] font-semibold px-1.5 py-0.5 rounded-xs text-white tabular",
+                            group.color,
                           )}>
                             {player.rating}
                           </span>
                         </div>
-                        <p className="text-foreground text-sm font-bold truncate">{player.shortName}</p>
-                        <p className="text-muted text-[10px] truncate">{player.nationality}</p>
+                        <p className="text-foreground text-sm font-semibold truncate">{player.shortName}</p>
+                        <p className="text-muted text-[11px] truncate">{player.nationality}</p>
                       </button>
                     ))}
                   </div>

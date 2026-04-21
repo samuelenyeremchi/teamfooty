@@ -120,6 +120,22 @@ WC 2026 runs a single implicit competition. Starting S26/27, multiple competitio
 
 ---
 
+## Carry-Over Rule (Post-WC → S26/27)
+
+When S26/27 opens, WC-era main-collection cards (`player_cards`) are bound to their `season_id = 'wc2026'` and do NOT compete in S26/27 scoring. The carry-over mechanic:
+
+- **Persistent players** (on a top-5 league roster — Premier League, La Liga, Bundesliga, Serie A, Ligue 1 — AND on the WC roster): card stays tradable cross-season. The player appears in S26/27 packs with a new `season_id`, but the WC-era card is not automatically re-seasoned — it's a collectible. `players.isPersistent = true` in seed data.
+- **WC-only players** (national team only, no top-5 league club): post-WC, their cards become **burn-only for same-class exchange**. Hold them as a keepsake or burn one → get a random same-rank persistent card. No cash path. `players.isPersistent = false` (or unset).
+
+Ship order:
+1. WC 2026 (now): `isPersistent` field exists on the Player type but unpopulated — every card is equally live during WC, so the flag is inert.
+2. Post-WC seed refresh (S26/27 prep): re-seed players with club data; set `isPersistent` based on top-5-club membership.
+3. S26/27 launch: enable the burn-only exchange path for non-persistent WC cards. Uses existing burn machinery with a new `burn_type = 'season_carryover'`.
+
+This is a schema-now-code-later shape: migration 032 adds `season_id` to `player_cards`, the type adds the flag. Actual exchange logic is post-sprint.
+
+---
+
 ## What We Are NOT Building This Sprint
 
 Moved to the post-sprint queue so we stop worrying about them:

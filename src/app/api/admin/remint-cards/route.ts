@@ -3,6 +3,7 @@ import { getServiceClient } from "@/lib/supabase-server"
 import { mintCardToUser, getPublicClient } from "@/lib/chain"
 import { CONTRACTS, areContractsDeployed } from "@/lib/contracts"
 import { logger } from "@/lib/logger"
+import { errorResponse, supabaseErrorResponse } from "@/lib/api-errors"
 import { isAdminSecretValid, logAdminAction, auditAdminCall } from "@/lib/admin-auth"
 import { enforceRateLimit } from "@/lib/rate-limit"
 
@@ -38,7 +39,7 @@ export async function POST(req: NextRequest) {
         .select("id, token_id, owner_id, player_id")
         .not("token_id", "is", null)
 
-      if (error) throw error
+      if (error) return supabaseErrorResponse(error, "remint-cards: select player_cards failed")
       if (!cards || cards.length === 0) {
         return NextResponse.json({ success: true, message: "No cards to remint", reminted: 0 })
       }
@@ -85,8 +86,7 @@ export async function POST(req: NextRequest) {
 
       return NextResponse.json({ success: true, totalCards: cards.length, reminted, skipped, failed })
     } catch (err) {
-      logger.error("Remint error", { error: err instanceof Error ? err.message : String(err) })
-      return NextResponse.json({ error: String(err) }, { status: 500 })
+      return errorResponse(err, "Remint error")
     }
   })
 }

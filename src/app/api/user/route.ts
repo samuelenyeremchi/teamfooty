@@ -3,6 +3,7 @@ import { getServiceClient } from "@/lib/supabase-server"
 import { verifyAuth } from "@/lib/api-auth"
 import { enforceRateLimit } from "@/lib/rate-limit"
 import { logger } from "@/lib/logger"
+import { errorResponse, supabaseErrorResponse } from "@/lib/api-errors"
 import { userPatchSchema, userPostSchema, parseBody } from "@/lib/api-schemas"
 
 // PATCH /api/user — update display name (auth required)
@@ -32,10 +33,10 @@ export async function PATCH(req: NextRequest) {
 
     const trimmed = displayName.trim().slice(0, 30)
     const { error } = await db.from("users").update({ display_name: trimmed }).eq("id", userId)
-    if (error) throw error
+    if (error) return supabaseErrorResponse(error, "User PATCH update failed", { userId })
     return NextResponse.json({ success: true, displayName: trimmed })
   } catch (err) {
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    return errorResponse(err, "User PATCH error")
   }
 }
 

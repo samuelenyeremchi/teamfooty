@@ -38,10 +38,15 @@ export interface RateLimitOptions {
 // ---- Preset bucket configurations ----
 // Tuned for Season Zero (WC 2026). Revisit when traffic lands.
 export const RATE_LIMITS = {
-  /** Free pack claim — one per hour across attempts. */
-  pack: { limit: 1, window: "1 h" as const },
-  /** Season Zero faucet — hard one-per-user gate is in the RPC, this caps retry attempts. */
-  faucet: { limit: 3, window: "1 h" as const },
+  /** Free pack claim. Scoped per-user (caller passes userId as identity)
+   *  so shared IPs — incognito + main browser, office wifi, mobile CGNAT —
+   *  don't lock each other out. 3/h gives room for retry on transient
+   *  failures; DB's has_claimed_pack is the real one-per-user gate. */
+  pack: { limit: 3, window: "1 h" as const },
+  /** Season Zero faucet. Also scoped per-user; DB's unique partial index
+   *  on balance_transactions (migration 023) is the hard gate. 5/h is
+   *  plenty of retry headroom. */
+  faucet: { limit: 5, window: "1 h" as const },
   /** Admin endpoints — tighter than user endpoints. */
   admin: { limit: 30, window: "1 m" as const },
   /** Generic mutating user endpoints (squad save, user update, notifications). */

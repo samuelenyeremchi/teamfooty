@@ -42,7 +42,14 @@ export async function GET(req: NextRequest) {
 
 // POST /api/balance — claim faucet (auth required)
 export async function POST(req: NextRequest) {
-  const rl = await enforceRateLimit(req, "faucet")
+  // Parse body up front so the rate-limit can bucket by userId, not IP.
+  // Shared IPs otherwise block each other's faucet retries despite the
+  // hard one-per-user gate living in the DB.
+  const body = await req.json().catch(() => null)
+  const action: string | undefined = body && typeof body.action === "string" ? body.action : undefined
+  const userId: string | undefined = body && typeof body.userId === "string" ? body.userId : undefined
+
+  const rl = await enforceRateLimit(req, "faucet", userId)
   if (rl) return rl
 
   const db = getServiceClient()
@@ -52,8 +59,6 @@ export async function POST(req: NextRequest) {
   if (!auth.authenticated) return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: 401 })
 
   try {
-    const body = await req.json()
-    const { action, userId } = body
     if (!userId) return NextResponse.json({ error: "userId required" }, { status: 400 })
 
     if (action === "faucet") {

@@ -150,6 +150,13 @@ export function AuthSyncProvider() {
           useAppStore.setState({ onboardingCompleted: data.onboardingCompleted })
         }
 
+        // Age gate / ToS acceptance (migration 034). `null` from server means
+        // "has not accepted yet" → the AgeGate modal will show. An ISO
+        // timestamp means they've acknowledged; we treat it as terminal.
+        if (data.termsAcceptedAt !== undefined) {
+          useAppStore.setState({ termsAcceptedAt: data.termsAcceptedAt ?? null })
+        }
+
         // Record pending referral if present. Fire-and-forget — the UX
         // doesn't wait, and 409/invalid-code failures are expected (stale
         // code, self-referral, already-recorded) and handled silently.

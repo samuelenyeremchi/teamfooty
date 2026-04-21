@@ -4,7 +4,8 @@ export function Features() {
   return (
     <section className="py-24 px-4 sm:px-6 bg-gradient-to-b from-background via-card/30 to-background">
       <div className="max-w-6xl mx-auto">
-        {/* Prize Pool Banner */}
+        {/* Season Zero Rewards Banner (rebranded from Prize Pool — WC 2026
+            pays out cards, not cash; renamed for copy consistency) */}
         <div className="relative bg-gradient-to-r from-primary/20 via-primary/10 to-primary/20 border border-primary/30 rounded-3xl p-8 sm:p-12 mb-20 overflow-hidden">
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-primary/5 to-transparent card-shimmer" />
           <div className="relative z-10 text-center">

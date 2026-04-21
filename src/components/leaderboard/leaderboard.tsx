@@ -108,7 +108,7 @@ export function Leaderboard() {
     <div className="max-w-4xl mx-auto p-4">
       <div className="mb-8">
         <div className="flex items-center gap-3 mb-2">
-          <h2 className="text-3xl font-black text-white">Leaderboard</h2>
+          <h2 className="text-3xl font-black text-foreground">Leaderboard</h2>
           <HelpButton name="leaderboard" size="sm" />
         </div>
         <p className="text-muted">
@@ -126,19 +126,19 @@ export function Leaderboard() {
                 <span className="text-primary font-black text-lg">#{yourRank}</span>
               </div>
               <div>
-                <p className="text-white font-bold">Your Position</p>
+                <p className="text-foreground font-bold">Your Position</p>
                 <p className="text-muted text-sm">Top {Math.round(((yourRank || 50) / leaderboard.length) * 100)}%</p>
               </div>
             </div>
             <div className="flex items-center gap-4">
               <div className="text-right">
-                <p className="text-white font-black text-2xl">{yourEntry.weightedScore}</p>
+                <p className="text-foreground font-black text-2xl">{yourEntry.weightedScore}</p>
                 <p className="text-muted text-xs">weighted pts</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowShareCard((s) => !s)}
-                className="text-xs text-muted hover:text-white transition-colors"
+                className="text-xs text-muted hover:text-foreground transition-colors"
                 aria-label="Share your rank"
               >
                 {showShareCard ? "Hide" : "Share"}
@@ -171,7 +171,7 @@ export function Leaderboard() {
             onClick={() => setTab(key)}
             className={cn(
               "flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all",
-              tab === key ? "bg-primary text-white" : "text-muted hover:text-white"
+              tab === key ? "bg-primary text-foreground" : "text-muted hover:text-foreground"
             )}
           >
             {label}
@@ -185,7 +185,7 @@ export function Leaderboard() {
           { tier: "Top 10%", reward: "Elite Bundle", color: "text-yellow-400", bg: "bg-yellow-500/10", border: "border-yellow-500/20" },
           { tier: "Next 5%", reward: "Elite Card", color: "text-purple-400", bg: "bg-purple-500/10", border: "border-purple-500/20" },
           { tier: "Next 15%", reward: "Free Pack", color: "text-blue-400", bg: "bg-blue-500/10", border: "border-blue-500/20" },
-          { tier: "All Players", reward: "Starter Pack", color: "text-muted", bg: "bg-white/5", border: "border-white/10" },
+          { tier: "All Players", reward: "Starter Pack", color: "text-muted", bg: "bg-foreground/5", border: "border-foreground/10" },
         ].map(({ tier, reward, color, bg, border }) => (
           <div key={tier} className={cn("rounded-xl p-3 text-center border", bg, border)}>
             <p className={cn("text-xs font-bold", color)}>{tier}</p>
@@ -202,7 +202,7 @@ export function Leaderboard() {
 
       {/* Table */}
       <div className="bg-card border border-card-border rounded-2xl overflow-hidden">
-        <div className="grid grid-cols-12 gap-2 px-4 py-3 bg-white/5 text-xs text-muted font-semibold uppercase tracking-wider">
+        <div className="grid grid-cols-12 gap-2 px-4 py-3 bg-foreground/5 text-xs text-muted font-semibold uppercase tracking-wider">
           <div className="col-span-1">#</div>
           <div className="col-span-5 sm:col-span-5">Player</div>
           <div className="col-span-3 sm:col-span-2 text-right hidden sm:block">Group</div>
@@ -250,7 +250,7 @@ export function Leaderboard() {
               className={cn(
                 "grid grid-cols-12 gap-2 px-4 py-3 border-t border-card-border items-center transition-colors",
                 isYou && "bg-primary/5",
-                highlightedRank === entry.rank && "bg-white/5",
+                highlightedRank === entry.rank && "bg-foreground/5",
               )}
             >
               <div className="col-span-1">
@@ -268,11 +268,11 @@ export function Leaderboard() {
               <div className="col-span-5 flex items-center gap-2">
                 <div className={cn(
                   "w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold",
-                  isYou ? "bg-primary text-white" : "bg-white/5 text-muted"
+                  isYou ? "bg-primary text-foreground" : "bg-foreground/5 text-muted"
                 )}>
                   {entry.displayName.substring(0, 2).toUpperCase()}
                 </div>
-                <span className={cn("font-medium text-sm", isYou ? "text-primary" : "text-white")}>
+                <span className={cn("font-medium text-sm", isYou ? "text-primary" : "text-foreground")}>
                   {entry.displayName}
                   {isYou && <span className="text-primary text-xs ml-1">(You)</span>}
                 </span>
@@ -284,7 +284,7 @@ export function Leaderboard() {
                 {entry.knockoutPoints}
               </div>
               <div className="col-span-6 sm:col-span-2 text-right">
-                <span className={cn("font-bold text-sm", isTop3 ? "text-white" : "text-muted")}>
+                <span className={cn("font-bold text-sm", isTop3 ? "text-foreground" : "text-muted")}>
                   {getPointsDisplay(entry)}
                 </span>
               </div>

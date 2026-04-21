@@ -304,7 +304,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
 
         {/* Player info */}
         <div className="text-center px-6 pb-4">
-          <h3 className="text-xl font-bold text-white">{player.name}</h3>
+          <h3 className="text-xl font-bold text-foreground">{player.name}</h3>
           <p className="text-muted text-sm">
             {player.position} / {player.nationality} / <span className={cn(
               player.rank === "world-class" ? "text-yellow-400" : player.rank === "elite" ? "text-purple-400" : player.rank === "first-team" ? "text-blue-400" : "text-slate-400"
@@ -316,7 +316,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
         <div className="grid grid-cols-6 gap-2 px-6 pb-4">
           {getStatDisplay(player).map((s) => (
             <div key={s.label} className="bg-background rounded-lg p-2 text-center" title={s.fullName}>
-              <p className="text-white font-bold text-sm">{s.value}</p>
+              <p className="text-foreground font-bold text-sm">{s.value}</p>
               <p className="text-muted text-[9px]">{s.label}</p>
             </div>
           ))}
@@ -359,7 +359,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                 onClick={() => { setActiveTab(tab); if (tab === "offers" && isOwned) loadOffers() }}
                 className={cn(
                   "flex-1 py-2 rounded-md text-sm font-semibold capitalize transition-all",
-                  activeTab === tab ? "bg-primary text-white" : "text-muted hover:text-white"
+                  activeTab === tab ? "bg-primary text-foreground" : "text-muted hover:text-foreground"
                 )}
               >
                 {tab}
@@ -375,11 +375,11 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
               <div className="grid grid-cols-3 gap-3">
                 <div className="bg-background rounded-xl p-3 text-center">
                   <p className="text-muted text-[10px] uppercase">Rating</p>
-                  <p className="text-white font-bold">{player.rating}</p>
+                  <p className="text-foreground font-bold">{player.rating}</p>
                 </div>
                 <div className="bg-background rounded-xl p-3 text-center">
                   <p className="text-muted text-[10px] uppercase">Rank</p>
-                  <p className="text-white font-bold">{RANK_LABELS[player.rank] || player.rank}</p>
+                  <p className="text-foreground font-bold">{RANK_LABELS[player.rank] || player.rank}</p>
                 </div>
                 <div className="bg-background rounded-xl p-3 text-center">
                   <p className="text-muted text-[10px] uppercase">Status</p>
@@ -428,7 +428,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                 <div className="bg-background rounded-xl p-4">
                   <p className="text-muted text-[10px] uppercase mb-2">Price History ({priceStats.trades} trades)</p>
                   <div className="grid grid-cols-4 gap-2 text-center">
-                    <div><p className="text-white font-bold text-sm">${priceStats.current.toFixed(2)}</p><p className="text-muted text-[9px]">Last</p></div>
+                    <div><p className="text-foreground font-bold text-sm">${priceStats.current.toFixed(2)}</p><p className="text-muted text-[9px]">Last</p></div>
                     <div><p className="text-green-400 font-bold text-sm">${priceStats.high.toFixed(2)}</p><p className="text-muted text-[9px]">High</p></div>
                     <div><p className="text-red-400 font-bold text-sm">${priceStats.low.toFixed(2)}</p><p className="text-muted text-[9px]">Low</p></div>
                     <div><p className="text-muted font-bold text-sm">${priceStats.avg.toFixed(2)}</p><p className="text-muted text-[9px]">Avg</p></div>
@@ -453,7 +453,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                   <div className="bg-background rounded-xl p-4 mb-3">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-muted text-sm">Price</span>
-                      <span className="text-white font-black text-2xl">${listingPrice.toFixed(2)}</span>
+                      <span className="text-foreground font-black text-2xl">${listingPrice.toFixed(2)}</span>
                     </div>
                     {/* Best offer visible to everyone — "bar to beat" signal */}
                     {topOffer != null && topOffer > 0 && (
@@ -490,7 +490,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
               {card.isListed && (
                 <div className="bg-primary/10 border border-primary/20 rounded-xl p-3 text-center">
                   <p className="text-primary text-xs uppercase tracking-wide">Currently listed</p>
-                  <p className="text-white font-black text-2xl">${card.listPrice?.toFixed(2)}</p>
+                  <p className="text-foreground font-black text-2xl">${card.listPrice?.toFixed(2)}</p>
                   {card.listExpiresAt && (
                     <p className="text-muted text-[10px] mt-1">{formatRelativeExpiry(card.listExpiresAt)}</p>
                   )}
@@ -510,7 +510,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                     value={listPrice}
                     onChange={(e) => setListPrice(e.target.value)}
                     placeholder="0.00"
-                    className="w-full bg-background border border-card-border rounded-xl pl-8 pr-4 py-3 text-white text-lg font-bold focus:outline-none focus:border-primary"
+                    className="w-full bg-background border border-card-border rounded-xl pl-8 pr-4 py-3 text-foreground text-lg font-bold focus:outline-none focus:border-primary"
                   />
                 </div>
                 <p className="text-muted text-xs mt-2">
@@ -569,7 +569,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                         {sorted.map((offer) => (
                           <div key={offer.id} className="bg-background rounded-xl p-3 flex items-center justify-between">
                             <div>
-                              <p className="text-white font-bold text-sm">${offer.amount.toFixed(2)}</p>
+                              <p className="text-foreground font-bold text-sm">${offer.amount.toFixed(2)}</p>
                               <p className="text-muted text-xs">{offer.buyerName || `Offer #${offer.id.slice(-4)}`}</p>
                             </div>
                             <Button size="sm" onClick={() => handleAcceptOffer(offer)} disabled={processing}>
@@ -589,14 +589,14 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                   {myOffer && (
                     <div className="bg-primary/10 border border-primary/20 rounded-xl p-3 text-center">
                       <p className="text-primary text-xs uppercase tracking-wide">Your current offer</p>
-                      <p className="text-white font-black text-2xl">${myOffer.amount.toFixed(2)}</p>
+                      <p className="text-foreground font-black text-2xl">${myOffer.amount.toFixed(2)}</p>
                       {myOffer.expiresAt && (
                         <p className="text-muted text-[10px] mt-1">{formatRelativeExpiry(myOffer.expiresAt)}</p>
                       )}
                     </div>
                   )}
                   <p className="text-muted text-[11px] italic -mt-1">
-                    Offers apply to any <span className="text-white">{player.shortName}</span> card — not just this listing.
+                    Offers apply to any <span className="text-foreground">{player.shortName}</span> card — not just this listing.
                   </p>
 
                   {/* View mode: pending offer exists and user hasn't clicked Edit.
@@ -627,7 +627,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                             value={offerAmount}
                             onChange={(e) => setOfferAmount(e.target.value)}
                             placeholder="0.00"
-                            className="w-full bg-background border border-card-border rounded-xl pl-8 pr-4 py-3 text-white text-lg font-bold focus:outline-none focus:border-primary"
+                            className="w-full bg-background border border-card-border rounded-xl pl-8 pr-4 py-3 text-foreground text-lg font-bold focus:outline-none focus:border-primary"
                           />
                         </div>
                       </div>
@@ -663,7 +663,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
           )}
         </div>
 
-        <button onClick={onClose} className="w-full py-3 text-muted text-sm hover:text-white transition-colors border-t border-card-border">
+        <button onClick={onClose} className="w-full py-3 text-muted text-sm hover:text-foreground transition-colors border-t border-card-border">
           Close
         </button>
       </div>

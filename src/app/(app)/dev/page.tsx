@@ -76,7 +76,7 @@ export default function DevPage() {
 
       {/* Status */}
       <div className="bg-card border border-card-border rounded-2xl p-6 mb-6">
-        <h3 className="text-lg font-bold text-white mb-4">App State</h3>
+        <h3 className="text-lg font-bold text-foreground mb-4">App State</h3>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
           <StatusItem label="Authenticated" value={isAuthenticated ? "Yes" : "No"} ok={isAuthenticated} />
           <StatusItem label="Display Name" value={displayName || "None"} ok={!!displayName} />
@@ -91,7 +91,7 @@ export default function DevPage() {
 
       {/* Quick Actions */}
       <div className="bg-card border border-card-border rounded-2xl p-6 mb-6">
-        <h3 className="text-lg font-bold text-white mb-4">Quick Actions</h3>
+        <h3 className="text-lg font-bold text-foreground mb-4">Quick Actions</h3>
         <div className="flex flex-wrap gap-3">
           {!isAuthenticated && (
             <Button onClick={login} size="sm">Sign In</Button>
@@ -117,7 +117,7 @@ export default function DevPage() {
 
       {/* Scoring Pipeline */}
       <div className="bg-card border border-card-border rounded-2xl p-6 mb-6">
-        <h3 className="text-lg font-bold text-white mb-2">Scoring Pipeline</h3>
+        <h3 className="text-lg font-bold text-foreground mb-2">Scoring Pipeline</h3>
         <p className="text-muted text-sm mb-4">
           Run the scoring pipeline to calculate fantasy points. Mock mode uses simulated tournament data.
         </p>
@@ -138,7 +138,7 @@ export default function DevPage() {
 
       {/* Mock Tournament */}
       <div className="bg-card border border-card-border rounded-2xl p-6 mb-6">
-        <h3 className="text-lg font-bold text-white mb-2">Mock Tournament Simulation</h3>
+        <h3 className="text-lg font-bold text-foreground mb-2">Mock Tournament Simulation</h3>
         <p className="text-muted text-sm mb-4">
           Simulates a mini 8-team World Cup (FR, BR, AR, GB, DE, ES, PT, NL).
           Generates random match results and calculates fantasy points for your squad.
@@ -154,15 +154,15 @@ export default function DevPage() {
             <h4 className="text-primary font-bold mb-3">Your Squad Performance</h4>
             <div className="grid grid-cols-4 gap-3">
               <div className="text-center">
-                <p className="text-white font-black text-xl">{userScore.groupPoints}</p>
+                <p className="text-foreground font-black text-xl">{userScore.groupPoints}</p>
                 <p className="text-muted text-xs">Group (x0.35)</p>
               </div>
               <div className="text-center">
-                <p className="text-white font-black text-xl">{userScore.knockoutPoints}</p>
+                <p className="text-foreground font-black text-xl">{userScore.knockoutPoints}</p>
                 <p className="text-muted text-xs">Knockout (x0.65)</p>
               </div>
               <div className="text-center">
-                <p className="text-white font-black text-xl">{userScore.totalPoints}</p>
+                <p className="text-foreground font-black text-xl">{userScore.totalPoints}</p>
                 <p className="text-muted text-xs">Total</p>
               </div>
               <div className="text-center">
@@ -176,15 +176,15 @@ export default function DevPage() {
         {/* Match results */}
         {tournament && (
           <div className="mt-6 space-y-2">
-            <h4 className="text-white font-bold text-sm">Match Results ({tournament.length} matches)</h4>
+            <h4 className="text-foreground font-bold text-sm">Match Results ({tournament.length} matches)</h4>
             {tournament.map((match) => (
               <div key={match.id} className="flex items-center justify-between bg-background rounded-lg px-3 py-2 text-sm">
                 <span className="text-muted text-xs w-24">{match.round}</span>
-                <span className="text-white font-medium w-10 text-right">{match.homeTeam}</span>
-                <span className="text-white font-black px-3">
+                <span className="text-foreground font-medium w-10 text-right">{match.homeTeam}</span>
+                <span className="text-foreground font-black px-3">
                   {match.homeGoals} - {match.awayGoals}
                 </span>
-                <span className="text-white font-medium w-10">{match.awayTeam}</span>
+                <span className="text-foreground font-medium w-10">{match.awayTeam}</span>
                 <span className="text-muted text-xs w-20 text-right">
                   {match.playerStats.length} players
                 </span>
@@ -202,7 +202,7 @@ export default function DevPage() {
 
       {/* Testing checklist */}
       <div className="bg-card border border-card-border rounded-2xl p-6">
-        <h3 className="text-lg font-bold text-white mb-4">E2E Test Checklist</h3>
+        <h3 className="text-lg font-bold text-foreground mb-4">E2E Test Checklist</h3>
         <div className="space-y-2 text-sm">
           <CheckItem label="Sign in (Privy modal opens)" done={isAuthenticated} />
           <CheckItem label="Claim free pack (11 cards)" done={hasClaimed} />
@@ -237,7 +237,7 @@ function CheckItem({ label, done, hint }: { label: string; done: boolean; hint?:
         {done ? "\u2713" : "\u25CB"}
       </span>
       <div>
-        <span className={cn("text-sm", done ? "text-white" : "text-muted")}>{label}</span>
+        <span className={cn("text-sm", done ? "text-foreground" : "text-muted")}>{label}</span>
         {hint && !done && <span className="text-muted text-xs ml-2">({hint})</span>}
       </div>
     </div>

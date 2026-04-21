@@ -139,7 +139,7 @@ export function CoachMarks({ userId, hasCompletedOnboarding, onFinished }: Coach
         <button
           type="button"
           onClick={() => finish()}
-          className="absolute top-3 right-3 text-muted hover:text-white transition-colors text-xs"
+          className="absolute top-3 right-3 text-muted hover:text-foreground transition-colors text-xs"
           aria-label="Skip onboarding"
         >
           Skip
@@ -148,7 +148,7 @@ export function CoachMarks({ userId, hasCompletedOnboarding, onFinished }: Coach
         {/* Emoji */}
         <div className="text-5xl mb-3">{current.emoji}</div>
 
-        <h2 id="onboarding-step-title" className="text-white text-2xl font-black leading-tight mb-2">
+        <h2 id="onboarding-step-title" className="text-foreground text-2xl font-black leading-tight mb-2">
           {current.title}
         </h2>
 
@@ -183,7 +183,7 @@ export function CoachMarks({ userId, hasCompletedOnboarding, onFinished }: Coach
               <button
                 type="button"
                 onClick={() => setStep(step - 1)}
-                className="text-muted hover:text-white transition-colors"
+                className="text-muted hover:text-foreground transition-colors"
               >
                 ← Back
               </button>
@@ -192,7 +192,7 @@ export function CoachMarks({ userId, hasCompletedOnboarding, onFinished }: Coach
               <button
                 type="button"
                 onClick={() => setStep(step + 1)}
-                className="text-muted hover:text-white transition-colors"
+                className="text-muted hover:text-foreground transition-colors"
               >
                 Next →
               </button>

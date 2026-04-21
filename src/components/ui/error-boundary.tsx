@@ -33,7 +33,7 @@ export class ErrorBoundary extends Component<Props, State> {
         this.props.fallback || (
           <div className="max-w-md mx-auto p-8 text-center">
             <div className="text-4xl mb-4">&#9888;&#65039;</div>
-            <h2 className="text-xl font-bold text-white mb-2">Something went wrong</h2>
+            <h2 className="text-xl font-bold text-foreground mb-2">Something went wrong</h2>
             <p className="text-muted text-sm mb-6">
               {this.state.error?.message || "An unexpected error occurred"}
             </p>

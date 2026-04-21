@@ -120,15 +120,16 @@ export function Dashboard() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-20">
-      {/* Welcome header */}
+      {/* Welcome header — display face so the greeting reads with
+          personality instead of looking like form copy. */}
       <div className="mb-8">
         <div className="flex items-start gap-3">
-          <h1 className="text-2xl sm:text-3xl font-black text-white">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-foreground tracking-tight leading-[1.1]">
             {isAuthenticated ? `Welcome back, ${displayName}` : "Welcome to TeamFooty"}
           </h1>
           <HelpButton name="dashboard" size="sm" className="mt-1" />
         </div>
-        <p className="text-muted text-sm mt-1">FIFA World Cup 2026 Fantasy Football</p>
+        <p className="text-muted text-sm mt-1.5">FIFA World Cup 2026 Fantasy Football</p>
       </div>
 
       {/* Quick stats row */}
@@ -143,7 +144,7 @@ export function Dashboard() {
           label="Your Cards"
           value={hasClaimed ? String(cards.length) : "0"}
           sub={hasClaimed ? `${startersAssigned}/8 starters` : "Claim your pack"}
-          color="text-white"
+          color="text-foreground"
         />
         <StatCard
           label="Countdown"
@@ -155,7 +156,7 @@ export function Dashboard() {
           label="Your Rank"
           value={rankDisplay}
           sub={rankSub}
-          color="text-white"
+          color="text-foreground"
         />
       </div>
 
@@ -164,7 +165,7 @@ export function Dashboard() {
         <div className="bg-gradient-to-r from-primary/10 to-accent/10 border border-primary/30 rounded-2xl p-6 mb-8">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
             <div>
-              <h3 className="text-lg font-bold text-white">Claim Your Free Pack</h3>
+              <h3 className="text-lg font-bold text-foreground">Claim Your Free Pack</h3>
               <p className="text-muted text-sm">Get 11 player cards and start building your squad.</p>
             </div>
             <Link href="/profile">
@@ -178,7 +179,7 @@ export function Dashboard() {
         <div className="bg-gradient-to-r from-blue-500/10 to-blue-400/10 border border-blue-500/30 rounded-2xl p-6 mb-8">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
             <div>
-              <h3 className="text-lg font-bold text-white">Build Your Squad</h3>
+              <h3 className="text-lg font-bold text-foreground">Build Your Squad</h3>
               <p className="text-muted text-sm">You have {cards.length} cards. Assign your starting 8 to earn points.</p>
             </div>
             <Link href="/team">
@@ -204,7 +205,7 @@ export function Dashboard() {
                 <div key={group.position}>
                   <div className="flex items-center gap-2 mb-2">
                     <span className={cn("w-2 h-2 rounded-full", group.color)} />
-                    <h4 className="text-white text-sm font-bold">{group.label}</h4>
+                    <h4 className="text-foreground text-sm font-bold">{group.label}</h4>
                   </div>
                   <div className="flex gap-2 overflow-x-auto pb-1">
                     {group.players.map((player, i) => (
@@ -212,7 +213,7 @@ export function Dashboard() {
                         key={player.id}
                         onClick={() => openPlayerFloor(player.id, player.shortName)}
                         disabled={openingCard === player.id}
-                        className="flex-shrink-0 bg-background rounded-xl p-3 w-36 sm:w-40 text-left hover:bg-white/5 transition-colors disabled:opacity-50"
+                        className="flex-shrink-0 bg-background rounded-xl p-3 w-36 sm:w-40 text-left hover:bg-foreground/5 transition-colors disabled:opacity-50"
                       >
                         <div className="flex items-center gap-2 mb-1">
                           <span className={cn(
@@ -222,13 +223,13 @@ export function Dashboard() {
                             {i + 1}
                           </span>
                           <span className={cn(
-                            "text-[9px] font-bold px-1.5 py-0.5 rounded text-white",
+                            "text-[9px] font-bold px-1.5 py-0.5 rounded text-foreground",
                             group.color
                           )}>
                             {player.rating}
                           </span>
                         </div>
-                        <p className="text-white text-sm font-bold truncate">{player.shortName}</p>
+                        <p className="text-foreground text-sm font-bold truncate">{player.shortName}</p>
                         <p className="text-muted text-[10px] truncate">{player.nationality}</p>
                       </button>
                     ))}
@@ -269,7 +270,7 @@ export function Dashboard() {
                       key={key}
                       onClick={handle}
                       disabled={openingCard === sale.cardId}
-                      className="w-full bg-background rounded-xl px-4 py-3 flex items-center justify-between hover:bg-white/5 transition-colors disabled:opacity-50 text-left"
+                      className="w-full bg-background rounded-xl px-4 py-3 flex items-center justify-between hover:bg-foreground/5 transition-colors disabled:opacity-50 text-left"
                     >
                       <div className="flex items-center gap-3">
                         <div className={cn(
@@ -282,7 +283,7 @@ export function Dashboard() {
                           {sale.rating}
                         </div>
                         <div>
-                          <p className="text-white text-sm font-medium">{sale.playerName}</p>
+                          <p className="text-foreground text-sm font-medium">{sale.playerName}</p>
                           <p className="text-muted text-xs">Bought by {sale.buyer}</p>
                         </div>
                       </div>
@@ -341,7 +342,7 @@ export function Dashboard() {
                 ))
               ) : data.top10.length > 0 ? (
                 data.top10.map((entry) => (
-                  <div key={entry.rank} className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-white/5">
+                  <div key={entry.rank} className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-foreground/5">
                     <div className="flex items-center gap-3">
                       <span className={cn(
                         "font-black text-sm w-5",
@@ -351,7 +352,7 @@ export function Dashboard() {
                       )}>
                         {entry.rank}
                       </span>
-                      <span className="text-white text-sm">{entry.name}</span>
+                      <span className="text-foreground text-sm">{entry.name}</span>
                     </div>
                     <span className="text-muted text-sm font-bold">{entry.points}</span>
                   </div>
@@ -371,14 +372,14 @@ export function Dashboard() {
           {/* Season Zero rewards */}
           <div className="bg-gradient-to-b from-primary/10 to-card border border-primary/30 rounded-2xl p-6 text-center">
             <p className="text-primary text-sm font-semibold uppercase tracking-wider mb-1">Season Zero Rewards</p>
-            <p className="text-2xl font-black text-white">Packs + Elite Cards</p>
+            <p className="text-2xl font-black text-foreground">Packs + Elite Cards</p>
             <p className="text-muted text-xs mt-1">Top performers win exclusive cards. Cash payouts launch S26/27 — watch the Season Pool grow.</p>
           </div>
 
           {/* Not signed in CTA */}
           {!isAuthenticated && (
             <div className="bg-card border border-card-border rounded-2xl p-6 text-center">
-              <h3 className="text-white font-bold mb-2">Join the Game</h3>
+              <h3 className="text-foreground font-bold mb-2">Join the Game</h3>
               <p className="text-muted text-sm mb-4">Free during Season Zero. Claim your pack.</p>
               <Button onClick={login} className="w-full">Sign In</Button>
             </div>
@@ -410,7 +411,7 @@ function Section({ title, link, linkText, children }: { title: string; link: str
   return (
     <div className="bg-card border border-card-border rounded-2xl p-5">
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-lg font-bold text-white">{title}</h3>
+        <h3 className="text-lg font-bold text-foreground">{title}</h3>
         <Link href={link} className="text-primary text-xs font-semibold hover:underline">{linkText}</Link>
       </div>
       {children}

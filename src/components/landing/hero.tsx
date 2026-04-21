@@ -38,23 +38,24 @@ export function Hero() {
           Trade for unnoticed gems on the marketplace. Compete for exclusive cards.
         </p>
 
-        {/* CTA Buttons */}
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-12">
+        {/* CTA buttons — sentence case across the board, primary CTA
+            carries the pack-claim intent. */}
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mb-12">
           <Link href="/profile">
-            <Button size="lg" className="w-full sm:w-auto text-lg">
-              Claim Your Free Pack
+            <Button size="lg" className="w-full sm:w-auto">
+              Claim your free pack
             </Button>
           </Link>
           <a href="#how-it-works">
-            <Button variant="outline" size="lg" className="w-full sm:w-auto text-lg">
-              How It Works
+            <Button variant="outline" size="lg" className="w-full sm:w-auto">
+              How it works
             </Button>
           </a>
         </div>
 
         {/* Countdown */}
         <div className="mb-16">
-          <p className="text-muted text-sm mb-3 uppercase tracking-wider font-medium">Kickoff in</p>
+          <p className="text-muted text-xs mb-3 uppercase tracking-[0.18em] font-semibold">Kickoff in</p>
           <div className="flex justify-center">
             <Countdown />
           </div>
@@ -77,20 +78,21 @@ export function Hero() {
           ))}
         </div>
 
-        {/* Social proof */}
+        {/* Social proof — display face on the numerics so they read as
+            headlines, not ad copy. Tabular for alignment. */}
         <div className="mt-16 flex flex-col sm:flex-row items-center justify-center gap-8 text-muted">
           <div className="flex items-center gap-2">
-            <span className="text-2xl font-black text-white">FREE</span>
+            <span className="font-display text-2xl font-semibold text-foreground tabular">Free</span>
             <span className="text-sm">to play</span>
           </div>
           <div className="hidden sm:block w-px h-8 bg-card-border" />
           <div className="flex items-center gap-2">
-            <span className="text-2xl font-black text-white">11</span>
+            <span className="font-display text-2xl font-semibold text-foreground tabular">11</span>
             <span className="text-sm">cards per pack</span>
           </div>
           <div className="hidden sm:block w-px h-8 bg-card-border" />
           <div className="flex items-center gap-2">
-            <span className="text-2xl font-black text-white">48</span>
+            <span className="font-display text-2xl font-semibold text-foreground tabular">48</span>
             <span className="text-sm">World Cup teams</span>
           </div>
         </div>

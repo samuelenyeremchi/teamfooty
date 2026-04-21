@@ -202,7 +202,7 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
           <div className="flex items-center gap-4">
             {wantedPlayer && <PlayerCardComponent player={wantedPlayer} size="sm" />}
             <div>
-              <h3 className="text-xl font-bold text-white">
+              <h3 className="text-xl font-bold text-foreground">
                 {isProposer ? `You want ${wantedPlayer?.shortName}` : `${offer.proposerName} wants your ${wantedPlayer?.shortName}`}
               </h3>
               <p className="text-muted text-sm">Barter Negotiation</p>
@@ -237,17 +237,17 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
           {/* Negotiation History — scrollable, clickable entries */}
           {thread.length > 0 && (
             <div>
-              <h4 className="text-white font-bold text-sm mb-2">Negotiation History</h4>
+              <h4 className="text-foreground font-bold text-sm mb-2">Negotiation History</h4>
               <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
                 {thread.map((msg) => (
                   <div key={msg.id}>
                     <button
                       onClick={() => setExpandedMsg(expandedMsg === msg.id ? null : msg.id)}
-                      className={cn("w-full text-left rounded-lg px-3 py-2 text-xs hover:bg-white/5 transition-colors",
+                      className={cn("w-full text-left rounded-lg px-3 py-2 text-xs hover:bg-foreground/5 transition-colors",
                         msg.sender_id === userId ? "bg-primary/5 border-l-2 border-primary" : "bg-background border-l-2 border-muted")}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-bold text-white">{msg.sender_id === userId ? "You" : msg.senderName}</span>
+                        <span className="font-bold text-foreground">{msg.sender_id === userId ? "You" : msg.senderName}</span>
                         <span className="text-muted text-[9px]">{new Date(msg.created_at).toLocaleString()}</span>
                       </div>
                       <p className="text-muted">
@@ -273,7 +273,7 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
               <>
                 {/* PROPOSER VIEW */}
                 <div>
-                  <h4 className="text-white font-bold text-sm mb-1">Your Current Offer ({currentOffer.length} cards)</h4>
+                  <h4 className="text-foreground font-bold text-sm mb-1">Your Current Offer ({currentOffer.length} cards)</h4>
                   {renderCards(currentOffer)}
                 </div>
 
@@ -307,7 +307,7 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
               <>
                 {/* CARD OWNER VIEW */}
                 <div>
-                  <h4 className="text-white font-bold text-sm mb-1">Their Offer ({currentOffer.length} cards)</h4>
+                  <h4 className="text-foreground font-bold text-sm mb-1">Their Offer ({currentOffer.length} cards)</h4>
                   {renderCards(currentOffer)}
                 </div>
 
@@ -340,7 +340,7 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
           {/* Negotiate / Counter-offer section */}
           {showNegotiate && (
             <div className="border-t border-card-border pt-4">
-              <h4 className="text-white font-bold text-sm mb-2">
+              <h4 className="text-foreground font-bold text-sm mb-2">
                 {isProposer ? "Update your offer" : `Pick cards you want from ${offer.proposerName}'s collection`}
               </h4>
 
@@ -372,7 +372,7 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
                 <div>
                   <input type="text" placeholder="Optional message..." value={counterMessage}
                     onChange={(e) => setCounterMessage(e.target.value)}
-                    className="w-full bg-background border border-card-border rounded-xl px-4 py-2 text-white text-sm placeholder:text-muted focus:outline-none focus:border-primary mb-3" />
+                    className="w-full bg-background border border-card-border rounded-xl px-4 py-2 text-foreground text-sm placeholder:text-muted focus:outline-none focus:border-primary mb-3" />
                   <div className="flex gap-3">
                     <Button className="flex-1" onClick={handleNegotiate} disabled={processing}>
                       {processing ? "Sending..." : isProposer ? `Update Offer (${selectedCards.size} cards)` : `Send Counter (${selectedCards.size} cards)`}
@@ -387,7 +387,7 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
           )}
         </div>
 
-        <button onClick={onClose} className="w-full py-3 text-muted text-sm hover:text-white transition-colors border-t border-card-border">
+        <button onClick={onClose} className="w-full py-3 text-muted text-sm hover:text-foreground transition-colors border-t border-card-border">
           Close
         </button>
 

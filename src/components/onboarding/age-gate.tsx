@@ -71,7 +71,7 @@ export function AgeGate() {
       aria-labelledby="age-gate-title"
     >
       <div className="max-w-md w-full bg-card border border-card-border rounded-2xl p-6 shadow-2xl text-left">
-        <h2 id="age-gate-title" className="text-white font-black text-xl mb-1">
+        <h2 id="age-gate-title" className="text-foreground font-black text-xl mb-1">
           Before you play
         </h2>
         <p className="text-muted text-sm mb-5">
@@ -86,7 +86,7 @@ export function AgeGate() {
             className="mt-1 w-4 h-4 accent-primary shrink-0"
             aria-label="I am 18 or older"
           />
-          <span className="text-white text-sm leading-snug">
+          <span className="text-foreground text-sm leading-snug">
             I am <strong>18 years or older</strong>.
           </span>
         </label>
@@ -99,7 +99,7 @@ export function AgeGate() {
             className="mt-1 w-4 h-4 accent-primary shrink-0"
             aria-label="I understand Season Zero is free-to-play"
           />
-          <span className="text-white text-sm leading-snug">
+          <span className="text-foreground text-sm leading-snug">
             I understand <strong>Season Zero (WC 2026) is free-to-play</strong>. Rewards are exclusive packs + guaranteed Elite cards — <strong>no cash prizes</strong> during the World Cup. The $ value shown in-app is a preview of the 2026/27 club-season mechanic; nothing pays out in cash during WC 2026.
           </span>
         </label>

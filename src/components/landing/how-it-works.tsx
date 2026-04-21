@@ -48,7 +48,7 @@ export function HowItWorks() {
     <section className="py-24 px-4 sm:px-6 relative" id="how-it-works">
       <div className="max-w-6xl mx-auto">
         <div className="text-center mb-16">
-          <h2 className="text-3xl sm:text-5xl font-black text-white mb-4">
+          <h2 className="text-3xl sm:text-5xl font-black text-foreground mb-4">
             How It Works
           </h2>
           <p className="text-muted text-lg max-w-xl mx-auto">
@@ -62,13 +62,13 @@ export function HowItWorks() {
               key={step.number}
               className="relative bg-card border border-card-border rounded-2xl p-6 hover:border-primary/30 transition-all duration-300 group"
             >
-              <div className="text-6xl font-black text-white/5 absolute top-4 right-4">
+              <div className="text-6xl font-black text-foreground/5 absolute top-4 right-4">
                 {step.number}
               </div>
               <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center text-primary mb-4 group-hover:bg-primary/20 transition-colors">
                 {step.icon}
               </div>
-              <h3 className="text-lg font-bold text-white mb-2">{step.title}</h3>
+              <h3 className="text-lg font-bold text-foreground mb-2">{step.title}</h3>
               <p className="text-muted text-sm leading-relaxed">{step.description}</p>
             </div>
           ))}

@@ -81,13 +81,13 @@ export function GeoBanner() {
     >
       <div className="flex items-start gap-3">
         <div className="flex-1 min-w-0">
-          <p className="text-white text-xs font-semibold mb-0.5">Regional notice</p>
+          <p className="text-foreground text-xs font-semibold mb-0.5">Regional notice</p>
           <p className="text-muted text-[12px] leading-snug">{regionCopy}</p>
         </div>
         <button
           type="button"
           onClick={handleDismiss}
-          className="shrink-0 text-muted hover:text-white text-xs transition-colors"
+          className="shrink-0 text-muted hover:text-foreground text-xs transition-colors"
           aria-label="Dismiss regional notice"
         >
           Got it

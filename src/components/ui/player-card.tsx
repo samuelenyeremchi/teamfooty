@@ -80,7 +80,6 @@ export function PlayerCardComponent({
         "relative rounded-xl overflow-hidden cursor-pointer transition-all duration-300 hover:scale-105 group",
         sizeClasses[size],
         selected && "ring-2 ring-primary scale-105",
-        player.rank === "world-class" && "elite-glow",
         onClick && "cursor-pointer",
         className
       )}

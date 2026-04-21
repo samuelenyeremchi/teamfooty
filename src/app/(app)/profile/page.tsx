@@ -79,6 +79,10 @@ function ProfilePageInner() {
     openPack()
     setShowOpening(false)
     setMintStatus(null)
+    // Mobile QA: the "Build Your Team" CTA in pack-opening is the pack's
+    // natural next step; staying on /profile made the button look broken.
+    // Route to /team so the click actually takes the user somewhere.
+    router.push("/team")
   }
   const authFetch = useAuthFetch()
 

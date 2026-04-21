@@ -44,8 +44,9 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
   }, [phase, revealedCount, pack.cards.length, pack.cards])
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4">
-      <div className="max-w-4xl w-full">
+    <div className="fixed inset-0 z-50 bg-black/90 overflow-y-auto">
+      <div className="min-h-full flex items-center justify-center p-4 py-8">
+        <div className="max-w-4xl w-full">
         <AnimatePresence mode="wait">
           {/* SEALED PACK */}
           {phase === "sealed" && (
@@ -174,6 +175,7 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
             </motion.div>
           )}
         </AnimatePresence>
+        </div>
       </div>
     </div>
   )

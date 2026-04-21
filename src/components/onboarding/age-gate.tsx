@@ -105,7 +105,7 @@ export function AgeGate() {
         </label>
 
         {error && (
-          <p className="text-red-400 text-xs mb-3" role="alert">{error}</p>
+          <p className="text-state-danger text-xs mb-3" role="alert">{error}</p>
         )}
 
         <Button

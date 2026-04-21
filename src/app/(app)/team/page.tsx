@@ -123,7 +123,7 @@ export default function TeamPage() {
               ? "bg-card border border-card-border text-muted"
               : saveToast === "saved"
               ? "bg-card border border-primary/40 text-primary"
-              : "bg-card border border-red-500/40 text-red-400"
+              : "bg-card border border-state-danger/40 text-state-danger"
           }`}>
             {saveToast === "saving" && (
               <>

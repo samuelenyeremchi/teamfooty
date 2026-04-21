@@ -18,22 +18,24 @@ import { HelpButton } from "@/components/ui/help-button"
 import { fetchCardById, fetchListings } from "@/lib/marketplace"
 import type { PlayerCard } from "@/types"
 
-// Top-rated players by position (static data — replaced by real scores once tournament starts)
+// Top-rated players by position (static until scoring starts). Position
+// colour uses the semantic position-* tokens so GK/DEF/MID/FWD read
+// consistently with the position badges on player cards.
 const TOP_BY_POSITION = [
   {
-    position: "FWD", label: "Forwards", color: "bg-red-500",
+    position: "FWD", label: "Forwards", color: "bg-position-fwd",
     players: ALL_PLAYERS.filter((p) => p.position === "FWD").sort((a, b) => b.rating - a.rating).slice(0, 5),
   },
   {
-    position: "MID", label: "Midfielders", color: "bg-green-500",
+    position: "MID", label: "Midfielders", color: "bg-position-mid",
     players: ALL_PLAYERS.filter((p) => p.position === "MID").sort((a, b) => b.rating - a.rating).slice(0, 5),
   },
   {
-    position: "DEF", label: "Defenders", color: "bg-blue-500",
+    position: "DEF", label: "Defenders", color: "bg-position-def",
     players: ALL_PLAYERS.filter((p) => p.position === "DEF").sort((a, b) => b.rating - a.rating).slice(0, 5),
   },
   {
-    position: "GK", label: "Goalkeepers", color: "bg-yellow-500",
+    position: "GK", label: "Goalkeepers", color: "bg-position-gk",
     players: ALL_PLAYERS.filter((p) => p.position === "GK").sort((a, b) => b.rating - a.rating).slice(0, 5),
   },
 ]
@@ -160,16 +162,16 @@ export function Dashboard() {
         />
       </div>
 
-      {/* Action cards for new users */}
+      {/* Action cards for new users — sentence case, shorter CTA */}
       {isAuthenticated && !hasClaimed && (
-        <div className="bg-gradient-to-r from-primary/10 to-accent/10 border border-primary/30 rounded-2xl p-6 mb-8">
+        <div className="bg-gradient-to-r from-primary/10 to-accent/10 border border-primary/30 rounded-lg p-6 mb-8">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
             <div>
-              <h3 className="text-lg font-bold text-foreground">Claim Your Free Pack</h3>
-              <p className="text-muted text-sm">Get 11 player cards and start building your squad.</p>
+              <h3 className="font-display text-lg font-semibold text-foreground tracking-tight">Claim your free pack</h3>
+              <p className="text-muted text-sm mt-0.5">11 player cards — enough to build a full squad.</p>
             </div>
             <Link href="/profile">
-              <Button size="lg">Open Pack</Button>
+              <Button size="lg">Open pack</Button>
             </Link>
           </div>
         </div>
@@ -179,7 +181,7 @@ export function Dashboard() {
         <div className="bg-gradient-to-r from-blue-500/10 to-blue-400/10 border border-blue-500/30 rounded-2xl p-6 mb-8">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
             <div>
-              <h3 className="text-lg font-bold text-foreground">Build Your Squad</h3>
+              <h3 className="text-lg font-bold text-foreground">Build your squad</h3>
               <p className="text-muted text-sm">You have {cards.length} cards. Assign your starting 8 to earn points.</p>
             </div>
             <Link href="/team">
@@ -190,8 +192,8 @@ export function Dashboard() {
       )}
 
       {dashError && (
-        <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-3 mb-4 text-center">
-          <p className="text-red-400 text-sm">Failed to load dashboard data. <button className="underline" onClick={() => window.location.reload()}>Retry</button></p>
+        <div className="bg-state-danger/10 border border-state-danger/20 rounded-xl p-3 mb-4 text-center">
+          <p className="text-state-danger text-sm">Failed to load dashboard data. <button className="underline" onClick={() => window.location.reload()}>Retry</button></p>
         </div>
       )}
 
@@ -381,7 +383,7 @@ export function Dashboard() {
             <div className="bg-card border border-card-border rounded-2xl p-6 text-center">
               <h3 className="text-foreground font-bold mb-2">Join the Game</h3>
               <p className="text-muted text-sm mb-4">Free during Season Zero. Claim your pack.</p>
-              <Button onClick={login} className="w-full">Sign In</Button>
+              <Button onClick={login} className="w-full">Sign in</Button>
             </div>
           )}
         </div>

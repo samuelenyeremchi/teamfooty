@@ -192,10 +192,10 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
     <div className="max-w-6xl mx-auto p-4">
       <div className="text-center mb-6">
         <div className="flex items-center justify-center gap-3 mb-2">
-          <h2 className="text-3xl font-black text-foreground">Build Your Squad</h2>
+          <h2 className="font-display text-3xl font-bold text-foreground tracking-tight leading-[1.1]">Build your squad</h2>
           <HelpButton name="team" size="sm" />
         </div>
-        <p className="text-muted">Choose your formation and select your starting 8 + 3 bench</p>
+        <p className="text-muted text-sm">Choose your formation and pick 8 starters + 3 on the bench.</p>
       </div>
 
       {/* Formation selector */}
@@ -267,7 +267,7 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
                                 </button>
                                 <button
                                   onClick={(e) => { e.stopPropagation(); handleRemoveCard(slot.key) }}
-                                  className="text-[10px] px-1.5 py-0.5 rounded bg-red-500/20 text-red-400 hover:bg-red-500/40 font-bold"
+                                  className="text-[10px] px-1.5 py-0.5 rounded bg-state-danger/20 text-state-danger hover:bg-state-danger/40 font-bold"
                                 >
                                   X
                                 </button>

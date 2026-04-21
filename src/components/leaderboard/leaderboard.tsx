@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import { cn } from "@/lib/utils"
 import { Skeleton } from "@/components/ui/skeleton"
 import { HelpButton } from "@/components/ui/help-button"
+import { ShareCard } from "@/components/ui/share-card"
 import { supabase, isDemoMode } from "@/lib/supabase"
 import { useAppStore } from "@/lib/store"
 
@@ -26,6 +27,7 @@ export function Leaderboard() {
   const [isLoading, setIsLoading] = useState(true)
   const [fetchError, setFetchError] = useState(false)
   const [highlightedRank, setHighlightedRank] = useState<number | null>(null)
+  const [showShareCard, setShowShareCard] = useState(false)
   const { userId } = useAppStore()
 
   // Fetch real leaderboard from Supabase
@@ -128,11 +130,32 @@ export function Leaderboard() {
                 <p className="text-muted text-sm">Top {Math.round(((yourRank || 50) / leaderboard.length) * 100)}%</p>
               </div>
             </div>
-            <div className="text-right">
-              <p className="text-white font-black text-2xl">{yourEntry.weightedScore}</p>
-              <p className="text-muted text-xs">weighted pts</p>
+            <div className="flex items-center gap-4">
+              <div className="text-right">
+                <p className="text-white font-black text-2xl">{yourEntry.weightedScore}</p>
+                <p className="text-muted text-xs">weighted pts</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowShareCard((s) => !s)}
+                className="text-xs text-muted hover:text-white transition-colors"
+                aria-label="Share your rank"
+              >
+                {showShareCard ? "Hide" : "Share"}
+              </button>
             </div>
           </div>
+          {showShareCard && yourRank && (
+            <div className="mt-4">
+              <ShareCard
+                type="rank"
+                displayName={yourEntry.displayName}
+                rank={yourRank}
+                totalPoints={yourEntry.totalPoints}
+                totalUsers={leaderboard.length}
+              />
+            </div>
+          )}
         </div>
       )}
 

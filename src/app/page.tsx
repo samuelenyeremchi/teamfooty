@@ -6,6 +6,7 @@ import { Features } from "@/components/landing/features"
 import { Footer } from "@/components/landing/footer"
 import { Dashboard } from "@/components/dashboard/dashboard"
 import { Navbar } from "@/components/ui/navbar"
+import { OnboardingGate } from "@/components/onboarding/onboarding-gate"
 import { isPrivyConfigured } from "@/lib/env"
 import { AuthSyncProvider } from "@/lib/auth-sync"
 import { useAuth } from "@/lib/auth"
@@ -13,10 +14,13 @@ import { useAuth } from "@/lib/auth"
 function HomeContent() {
   const { isAuthenticated, login } = useAuth()
 
-  // Authenticated users see the dashboard
+  // Authenticated users see the dashboard. OnboardingGate piggybacks on
+  // this branch so the first-run walkthrough fires on the page new users
+  // actually land on after sign-up — not buried behind a /profile click.
   if (isAuthenticated) {
     return (
       <div className="min-h-screen">
+        <OnboardingGate />
         <Navbar />
         <main className="pt-16 pb-20 md:pb-8">
           <Dashboard />

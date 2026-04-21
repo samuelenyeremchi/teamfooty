@@ -13,6 +13,8 @@ interface AppState {
   hasClaimed: boolean
   /** null = unknown (not yet synced). true/false = known. */
   onboardingCompleted: boolean | null
+  /** null = unknown, "" / missing = not yet accepted, iso-string = accepted. */
+  termsAcceptedAt: string | null
   userPoints: { total: number; group: number; knockout: number; weighted: number }
 
   // Cards
@@ -65,6 +67,7 @@ export const useAppStore = create<AppState>()(
       isSyncing: false,
       hasClaimed: false,
       onboardingCompleted: null,
+      termsAcceptedAt: null,
       userPoints: { total: 0, group: 0, knockout: 0, weighted: 0 },
       cards: [],
       squad: {
@@ -97,6 +100,7 @@ export const useAppStore = create<AppState>()(
           isSyncing: false,
           hasClaimed: false,
           onboardingCompleted: null,
+          termsAcceptedAt: null,
           userPoints: { total: 0, group: 0, knockout: 0, weighted: 0 },
           cards: [],
           squad: {
@@ -183,13 +187,19 @@ export const useAppStore = create<AppState>()(
             cards: serverCards,
           })
 
-          // Queue minting in background (use auth fetch if available)
+          // Queue minting in background (use auth fetch if available).
+          // Failures here strand cards in DB without an on-chain counterpart;
+          // the admin remint-cards reconciliation pass cleans them up, but we
+          // want the console signal so we can tell "normal retry" from "wide
+          // outage" on incident calls.
           const wallet = get().walletAddress
           doFetch("/api/mint", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ userId, cardIds: serverCards.map((c) => c.id), walletAddress: wallet || "pending" }),
-          }).catch(() => {})
+          }).catch((e) => {
+            console.warn("store.claimPack: background mint rejected", e)
+          })
 
           return { success: true, pack }
         } catch (err) {

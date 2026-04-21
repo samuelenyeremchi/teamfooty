@@ -1,0 +1,114 @@
+"use client"
+
+import { useEffect, useState } from "react"
+
+/**
+ * Informational geo-aware banner. One-time per browser (localStorage-backed
+ * dismissal). Covers three high-sensitivity regions where a fantasy /
+ * trading-card mechanic can draw regulatory attention:
+ *
+ *   - DE / UK: national gambling frameworks cover "prize competitions"
+ *     broadly; we're explicit that WC 2026 pays out cards, not cash.
+ *   - US: some state legislatures (GA, AZ, NY) treat fantasy-adjacent
+ *     games more cautiously. Same disclaimer.
+ *
+ * No hard block — purely informational per the sprint plan. Legal review
+ * is post-sprint; this just ensures nobody signs up thinking there's a
+ * cash jackpot during the World Cup.
+ */
+
+const FLAGGED_COUNTRIES = new Set(["DE", "GB", "UK"])
+const FLAGGED_US_REGIONS = new Set(["GA", "AZ", "NY"])
+
+const DISMISS_KEY = "teamfooty.geoBannerDismissed.v1"
+
+type GeoResponse = {
+  country: string | null
+  region: string | null
+  city: string | null
+}
+
+export function GeoBanner() {
+  const [visible, setVisible] = useState(false)
+  const [regionCopy, setRegionCopy] = useState<string | null>(null)
+
+  useEffect(() => {
+    // Skip entirely if the user already dismissed it once. Dismissal is
+    // intentionally sticky per browser/device — we don't want to re-nag
+    // on every visit.
+    if (typeof window === "undefined") return
+    if (localStorage.getItem(DISMISS_KEY) === "1") return
+
+    let cancelled = false
+
+    fetch("/api/geo")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: GeoResponse | null) => {
+        if (cancelled || !data) return
+        const country = data.country?.toUpperCase() ?? null
+        const region = data.region?.toUpperCase() ?? null
+
+        if (country && FLAGGED_COUNTRIES.has(country)) {
+          setRegionCopy(copyForCountry(country))
+          setVisible(true)
+          return
+        }
+
+        if (country === "US" && region && FLAGGED_US_REGIONS.has(region)) {
+          setRegionCopy(copyForUsRegion(region))
+          setVisible(true)
+        }
+      })
+      .catch(() => {
+        // Geo check is best-effort; failing silently is correct here.
+      })
+
+    return () => { cancelled = true }
+  }, [])
+
+  const handleDismiss = () => {
+    try { localStorage.setItem(DISMISS_KEY, "1") } catch {}
+    setVisible(false)
+  }
+
+  if (!visible || !regionCopy) return null
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed top-16 left-1/2 -translate-x-1/2 z-40 max-w-lg w-[calc(100%-2rem)] bg-card border border-amber-500/40 rounded-xl px-4 py-3 shadow-xl text-left"
+    >
+      <div className="flex items-start gap-3">
+        <div className="flex-1 min-w-0">
+          <p className="text-white text-xs font-semibold mb-0.5">Regional notice</p>
+          <p className="text-muted text-[12px] leading-snug">{regionCopy}</p>
+        </div>
+        <button
+          type="button"
+          onClick={handleDismiss}
+          className="shrink-0 text-muted hover:text-white text-xs transition-colors"
+          aria-label="Dismiss regional notice"
+        >
+          Got it
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function copyForCountry(country: string): string {
+  if (country === "DE") {
+    return "Germany: gambling laws require age verification for prize competitions. TeamFooty is free-to-play and awards no cash prizes during WC 2026 — rewards are exclusive packs + Elite cards."
+  }
+  if (country === "GB" || country === "UK") {
+    return "UK: under the Gambling Act 2005, prize competitions are regulated. TeamFooty is free-to-play during WC 2026 — rewards are cards only, not cash."
+  }
+  return ""
+}
+
+function copyForUsRegion(region: string): string {
+  const names: Record<string, string> = { GA: "Georgia", AZ: "Arizona", NY: "New York" }
+  const name = names[region] || region
+  return `${name}: fantasy-game rules vary by state. TeamFooty's WC 2026 season is free-to-play with card-only rewards — no cash prizes.`
+}

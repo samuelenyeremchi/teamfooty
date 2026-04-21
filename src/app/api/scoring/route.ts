@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { processNewMatches } from "@/lib/scoring-pipeline"
 import { getServiceClient } from "@/lib/supabase-server"
 import { logger } from "@/lib/logger"
+import { errorResponse } from "@/lib/api-errors"
 
 // Cleanup: expire old offers and open offers on each cron run
 async function cleanupExpiredOffers() {
@@ -43,8 +44,7 @@ export async function GET(req: NextRequest) {
     ])
     return NextResponse.json({ success: true, mode: "live", ...result, cleanup, timestamp: new Date().toISOString() })
   } catch (err) {
-    logger.error("Scoring cron error", { error: err instanceof Error ? err.message : String(err) })
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    return errorResponse(err, "Scoring cron error")
   }
 }
 
@@ -63,7 +63,6 @@ export async function POST(req: NextRequest) {
     const result = await processNewMatches(useMock)
     return NextResponse.json({ success: true, mode: useMock ? "mock" : "live", ...result, timestamp: new Date().toISOString() })
   } catch (err) {
-    logger.error("Scoring pipeline error", { error: err instanceof Error ? err.message : String(err) })
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    return errorResponse(err, "Scoring pipeline error")
   }
 }

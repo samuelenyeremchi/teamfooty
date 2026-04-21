@@ -3,6 +3,7 @@ import { ALL_PLAYERS } from "@/data/players"
 import { getAdminWalletClient, getPublicClient } from "@/lib/chain"
 import { CONTRACTS } from "@/lib/contracts"
 import { logger } from "@/lib/logger"
+import { errorResponse } from "@/lib/api-errors"
 import { isAdminSecretValid, logAdminAction, auditAdminCall } from "@/lib/admin-auth"
 import { enforceRateLimit } from "@/lib/rate-limit"
 
@@ -96,8 +97,7 @@ export async function POST(req: NextRequest) {
         txHashes: results,
       })
     } catch (err) {
-      logger.error("Register players error", { error: err instanceof Error ? err.message : String(err) })
-      return NextResponse.json({ error: String(err) }, { status: 500 })
+      return errorResponse(err, "Register players error")
     }
   })
 }

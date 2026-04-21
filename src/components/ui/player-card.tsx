@@ -91,8 +91,23 @@ export function PlayerCardComponent({
         <div className="absolute inset-0 rounded-xl bg-gradient-to-b from-gray-950/90 via-gray-950/75 to-gray-950/92 pointer-events-none" />
 
         <div className="relative flex flex-col flex-1">
-        {/* Top bar: rating + position */}
-        <div className="flex items-center justify-between px-2 pt-2">
+        {/* Flag — absolutely positioned in the top-right so it aligns with
+            the rating number rather than floating vertically-centered
+            against the rank badge. Also keeps a consistent offset across
+            all three sizes. */}
+        <div
+          className={cn(
+            "absolute top-2 right-2 leading-none",
+            size === "sm" ? "text-base" : size === "md" ? "text-xl" : "text-2xl",
+          )}
+          aria-hidden
+        >
+          {getFlagEmoji(player.nationalityCode)}
+        </div>
+
+        {/* Top bar: rating + position badge (flag lives in the absolute
+            layer above so it doesn't push the rating column off-center). */}
+        <div className="flex items-start px-2 pt-2">
           <div className="flex flex-col items-center">
             <span className={cn(
               "font-black leading-none",
@@ -108,24 +123,17 @@ export function PlayerCardComponent({
               {player.position}
             </span>
           </div>
-
-          <div className="text-right">
-            <div className={cn(size === "sm" ? "text-lg" : "text-2xl")}>
-              {getFlagEmoji(player.nationalityCode)}
-            </div>
-          </div>
         </div>
 
         {/* Player silhouette / avatar area.
-            Centered silhouette sits on a flag-tinted crest ring. If/when
-            we get real portraits, swap the SVG. The Day 8 kit-number
-            watermark was removed — pulled the eye away from the rating
-            without adding identity that the rank-glow + flag don't. */}
+            Shrunk at sm so the stats-less card layout still feels centered
+            without the silhouette eating vertical real estate. If/when we
+            get real portraits, swap the SVG. */}
         <div className="flex-1 flex items-center justify-center relative">
           <div
             className={cn(
               "relative rounded-full flex items-center justify-center",
-              size === "sm" ? "w-12 h-12" : size === "md" ? "w-16 h-16" : "w-20 h-20",
+              size === "sm" ? "w-9 h-9" : size === "md" ? "w-16 h-16" : "w-20 h-20",
             )}
             style={{
               background: `radial-gradient(circle, ${nation.to}33 0%, ${nation.from}22 60%, transparent 100%)`,
@@ -136,7 +144,7 @@ export function PlayerCardComponent({
               viewBox="0 0 24 24"
               className={cn(
                 "text-white/55",
-                size === "sm" ? "w-8 h-8" : size === "md" ? "w-10 h-10" : "w-12 h-12"
+                size === "sm" ? "w-6 h-6" : size === "md" ? "w-10 h-10" : "w-12 h-12"
               )}
               fill="currentColor"
             >
@@ -167,18 +175,22 @@ export function PlayerCardComponent({
           </div>
         </div>
 
-        {/* Stats bar */}
-        <div className={cn(
-          "grid grid-cols-6 gap-px px-1 pb-2",
-          size === "sm" ? "text-[7px]" : size === "md" ? "text-[8px]" : "text-[9px]"
-        )}>
-          {getStatDisplay(player).map((stat) => (
-            <div key={stat.label} className="text-center" title={stat.fullName}>
-              <div className="text-white/60 font-medium">{stat.label}</div>
-              <div className="text-white font-bold">{stat.value}</div>
-            </div>
-          ))}
-        </div>
+        {/* Stats bar — hidden at sm. The 6-column grid is unreadable at
+            text-[7px] and clipped the number row; full stats live in the
+            composite modal one tap away. Medium/large sizes keep them. */}
+        {size !== "sm" && (
+          <div className={cn(
+            "grid grid-cols-6 gap-px px-1 pb-2",
+            size === "md" ? "text-[8px]" : "text-[9px]"
+          )}>
+            {getStatDisplay(player).map((stat) => (
+              <div key={stat.label} className="text-center" title={stat.fullName}>
+                <div className="text-white/60 font-medium">{stat.label}</div>
+                <div className="text-white font-bold">{stat.value}</div>
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* Price tag */}
         {showPrice && price !== undefined && (

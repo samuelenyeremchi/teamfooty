@@ -388,8 +388,16 @@ export function Marketplace() {
         </div>
       ) : tab === "open-offers" ? (
         <div>
-          {/* Sub-tabs */}
+          {/* Sub-tabs — Browse first since most users come here to look
+              around; "On My Cards" / "My Offers" are secondary actions
+              once they've participated. */}
           <div className="flex gap-1 bg-background rounded-lg p-1 mb-4">
+            <button
+              onClick={() => setOffersSubTab("browse")}
+              className={cn("flex-1 py-1.5 rounded-md text-xs font-semibold", offersSubTab === "browse" ? "bg-card text-white" : "text-muted")}
+            >
+              Browse
+            </button>
             <button
               onClick={() => { setOffersSubTab("on-mine"); loadMyIncomingOffers() }}
               className={cn("flex-1 py-1.5 rounded-md text-xs font-semibold", offersSubTab === "on-mine" ? "bg-card text-white" : "text-muted")}
@@ -401,12 +409,6 @@ export function Marketplace() {
               className={cn("flex-1 py-1.5 rounded-md text-xs font-semibold", offersSubTab === "mine" ? "bg-card text-white" : "text-muted")}
             >
               My Offers
-            </button>
-            <button
-              onClick={() => setOffersSubTab("browse")}
-              className={cn("flex-1 py-1.5 rounded-md text-xs font-semibold", offersSubTab === "browse" ? "bg-card text-white" : "text-muted")}
-            >
-              Browse
             </button>
           </div>
 

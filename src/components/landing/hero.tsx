@@ -26,10 +26,11 @@ export function Hero() {
           <span className="text-primary text-sm font-medium">FIFA World Cup 2026</span>
         </div>
 
-        {/* Headline */}
-        <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black text-white mb-4 leading-tight">
-          Fantasy Football with{" "}
-          <span className="gradient-text">Tradeable Players</span>
+        {/* Headline — display face. Tighter tracking + slightly compressed
+            leading so the two-line hero reads as one block. */}
+        <h1 className="font-display text-4xl sm:text-6xl lg:text-7xl font-bold text-foreground mb-4 leading-[1.05] tracking-tight">
+          Fantasy football with{" "}
+          <span className="gradient-text">tradeable players</span>
         </h1>
 
         <p className="text-lg sm:text-xl text-muted max-w-2xl mx-auto mb-8 leading-relaxed">

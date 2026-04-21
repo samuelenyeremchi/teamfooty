@@ -8,7 +8,7 @@ import { PackOpening } from "@/components/pack/pack-opening"
 import { ShareCard } from "@/components/ui/share-card"
 import { Button } from "@/components/ui/button"
 import { useRouter, useSearchParams } from "next/navigation"
-import { useState, useEffect } from "react"
+import { Suspense, useState, useEffect } from "react"
 import { PlayerCard, Pack, RANK_LABELS, type PlayerRank } from "@/types"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { refreshUserCards } from "@/lib/marketplace"
@@ -20,7 +20,18 @@ import { ShareProfileButton } from "@/components/profile/share-profile-button"
 import { ReferralPanel } from "@/components/profile/referral-panel"
 import { getStarterSlotKeys } from "@/lib/formations"
 
+// Exported wrapper — useSearchParams() needs a Suspense boundary for
+// Next.js to prerender correctly. The inner component contains all the
+// page logic so Suspense only surrounds the search-params read.
 export default function ProfilePage() {
+  return (
+    <Suspense fallback={null}>
+      <ProfilePageInner />
+    </Suspense>
+  )
+}
+
+function ProfilePageInner() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { isAuthenticated, login, displayName, isDemoMode } = useAuth()

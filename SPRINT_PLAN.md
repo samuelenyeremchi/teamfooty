@@ -511,6 +511,13 @@ Theme: earn the right to launch.
 
 **Day 9 estimate:** ~13h. If pack-generator tests pass on first run, redirect time to marketplace coverage — that's where money is actually moving.
 
+**Day 9 actual (scope cut):** Vitest setup + `pack-generator.spec.ts` + `scoring.spec.ts` (46 assertions, all pure-function) shipped. `marketplace.spec.ts` + `barter-flow.spec.ts` deferred to post-sprint — they require a parallel test Supabase schema since the logic lives in Postgres RPCs (`execute_card_purchase`, `fill_open_offer`, `execute_barter_swap`), and standing that up is half a day on its own. Stress-test scenarios (`stress/pack-claim.js`, `stress/marketplace-buy.js`, `stress/offer-create.js`) + `STRESS_TESTING.md` committed; running them against a Vercel preview is a solo-ops step. The sprint-plan's "top 3 fixes" list (admin nonce, pool exhaustion, rate-limit FPs) is documented in `STRESS_TESTING.md` for the first real run.
+
+**Post-sprint queue (testing):**
+- `marketplace.spec.ts` — happy-path + contention + insufficient-balance against a seeded test Supabase instance.
+- `barter-flow.spec.ts` — end-to-end swap, covering direct accept + counter-accept paths.
+- Hook `npm test` into CI (GitHub Actions) once the integration tests exist — currently it only runs pure-function specs which we can run locally.
+
 ---
 
 ## Day 10 — Tuesday April 28 (Final Hardening + Launch Prep)

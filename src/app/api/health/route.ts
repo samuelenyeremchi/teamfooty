@@ -25,7 +25,7 @@ const EXPECTED_COLUMNS: Record<string, string[]> = {
     "balance", "total_points", "group_stage_points", "knockout_points",
     "weighted_score", "onboarding_completed_at", "ref_code",
   ],
-  player_cards: ["id", "player_id", "owner_id", "mint_number", "token_id", "list_expires_at", "listable_after"],
+  player_cards: ["id", "player_id", "owner_id", "mint_number", "token_id", "list_expires_at", "listable_after", "season_id"],
   squads: ["id", "user_id", "competition_id"],
   user_referrals: ["referrer_id", "referee_id", "ref_code"],
   user_push_subscriptions: ["endpoint", "user_id", "active"],
@@ -35,6 +35,12 @@ const EXPECTED_COLUMNS: Record<string, string[]> = {
   trades: ["id", "on_chain_status"],
   open_barter_offers: ["id", "on_chain_status"],
   admin_audit_log: ["id"],
+  // Day 8 (migration 032): private-league primitives.
+  leagues: ["id", "name", "slug", "mode", "invite_code", "max_members", "is_public", "season_id"],
+  league_members: ["league_id", "user_id", "role"],
+  league_invites: ["id", "league_id", "code", "used_at"],
+  league_cards: ["id", "league_id", "owner_id", "player_id", "source"],
+  league_trades: ["id", "league_id", "card_id", "type", "amount_usdc", "onchain_tx_hash"],
 }
 
 type TableStatus =

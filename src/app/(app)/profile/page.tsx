@@ -17,6 +17,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { PushToggle } from "@/components/notifications/push-toggle"
 import { HelpButton } from "@/components/ui/help-button"
 import { ShareProfileButton } from "@/components/profile/share-profile-button"
+import { ReferralPanel } from "@/components/profile/referral-panel"
+import { getStarterSlotKeys } from "@/lib/formations"
 
 export default function ProfilePage() {
   const router = useRouter()
@@ -197,7 +199,7 @@ export default function ProfilePage() {
     )
   }
 
-  const starterSlots = getStarterSlots(squad.formationId as string || "1-3-3-1")
+  const starterSlots = getStarterSlotKeys(squad.formationId as string || "1-3-3-1")
   const squadAny = squad as Record<string, unknown>
   const startersAssigned = starterSlots.filter((s) => squadAny[s] !== null && squadAny[s] !== undefined).length
   const benchSlots = squad.bench as (string | null)[] || []
@@ -283,6 +285,10 @@ export default function ProfilePage() {
           <PushToggle userId={userId} hasClaimed={hasClaimed} />
         </div>
       )}
+
+      {/* Referral panel — invite link + tier badges. Hidden pre-claim too
+          so the first impression isn't a growth pitch. */}
+      {hasClaimed && <ReferralPanel userId={userId} />}
 
       {/* To Do List */}
       <ProfileTodoList userId={userId} cards={cards} squad={squad} hasClaimed={hasClaimed} authFetch={authFetch} />
@@ -482,21 +488,8 @@ export default function ProfilePage() {
   )
 }
 
-// Derive starter slot keys from formation
-function getStarterSlots(formationId: string): string[] {
-  const formations: Record<string, { def: number; mid: number; fwd: number }> = {
-    "1-3-3-1": { def: 3, mid: 3, fwd: 1 },
-    "1-3-2-2": { def: 3, mid: 2, fwd: 2 },
-    "1-2-3-2": { def: 2, mid: 3, fwd: 2 },
-    "1-2-2-3": { def: 2, mid: 2, fwd: 3 },
-  }
-  const f = formations[formationId] || formations["1-3-3-1"]
-  const slots: string[] = ["gk"]
-  for (let i = 1; i <= f.def; i++) slots.push(`def${i}`)
-  for (let i = 1; i <= f.mid; i++) slots.push(`mid${i}`)
-  for (let i = 1; i <= f.fwd; i++) slots.push(`fwd${i}`)
-  return slots
-}
+// Formation slot derivation moved to @/lib/formations (getStarterSlotKeys)
+// so client + server share one source of truth and can't drift.
 
 type TodoItem = { id: string; title: string; desc: string; link: string; priority: "urgent" | "high" | "low" }
 
@@ -520,7 +513,7 @@ function ProfileTodoList({ userId, cards, squad, hasClaimed, authFetch }: {
 
       if (cards.length > 0) {
         const formationId = (squad.formationId as string) || "1-3-3-1"
-        const starterSlots = getStarterSlots(formationId)
+        const starterSlots = getStarterSlotKeys(formationId)
         const emptyStarters = starterSlots.filter((s) => !squad[s])
         const benchSlots = (squad.bench as (string | null)[]) || []
         const benchFilled = benchSlots.filter(Boolean).length

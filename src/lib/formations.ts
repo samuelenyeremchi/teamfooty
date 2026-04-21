@@ -52,18 +52,33 @@ export interface StarterSlotSpec {
 // Given a formation, return the exact starter slots it uses and the
 // position each slot requires. Slots NOT in this list must be null in
 // a squad saved for this formation.
+//
+// Loops are bounded by both the formation count AND the underlying slot
+// array length so a future formation that overshoots (e.g., def: 5) can't
+// produce undefined slot keys via out-of-range index.
 export function getStarterSlots(formation: FormationConfig): StarterSlotSpec[] {
   const slots: StarterSlotSpec[] = [{ slot: "gk", position: "GK" }]
-  for (let i = 0; i < formation.def; i++) {
+  const defCount = Math.min(formation.def, ALL_DEF_SLOTS.length)
+  const midCount = Math.min(formation.mid, ALL_MID_SLOTS.length)
+  const fwdCount = Math.min(formation.fwd, ALL_FWD_SLOTS.length)
+  for (let i = 0; i < defCount; i++) {
     slots.push({ slot: ALL_DEF_SLOTS[i], position: "DEF" })
   }
-  for (let i = 0; i < formation.mid; i++) {
+  for (let i = 0; i < midCount; i++) {
     slots.push({ slot: ALL_MID_SLOTS[i], position: "MID" })
   }
-  for (let i = 0; i < formation.fwd; i++) {
+  for (let i = 0; i < fwdCount; i++) {
     slots.push({ slot: ALL_FWD_SLOTS[i], position: "FWD" })
   }
   return slots
+}
+
+// String-only variant for callers that just want the slot keys (e.g.,
+// the profile to-do list which counts empty starter slots). Resolves
+// the formation by id; falls back to 1-3-3-1 if unknown.
+export function getStarterSlotKeys(formationId: string): StarterSlot[] {
+  const formation = getFormation(formationId) || FORMATIONS[0]
+  return getStarterSlots(formation).map((s) => s.slot)
 }
 
 // The union of all DEF/MID/FWD slot keys — used by server validation to

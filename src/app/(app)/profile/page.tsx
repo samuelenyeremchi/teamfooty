@@ -7,7 +7,7 @@ import { CompositeCardModal } from "@/components/ui/composite-card-modal"
 import { PackOpening } from "@/components/pack/pack-opening"
 import { ShareCard } from "@/components/ui/share-card"
 import { Button } from "@/components/ui/button"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { useState, useEffect } from "react"
 import { PlayerCard, Pack, RANK_LABELS, type PlayerRank } from "@/types"
 import { useAuthFetch } from "@/lib/auth-fetch"
@@ -22,6 +22,7 @@ import { getStarterSlotKeys } from "@/lib/formations"
 
 export default function ProfilePage() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const { isAuthenticated, login, displayName, isDemoMode } = useAuth()
   const { hasClaimed, cards, squad, userPoints, userId, isSyncing, claimPack, openPack, currentPack } = useAppStore()
   const [selectedCard, setSelectedCard] = useState<PlayerCard | null>(null)
@@ -113,15 +114,15 @@ export default function ProfilePage() {
     setTimeout(() => setFaucetMsg(null), 3000)
   }
 
-  // Initialize tab from ?tab=forge so the /burn redirect lands in the Forge
-  // without a visible tab-switch flash. Lazy initializer runs once before the
-  // first paint; typeof-window guard keeps it SSR-safe.
-  const [profileTab, setProfileTab] = useState<"collection" | "forge">(() => {
-    if (typeof window === "undefined") return "collection"
-    return new URLSearchParams(window.location.search).get("tab") === "forge"
-      ? "forge"
-      : "collection"
-  })
+  // Tab is driven off ?tab=forge so the sidebar "Card Forge" link + the
+  // /burn redirect both land here. useSearchParams is reactive — navigating
+  // from /profile → /profile?tab=forge updates the URL without remounting,
+  // and this hook picks the change up so the tab switches in place.
+  const tabFromUrl: "collection" | "forge" = searchParams.get("tab") === "forge" ? "forge" : "collection"
+  const [profileTab, setProfileTab] = useState<"collection" | "forge">(tabFromUrl)
+  useEffect(() => {
+    setProfileTab(tabFromUrl)
+  }, [tabFromUrl])
 
   // Burn state
   const [burnMode, setBurnMode] = useState<"upward" | "downward" | "retirement">("upward")

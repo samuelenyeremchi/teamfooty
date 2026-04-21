@@ -44,3 +44,10 @@ next-env.d.ts
 /artifacts
 /cache
 /typechain-types
+
+# stress-test fixtures (hold Privy bearers — never commit)
+/stress/tokens.json
+/stress/buyers.json
+/stress/listings.json
+/stress/players.json
+/stress/summary*.json

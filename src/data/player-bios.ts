@@ -2,8 +2,9 @@
 //
 // Keyed on the canonical Player.id from src/data/players.ts. Opt-in —
 // players without an entry here simply don't show a "Story" section in
-// the composite modal. Seed with top-~20 World Class; expand over time
-// (Day 7 sprint budget is limited, this file can keep growing).
+// the composite modal. Full coverage of all 30 World Class players;
+// Elite / First Team / Squad Player bios remain optional expansion work
+// (not launch-critical).
 //
 // Style guide: 2-3 sentence bio, fan-accessible voice, no specific
 // match dates (stale quickly). Fun facts are trivia-grade — a casual
@@ -72,6 +73,20 @@ export const PLAYER_BIOS: Record<string, PlayerBio> = {
       "His nickname \"El Toro\" (The Bull) came from his dad and stuck.",
     ],
   },
+  "e-fwd-8": {
+    bio: "England's Premier League Player of the Year. Phil Foden can drop a defence-splitting pass, cut in from the left and curl a finish, or drift into the 10 and run the game — City use him everywhere for a reason.",
+    funFacts: [
+      "Joined Manchester City's academy at age 4 — never played for another club.",
+      "Has a tattoo of his first-ever Premier League goal with the exact pitch coordinates.",
+    ],
+  },
+  "e-fwd-10": {
+    bio: "Argentina's pressing machine. Julián Álvarez scores, assists, and runs channels for 95 minutes — and did all three alongside Messi on the way to a World Cup and a Copa América.",
+    funFacts: [
+      "Nicknamed \"La Araña\" (The Spider) for how he tangles defenders in the press.",
+      "Scored in both the World Cup semifinal and final at age 22.",
+    ],
+  },
 
   // ---- Midfielders ----
   "e-mid-1": {
@@ -95,6 +110,27 @@ export const PLAYER_BIOS: Record<string, PlayerBio> = {
       "Won the Kopa Trophy (best U-21 player in the world) before he'd been a pro for two years.",
     ],
   },
+  "e-mid-4": {
+    bio: "Germany's creative heart. Florian Wirtz ran the Leverkusen side that won the Bundesliga unbeaten — left foot, right foot, inside or outside the box, the ball always goes where he wants.",
+    funFacts: [
+      "Came back from a full ACL tear before his 20th birthday and didn't lose a step.",
+      "Family affair: his brother plays pro too, and his sister turned out for Germany's youth teams.",
+    ],
+  },
+  "e-mid-5": {
+    bio: "Arsenal's captain and Norway's 10. Martin Ødegaard takes a mid-table Arsenal and turns them into title chasers — short incisive passing, late runs into the box, calm on the armband.",
+    funFacts: [
+      "Was the youngest player to debut in a senior Norway international — 15 years, 253 days.",
+      "Real Madrid signed him at 16 and loaned him out four times before he finally found a home at Arsenal.",
+    ],
+  },
+  "e-mid-6": {
+    bio: "Portugal's engine since 2020. Bruno Fernandes lives between the lines — penalty-box arrivals, whipped set pieces, and a shot from distance that turned United from chaos into Cup contenders.",
+    funFacts: [
+      "Scored or assisted in every competition he played in his first full United season.",
+      "Wears the number 8 in tribute to Paul Scholes, his boyhood hero.",
+    ],
+  },
   "e-mid-7": {
     bio: "The face of Spain's next generation. Lamine Yamal turned 17 mid-Euro and played like he'd been there for a decade. Fast, fearless, one of the most exciting right-wingers on Earth.",
     funFacts: [
@@ -116,6 +152,13 @@ export const PLAYER_BIOS: Record<string, PlayerBio> = {
       "Hadn't lost a club match in over a year until a 2024 knee injury broke the streak.",
     ],
   },
+  "e-mid-10": {
+    bio: "Uruguay's box-to-box missile. Federico Valverde covers every blade of grass for Real Madrid, and when he plants his right foot from 25 yards, keepers just wave at it.",
+    funFacts: [
+      "Uruguay's national team debut came at 18 — he played every minute of their 2022 World Cup.",
+      "Nicknamed \"Halcón\" (The Falcon) for his relentless counter-press.",
+    ],
+  },
 
   // ---- Defenders ----
   "e-def-1": {
@@ -123,6 +166,34 @@ export const PLAYER_BIOS: Record<string, PlayerBio> = {
     funFacts: [
       "Was a dishwasher at Bristol restaurants while playing for Groningen's youth team.",
       "Won PFA Player of the Year as a centre-back — a rare defender to take the top individual English award.",
+    ],
+  },
+  "e-def-2": {
+    bio: "Portugal's shield. Rúben Dias is the defender who kills attacks before they start — positional, aerial, and the voice that organises Manchester City's back line.",
+    funFacts: [
+      "Won the Premier League Player of the Season in his first City campaign — unheard of for a defender.",
+      "Grew up a Benfica fan and captained the club before moving to England.",
+    ],
+  },
+  "e-def-3": {
+    bio: "Arsenal's tower. William Saliba spent three years loaned out of the club that bought him before finally taking the shirt — and became one of the best centre-backs in the world within a season.",
+    funFacts: [
+      "Didn't play a single Premier League minute for Arsenal in his first three years at the club.",
+      "His composure on the ball is such that Arsenal's build-up goes through him, not around him.",
+    ],
+  },
+  "e-def-4": {
+    bio: "Germany's enforcer. Antonio Rüdiger makes the kind of last-ditch blocks that win Champions League knockouts — and at Real Madrid, he's turned himself into a big-occasion specialist.",
+    funFacts: [
+      "Won the Champions League with both Chelsea and Real Madrid.",
+      "Has the focus-stare celebration down to a meme — fans call it \"the Rüdiger stance\".",
+    ],
+  },
+  "e-def-5": {
+    bio: "Croatia's modern defender. Joško Gvardiol slots across the back line or wide left, carries the ball into midfield, and defends like a throwback when he has to.",
+    funFacts: [
+      "Wore a protective face mask at the 2022 World Cup after breaking his nose weeks before — kept it as a signature look.",
+      "Scored RB Leipzig's goal of the season from his own half before moving to City.",
     ],
   },
   "e-def-6": {
@@ -141,6 +212,13 @@ export const PLAYER_BIOS: Record<string, PlayerBio> = {
   },
 
   // ---- Goalkeepers ----
+  "e-gk-1": {
+    bio: "Belgium's 6'6\" wall. Thibaut Courtois plays the penalty area from the back post to the front — and on his biggest nights (Liverpool in the 2022 UCL final) he puts on the kind of shot-stopping clinic that wins trophies on its own.",
+    funFacts: [
+      "Made 9 saves in the 2022 Champions League final — the most by any keeper in a UCL final this century.",
+      "Started his career at Genk, went to Atlético on loan, won La Liga there before he'd officially joined Chelsea.",
+    ],
+  },
   "e-gk-2": {
     bio: "Brazil's last line. Alisson Becker is the complete keeper — shot-stopping, distribution, command of his area, and the odd 95th-minute headed goal thrown in.",
     funFacts: [

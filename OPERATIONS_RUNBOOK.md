@@ -1,0 +1,255 @@
+# TeamFooty Operations Runbook
+
+Launch-week incident response. Each scenario is: **symptoms → diagnosis →
+remediation**. Copy-paste the diagnosis commands into your terminal or the
+Supabase SQL Editor; the remediation step lists the action + expected
+recovery time.
+
+Keep this file open during launch window. First place to check on any
+alert.
+
+---
+
+## 1. Scoring pipeline fails
+
+**Symptoms:**
+- Leaderboard doesn't update after match day.
+- Vercel cron logs show errors from `/api/scoring`.
+- Users report "my points never moved."
+
+**Diagnosis:**
+```sh
+# Check the cron's last run. Vercel dashboard → Cron → history for /api/scoring.
+# OR manually trigger and watch the response:
+curl -H "Authorization: Bearer $CRON_SECRET" \
+  https://teamfooty.vercel.app/api/scoring
+```
+Response shape: `{ success: true, matchesProcessed: N, scoresComputed: M, cleanup: {...} }`. If you see a 500 with a structured error, read the `code` field — `PGRST*` codes = Supabase, `42703` = missing column (schema drift; check `/api/health`).
+
+**Remediation:**
+- Transient network blip → retry the curl 2-3× with a 30s gap. Pipeline is idempotent (uses `UPSERT` on `match_scores(player_id, match_id)`).
+- Schema drift → apply the missing migration from `supabase/migrations/`, then re-run.
+- football-data.org rate-limited us → check the API's status page; we're on their free tier (10 req/min). Back off 1h then retry.
+- Genuine bug → `logger.error` lines land in Sentry. Hot-fix branch, not an ad-hoc patch against prod.
+
+Recovery window: scoring is append-only, no state lost. A delayed run just catches up on the next tick.
+
+---
+
+## 2. Pack-mint stuck on-chain
+
+**Symptoms:**
+- User claims pack → sees 11 cards in DB/UI.
+- `/api/pack` response includes `onChain.error: "wallet_not_synced"` OR `failedTokenIds: [...]`.
+- Users report "my cards aren't on OpenSea" / "my wallet is empty on Base Sepolia."
+
+**Diagnosis:**
+```sql
+-- How many cards lack on-chain presence? (token_id set but never confirmed
+-- via the remint reconciliation pass.)
+SELECT COUNT(*) FROM player_cards
+ WHERE token_id IS NOT NULL
+   AND owner_id IN (
+     SELECT id FROM users WHERE wallet_address IS NOT NULL
+   );
+```
+
+**Remediation:**
+- First, check `ADMIN_PRIVATE_KEY`'s Base Sepolia balance. If < 0.01 ETH → out-of-gas on admin wallet; refill and retry (see scenario 6).
+- Run the admin reconciliation pass:
+  ```sh
+  curl -X POST -H "Content-Type: application/json" \
+    -d '{"secret":"'"$ADMIN_API_SECRET"'"}' \
+    https://teamfooty.vercel.app/api/admin/remint-cards
+  ```
+  This is safe to re-run — it checks on-chain `balanceOf` before minting, so it skips cards that are already present.
+- If admin wallet has balance but mints still fail → RPC instability on Base Sepolia. Check QuickNode/Alchemy endpoint health. Swap `RPC_URL` in Vercel env if needed.
+
+Recovery window: mints go out at ~1/sec due to nonce serialization. 500 backlogged cards = ~10 min.
+
+---
+
+## 3. Trade settlement repeatedly reverts
+
+**Symptoms:**
+- Marketplace buys succeed in DB but `on_chain_status = 'failed'` on the trade row.
+- Sentry shows `InsufficientBalance` or generic ERC-1155 reverts.
+- Users report "I bought this card but my wallet still doesn't have it."
+
+**Diagnosis:**
+```sql
+-- Find recently-failed settlements
+SELECT id, card_id, seller_id, buyer_id, on_chain_error, on_chain_attempt_count, created_at
+  FROM trades
+ WHERE on_chain_status = 'failed'
+ ORDER BY created_at DESC
+ LIMIT 20;
+```
+Inspect `on_chain_error` — it's the aggregated per-leg error string from `settleTradeOnChain`.
+
+**Remediation:**
+- If the error contains `ERC1155InsufficientBalance` → seller wasn't holding the NFT on-chain at transfer time. This means pack-mint silently dropped for that card. `settleCardTransfer` already has a recovery path that mints-to-seller then retries; if it still failed, the pack-mint is the root cause (see scenario 2).
+- Retry the trade's on-chain leg (idempotent):
+  ```sh
+  curl -X POST -H "Content-Type: application/json" \
+    -H "Authorization: Bearer $USER_BEARER" \
+    -d '{"action":"retry-on-chain-trade","tradeId":"<uuid>"}' \
+    https://teamfooty.vercel.app/api/marketplace
+  ```
+  Must be called by either buyer or seller; they'll have a retry button in the UI once that lands.
+- If the error is `nonce too low` → admin-wallet collision (see scenario 6).
+
+Recovery window: per-trade retry is one on-chain transaction, ~5s.
+
+---
+
+## 4. Supabase down
+
+**Symptoms:**
+- Every `/api/*` endpoint returns 500 with `code: "PGRST*"` or a connection timeout.
+- `/api/health` returns 503 with `no_db_client` or probe failures across every table.
+- Users see a blank state or error toasts everywhere.
+
+**Diagnosis:**
+1. Check Supabase status: https://status.supabase.com
+2. If that's green, check the project dashboard for paused/suspended project (free tier pauses after 7 days of inactivity).
+3. `curl https://teamfooty.vercel.app/api/health` — if you get a response at all, Next.js is healthy and it's purely DB.
+
+**Remediation:**
+- Supabase incident → wait. We have no backup DB this sprint. Post a status notice via `app/page.tsx` banner if the outage exceeds 15 min.
+- Project paused → unpause in the Supabase dashboard; takes ~30s to warm up.
+- Connection pool exhausted → restart is instantaneous via Supabase dashboard → Project → Restart. Will drop in-flight requests but brings everything back.
+
+Recovery window: typically 5-30 min for Supabase incidents. Our app is entirely DB-dependent so there's no graceful-degradation path.
+
+---
+
+## 5. Privy down
+
+**Symptoms:**
+- New users can't sign up (login modal spins forever).
+- Existing users can't refresh their session (gets logged out on every page load).
+- `verifyAuth()` returns `"Invalid token"` for all requests.
+
+**Diagnosis:**
+1. Check Privy status: https://status.privy.io
+2. Try a fresh incognito sign-in yourself. If you can't complete the Google OAuth round-trip, it's Privy.
+3. Sentry should show a spike in `"Invalid token"` errors from `api-auth.ts`.
+
+**Remediation:**
+- Privy incident → post a status notice on the landing page. **Do not** swap auth providers mid-incident; the data model is Privy-ID-keyed and there's no rollback path.
+- Existing signed-in sessions should still work if their Privy JWT hasn't expired (typically 1h) — the `verifyAuth` call is only slow/failing against Privy's server, not the stored token. If sessions keep getting dropped, that's the client-side `getAccessToken()` failing to refresh.
+
+Recovery window: depends on Privy. Historical incidents typically resolve in <2h.
+
+---
+
+## 6. Admin wallet runs out of gas
+
+**Symptoms:**
+- Pack-mint calls start failing with `insufficient funds for gas`.
+- `settleTrade` USDC transfers fail with the same error.
+- Sentry floods with `transferMockUsdc failed` / `mintCardToUser failed`.
+
+**Diagnosis:**
+```sh
+# Check admin wallet balance on Base Sepolia.
+# Substitute the admin EOA address you rotated to on Day 10.
+curl -X POST https://sepolia.base.org \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"eth_getBalance","params":["0xADMIN_ADDRESS","latest"]}'
+```
+Response is hex wei; anything below `0x2386f26fc10000` (~0.01 ETH) means we're in the danger zone.
+
+**Remediation:**
+- Fund the admin wallet from a Base Sepolia faucet (https://www.coinbase.com/faucets/base-ethereum-sepolia-faucet). 0.1 ETH covers thousands of mints.
+- Once funded, queued mints auto-retry via `/api/admin/remint-cards` on the next cron tick. Or run it manually to drain the backlog faster (see scenario 2).
+
+**Nonce collision variant:** if you see `nonce too low` / `replacement transaction underpriced`, two writes raced. Single-fix: run `remint-cards` and `retry-on-chain-trade` sequentially (they serialize internally). Post-sprint fix: a queue in front of `getAdminWalletClient()`.
+
+Recovery window: funding the wallet is instant; draining a backlog runs at ~1 tx/sec.
+
+---
+
+## 7. Leaderboard goes stale
+
+**Symptoms:**
+- `/leaderboard` shows rankings that don't match what users are earning on the pack/squad page.
+- `users.weighted_score` disagrees with `sum(match_scores) × captain multiplier × stage weight`.
+
+**Diagnosis:**
+```sql
+-- Compare stored weighted_score against a re-computation
+SELECT u.id, u.display_name, u.weighted_score AS stored, u.total_points, u.group_stage_points, u.knockout_points
+  FROM users u
+ WHERE u.weighted_score > 0
+ ORDER BY u.weighted_score DESC
+ LIMIT 20;
+```
+Sample 3-5 of those users and walk through their squads:
+```sql
+SELECT * FROM match_scores WHERE player_id IN (
+  SELECT DISTINCT player_id FROM player_cards WHERE id IN (
+    SELECT gk_card_id FROM squads WHERE user_id = '<uuid>'
+    UNION ALL SELECT def1_card_id FROM squads WHERE user_id = '<uuid>'
+    -- etc.
+  )
+);
+```
+
+**Remediation:**
+- Trigger a scoring re-run (idempotent):
+  ```sh
+  curl -X POST -H "Authorization: Bearer $SCORING_API_SECRET" \
+    https://teamfooty.vercel.app/api/scoring
+  ```
+- If the numbers are still off, the captain multiplier or stage weight might be misapplied. Check `src/lib/scoring-pipeline.ts` — the weighting math is in `calculateWeightedScore`.
+- Worst case: truncate `match_scores` for the affected matchday and re-process. Users' `weighted_score` is recomputed from scratch each pipeline run, so no manual cleanup needed.
+
+Recovery window: a full re-score takes ~2 min.
+
+---
+
+## 8. Offers expired but not cleaned up
+
+**Symptoms:**
+- Users see offers they thought were expired in their "incoming offers" list.
+- Sellers can still accept long-past offers from buyers who have no balance anymore.
+- `/api/marketplace` GET returns listings with stale `highestOffer` values.
+
+**Diagnosis:**
+```sql
+-- Count stale offers not yet marked expired
+SELECT COUNT(*) FROM offers
+ WHERE status = 'pending' AND expires_at < NOW();
+
+SELECT COUNT(*) FROM open_offers
+ WHERE status = 'open' AND expires_at < NOW();
+```
+
+**Remediation:**
+- The daily `/api/scoring` cron runs `cleanupExpiredOffers()` as a side-job. If it's been >24h since the last cron fire and stale offers are building up, trigger it manually:
+  ```sh
+  curl -H "Authorization: Bearer $CRON_SECRET" \
+    https://teamfooty.vercel.app/api/scoring
+  ```
+- Listings that have expired (`list_expires_at < NOW()`) are filtered out on read in `/api/marketplace` GET, so stale listings aren't visible — but the `is_listed = TRUE` flag stays set until a user explicitly cancels. Optional cleanup pass:
+  ```sql
+  UPDATE player_cards
+     SET is_listed = false, list_price = null, list_expires_at = null
+   WHERE is_listed = true AND list_expires_at < NOW();
+  ```
+
+Recovery window: cleanup is O(N) over the offer rows; takes seconds.
+
+---
+
+## General response pattern
+
+1. **Verify the blast radius** — is this one user, one feature, or everyone? SQL counts tell you fast.
+2. **Check `/api/health`** first — it surfaces schema drift in one GET.
+3. **Check Sentry** — the structured-error sweep means every 5xx has `code`, `message`, `details`, `hint` fields.
+4. **Retry the idempotent path** before anything destructive.
+5. **Post a status note** on the landing page if the incident will take >15 min to resolve.
+
+Out-of-band channels if the app itself is down: ops communication happens in `team-incident` Slack (or wherever you set it up). Runbook lives in git so it's always readable via GitHub even with prod down.

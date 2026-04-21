@@ -90,6 +90,36 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true })
     }
 
+    // ---- Branch: accept-terms ----
+    //
+    // Stamps age_confirmed_at + tos_accepted_at after the user ticks both
+    // checkboxes on the sign-up gate (migration 034). Idempotent — second
+    // call overwrites with a near-identical timestamp. Ownership-checked.
+    if (body?.action === "accept-terms") {
+      const auth = await verifyAuth(req)
+      if (!auth.authenticated) return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: 401 })
+
+      const { userId } = body
+      if (!userId) return NextResponse.json({ error: "userId required" }, { status: 400 })
+
+      if (auth.privyId && auth.privyId !== "unverified") {
+        const { data: authUser } = await db.from("users").select("id").eq("privy_id", auth.privyId).single()
+        if (!authUser || authUser.id !== userId) {
+          return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+        }
+      }
+
+      const now = new Date().toISOString()
+      const { error } = await db
+        .from("users")
+        .update({ age_confirmed_at: now, tos_accepted_at: now })
+        .eq("id", userId)
+
+      if (error) return supabaseErrorResponse(error, "accept-terms failed", { userId })
+
+      return NextResponse.json({ success: true, acceptedAt: now })
+    }
+
     // ---- Default branch: resolve-or-create user ----
     const v = parseBody(userPostSchema, body)
     if (v.error) return v.error
@@ -100,7 +130,7 @@ export async function POST(req: NextRequest) {
     // "user doesn't exist yet" here, not throw on empty.
     const { data: existing, error: selectErr } = await db
       .from("users")
-      .select("id, has_claimed_pack, display_name, total_points, group_stage_points, knockout_points, weighted_score, onboarding_completed_at")
+      .select("id, has_claimed_pack, display_name, total_points, group_stage_points, knockout_points, weighted_score, onboarding_completed_at, age_confirmed_at, tos_accepted_at")
       .eq("privy_id", privyId)
       .maybeSingle()
 
@@ -129,6 +159,8 @@ export async function POST(req: NextRequest) {
         displayName: existing.display_name,
         hasClaimed: existing.has_claimed_pack,
         onboardingCompleted: Boolean(existing.onboarding_completed_at),
+        termsAcceptedAt: existing.tos_accepted_at ?? null,
+        ageConfirmedAt: existing.age_confirmed_at ?? null,
         points: {
           total: existing.total_points,
           group: existing.group_stage_points,

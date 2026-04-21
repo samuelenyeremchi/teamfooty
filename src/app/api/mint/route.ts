@@ -3,6 +3,7 @@ import { getServiceClient } from "@/lib/supabase-server"
 import { verifyAuth } from "@/lib/api-auth"
 import { enforceRateLimit } from "@/lib/rate-limit"
 import { logger } from "@/lib/logger"
+import { errorResponse } from "@/lib/api-errors"
 import { mintCardsForUser } from "@/lib/chain"
 
 // POST /api/mint — mint cards on-chain after pack claim.
@@ -102,7 +103,6 @@ export async function POST(req: NextRequest) {
       error: result.error,
     })
   } catch (err) {
-    logger.error("Mint error", { error: err instanceof Error ? err.message : String(err) })
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    return errorResponse(err, "Mint error")
   }
 }

@@ -38,7 +38,11 @@ export function AuthSyncProvider() {
       // Resolve Privy ID → Supabase UUID via API
       useAppStore.setState({ isSyncing: true })
       resolveUser(user.id, displayName, user.wallet?.address || null)
-        .catch(() => {})
+        .catch((e) => {
+          // resolveUser owns its own error logging; belt-and-suspenders warn
+          // so a rejection that bypasses the inner handlers still surfaces.
+          console.warn("auth-sync: resolveUser rejected", e)
+        })
         .finally(() => useAppStore.setState({ isSyncing: false }))
     }
 
@@ -81,13 +85,22 @@ export function AuthSyncProvider() {
                   ...(token ? { Authorization: `Bearer ${token}` } : {}),
                 },
                 body: JSON.stringify({ userId, cardIds: cards.map((c) => c.id), walletAddress: addr }),
-              }).catch(() => {})
+              }).catch((e) => {
+                // Mint failed post-wallet-sync — DB marks the cards claimed
+                // but they have no on-chain presence. /api/admin/remint-cards
+                // picks these up on the next reconciliation pass.
+                console.warn("auth-sync: wallet-sync mint rejected", e)
+              })
             } catch {
               // Can't get auth token — server-side retry will handle it
             }
           }
         })
-        .catch(() => {})
+        .catch((e) => {
+          // POST /api/user for the wallet-address update — if this fails the
+          // wallet never syncs to DB and mint can't run. Worth knowing.
+          console.warn("auth-sync: wallet POST /api/user rejected", e)
+        })
     }
   }, [user?.wallet?.address, user?.id, getAccessToken])
 
@@ -135,6 +148,13 @@ export function AuthSyncProvider() {
         // onboardingCompleted we respect it.
         if (typeof data.onboardingCompleted === "boolean") {
           useAppStore.setState({ onboardingCompleted: data.onboardingCompleted })
+        }
+
+        // Age gate / ToS acceptance (migration 034). `null` from server means
+        // "has not accepted yet" → the AgeGate modal will show. An ISO
+        // timestamp means they've acknowledged; we treat it as terminal.
+        if (data.termsAcceptedAt !== undefined) {
+          useAppStore.setState({ termsAcceptedAt: data.termsAcceptedAt ?? null })
         }
 
         // Record pending referral if present. Fire-and-forget — the UX

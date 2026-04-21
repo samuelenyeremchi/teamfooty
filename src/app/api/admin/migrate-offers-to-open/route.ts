@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { logger } from "@/lib/logger"
+import { errorResponse, supabaseErrorResponse } from "@/lib/api-errors"
 import { isAdminSecretValid, logAdminAction, auditAdminCall } from "@/lib/admin-auth"
 import { enforceRateLimit } from "@/lib/rate-limit"
 
@@ -43,7 +44,7 @@ export async function POST(req: NextRequest) {
         .select("id, card_id, player_id, buyer_id, amount, expires_at, created_at")
         .eq("status", "pending")
         .gt("expires_at", new Date().toISOString())
-      if (error) throw error
+      if (error) return supabaseErrorResponse(error, "migrate-offers-to-open: select pending failed")
 
       if (!pending || pending.length === 0) {
         return NextResponse.json({ success: true, scanned: 0, migrated: 0, skipped: 0, errors: [] })
@@ -115,8 +116,7 @@ export async function POST(req: NextRequest) {
         errors,
       })
     } catch (err) {
-      logger.error("migrate-offers-to-open failed", { error: err instanceof Error ? err.message : String(err) })
-      return NextResponse.json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 })
+      return errorResponse(err, "migrate-offers-to-open failed")
     }
   })
 }

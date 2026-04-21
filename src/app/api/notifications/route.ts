@@ -3,6 +3,7 @@ import { getServiceClient } from "@/lib/supabase-server"
 import { verifyAuth } from "@/lib/api-auth"
 import { enforceRateLimit } from "@/lib/rate-limit"
 import { logger } from "@/lib/logger"
+import { errorResponse } from "@/lib/api-errors"
 
 // GET /api/notifications?userId=xxx — fetch own notifications (auth required)
 export async function GET(req: NextRequest) {
@@ -75,6 +76,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: "Invalid action" }, { status: 400 })
   } catch (err) {
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    return errorResponse(err, "Notifications POST error")
   }
 }

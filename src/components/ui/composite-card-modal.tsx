@@ -614,15 +614,18 @@ function OffersSlide({
   const sorted = [...offers].sort((a, b) => Number(b.price_per_card) - Number(a.price_per_card))
   return (
     <div className="space-y-3">
-      <p className="text-muted text-[11px] italic">
-        Offers apply to any <span className="text-white">{card.player.shortName}</span> card — not just one listing.
-      </p>
-
       {loadingData && <p className="text-muted text-sm text-center py-6">Loading offers…</p>}
 
-      {!loadingData && sorted.length === 0 && !isOwned && !myOffer && (
-        <div className="bg-background rounded-xl p-4 text-center">
-          <p className="text-muted text-sm">No offers yet. Be the first bidder.</p>
+      {/* Empty state — mirrors the barter tab's pattern (darker box, CTA
+          for non-owners) so the two slides feel consistent on mobile. */}
+      {!loadingData && sorted.length === 0 && !myOffer && (
+        <div className="bg-background rounded-xl p-5 text-center space-y-3">
+          <p className="text-muted text-sm">
+            {isOwned ? "No offers on this player yet." : `No offers on ${card.player.shortName} yet.`}
+          </p>
+          {!isOwned && (
+            <p className="text-muted/70 text-xs">Be the first bidder using the form below.</p>
+          )}
         </div>
       )}
 

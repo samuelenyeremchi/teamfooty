@@ -30,7 +30,7 @@ export const HELP_COPY: Record<string, HelpContent> = {
     bullets: [
       "View every card you own, filter by rank or position.",
       "Claim your one-time $100 faucet to start trading.",
-      "Burn cards in the Forge tab (after the group stage) to upgrade into new players.",
+      "Combine cards in the Forge tab to upgrade them.",
       "Toggle match-day push notifications — we ping you when your captain scores or an offer lands.",
     ],
   },

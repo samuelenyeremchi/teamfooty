@@ -219,7 +219,7 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
                 ? "bg-primary/10 text-primary"
                 : needsChainRetry
                   ? "bg-amber-500/10 text-amber-400"
-                  : "bg-red-500/10 text-red-400",
+                  : "bg-state-danger/10 text-state-danger",
             )}>
               <p className="text-sm font-medium">{status}</p>
               {needsChainRetry && (

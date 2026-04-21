@@ -39,7 +39,7 @@ export function OfflineIndicator() {
     <div
       className={`fixed top-0 left-0 right-0 z-[100] text-center text-xs font-semibold py-1.5 transition-colors duration-300 ${
         isOffline
-          ? "bg-red-500/90 text-foreground"
+          ? "bg-state-danger/90 text-foreground"
           : "bg-green-500/90 text-foreground"
       }`}
     >

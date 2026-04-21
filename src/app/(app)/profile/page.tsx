@@ -208,9 +208,9 @@ function ProfilePageInner() {
     return (
       <div className="max-w-2xl mx-auto p-4 pt-20 text-center">
         <div className="text-6xl mb-6">&#128100;</div>
-        <h2 className="text-3xl font-black text-foreground mb-4">Sign In</h2>
+        <h2 className="text-3xl font-black text-foreground mb-4">Sign in</h2>
         <p className="text-muted mb-8">Sign in to view your profile, cards, and stats.</p>
-        <Button size="lg" onClick={login}>Sign In</Button>
+        <Button size="lg" onClick={login}>Sign in</Button>
       </div>
     )
   }
@@ -423,12 +423,12 @@ function ProfilePageInner() {
               ))}
             </div>
           )}
-          {burnError && <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-3 mb-4 text-center"><p className="text-red-400 text-sm">{burnError}</p></div>}
+          {burnError && <div className="bg-state-danger/10 border border-state-danger/20 rounded-xl p-3 mb-4 text-center"><p className="text-state-danger text-sm">{burnError}</p></div>}
 
           {/* Confirmation modal */}
           {burnConfirm && (
-            <div className="bg-red-500/10 border border-red-500/30 rounded-2xl p-5 mb-4">
-              <h4 className="text-red-400 font-bold mb-2">Confirm Burn</h4>
+            <div className="bg-state-danger/10 border border-state-danger/30 rounded-2xl p-5 mb-4">
+              <h4 className="text-state-danger font-bold mb-2">Confirm burn</h4>
               <p className="text-muted text-sm mb-4">
                 This is <strong className="text-foreground">permanent</strong>. {burnSelected.size} card{burnSelected.size > 1 ? "s" : ""} will be destroyed forever.
                 {burnMode === "upward" && " You will receive 1 card. Higher total weight = better odds at a higher rank."}
@@ -459,7 +459,7 @@ function ProfilePageInner() {
                 <PlayerCardComponent player={card.player} card={card} size="sm"
                   selected={burnSelected.has(card.id)} onClick={() => toggleBurnCard(card.id)} />
                 {burnSelected.has(card.id) && (
-                  <div className="absolute inset-0 bg-red-500/20 rounded-xl border-2 border-red-500 flex items-center justify-center pointer-events-none">
+                  <div className="absolute inset-0 bg-state-danger/20 rounded-xl border-2 border-state-danger flex items-center justify-center pointer-events-none">
                     <span className="text-xl">&#128293;</span>
                   </div>
                 )}
@@ -653,7 +653,7 @@ function ProfileTodoList({ userId, cards, squad, hasClaimed, authFetch }: {
             className={cn(
               "flex items-center justify-between rounded-xl px-4 py-3 transition-colors",
               todo.priority === "urgent"
-                ? "bg-red-500/10 border border-red-500/20 hover:bg-red-500/15"
+                ? "bg-state-danger/10 border border-state-danger/20 hover:bg-state-danger/15"
                 : todo.priority === "low"
                 ? "bg-background/50 hover:bg-foreground/5"
                 : "bg-background hover:bg-foreground/5"
@@ -661,13 +661,13 @@ function ProfileTodoList({ userId, cards, squad, hasClaimed, authFetch }: {
           >
             <div>
               <p className={cn("text-sm font-bold",
-                todo.priority === "urgent" ? "text-red-400" : todo.priority === "low" ? "text-muted" : "text-foreground"
+                todo.priority === "urgent" ? "text-state-danger" : todo.priority === "low" ? "text-muted" : "text-foreground"
               )}>
                 {todo.title}
               </p>
               <p className="text-muted text-xs">{todo.desc}</p>
             </div>
-            <span className={cn("text-lg", todo.priority === "urgent" ? "text-red-400" : "text-muted")}>&#8594;</span>
+            <span className={cn("text-lg", todo.priority === "urgent" ? "text-state-danger" : "text-muted")}>&#8594;</span>
           </a>
         ))}
       </div>

@@ -330,7 +330,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
             tradeRetryId
               ? "bg-amber-500/10 border-amber-500/30 text-amber-400"
               : status.includes("fail") || status.includes("error") || status.includes("can't")
-                ? "bg-red-500/10 border-red-500/20 text-red-400"
+                ? "bg-state-danger/10 border-state-danger/20 text-state-danger"
                 : "bg-primary/10 border-primary/20 text-primary",
           )}>
             <p className="text-sm font-medium">{status}</p>
@@ -430,7 +430,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                   <div className="grid grid-cols-4 gap-2 text-center">
                     <div><p className="text-foreground font-bold text-sm">${priceStats.current.toFixed(2)}</p><p className="text-muted text-[9px]">Last</p></div>
                     <div><p className="text-green-400 font-bold text-sm">${priceStats.high.toFixed(2)}</p><p className="text-muted text-[9px]">High</p></div>
-                    <div><p className="text-red-400 font-bold text-sm">${priceStats.low.toFixed(2)}</p><p className="text-muted text-[9px]">Low</p></div>
+                    <div><p className="text-state-danger font-bold text-sm">${priceStats.low.toFixed(2)}</p><p className="text-muted text-[9px]">Low</p></div>
                     <div><p className="text-muted font-bold text-sm">${priceStats.avg.toFixed(2)}</p><p className="text-muted text-[9px]">Avg</p></div>
                   </div>
                   {/* Mini sparkline */}

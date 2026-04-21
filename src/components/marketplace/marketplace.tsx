@@ -877,7 +877,7 @@ export function Marketplace() {
               <Button size="sm" variant="outline" onClick={() => loadBarterOffers(offerPlayer || undefined)}>Refresh</Button>
             </div>
             {barterLoadError && (
-              <p className="text-red-400 text-sm mb-3">{barterLoadError}</p>
+              <p className="text-state-danger text-sm mb-3">{barterLoadError}</p>
             )}
             {barterOffers.length === 0 && !barterLoadError ? (
               <div className="text-center py-6">

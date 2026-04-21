@@ -326,7 +326,7 @@ function ScoreRow({ action, points }: { action: string; points: string }) {
   return (
     <div className="flex items-center justify-between bg-background rounded-lg px-3 py-2">
       <span className="text-muted">{action}</span>
-      <span className={cn("font-bold", isNegative ? "text-red-400" : "text-primary")}>{points}</span>
+      <span className={cn("font-bold", isNegative ? "text-state-danger" : "text-primary")}>{points}</span>
     </div>
   )
 }

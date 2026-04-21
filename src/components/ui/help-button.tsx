@@ -80,7 +80,7 @@ function HelpModal({ content, onClose }: { content: HelpContent; onClose: () => 
       aria-labelledby="help-modal-title"
     >
       <div
-        className="bg-card border border-card-border rounded-2xl shadow-xl max-w-md w-full p-6 text-left"
+        className="bg-card border border-card-border rounded-lg shadow-xl max-w-md w-full p-6 text-left"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 mb-3">

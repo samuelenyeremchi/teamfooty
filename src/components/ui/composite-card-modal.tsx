@@ -282,7 +282,7 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "de
         role="dialog"
         aria-modal="true"
         aria-label={`${player.shortName} card`}
-        className="bg-card border border-card-border rounded-3xl max-w-lg w-full max-h-[92vh] overflow-hidden flex flex-col"
+        className="bg-card border border-card-border rounded-xl max-w-lg w-full max-h-[92vh] overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Shared header */}

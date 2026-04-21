@@ -124,7 +124,7 @@ export function Leaderboard() {
 
       {/* Your position card */}
       {yourEntry && (
-        <div className="bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/30 rounded-2xl p-4 mb-6">
+        <div className="bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/30 rounded-lg p-4 mb-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
               <div className="w-12 h-12 bg-primary/20 rounded-full flex items-center justify-center">
@@ -165,7 +165,7 @@ export function Leaderboard() {
       )}
 
       {/* Tabs */}
-      <div className="flex gap-1 bg-card border border-card-border rounded-xl p-1 mb-6">
+      <div className="flex gap-1 bg-card border border-card-border rounded-md p-1 mb-6">
         {([
           { key: "overall", label: "Overall" },
           { key: "group", label: "Group Stage (35%)" },
@@ -206,7 +206,7 @@ export function Leaderboard() {
       )}
 
       {/* Table */}
-      <div className="bg-card border border-card-border rounded-2xl overflow-hidden">
+      <div className="bg-card border border-card-border rounded-lg overflow-hidden">
         <div className="grid grid-cols-12 gap-2 px-4 py-3 bg-foreground/5 text-xs text-muted font-semibold uppercase tracking-wider">
           <div className="col-span-1">#</div>
           <div className="col-span-5 sm:col-span-5">Player</div>

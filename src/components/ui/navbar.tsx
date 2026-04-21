@@ -161,7 +161,7 @@ export function Navbar() {
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "px-4 py-2 rounded-lg text-sm font-medium transition-colors",
+                    "px-4 py-2 rounded-md text-sm font-medium transition-colors",
                     pathname === item.href
                       ? "bg-primary/10 text-primary"
                       : "text-muted hover:text-foreground hover:bg-foreground/5"
@@ -194,7 +194,7 @@ export function Navbar() {
                     {showNotifications && (
                       <>
                         <div className="fixed inset-0 z-40" onClick={() => setShowNotifications(false)} />
-                        <div className="absolute right-0 top-12 w-[calc(100vw-2rem)] sm:w-80 max-w-80 bg-card border border-card-border rounded-2xl shadow-2xl z-50 overflow-hidden">
+                        <div className="absolute right-0 top-12 w-[calc(100vw-2rem)] sm:w-80 max-w-80 bg-card border border-card-border rounded-lg shadow-2xl z-50 overflow-hidden">
                           <div className="flex items-center justify-between px-4 py-3 border-b border-card-border">
                             <h3 className="text-foreground font-bold text-sm">Notifications</h3>
                             {unreadCount > 0 && (

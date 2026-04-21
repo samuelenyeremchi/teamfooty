@@ -305,7 +305,7 @@ export default function RulesPage() {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="bg-card border border-card-border rounded-2xl p-6 mb-6">
+    <div className="bg-card border border-card-border rounded-lg p-6 mb-6">
       <h3 className="text-lg font-bold text-foreground mb-4">{title}</h3>
       {children}
     </div>

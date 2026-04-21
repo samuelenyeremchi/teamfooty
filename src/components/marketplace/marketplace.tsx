@@ -319,7 +319,7 @@ export function Marketplace() {
       </div>
 
       {/* Stats banner */}
-      <div className="bg-gradient-to-r from-primary/10 to-accent/10 border border-primary/20 rounded-2xl p-4 mb-6 grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div className="bg-gradient-to-r from-primary/10 to-accent/10 border border-primary/20 rounded-lg p-4 mb-6 grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div>
           <p className="text-muted text-xs">Season Pool</p>
           <p className="text-foreground font-black text-xl">${stats.prizePool > 0 ? stats.prizePool.toFixed(2) : prizePoolBalance}</p>
@@ -340,7 +340,7 @@ export function Marketplace() {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 bg-card border border-card-border rounded-xl p-1 mb-6">
+      <div className="flex gap-1 bg-card border border-card-border rounded-md p-1 mb-6">
         <button onClick={() => setTab("browse")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", tab === "browse" ? "bg-primary text-foreground" : "text-muted hover:text-foreground")}>
           Browse
         </button>
@@ -417,7 +417,7 @@ export function Marketplace() {
 
           {/* "On My Cards" — incoming offers (card-specific + open offers for players I own) */}
           {offersSubTab === "on-mine" ? (
-            <div className="bg-card border border-card-border rounded-2xl p-5 space-y-4">
+            <div className="bg-card border border-card-border rounded-lg p-5 space-y-4">
               {myIncomingCardOffers.length === 0 && myIncomingOpenOffers.length === 0 ? (
                 <EmptyState
                   icon={<Inbox />}
@@ -517,7 +517,7 @@ export function Marketplace() {
               )}
             </div>
           ) : offersSubTab === "mine" ? (
-            <div className="bg-card border border-card-border rounded-2xl p-5 space-y-4">
+            <div className="bg-card border border-card-border rounded-lg p-5 space-y-4">
               {myOutgoingCardOffers.length === 0 && myOutgoingOpenOffers.length === 0 ? (
                 <div className="text-center py-6">
                   <p className="text-muted text-sm mb-2">You don&apos;t have any active offers.</p>
@@ -610,7 +610,7 @@ export function Marketplace() {
             </div>
           ) : (
           <>
-          <div className="bg-card border border-card-border rounded-2xl p-5 mb-6">
+          <div className="bg-card border border-card-border rounded-lg p-5 mb-6">
             <h3 className="text-lg font-bold text-foreground mb-3">Make an Offer</h3>
             <p className="text-muted text-sm mb-4">Search for any player and make an offer. Anyone who owns that card can accept.</p>
 
@@ -621,10 +621,10 @@ export function Marketplace() {
                 placeholder="Search player name..."
                 value={offerSearch}
                 onChange={(e) => { setOfferSearch(e.target.value); setOfferPlayer(null) }}
-                className="w-full bg-background border border-card-border rounded-xl px-4 py-2.5 text-foreground text-sm placeholder:text-muted focus:outline-none focus:border-primary"
+                className="w-full bg-background border border-card-border rounded-md px-4 py-2.5 text-foreground text-sm placeholder:text-muted focus:outline-none focus:border-primary"
               />
               {offerSearch.length >= 2 && !offerPlayer && (
-                <div className="mt-2 bg-background border border-card-border rounded-xl max-h-48 overflow-y-auto">
+                <div className="mt-2 bg-background border border-card-border rounded-md max-h-48 overflow-y-auto">
                   {ALL_PLAYERS.filter((p) => p.name.toLowerCase().includes(offerSearch.toLowerCase()) || p.shortName.toLowerCase().includes(offerSearch.toLowerCase())).slice(0, 10).map((p) => (
                     <button
                       key={p.id}
@@ -664,12 +664,12 @@ export function Marketplace() {
                 <div className="flex-1">
                   <label htmlFor="open-offer-price" className="text-muted text-xs block mb-1">Price per card ($)</label>
                   <input id="open-offer-price" type="number" step="0.01" min="0.01" value={offerPrice} onChange={(e) => setOfferPrice(e.target.value)} placeholder="5.00"
-                    className="w-full bg-background border border-card-border rounded-xl px-4 py-2.5 text-foreground text-sm focus:outline-none focus:border-primary" />
+                    className="w-full bg-background border border-card-border rounded-md px-4 py-2.5 text-foreground text-sm focus:outline-none focus:border-primary" />
                 </div>
                 <div className="w-20">
                   <label htmlFor="open-offer-qty" className="text-muted text-xs block mb-1">Qty</label>
                   <input id="open-offer-qty" type="number" min="1" max="5" value={offerQty} onChange={(e) => setOfferQty(e.target.value)}
-                    className="w-full bg-background border border-card-border rounded-xl px-4 py-2.5 text-foreground text-sm focus:outline-none focus:border-primary" />
+                    className="w-full bg-background border border-card-border rounded-md px-4 py-2.5 text-foreground text-sm focus:outline-none focus:border-primary" />
                 </div>
                 <Button size="sm" onClick={async () => {
                   if (!userId || !offerPrice) return
@@ -689,7 +689,7 @@ export function Marketplace() {
             {offerStatus && <p className="text-primary text-sm mt-2">{offerStatus}</p>}
           </div>
           {/* Active offers — grouped by player */}
-          <div className="bg-card border border-card-border rounded-2xl p-5">
+          <div className="bg-card border border-card-border rounded-lg p-5">
             <h3 className="text-lg font-bold text-foreground mb-4">All open offers</h3>
             {openOffers.length === 0 ? (
               <EmptyState
@@ -744,7 +744,7 @@ export function Marketplace() {
           </div>
 
           {barterSubTab === "mine" ? (
-            <div className="bg-card border border-card-border rounded-2xl p-5">
+            <div className="bg-card border border-card-border rounded-lg p-5">
               <h3 className="text-foreground font-bold mb-3">Your Active Barter Offers</h3>
               {barterOffers.filter((b: BarterOffer) => b.proposer_id === userId).length === 0 ? (
                 <div className="text-center py-6">
@@ -783,7 +783,7 @@ export function Marketplace() {
             </div>
           ) : (
           <>
-          <div className="bg-card border border-card-border rounded-2xl p-5 mb-6">
+          <div className="bg-card border border-card-border rounded-lg p-5 mb-6">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-lg font-bold text-foreground">Barter Trading</h3>
               <span className="text-primary text-xs font-bold bg-primary/10 px-2 py-1 rounded-lg">0% Fee</span>
@@ -795,9 +795,9 @@ export function Marketplace() {
               <label htmlFor="barter-want-search" className="text-muted text-xs block mb-1">I want this player:</label>
               <input id="barter-want-search" type="text" placeholder="Search player name..." value={offerSearch}
                 onChange={(e) => { setOfferSearch(e.target.value); setOfferPlayer(null) }}
-                className="w-full bg-background border border-card-border rounded-xl px-4 py-2.5 text-foreground text-sm placeholder:text-muted focus:outline-none focus:border-primary" />
+                className="w-full bg-background border border-card-border rounded-md px-4 py-2.5 text-foreground text-sm placeholder:text-muted focus:outline-none focus:border-primary" />
               {offerSearch.length >= 2 && !offerPlayer && (
-                <div className="mt-2 bg-background border border-card-border rounded-xl max-h-48 overflow-y-auto">
+                <div className="mt-2 bg-background border border-card-border rounded-md max-h-48 overflow-y-auto">
                   {ALL_PLAYERS.filter((p) => p.name.toLowerCase().includes(offerSearch.toLowerCase()) || p.shortName.toLowerCase().includes(offerSearch.toLowerCase())).slice(0, 8).map((p) => (
                     <button key={p.id} onClick={() => { setOfferPlayer(p.id); setOfferSearch(p.shortName); loadBarterOffers(p.id) }}
                       className="w-full text-left px-4 py-2 hover:bg-foreground/5 flex items-center gap-3 text-sm">
@@ -877,7 +877,7 @@ export function Marketplace() {
           </div>
 
           {/* Barter offers — grouped by player */}
-          <div className="bg-card border border-card-border rounded-2xl p-5">
+          <div className="bg-card border border-card-border rounded-lg p-5">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-foreground font-bold">Barter Offers</h3>
               <Button size="sm" variant="outline" onClick={() => loadBarterOffers(offerPlayer || undefined)}>Refresh</Button>
@@ -959,10 +959,10 @@ export function Marketplace() {
           </div>
 
           {/* Filters */}
-          <div className="bg-card border border-card-border rounded-2xl p-4 mb-6 overflow-x-auto">
+          <div className="bg-card border border-card-border rounded-lg p-4 mb-6 overflow-x-auto">
             <div className="flex flex-col sm:flex-row gap-3 min-w-0">
               <input type="text" placeholder="Search players, teams..." value={search} onChange={(e) => setSearch(e.target.value)}
-                className="flex-1 bg-background border border-card-border rounded-xl px-4 py-2.5 text-foreground text-sm placeholder:text-muted focus:outline-none focus:border-primary" />
+                className="flex-1 bg-background border border-card-border rounded-md px-4 py-2.5 text-foreground text-sm placeholder:text-muted focus:outline-none focus:border-primary" />
               <div className="flex gap-1">
                 {(["ALL", "GK", "DEF", "MID", "FWD"] as const).map((pos) => (
                   <button key={pos} onClick={() => setPosFilter(pos)} className={cn("px-3 py-2 rounded-lg text-xs font-bold transition-colors", posFilter === pos ? "bg-primary text-foreground" : "bg-foreground/5 text-muted hover:bg-foreground/10")}>{pos}</button>
@@ -973,7 +973,7 @@ export function Marketplace() {
                   <button key={r} onClick={() => setRarityFilter(r)} className={cn("px-3 py-2 rounded-lg text-xs font-bold capitalize transition-colors", rarityFilter === r ? r === "world-class" ? "bg-yellow-500 text-black" : r === "elite" ? "bg-purple-500 text-foreground" : r === "first-team" ? "bg-blue-500 text-foreground" : r === "squad-player" ? "bg-slate-500 text-foreground" : "bg-primary text-foreground" : "bg-foreground/5 text-muted hover:bg-foreground/10")}>{r === "ALL" ? "All" : RANK_LABELS[r] || r}</button>
                 ))}
               </div>
-              <select value={sortBy} onChange={(e) => setSortBy(e.target.value as SortBy)} className="bg-background border border-card-border rounded-xl px-3 py-2 text-foreground text-sm focus:outline-none focus:border-primary">
+              <select value={sortBy} onChange={(e) => setSortBy(e.target.value as SortBy)} className="bg-background border border-card-border rounded-md px-3 py-2 text-foreground text-sm focus:outline-none focus:border-primary">
                 <option value="price-high">Price: High to Low</option>
                 <option value="price-low">Price: Low to High</option>
                 <option value="rating">Rating</option>
@@ -1109,7 +1109,7 @@ export function Marketplace() {
             <div
               role="dialog"
               aria-modal="true"
-              className="bg-card border border-card-border rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto"
+              className="bg-card border border-card-border rounded-xl max-w-md w-full max-h-[90vh] overflow-y-auto"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="p-5">
@@ -1252,7 +1252,7 @@ export function Marketplace() {
 
         return (
           <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4" onClick={() => setBarterDetailPlayer(null)}>
-            <div className="bg-card border border-card-border rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="bg-card border border-card-border rounded-xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
               {/* Wanted player — centered */}
               <div className="pt-6 text-center">
                 <h3 className="text-lg font-bold text-foreground mb-3">{detailPlayer?.name || barterDetailPlayer}</h3>
@@ -1346,7 +1346,7 @@ function OfferDetailModal({ playerId, onClose, userId, cards, openOffers, onRefr
 
   return (
     <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-card border border-card-border rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-card border border-card-border rounded-xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="pt-6 text-center">
           <h3 className="text-lg font-bold text-foreground mb-3">{detailPlayer?.name}</h3>
           <div className="flex justify-center">
@@ -1557,12 +1557,12 @@ function OfferRowsCarousel({ offers, iOwnThisCard, userId, cards, myOffer, onAcc
             <div className="flex-1">
               <label htmlFor="edit-offer-price" className="text-muted text-[10px]">Price ($)</label>
               <input id="edit-offer-price" type="number" step="0.01" min="0.01" value={editPrice} onChange={(e) => setEditPrice(e.target.value)}
-                className="w-full bg-card border border-card-border rounded-lg px-3 py-1.5 text-foreground text-sm focus:outline-none focus:border-primary" />
+                className="w-full bg-card border border-card-border rounded-md px-3 py-1.5 text-foreground text-sm focus:outline-none focus:border-primary" />
             </div>
             <div className="w-16">
               <label htmlFor="edit-offer-qty" className="text-muted text-[10px]">Qty</label>
               <input id="edit-offer-qty" type="number" min="1" value={editQty} onChange={(e) => setEditQty(e.target.value)}
-                className="w-full bg-card border border-card-border rounded-lg px-3 py-1.5 text-foreground text-sm focus:outline-none focus:border-primary" />
+                className="w-full bg-card border border-card-border rounded-md px-3 py-1.5 text-foreground text-sm focus:outline-none focus:border-primary" />
             </div>
             <Button size="sm" disabled={saving || !editPrice} onClick={async () => {
               if (!userId) return
@@ -1586,12 +1586,12 @@ function OfferRowsCarousel({ offers, iOwnThisCard, userId, cards, myOffer, onAcc
             <div className="flex-1">
               <label htmlFor="make-offer-price" className="text-muted text-[10px]">Price per card ($)</label>
               <input id="make-offer-price" type="number" step="0.01" min="0.01" value={editPrice} onChange={(e) => setEditPrice(e.target.value)} placeholder="5.00"
-                className="w-full bg-card border border-card-border rounded-lg px-3 py-1.5 text-foreground text-sm focus:outline-none focus:border-primary" />
+                className="w-full bg-card border border-card-border rounded-md px-3 py-1.5 text-foreground text-sm focus:outline-none focus:border-primary" />
             </div>
             <div className="w-16">
               <label htmlFor="make-offer-qty" className="text-muted text-[10px]">Qty</label>
               <input id="make-offer-qty" type="number" min="1" value={editQty} onChange={(e) => setEditQty(e.target.value)}
-                className="w-full bg-card border border-card-border rounded-lg px-3 py-1.5 text-foreground text-sm focus:outline-none focus:border-primary" />
+                className="w-full bg-card border border-card-border rounded-md px-3 py-1.5 text-foreground text-sm focus:outline-none focus:border-primary" />
             </div>
             <Button size="sm" disabled={saving || !editPrice} onClick={async () => {
               if (!userId) return

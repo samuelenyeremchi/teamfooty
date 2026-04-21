@@ -94,12 +94,28 @@ export async function POST(req: NextRequest) {
     if (v.error) return v.error
     const { privyId, displayName, walletAddress } = v.data
 
-    // Check if user exists
-    const { data: existing } = await db
+    // Check if user exists. Use maybeSingle() so 0 rows returns {data:null}
+    // without an error — we only want to distinguish "user exists" from
+    // "user doesn't exist yet" here, not throw on empty.
+    const { data: existing, error: selectErr } = await db
       .from("users")
       .select("id, has_claimed_pack, display_name, total_points, group_stage_points, knockout_points, weighted_score, onboarding_completed_at")
       .eq("privy_id", privyId)
-      .single()
+      .maybeSingle()
+
+    if (selectErr) {
+      logger.error("User API select failed", {
+        privyId,
+        code: selectErr.code,
+        message: selectErr.message,
+        details: selectErr.details,
+        hint: selectErr.hint,
+      })
+      return NextResponse.json(
+        { error: selectErr.message, code: selectErr.code, details: selectErr.details },
+        { status: 500 },
+      )
+    }
 
     if (existing) {
       // Update wallet address if changed (don't overwrite manually-set display name)
@@ -132,7 +148,19 @@ export async function POST(req: NextRequest) {
       .select("id")
       .single()
 
-    if (error) throw error
+    if (error) {
+      logger.error("User API insert failed", {
+        privyId,
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      })
+      return NextResponse.json(
+        { error: error.message, code: error.code, details: error.details, hint: error.hint },
+        { status: 500 },
+      )
+    }
 
     return NextResponse.json({
       userId: newUser.id,
@@ -141,7 +169,22 @@ export async function POST(req: NextRequest) {
       points: { total: 0, group: 0, knockout: 0, weighted: 0 },
     })
   } catch (err) {
-    logger.error("User API error", { error: err instanceof Error ? err.message : String(err) })
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    // Fallback for truly unexpected errors. Most expected error paths
+    // (select/insert failures) now return structured errors above.
+    // Serialize the error object usefully instead of "[object Object]".
+    let errorMessage: string
+    let errorPayload: Record<string, unknown> = {}
+    if (err instanceof Error) {
+      errorMessage = err.message
+      errorPayload = { stack: err.stack }
+    } else if (typeof err === "object" && err !== null) {
+      const e = err as Record<string, unknown>
+      errorMessage = typeof e.message === "string" ? e.message : JSON.stringify(err)
+      errorPayload = e
+    } else {
+      errorMessage = String(err)
+    }
+    logger.error("User API error", { error: errorMessage, ...errorPayload })
+    return NextResponse.json({ error: errorMessage, payload: errorPayload }, { status: 500 })
   }
 }

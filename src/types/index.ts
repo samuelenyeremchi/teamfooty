@@ -36,6 +36,13 @@ export interface Player {
   rating: number          // 1-99 overall rating
   imageUrl?: string
   stats: PlayerStats
+  // Post-WC carry-over flag. Players on top-5 league rosters (Premier
+  // League, La Liga, Bundesliga, Serie A, Ligue 1) + WC roster stay
+  // relevant for S26/27 leagues and keep their cards tradable. WC-only
+  // internationals (not on a top-5 club) flip to burn-only same-class
+  // exchange post-WC. Unset during WC 2026 (every card is equally live);
+  // populated at S26/27 seed time when club data is available.
+  isPersistent?: boolean
 }
 
 export interface PlayerStats {

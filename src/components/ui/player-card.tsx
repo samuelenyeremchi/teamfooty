@@ -3,6 +3,7 @@
 import { Player, PlayerCard as PlayerCardType, getStatDisplay } from "@/types"
 import { cn } from "@/lib/utils"
 import { getRarityColor, getRarityBorderColor, getPositionColor } from "@/lib/scoring"
+import { getNationGradient, kitNumberFor } from "@/lib/nation-colors"
 
 // Flag emoji from country code
 function getFlagEmoji(countryCode: string): string {
@@ -48,6 +49,9 @@ export function PlayerCardComponent({
     lg: "w-48 h-68 sm:w-52 sm:h-72",
   }
 
+  const nation = getNationGradient(player.nationalityCode)
+  const kitNumber = kitNumberFor(player.id)
+
   return (
     <div
       onClick={onClick}
@@ -61,14 +65,25 @@ export function PlayerCardComponent({
         className
       )}
     >
-      {/* Card background gradient */}
+      {/* Card background gradient (rank-based outer frame) */}
       <div className={cn(
         "absolute inset-0 bg-gradient-to-br",
         getRarityColor(player.rank)
       )} />
 
-      {/* Inner card content */}
-      <div className="absolute inset-[2px] rounded-xl bg-gradient-to-b from-gray-900/95 to-gray-950/98 flex flex-col">
+      {/* Inner card content — nation-tinted backdrop sits behind a dark
+          overlay so the flag theme reads but the rating/stats stay legible. */}
+      <div
+        className="absolute inset-[2px] rounded-xl flex flex-col"
+        style={{
+          background: `linear-gradient(180deg, ${nation.from} 0%, ${nation.to} 100%)`,
+        }}
+      >
+        {/* Dark scrim: keeps text legible over any flag palette. Tuned to
+            let a tint through without washing out the outer rank color. */}
+        <div className="absolute inset-0 rounded-xl bg-gradient-to-b from-gray-950/90 via-gray-950/75 to-gray-950/92 pointer-events-none" />
+
+        <div className="relative flex flex-col flex-1">
         {/* Top bar: rating + position */}
         <div className="flex items-center justify-between px-2 pt-2">
           <div className="flex flex-col items-center">
@@ -94,17 +109,37 @@ export function PlayerCardComponent({
           </div>
         </div>
 
-        {/* Player silhouette / avatar area */}
+        {/* Player silhouette / avatar area.
+            Centered silhouette sits on a flag-tinted crest ring; the large
+            kit number floats behind, using the nation's primary color at
+            low alpha so it reads as a shirt graphic rather than competing
+            with the rating. If/when we get real portraits, swap the SVG. */}
         <div className="flex-1 flex items-center justify-center relative">
-          <div className={cn(
-            "rounded-full flex items-center justify-center",
-            size === "sm" ? "w-12 h-12" : size === "md" ? "w-16 h-16" : "w-20 h-20",
-            "bg-gradient-to-b from-white/10 to-white/5 border border-white/10"
-          )}>
+          {/* Oversized kit number watermark */}
+          <span
+            aria-hidden
+            className={cn(
+              "absolute font-black leading-none select-none pointer-events-none",
+              size === "sm" ? "text-5xl" : size === "md" ? "text-7xl" : "text-8xl",
+            )}
+            style={{ color: nation.from, opacity: 0.18 }}
+          >
+            {kitNumber}
+          </span>
+          <div
+            className={cn(
+              "relative rounded-full flex items-center justify-center",
+              size === "sm" ? "w-12 h-12" : size === "md" ? "w-16 h-16" : "w-20 h-20",
+            )}
+            style={{
+              background: `radial-gradient(circle, ${nation.to}33 0%, ${nation.from}22 60%, transparent 100%)`,
+              border: `1px solid ${nation.from}55`,
+            }}
+          >
             <svg
               viewBox="0 0 24 24"
               className={cn(
-                "text-white/40",
+                "text-white/55",
                 size === "sm" ? "w-8 h-8" : size === "md" ? "w-10 h-10" : "w-12 h-12"
               )}
               fill="currentColor"
@@ -155,6 +190,7 @@ export function PlayerCardComponent({
             <span className="text-white font-bold text-xs">${price.toFixed(2)}</span>
           </div>
         )}
+        </div>
       </div>
 
       {/* Hover overlay */}

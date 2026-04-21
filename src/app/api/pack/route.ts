@@ -39,7 +39,15 @@ async function resolveWalletAddress(
 // POST /api/pack — claim a free pack
 // Creates 11 player_cards rows in Supabase
 export async function POST(req: NextRequest) {
-  const rl = await enforceRateLimit(req, "pack")
+  // Parse body up front so the rate-limit can bucket by userId, not IP.
+  // Shared IPs (incognito + main browser, office wifi, mobile CGNAT)
+  // were 429'ing each other on back-to-back claims despite being
+  // different accounts.
+  const body = await req.json().catch(() => null)
+  const userId: string | undefined = body && typeof body.userId === "string" ? body.userId : undefined
+  const walletFromBody: string | null = body && typeof body.walletAddress === "string" ? body.walletAddress : null
+
+  const rl = await enforceRateLimit(req, "pack", userId)
   if (rl) return rl
 
   const db = getServiceClient()
@@ -52,9 +60,6 @@ export async function POST(req: NextRequest) {
   if (!auth.authenticated) return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: 401 })
 
   try {
-    const body = await req.json()
-    const userId = body?.userId
-    const walletFromBody: string | null = typeof body?.walletAddress === "string" ? body.walletAddress : null
     if (!userId) return NextResponse.json({ error: "userId required" }, { status: 400 })
 
     if (auth.privyId && auth.privyId !== "unverified") {

@@ -7,11 +7,21 @@ import { logger } from "@/lib/logger"
 // Badge tier thresholds. Matches the copy in the invite UI. Thresholds
 // here are the CANONICAL source — UI imports these constants rather than
 // hardcoding the numbers in two places.
+//
+// TODO (post-sprint): tighten what "counts" as a referral. Production
+// qualification should be: referee signed up AND claimed a pack AND
+// built a squad AND earned their first point. That shields us from
+// fake-account farming and gives the tier badges real meaning.
+//
+// For Season Zero launch we count on signup. The `first_trade_at` and
+// `reward_delivered_at` columns on user_referrals exist for the tighter
+// gate; the count query here will swap to WHERE first_point_at IS NOT
+// NULL (or similar) when we wire it up.
 export const REFERRAL_TIERS = [
-  { count: 10, label: "Legend" },
-  { count: 5,  label: "Captain" },
-  { count: 3,  label: "Scout" },
-  { count: 1,  label: "Rookie" },
+  { count: 100, label: "Legend" },
+  { count: 50,  label: "Captain" },
+  { count: 10,  label: "Scout" },
+  { count: 1,   label: "Rookie" },
 ] as const
 
 function tierForCount(count: number): string | null {

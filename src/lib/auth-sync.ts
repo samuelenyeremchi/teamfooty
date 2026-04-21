@@ -108,7 +108,18 @@ export function AuthSyncProvider() {
         // Store Privy ID and wallet address
         useAppStore.setState({ privyId, walletAddress: walletAddress || useAppStore.getState().walletAddress })
 
-        // If user has claimed, restore their cards
+        // CRITICAL: propagate hasClaimed from the server's canonical view
+        // BEFORE attempting to fetch cards. If the cards fetch fails (rate
+        // limit, network blip), we still show "claimed" correctly on the UI.
+        // Previously the store's hasClaimed only flipped inside restoreCards
+        // when cards loaded successfully — which stranded users on "No pack
+        // claimed yet" whenever the GET failed even though the DB knew better.
+        if (typeof data.hasClaimed === "boolean") {
+          useAppStore.setState({ hasClaimed: data.hasClaimed })
+        }
+
+        // If user has claimed, restore their cards. restoreCards now ONLY
+        // populates the cards array; hasClaimed was already set above.
         if (data.hasClaimed) {
           await restoreCards(data.userId)
         }
@@ -144,6 +155,9 @@ export function AuthSyncProvider() {
         if (retryData.userId) {
           setUser(retryData.userId, displayName)
           useAppStore.setState({ privyId })
+          if (typeof retryData.hasClaimed === "boolean") {
+            useAppStore.setState({ hasClaimed: retryData.hasClaimed })
+          }
           if (retryData.hasClaimed) await restoreCards(retryData.userId)
           if (retryData.points) useAppStore.setState({ userPoints: retryData.points })
         } else {

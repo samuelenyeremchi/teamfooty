@@ -74,7 +74,7 @@ export function PushToggle({ userId, hideBeforeClaim = false, hasClaimed = true 
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-lg">{state === "granted" ? "🔔" : "🔕"}</span>
           <div className="min-w-0">
-            <p className="text-white text-sm font-semibold truncate">
+            <p className="text-foreground text-sm font-semibold truncate">
               {state === "granted" ? "Match alerts on" : "Get match alerts"}
             </p>
             <p className="text-muted text-[11px] leading-tight">
@@ -91,7 +91,7 @@ export function PushToggle({ userId, hideBeforeClaim = false, hasClaimed = true 
             <button
               onClick={handleDisable}
               disabled={pending}
-              className="text-xs text-muted hover:text-white transition-colors disabled:opacity-50"
+              className="text-xs text-muted hover:text-foreground transition-colors disabled:opacity-50"
             >
               Turn off
             </button>

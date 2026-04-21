@@ -84,7 +84,7 @@ export function ReferralPanel({ userId }: { userId: string | null }) {
     <div className="bg-card border border-card-border rounded-xl p-4 mb-4">
       <div className="flex items-start justify-between gap-3 mb-3">
         <div className="min-w-0">
-          <p className="text-white text-sm font-semibold">Invite friends</p>
+          <p className="text-foreground text-sm font-semibold">Invite friends</p>
           <p className="text-muted text-[11px] leading-tight">
             Bring football-brained friends in. Tier up as your invites join.
           </p>
@@ -112,7 +112,7 @@ export function ReferralPanel({ userId }: { userId: string | null }) {
             }
             setTimeout(() => setToast(null), 2000)
           }}
-          className="shrink-0 text-muted hover:text-white text-[11px] transition-colors"
+          className="shrink-0 text-muted hover:text-foreground text-[11px] transition-colors"
           aria-label="Copy invite link"
         >
           Copy
@@ -121,7 +121,7 @@ export function ReferralPanel({ userId }: { userId: string | null }) {
 
       {/* Count + next tier */}
       <div className="flex items-baseline gap-3 mb-2">
-        <span className="text-white font-black text-xl">{state.totalReferrals}</span>
+        <span className="text-foreground font-black text-xl">{state.totalReferrals}</span>
         <span className="text-muted text-[11px]">
           {state.totalReferrals === 1 ? "friend joined" : "friends joined"}
         </span>

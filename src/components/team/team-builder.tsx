@@ -225,7 +225,7 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Formation pitch */}
         <div className="lg:col-span-2">
-          <div className="relative bg-gradient-to-b from-pitch-green to-pitch-dark rounded-3xl p-3 sm:p-6 min-h-[420px] sm:min-h-[500px] overflow-hidden">
+          <div className="relative bg-gradient-to-b from-pitch-green to-pitch-dark rounded-3xl p-2 sm:p-6 min-h-[420px] sm:min-h-[500px] overflow-hidden">
             {/* Pitch markings */}
             <div className="absolute inset-4 border-2 border-white/20 rounded-2xl" />
             <div className="absolute top-1/2 left-4 right-4 h-px bg-white/20" />
@@ -236,7 +236,7 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
               {[1, 2, 3, 4].map((row) => {
                 const rowSlots = slots.filter((s) => s.row === row)
                 return (
-                  <div key={row} className="flex items-center justify-center gap-2 sm:gap-8">
+                  <div key={row} className="flex items-center justify-center gap-1 sm:gap-8">
                     {rowSlots.map((slot) => {
                       const card = starters[slot.key] || null
                       const isSelected = selectedSlot === slot.key

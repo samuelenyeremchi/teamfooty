@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
+import { Store, Inbox, SendHorizontal, Handshake, Package, Search } from "lucide-react"
 import { type Position, type PlayerRank, type PlayerCard, type Player, RANK_LABELS } from "@/types"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { CardDetailModal } from "@/components/ui/card-detail-modal"
@@ -9,6 +10,7 @@ import { usePrizePool } from "@/lib/use-prize-pool"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { HelpButton } from "@/components/ui/help-button"
+import { EmptyState } from "@/components/ui/empty-state"
 import { cn, formatRelativeExpiry } from "@/lib/utils"
 import { ALL_PLAYERS } from "@/data/players"
 import { useAppStore } from "@/lib/store"
@@ -356,11 +358,12 @@ export function Marketplace() {
       {tab === "my-cards" ? (
         <div>
           {cards.length === 0 ? (
-            <div className="text-center py-16">
-              <p className="text-muted text-lg mb-2">No cards yet</p>
-              <p className="text-muted text-sm mb-6">Claim your free pack to get player cards.</p>
-              <Button onClick={() => window.location.href = "/profile"}>Claim Pack</Button>
-            </div>
+            <EmptyState
+              icon={<Package />}
+              title="No cards yet"
+              description="Claim your free pack to start trading. 11 players, one per account."
+              action={<Button onClick={() => (window.location.href = "/profile")}>Claim your pack</Button>}
+            />
           ) : (
             <div>
               <p className="text-muted text-sm mb-4">Click a card to list it for sale or view details</p>
@@ -416,10 +419,12 @@ export function Marketplace() {
           {offersSubTab === "on-mine" ? (
             <div className="bg-card border border-card-border rounded-2xl p-5 space-y-4">
               {myIncomingCardOffers.length === 0 && myIncomingOpenOffers.length === 0 ? (
-                <div className="text-center py-8">
-                  <p className="text-foreground font-bold mb-1">No offers yet</p>
-                  <p className="text-muted text-sm">When buyers bid on your cards — or on players you hold — you&apos;ll see them here.</p>
-                </div>
+                <EmptyState
+                  icon={<Inbox />}
+                  title="No offers on your cards yet"
+                  description="When buyers bid on your cards — or on players you hold — they'll land here."
+                  size="sm"
+                />
               ) : (
                 <>
                   {myIncomingCardOffers.length > 0 && (() => {
@@ -685,13 +690,14 @@ export function Marketplace() {
           </div>
           {/* Active offers — grouped by player */}
           <div className="bg-card border border-card-border rounded-2xl p-5">
-            <h3 className="text-lg font-bold text-foreground mb-4">All Open Offers</h3>
+            <h3 className="text-lg font-bold text-foreground mb-4">All open offers</h3>
             {openOffers.length === 0 ? (
-              <div className="text-center py-8">
-                <p className="text-3xl mb-2">&#128176;</p>
-                <p className="text-foreground font-bold mb-1">No open offers yet</p>
-                <p className="text-muted text-sm">Search for a player above and place the first offer!</p>
-              </div>
+              <EmptyState
+                icon={<SendHorizontal />}
+                title="No open offers yet"
+                description="Search for a player and place the first bid. Offers sit until a holder accepts or they expire."
+                size="sm"
+              />
             ) : (() => {
               // Group by player
               const grouped = new Map<string, typeof openOffers>()
@@ -880,11 +886,12 @@ export function Marketplace() {
               <p className="text-state-danger text-sm mb-3">{barterLoadError}</p>
             )}
             {barterOffers.length === 0 && !barterLoadError ? (
-              <div className="text-center py-6">
-                <p className="text-3xl mb-2">&#129309;</p>
-                <p className="text-foreground font-bold mb-1">No barter offers yet</p>
-                <p className="text-muted text-sm">Trade cards directly with other players — no fees!</p>
-              </div>
+              <EmptyState
+                icon={<Handshake />}
+                title="No barter offers yet"
+                description="Trade cards directly with other players — no fees, no money, just swap."
+                size="sm"
+              />
             ) : (() => {
               // Group offers by wanted player
               const grouped = new Map<string, any[]>()
@@ -1031,24 +1038,32 @@ export function Marketplace() {
               )}
 
               {filtered.length === 0 && listings.length === 0 && (
-                <div className="text-center py-16">
-                  <p className="text-4xl mb-3">&#128230;</p>
-                  <p className="text-foreground text-lg font-bold mb-1">No cards listed yet</p>
-                  <p className="text-muted text-sm mb-4">Be the first to list a card. Head to My Cards and set a price.</p>
-                  <Button variant="outline" size="sm" onClick={() => setTab("my-cards")}>
-                    Go to My Cards
-                  </Button>
-                </div>
+                <EmptyState
+                  icon={<Store />}
+                  title="Nobody's listed yet"
+                  description="Be first. Head to My Cards, pick one, set a price — you set the floor."
+                  action={
+                    <Button variant="outline" size="sm" onClick={() => setTab("my-cards")}>
+                      Go to my cards
+                    </Button>
+                  }
+                />
               )}
               {filtered.length === 0 && listings.length > 0 && (
-                <div className="text-center py-16">
-                  <p className="text-4xl mb-3">&#128270;</p>
-                  <p className="text-foreground text-lg font-bold mb-1">No listings match your filters</p>
-                  <p className="text-muted text-sm mb-4">Try widening your search or changing position/rarity filters.</p>
-                  <Button variant="outline" size="sm" onClick={() => { setSearch(""); setPosFilter("ALL"); setRarityFilter("ALL") }}>
-                    Clear All Filters
-                  </Button>
-                </div>
+                <EmptyState
+                  icon={<Search />}
+                  title="No listings match your filters"
+                  description="Try widening your search or clearing the position / rank filters."
+                  action={
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => { setSearch(""); setPosFilter("ALL"); setRarityFilter("ALL") }}
+                    >
+                      Clear filters
+                    </Button>
+                  }
+                />
               )}
             </>
           )}

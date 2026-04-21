@@ -1,12 +1,17 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import Link from "next/link"
+import { Trophy } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Skeleton } from "@/components/ui/skeleton"
 import { HelpButton } from "@/components/ui/help-button"
 import { ShareCard } from "@/components/ui/share-card"
+import { Button } from "@/components/ui/button"
+import { EmptyState } from "@/components/ui/empty-state"
 import { supabase, isDemoMode } from "@/lib/supabase"
 import { useAppStore } from "@/lib/store"
+import { WORLD_CUP_START, getCountdown } from "@/lib/utils"
 
 interface LeaderboardEntry {
   rank: number
@@ -28,7 +33,7 @@ export function Leaderboard() {
   const [fetchError, setFetchError] = useState(false)
   const [highlightedRank, setHighlightedRank] = useState<number | null>(null)
   const [showShareCard, setShowShareCard] = useState(false)
-  const { userId } = useAppStore()
+  const { userId, hasClaimed } = useAppStore()
 
   // Fetch real leaderboard from Supabase
   useEffect(() => {
@@ -235,10 +240,10 @@ export function Leaderboard() {
             </div>
           ))
         ) : sorted.length === 0 ? (
-          <div className="text-center py-12">
-            <p className="text-muted text-lg mb-1">No scores yet</p>
-            <p className="text-muted text-sm">The leaderboard will populate once match scoring begins.</p>
-          </div>
+          // Pre-tournament — anticipation rather than "nothing to see".
+          // Shows days-to-kickoff + top-3 placeholder stripe so the page
+          // still has visual weight before match data lands.
+          <PreTournamentState hasClaimed={hasClaimed} />
         ) : sorted.map((entry, i) => {
           const isYou = entry.userId === userId
           const isTop3 = i < 3
@@ -293,6 +298,64 @@ export function Leaderboard() {
         })}
       </div>
 
+    </div>
+  )
+}
+
+// ---- Pre-tournament leaderboard state ---------------------------------
+// Shown when no scores exist yet (pre-WC). Rather than a blank "populates
+// later" line, we render three podium placeholders + days-to-kickoff so
+// the surface has weight and reads as anticipation rather than emptiness.
+// CTA routes depend on whether the viewer has claimed their pack.
+
+function PreTournamentState({ hasClaimed }: { hasClaimed: boolean }) {
+  const { days, hours } = getCountdown(WORLD_CUP_START)
+
+  return (
+    <div className="py-10 sm:py-14">
+      <EmptyState
+        icon={<Trophy />}
+        title="Leaderboard opens at kickoff"
+        description={
+          days > 0
+            ? `${days} day${days === 1 ? "" : "s"} to go. Claim your pack now — your first match-day points land here on day 1.`
+            : `${hours} hour${hours === 1 ? "" : "s"} to kickoff. Your first match-day points land here on day 1.`
+        }
+        action={
+          hasClaimed ? (
+            <Link href="/team">
+              <Button variant="outline" size="sm">Check your squad</Button>
+            </Link>
+          ) : (
+            <Link href="/profile">
+              <Button size="sm">Claim your pack</Button>
+            </Link>
+          )
+        }
+      />
+
+      {/* Placeholder podium — reserves the top 3 slots visually so users
+          can imagine themselves in them. Unclaimed numeric chips mirror
+          the same look as a real leaderboard row. */}
+      <div className="mt-8 max-w-md mx-auto grid grid-cols-3 gap-3">
+        {[2, 1, 3].map((rank, i) => {
+          const medal = rank === 1 ? "text-amber-500" : rank === 2 ? "text-slate-400" : "text-orange-500"
+          const heights = ["h-20", "h-28", "h-16"]
+          return (
+            <div key={rank} className="flex flex-col items-center gap-2">
+              <div className="w-9 h-9 rounded-full bg-surface-elevated border border-border-subtle flex items-center justify-center">
+                <span className={cn("font-display text-sm font-bold tabular", medal)}>{rank}</span>
+              </div>
+              <div
+                className={cn(
+                  "w-full rounded-t-md bg-gradient-to-b from-surface-elevated to-surface-raised border border-b-0 border-border-subtle",
+                  heights[i],
+                )}
+              />
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }

@@ -21,7 +21,7 @@ const NATION_COLORS: Record<string, NationGradient> = {
   FR: { from: "#0055A4", to: "#EF4135" }, // France
   GB: { from: "#CF142B", to: "#FFFFFF" }, // England (Cross of St George)
   ES: { from: "#AA151B", to: "#F1BF00" }, // Spain
-  DE: { from: "#000000", to: "#DD0000" }, // Germany (with yellow as accent, swapped)
+  DE: { from: "#DD0000", to: "#FFCC00" }, // Germany — red/gold (black stop reads as flat against the dark scrim)
   PT: { from: "#006600", to: "#FF0000" }, // Portugal
   NL: { from: "#AE1C28", to: "#21468B" }, // Netherlands
   BE: { from: "#000000", to: "#FDDA24" }, // Belgium
@@ -43,7 +43,7 @@ const NATION_COLORS: Record<string, NationGradient> = {
   // CAF
   MA: { from: "#C1272D", to: "#006233" }, // Morocco
   NG: { from: "#008751", to: "#FFFFFF" }, // Nigeria
-  EG: { from: "#CE1126", to: "#000000" }, // Egypt
+  EG: { from: "#CE1126", to: "#FFFFFF" }, // Egypt — red/white (black stop reads as flat against the dark scrim)
   SN: { from: "#00853F", to: "#FDEF42" }, // Senegal
   ML: { from: "#14B53A", to: "#CE1126" }, // Mali
   DZ: { from: "#006233", to: "#D21034" }, // Algeria

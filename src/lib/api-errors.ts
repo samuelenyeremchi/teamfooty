@@ -8,6 +8,12 @@ import { logger } from "./logger"
 // Rule: never stringify unknown errors. Always surface message + code + details
 // + hint so schema drift, FK violations, and RLS denials are visible in the
 // network tab and Sentry.
+//
+// Production guard: response bodies NEVER include stack traces or raw
+// Supabase internals — those go to the logger only. Dev builds surface
+// everything so debugging stays tight.
+
+const IS_DEV = process.env.NODE_ENV !== "production"
 
 type SupabaseLikeError = {
   message?: string
@@ -29,13 +35,19 @@ export function serializeError(err: unknown): { message: string; payload: Record
 }
 
 // 500 response for an unknown caught error. Mirrors the /api/user fallback.
+// In production we return `{ error }` only — the payload (which can include
+// stack traces, SQL fragments, file paths) stays in the logger.
 export function errorResponse(err: unknown, context: string, extra: Record<string, unknown> = {}): NextResponse {
   const { message, payload } = serializeError(err)
   logger.error(context, { error: message, ...extra, ...payload })
-  return NextResponse.json({ error: message, payload }, { status: 500 })
+  const body: { error: string; payload?: Record<string, unknown> } = { error: message }
+  if (IS_DEV) body.payload = payload
+  return NextResponse.json(body, { status: 500 })
 }
 
-// 500 response for a Supabase query error, preserving code/details/hint.
+// 500 response for a Supabase query error. code/details/hint are safe to
+// surface (they're the signal we want for schema drift debugging); we
+// still gate details/hint in prod since they can echo SQL fragments.
 export function supabaseErrorResponse(
   err: SupabaseLikeError,
   context: string,
@@ -48,8 +60,14 @@ export function supabaseErrorResponse(
     hint: err.hint,
     ...extra,
   })
-  return NextResponse.json(
-    { error: err.message ?? "Database error", code: err.code, details: err.details, hint: err.hint },
-    { status: 500 },
-  )
+  const body: { error: string; code?: string; details?: string | null; hint?: string | null } = {
+    error: err.message ?? "Database error",
+    code: err.code,
+  }
+  if (IS_DEV) {
+    body.details = err.details
+    body.hint = err.hint
+  }
+  return NextResponse.json(body, { status: 500 })
 }
+

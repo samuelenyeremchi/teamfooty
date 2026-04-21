@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { useState, useEffect } from "react"
 import { cn } from "@/lib/utils"
 import { Button } from "./button"
+import { ThemeToggle } from "./theme-toggle"
 import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
@@ -353,6 +354,9 @@ export function Navbar() {
                   </div>
                 )}
               </div>
+
+              {/* Appearance */}
+              <ThemeToggle />
 
               {/* Links */}
               <div className="space-y-1">

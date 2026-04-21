@@ -1,9 +1,22 @@
 "use client"
 
-import { Player, PlayerCard as PlayerCardType, getStatDisplay } from "@/types"
+import { Player, PlayerCard as PlayerCardType, PlayerRank, getStatDisplay } from "@/types"
 import { cn } from "@/lib/utils"
 import { getRarityColor, getRarityBorderColor, getPositionColor } from "@/lib/scoring"
 import { getNationGradient } from "@/lib/nation-colors"
+
+// Resolve a rank to its theme-aware CSS variable. Returning a style string
+// (rather than a Tailwind class) lets the value auto-swap between light
+// and dark palettes at runtime without a bundle rebuild.
+function rankColor(rank: PlayerRank): string {
+  switch (rank) {
+    case "world-class": return "var(--rank-worldclass)"
+    case "elite":       return "var(--rank-elite)"
+    case "first-team":  return "var(--rank-firstteam)"
+    case "squad-player":return "var(--rank-squad)"
+    default:            return "var(--text-muted)"
+  }
+}
 
 // Flag emoji from any ISO 3166-1 alpha-2 country code. We used to ship a
 // hardcoded 24-entry map which left 24+ WC teams showing the generic
@@ -109,11 +122,13 @@ export function PlayerCardComponent({
             layer above so it doesn't push the rating column off-center). */}
         <div className="flex items-start px-2 pt-2">
           <div className="flex flex-col items-center">
-            <span className={cn(
-              "font-black leading-none",
-              size === "sm" ? "text-lg" : size === "md" ? "text-2xl" : "text-3xl",
-              player.rank === "world-class" ? "text-yellow-400" : player.rank === "elite" ? "text-purple-400" : player.rank === "first-team" ? "text-blue-400" : "text-slate-400"
-            )}>
+            <span
+              className={cn(
+                "font-display font-black leading-none tabular",
+                size === "sm" ? "text-lg" : size === "md" ? "text-2xl" : "text-3xl",
+              )}
+              style={{ color: rankColor(player.rank) }}
+            >
               {player.rating}
             </span>
             <span className={cn(

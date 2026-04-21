@@ -5,6 +5,7 @@ import { verifyAuth } from "@/lib/api-auth"
 import { enforceRateLimit } from "@/lib/rate-limit"
 import { notifyCardSold, notifyCardBought, notifyOfferReceived, notifyOfferAccepted } from "@/lib/notifications"
 import { logger } from "@/lib/logger"
+import { errorResponse, supabaseErrorResponse } from "@/lib/api-errors"
 import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
 import { marketplaceSchemas, parseBody } from "@/lib/api-schemas"
 import { MARKETPLACE_FEE_RATE, PRIZE_POOL_FEE_SHARE, MAX_CARDS_PER_USER } from "@/lib/utils"
@@ -279,7 +280,17 @@ export async function GET(req: NextRequest) {
       stats: { totalListings: listings.length, totalVolume: Math.round(totalVolume * 100) / 100, totalTrades: tradeData?.length || 0, prizePool: Math.round(prizePool * 100) / 100 },
     })
   } catch (err) {
-    logger.error("Marketplace GET error", { error: err instanceof Error ? err.message : String(err) })
+    // Don't surface internal details to the public GET — clients just need
+    // to know the fetch failed. Still structured-log it for debugging.
+    const { message } = (() => {
+      if (err instanceof Error) return { message: err.message }
+      if (typeof err === "object" && err !== null) {
+        const e = err as Record<string, unknown>
+        return { message: typeof e.message === "string" ? e.message : JSON.stringify(err) }
+      }
+      return { message: String(err) }
+    })()
+    logger.error("Marketplace GET error", { error: message })
     return NextResponse.json({ listings: [], stats: {} }, { status: 500 })
   }
 }
@@ -526,7 +537,7 @@ export async function POST(req: NextRequest) {
           status: "open",
           expires_at: expiresAt,
         })
-        if (insErr) return NextResponse.json({ error: insErr.message }, { status: 500 })
+        if (insErr) return supabaseErrorResponse(insErr, "Marketplace offer insert failed", { userId, playerId: resolvedPlayerId })
 
         // Notify the seller who sparked this (if it was a listing-sourced offer).
         if (targetCardOwnerId) {
@@ -961,7 +972,6 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Unknown action" }, { status: 400 })
     }
   } catch (err) {
-    logger.error("Marketplace POST error", { error: err instanceof Error ? err.message : String(err) })
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    return errorResponse(err, "Marketplace POST error")
   }
 }

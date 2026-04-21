@@ -11,6 +11,7 @@ import { getPlayerById } from "@/data/players"
 import { RANK_LABELS, type PlayerRank } from "@/types"
 import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
 import { logger } from "@/lib/logger"
+import { errorResponse, supabaseErrorResponse } from "@/lib/api-errors"
 import { barterSchemas, parseBody } from "@/lib/api-schemas"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
@@ -213,10 +214,7 @@ export async function POST(req: NextRequest) {
         if (!wantedPlayerId || !offeredCardIds?.length) return NextResponse.json({ error: "wantedPlayerId and offeredCardIds required" }, { status: 400 })
 
         const { data: owned, error: ownErr } = await db.from("player_cards").select("id, player_id").in("id", offeredCardIds).eq("owner_id", userId)
-        if (ownErr) {
-          logger.error("Barter ownership check failed", { error: ownErr.message, userId, offeredCardIds })
-          return NextResponse.json({ error: `Ownership check failed: ${ownErr.message}` }, { status: 500 })
-        }
+        if (ownErr) return supabaseErrorResponse(ownErr, "Barter ownership check failed", { userId, offeredCardIds })
         if (!owned || owned.length !== offeredCardIds.length) {
           const ownedIds = new Set((owned || []).map((c: { id: string }) => c.id))
           const missing = offeredCardIds.filter((id: string) => !ownedIds.has(id))
@@ -227,7 +225,7 @@ export async function POST(req: NextRequest) {
         const { data: offer, error: err } = await db.from("open_barter_offers").insert({
           proposer_id: userId, wanted_player_id: wantedPlayerId, offered_card_ids: offeredCardIds,
         }).select("id").single()
-        if (err) return NextResponse.json({ error: err.message }, { status: 500 })
+        if (err) return supabaseErrorResponse(err, "Barter open-offer insert failed", { userId, wantedPlayerId })
 
         // Log initial message in thread
         await db.from("barter_messages").insert({
@@ -718,7 +716,6 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Unknown action" }, { status: 400 })
     }
   } catch (err) {
-    logger.error("Barter API error", { error: err instanceof Error ? err.message : String(err) })
-    return NextResponse.json({ error: err instanceof Error ? err.message : JSON.stringify(err) }, { status: 500 })
+    return errorResponse(err, "Barter API error")
   }
 }

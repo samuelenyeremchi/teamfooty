@@ -305,12 +305,13 @@ function ProfilePageInner() {
       {/* To Do List */}
       <ProfileTodoList userId={userId} cards={cards} squad={squad} hasClaimed={hasClaimed} authFetch={authFetch} />
 
-      {/* Get started CTA — claim pack inline */}
+      {/* Get started CTA — claim pack inline. Header stays in-card; the
+          redundant "one free per user" tagline + emoji were cut in the
+          Day 10 mobile pass. Pull-rate callouts give enough texture. */}
       {!hasClaimed && (
         <div className="bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/30 rounded-2xl p-6 mb-8 text-center">
-          <div className="text-4xl mb-3">&#9917;</div>
-          <h3 className="text-xl font-black text-white mb-1">Claim Your Free Pack</h3>
-          <p className="text-muted text-sm mb-2">Get 11 random player cards — enough to build a full team.</p>
+          <h3 className="text-xl font-black text-white mb-1">Claim your free pack</h3>
+          <p className="text-muted text-sm mb-4">11 random player cards — enough to build a full team.</p>
           <div className="flex justify-center gap-4 text-xs text-muted mb-4">
             <span className="text-yellow-400 font-bold">2% World Class</span>
             <span className="text-purple-400 font-bold">8% Elite</span>
@@ -318,9 +319,8 @@ function ProfilePageInner() {
           </div>
           {mintStatus && <p className="text-primary text-sm mb-3 animate-pulse">{mintStatus}</p>}
           <Button onClick={handleClaim} disabled={claiming || isSyncing} size="lg">
-            {isSyncing ? "Setting up..." : claiming ? "Generating..." : "Claim Free Pack"}
+            {isSyncing ? "Setting up..." : claiming ? "Generating..." : "Claim pack"}
           </Button>
-          <p className="text-muted text-xs mt-2">One free pack per user. No purchase required.</p>
         </div>
       )}
 
@@ -475,18 +475,20 @@ function ProfilePageInner() {
         </div>
       )}
 
-      {/* Actions */}
-      <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-20 sm:mb-0">
-        <Button variant="secondary" className="w-full text-xs sm:text-sm" onClick={() => router.push("/team")} disabled={cards.length === 0}>
-          {startersAssigned > 0 ? "Edit Squad" : "Squad"}
-        </Button>
-        <Button variant="secondary" className="w-full text-xs sm:text-sm" onClick={() => router.push("/marketplace")}>
-          Market
-        </Button>
-        <Button variant="secondary" className="w-full text-xs sm:text-sm" onClick={() => router.push("/leaderboard")}>
-          Ranks
-        </Button>
-      </div>
+      {/* Contextual "edit squad" CTA — only shows when the user has cards
+          but hasn't finished assigning starters. Market + Ranks are in the
+          global navbar; duplicating them here was clutter per Day 10 QA. */}
+      {cards.length > 0 && startersAssigned < 8 && (
+        <div className="mb-20 sm:mb-0">
+          <Button
+            variant="secondary"
+            className="w-full"
+            onClick={() => router.push("/team")}
+          >
+            {startersAssigned > 0 ? "Finish your squad →" : "Build your squad →"}
+          </Button>
+        </div>
+      )}
 
       {/* Card detail modal */}
       {selectedCard && (

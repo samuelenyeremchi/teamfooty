@@ -1,8 +1,12 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useAuthFetch } from "@/lib/auth-fetch"
+
+// Minimum horizontal drag (px) before we count a swipe as a page-change
+// intent. Tuned to feel forgiving but not fire on scroll jitter.
+const SWIPE_THRESHOLD = 48
 
 /**
  * First-run coach marks. Four sequential "what matters" cards that orient
@@ -92,6 +96,25 @@ export function CoachMarks({ userId, hasCompletedOnboarding, onFinished }: Coach
     return () => document.removeEventListener("keydown", onKey)
   }, [step, finish])
 
+  // Touch swipe: left swipe → next, right swipe → back. Only the starting
+  // X matters; we compare against final X on touchend. Vertical scroll is
+  // left alone (we never preventDefault on touchmove).
+  const touchStartX = useRef<number | null>(null)
+  const onTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0]?.clientX ?? null
+  }
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const start = touchStartX.current
+    touchStartX.current = null
+    if (start === null) return
+    const endX = e.changedTouches[0]?.clientX
+    if (endX === undefined) return
+    const dx = endX - start
+    if (Math.abs(dx) < SWIPE_THRESHOLD) return
+    if (dx < 0 && step < STEPS.length - 1) setStep(step + 1)
+    else if (dx > 0 && step > 0) setStep(step - 1)
+  }
+
   // Respect server-side state: don't render if the user has already
   // completed onboarding, or while we're still loading that state.
   if (hasCompletedOnboarding !== false) return null
@@ -107,7 +130,11 @@ export function CoachMarks({ userId, hasCompletedOnboarding, onFinished }: Coach
       aria-modal="true"
       aria-labelledby="onboarding-step-title"
     >
-      <div className="bg-card border border-card-border rounded-2xl shadow-xl max-w-md w-full p-6 relative text-left">
+      <div
+        className="bg-card border border-card-border rounded-2xl shadow-xl max-w-md w-full p-6 relative text-left"
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+      >
         {/* Skip */}
         <button
           type="button"

@@ -283,22 +283,36 @@ export function Navbar() {
             </div>
 
             <div className="flex-1 overflow-y-auto px-5 py-5 space-y-6">
-              {/* User info */}
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 bg-primary/20 rounded-full flex items-center justify-center flex-shrink-0">
-                  <span className="text-primary text-lg font-black">{(displayName || "U")[0].toUpperCase()}</span>
-                </div>
-                <div className="min-w-0">
-                  <p className="text-white font-bold truncate">{displayName}</p>
-                  <p className="text-muted text-xs">TeamFooty Player</p>
-                </div>
-              </div>
-
-              {/* Display name edit */}
+              {/* User info — name sits inline with a pencil button so the
+                  edit UI is one tap away without eating permanent real
+                  estate. Clicking the pencil expands an input below. */}
               <div>
-                <label htmlFor="settings-name" className="text-muted text-xs block mb-2">Display Name</label>
-                {editingName ? (
-                  <div className="space-y-2">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 bg-primary/20 rounded-full flex items-center justify-center flex-shrink-0">
+                    <span className="text-primary text-lg font-black">{(displayName || "U")[0].toUpperCase()}</span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <p className="text-white font-bold truncate">{displayName}</p>
+                      {!editingName && (
+                        <button
+                          type="button"
+                          onClick={() => { setNameInput(displayName || ""); setEditingName(true) }}
+                          aria-label="Edit display name"
+                          className="shrink-0 text-muted hover:text-white transition-colors p-1 -m-1"
+                        >
+                          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z" />
+                          </svg>
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-muted text-xs">TeamFooty Player</p>
+                  </div>
+                </div>
+
+                {editingName && (
+                  <div className="mt-3 space-y-2">
                     <input
                       id="settings-name"
                       type="text"
@@ -335,16 +349,6 @@ export function Navbar() {
                     </div>
                     {nameStatus && <p className="text-red-400 text-xs">{nameStatus}</p>}
                   </div>
-                ) : (
-                  <button
-                    onClick={() => { setNameInput(displayName || ""); setEditingName(true) }}
-                    className="w-full bg-background border border-card-border rounded-xl px-4 py-2.5 text-white text-sm text-left hover:border-primary/50 transition-colors flex items-center justify-between"
-                  >
-                    <span>{displayName}</span>
-                    <svg className="w-4 h-4 text-muted" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z" />
-                    </svg>
-                  </button>
                 )}
               </div>
 

@@ -48,7 +48,7 @@ export default function TeamPage() {
     return (
       <div className="max-w-2xl mx-auto p-4 pt-20 text-center">
         <div className="text-6xl mb-6">&#9917;</div>
-        <h2 className="text-3xl font-black text-white mb-4">No Cards Yet</h2>
+        <h2 className="text-3xl font-black text-foreground mb-4">No Cards Yet</h2>
         <p className="text-muted mb-8">
           Claim your free pack first to get player cards, then come back to build your team.
         </p>

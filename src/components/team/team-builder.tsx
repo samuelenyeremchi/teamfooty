@@ -192,7 +192,7 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
     <div className="max-w-6xl mx-auto p-4">
       <div className="text-center mb-6">
         <div className="flex items-center justify-center gap-3 mb-2">
-          <h2 className="text-3xl font-black text-white">Build Your Squad</h2>
+          <h2 className="text-3xl font-black text-foreground">Build Your Squad</h2>
           <HelpButton name="team" size="sm" />
         </div>
         <p className="text-muted">Choose your formation and select your starting 8 + 3 bench</p>
@@ -207,14 +207,14 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
             className={cn(
               "px-4 py-2.5 rounded-xl text-sm font-bold transition-all border",
               formation.id === f.id
-                ? "bg-primary text-white border-primary"
-                : "bg-card text-muted border-card-border hover:border-white/30"
+                ? "bg-primary text-foreground border-primary"
+                : "bg-card text-muted border-card-border hover:border-foreground/30"
             )}
           >
             <span className="block">{f.label}</span>
             <span className={cn(
               "text-[10px] font-normal block",
-              formation.id === f.id ? "text-white/70" : "text-muted"
+              formation.id === f.id ? "text-foreground/70" : "text-muted"
             )}>
               {f.description}
             </span>
@@ -227,9 +227,9 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
         <div className="lg:col-span-2">
           <div className="relative bg-gradient-to-b from-pitch-green to-pitch-dark rounded-3xl p-2 sm:p-6 min-h-[420px] sm:min-h-[500px] overflow-hidden">
             {/* Pitch markings */}
-            <div className="absolute inset-4 border-2 border-white/20 rounded-2xl" />
-            <div className="absolute top-1/2 left-4 right-4 h-px bg-white/20" />
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-24 h-24 border-2 border-white/20 rounded-full" />
+            <div className="absolute inset-4 border-2 border-foreground/20 rounded-2xl" />
+            <div className="absolute top-1/2 left-4 right-4 h-px bg-foreground/20" />
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-24 h-24 border-2 border-foreground/20 rounded-full" />
 
             {/* Formation slots */}
             <div className="relative grid grid-rows-4 gap-2 sm:gap-4 h-full min-h-[380px] sm:min-h-[450px]">
@@ -260,7 +260,7 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
                                     "text-[10px] px-1.5 py-0.5 rounded font-bold transition-colors",
                                     captainId === card.id
                                       ? "bg-yellow-500 text-black"
-                                      : "bg-white/10 text-white/60 hover:bg-white/20"
+                                      : "bg-foreground/10 text-foreground/60 hover:bg-foreground/20"
                                   )}
                                 >
                                   {captainId === card.id ? "C (1.5x)" : "C"}
@@ -280,11 +280,11 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
                                 "w-20 h-28 sm:w-28 sm:h-40 rounded-xl border-2 border-dashed flex flex-col items-center justify-center transition-all",
                                 isSelected
                                   ? "border-primary bg-primary/10 scale-105"
-                                  : "border-white/20 hover:border-white/40"
+                                  : "border-foreground/20 hover:border-foreground/40"
                               )}
                             >
-                              <span className="text-white/40 text-sm font-bold">{slot.label}</span>
-                              <span className="text-white/20 text-xs mt-1">{slot.position}</span>
+                              <span className="text-foreground/40 text-sm font-bold">{slot.label}</span>
+                              <span className="text-foreground/20 text-xs mt-1">{slot.position}</span>
                             </button>
                           )}
                         </div>
@@ -298,7 +298,7 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
 
           {/* Bench */}
           <div className="mt-4 bg-card border border-card-border rounded-2xl p-4">
-            <h3 className="text-sm font-bold text-white mb-3">Bench (3 reserves)</h3>
+            <h3 className="text-sm font-bold text-foreground mb-3">Bench (3 reserves)</h3>
             <div className="flex gap-3">
               {bench.map((card, i) => {
                 const benchSlot = `bench${i}`
@@ -314,7 +314,7 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
                     />
                     <button
                       onClick={() => handleRemoveCard(benchSlot)}
-                      className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 rounded-full text-white text-xs flex items-center justify-center"
+                      className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 rounded-full text-foreground text-xs flex items-center justify-center"
                     >
                       X
                     </button>
@@ -327,10 +327,10 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
                       "w-20 h-28 sm:w-28 sm:h-40 rounded-xl border-2 border-dashed flex items-center justify-center",
                       isSelected
                         ? "border-primary bg-primary/10"
-                        : "border-card-border hover:border-white/30"
+                        : "border-card-border hover:border-foreground/30"
                     )}
                   >
-                    <span className="text-white/30 text-xs">Bench {i + 1}</span>
+                    <span className="text-foreground/30 text-xs">Bench {i + 1}</span>
                   </button>
                 )
               })}
@@ -340,7 +340,7 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
 
         {/* Available cards panel */}
         <div className="bg-card border border-card-border rounded-2xl p-4 max-h-[700px] overflow-y-auto">
-          <h3 className="text-sm font-bold text-white mb-1">
+          <h3 className="text-sm font-bold text-foreground mb-1">
             {selectedSlot
               ? `Select a ${positionFilter || "player"} for ${selectedSlot}`
               : "Your Cards"}
@@ -354,7 +354,7 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
               {(["GK", "DEF", "MID", "FWD"] as Position[]).map((pos) => {
                 const count = availableCards.filter((c) => c.player.position === pos).length
                 return (
-                  <span key={pos} className="text-[10px] text-muted bg-white/5 px-2 py-1 rounded">
+                  <span key={pos} className="text-[10px] text-muted bg-foreground/5 px-2 py-1 rounded">
                     {pos}: {count}
                   </span>
                 )
@@ -380,7 +380,7 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
           {filteredAvailable.length === 0 && selectedSlot && (
             <div className="text-center py-8">
               <p className="text-3xl mb-2">&#9917;</p>
-              <p className="text-white font-bold mb-1">No {positionFilter || ""} cards available</p>
+              <p className="text-foreground font-bold mb-1">No {positionFilter || ""} cards available</p>
               <p className="text-muted text-sm mb-4">Head to the marketplace to trade for more players!</p>
               <Button variant="outline" size="sm" onClick={() => window.location.href = "/marketplace"}>
                 Go to Marketplace

@@ -91,7 +91,7 @@ export function PublicProfile({ userId }: { userId: string }) {
         <div className="mb-8 text-center">
           <div className="inline-block bg-card border border-card-border rounded-2xl px-6 py-5">
             <p className="text-muted text-[11px] uppercase tracking-wider font-semibold mb-1">TeamFooty Player</p>
-            <h1 className="text-3xl sm:text-4xl font-black text-white">{displayName}</h1>
+            <h1 className="text-3xl sm:text-4xl font-black text-foreground">{displayName}</h1>
             <div className="flex items-center justify-center gap-6 mt-4 text-sm">
               <Stat label="Points" value={formatPoints(user.totalPoints)} />
               <Stat label="Cards" value={String(cards.length)} />
@@ -147,7 +147,7 @@ export function PublicProfile({ userId }: { userId: string }) {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="text-white font-black text-xl leading-tight">{value}</p>
+      <p className="text-foreground font-black text-xl leading-tight">{value}</p>
       <p className="text-muted text-[11px] uppercase tracking-wider">{label}</p>
     </div>
   )
@@ -164,10 +164,10 @@ function PublicCardTile({ card }: { card: PublicCard }) {
         </span>
         <span className="text-muted text-[10px]">{card.position}</span>
       </div>
-      <p className="text-white font-bold text-sm truncate">{card.playerName}</p>
+      <p className="text-foreground font-bold text-sm truncate">{card.playerName}</p>
       <p className="text-muted text-[10px] truncate">{card.nationality}</p>
       <div className="flex items-center justify-between mt-2">
-        <span className="text-white font-black text-lg">{card.rating}</span>
+        <span className="text-foreground font-black text-lg">{card.rating}</span>
         {card.isListed && (
           <span className="bg-primary/20 text-primary text-[9px] font-semibold px-1.5 py-0.5 rounded">LISTED</span>
         )}
@@ -197,7 +197,7 @@ function NotFoundState() {
   return (
     <div className="min-h-screen flex items-center justify-center p-8">
       <div className="text-center">
-        <p className="text-white text-2xl font-black mb-2">Player not found</p>
+        <p className="text-foreground text-2xl font-black mb-2">Player not found</p>
         <p className="text-muted text-sm mb-6">This profile link is invalid or the account was removed.</p>
         <Link
           href="/"

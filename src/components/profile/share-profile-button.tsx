@@ -51,7 +51,7 @@ export function ShareProfileButton({ userId }: ShareProfileButtonProps) {
       <button
         type="button"
         onClick={handleShare}
-        className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-white transition-colors"
+        className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-foreground transition-colors"
         aria-label="Share profile"
       >
         <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
@@ -61,7 +61,7 @@ export function ShareProfileButton({ userId }: ShareProfileButtonProps) {
       </button>
       {toast && (
         <span
-          className="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 bg-card border border-card-border text-white text-sm font-medium px-4 py-2 rounded-xl shadow-lg z-50"
+          className="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 bg-card border border-card-border text-foreground text-sm font-medium px-4 py-2 rounded-xl shadow-lg z-50"
           role="status"
         >
           {toast}

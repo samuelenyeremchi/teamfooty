@@ -40,7 +40,7 @@ function HomeContent() {
               Team<span className="text-primary">Footy</span>
             </span>
             <div className="hidden sm:flex items-center gap-6 text-sm text-muted">
-              <a href="#how-it-works" className="hover:text-foreground transition-colors">How It Works</a>
+              <a href="#how-it-works" className="hover:text-foreground transition-colors">How it works</a>
               <button
                 type="button"
                 onClick={login}

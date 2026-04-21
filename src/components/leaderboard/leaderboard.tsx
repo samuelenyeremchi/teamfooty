@@ -195,8 +195,8 @@ export function Leaderboard() {
       </div>
 
       {fetchError && (
-        <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-3 mb-4 text-center">
-          <p className="text-red-400 text-sm">Failed to load leaderboard. <button className="underline" onClick={() => window.location.reload()}>Retry</button></p>
+        <div className="bg-state-danger/10 border border-state-danger/20 rounded-xl p-3 mb-4 text-center">
+          <p className="text-state-danger text-sm">Failed to load leaderboard. <button className="underline" onClick={() => window.location.reload()}>Retry</button></p>
         </div>
       )}
 

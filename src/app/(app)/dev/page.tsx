@@ -94,7 +94,7 @@ export default function DevPage() {
         <h3 className="text-lg font-bold text-foreground mb-4">Quick Actions</h3>
         <div className="flex flex-wrap gap-3">
           {!isAuthenticated && (
-            <Button onClick={login} size="sm">Sign In</Button>
+            <Button onClick={login} size="sm">Sign in</Button>
           )}
           {!hasClaimed && isAuthenticated && (
             <Button onClick={() => window.location.href = "/pack"} size="sm">Go to Pack</Button>

@@ -7,6 +7,7 @@ import { PlayerCardComponent } from "./player-card"
 import { Button } from "./button"
 import { DurationPicker } from "./duration-picker"
 import { cn, formatRelativeExpiry, MARKETPLACE_FEE_RATE } from "@/lib/utils"
+import { getPlayerBio, pickFunFact } from "@/data/player-bios"
 import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
@@ -485,6 +486,28 @@ function DetailsSlide({
           Card opened: {card.acquiredAt ? new Date(card.acquiredAt).toLocaleDateString() : "Unknown"}
         </p>
       </div>
+
+      {/* Story — bio + a rotating fun fact. Only renders for players we've
+          seeded in player-bios.ts; silently absent otherwise so the slide
+          stays clean. The fun fact is deterministically picked from the
+          card id so it doesn't flicker on modal re-open. */}
+      {(() => {
+        const entry = getPlayerBio(player.id)
+        if (!entry) return null
+        const fact = pickFunFact(player.id, card.id)
+        return (
+          <div className="bg-background rounded-xl p-3">
+            <p className="text-muted text-[10px] uppercase mb-2">Story</p>
+            <p className="text-white/90 text-xs leading-relaxed mb-2">{entry.bio}</p>
+            {fact && (
+              <p className="text-primary/80 text-[11px] italic leading-relaxed">
+                <span className="not-italic mr-1">⚡</span>
+                {fact}
+              </p>
+            )}
+          </div>
+        )
+      })()}
 
       {/* Action block — owner vs non-owner */}
       {isOwned ? (

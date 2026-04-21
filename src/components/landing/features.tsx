@@ -9,13 +9,13 @@ export function Features() {
         <div className="relative bg-gradient-to-r from-primary/20 via-primary/10 to-primary/20 border border-primary/30 rounded-3xl p-8 sm:p-12 mb-20 overflow-hidden">
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-primary/5 to-transparent card-shimmer" />
           <div className="relative z-10 text-center">
-            <p className="text-primary text-sm font-semibold uppercase tracking-wider mb-2">
-              Season Zero Rewards
+            <p className="text-brand text-sm font-semibold uppercase tracking-[0.18em] mb-3">
+              Season Zero rewards
             </p>
-            <p className="text-5xl sm:text-7xl font-black text-white mb-2">
+            <p className="font-display text-5xl sm:text-7xl font-bold text-foreground mb-3 tracking-tight leading-[1.05]">
               Packs + Elite Cards
             </p>
-            <p className="text-muted text-sm">
+            <p className="text-muted text-sm max-w-md mx-auto leading-relaxed">
               World Cup 2026 is Season Zero — play free, compete for exclusive packs and guaranteed Elite cards. No cash prizes this season.
             </p>
           </div>

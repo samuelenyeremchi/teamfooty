@@ -3,6 +3,7 @@ import { getServiceClient } from "@/lib/supabase-server"
 import { verifyAuth } from "@/lib/api-auth"
 import { enforceRateLimit } from "@/lib/rate-limit"
 import { logger } from "@/lib/logger"
+import { errorResponse } from "@/lib/api-errors"
 import { balanceFaucetSchema, parseBody } from "@/lib/api-schemas"
 import { FAUCET_AMOUNT } from "@/lib/utils"
 import { mintMockUsdc } from "@/lib/chain"
@@ -156,7 +157,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: "Unknown action" }, { status: 400 })
   } catch (err) {
-    logger.error("Balance API error", { error: err instanceof Error ? err.message : String(err) })
-    return NextResponse.json({ error: err instanceof Error ? err.message : JSON.stringify(err) }, { status: 500 })
+    return errorResponse(err, "Balance API error", { userId })
   }
 }

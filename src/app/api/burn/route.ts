@@ -6,6 +6,7 @@ import { ALL_PLAYERS, getPlayerById } from "@/data/players"
 import { type PlayerRank } from "@/types"
 import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
 import { logger } from "@/lib/logger"
+import { errorResponse, supabaseErrorResponse } from "@/lib/api-errors"
 import { burnSchemas, parseBody } from "@/lib/api-schemas"
 
 // ============================================
@@ -170,7 +171,7 @@ export async function POST(req: NextRequest) {
         // Delete input cards
         await clearCardRefs(cardIds)
         const { error: delErr } = await db.from("player_cards").delete().in("id", cardIds)
-        if (delErr) return NextResponse.json({ error: `Delete failed: ${delErr.message}` }, { status: 500 })
+        if (delErr) return supabaseErrorResponse(delErr, "Burn upward delete failed", { userId })
 
         // Create output
         const resultPlayer = getPlayerById(resultPlayerId)
@@ -205,7 +206,7 @@ export async function POST(req: NextRequest) {
         // Delete input
         await clearCardRefs(cardIds)
         const { error: delErr2 } = await db.from("player_cards").delete().in("id", cardIds)
-        if (delErr2) return NextResponse.json({ error: `Delete failed: ${delErr2.message}` }, { status: 500 })
+        if (delErr2) return supabaseErrorResponse(delErr2, "Burn downward delete failed", { userId })
 
         // Create outputs
         const results: { cardId: string; playerId: string; playerName: string; rank: PlayerRank }[] = []
@@ -257,7 +258,7 @@ export async function POST(req: NextRequest) {
 
         await clearCardRefs(cardIds)
         const { error: delErr3 } = await db.from("player_cards").delete().in("id", cardIds)
-        if (delErr3) return NextResponse.json({ error: `Delete failed: ${delErr3.message}` }, { status: 500 })
+        if (delErr3) return supabaseErrorResponse(delErr3, "Burn retirement delete failed", { userId })
 
         const { data: newCard } = await db.from("player_cards").insert({
           player_id: replacementId, owner_id: userId, mint_number: Math.floor(Math.random() * 5000) + 1,
@@ -280,8 +281,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Unknown action. Use: upward, downward, retirement" }, { status: 400 })
     }
   } catch (err) {
-    logger.error("Burn API error", { error: err instanceof Error ? err.message : String(err) })
-    return NextResponse.json({ error: err instanceof Error ? err.message : JSON.stringify(err) }, { status: 500 })
+    return errorResponse(err, "Burn API error")
   }
 }
 

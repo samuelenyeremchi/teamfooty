@@ -54,7 +54,7 @@ export function HelpButton({ name, size = "md", className }: HelpButtonProps) {
         onClick={() => setOpen(true)}
         aria-label={`Help for ${help.title}`}
         className={
-          "inline-flex items-center justify-center rounded-full bg-card border border-card-border text-muted hover:text-white hover:border-card-border/80 transition-colors " +
+          "inline-flex items-center justify-center rounded-full bg-card border border-card-border text-muted hover:text-foreground hover:border-card-border/80 transition-colors " +
           buttonSize +
           (className ? " " + className : "")
         }
@@ -84,14 +84,14 @@ function HelpModal({ content, onClose }: { content: HelpContent; onClose: () => 
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 mb-3">
-          <h2 id="help-modal-title" className="text-white text-xl font-black leading-tight">
+          <h2 id="help-modal-title" className="text-foreground text-xl font-black leading-tight">
             {content.title}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close help"
-            className="text-muted hover:text-white transition-colors -mr-1 -mt-1"
+            className="text-muted hover:text-foreground transition-colors -mr-1 -mt-1"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 6l12 12M6 18L18 6" />
@@ -103,7 +103,7 @@ function HelpModal({ content, onClose }: { content: HelpContent; onClose: () => 
 
         <ul className="space-y-2 mb-4">
           {content.bullets.map((b, i) => (
-            <li key={i} className="flex gap-2 text-sm text-white/90 leading-relaxed">
+            <li key={i} className="flex gap-2 text-sm text-foreground/90 leading-relaxed">
               <span className="text-primary mt-0.5">•</span>
               <span>{b}</span>
             </li>

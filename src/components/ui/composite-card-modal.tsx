@@ -290,7 +290,7 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "de
           <PlayerCardComponent player={player} card={card} size="lg" />
         </div>
         <div className="text-center px-6 pb-3 shrink-0">
-          <h3 className="text-xl font-bold text-white">{player.name}</h3>
+          <h3 className="text-xl font-bold text-foreground">{player.name}</h3>
           <p className="text-muted text-xs">
             {player.position} / {player.nationality} /{" "}
             <span className={RANK_COLORS[player.rank]?.text || "text-muted"}>
@@ -399,7 +399,7 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "de
 
         <button
           onClick={onClose}
-          className="w-full py-3 text-muted text-sm hover:text-white transition-colors border-t border-card-border shrink-0"
+          className="w-full py-3 text-muted text-sm hover:text-foreground transition-colors border-t border-card-border shrink-0"
         >
           Close
         </button>
@@ -440,7 +440,7 @@ function DetailsSlide({
       <div className="grid grid-cols-6 gap-2">
         {getStatDisplay(player).map((s) => (
           <div key={s.label} className="bg-background rounded-lg p-2 text-center" title={s.fullName}>
-            <p className="text-white font-bold text-sm">{s.value}</p>
+            <p className="text-foreground font-bold text-sm">{s.value}</p>
             <p className="text-muted text-[9px]">{s.label}</p>
           </div>
         ))}
@@ -457,7 +457,7 @@ function DetailsSlide({
         return (
           <div className="bg-background rounded-xl p-3">
             <p className="text-muted text-[10px] uppercase mb-2">Story</p>
-            <p className="text-white/90 text-xs leading-relaxed mb-2">{entry.bio}</p>
+            <p className="text-foreground/90 text-xs leading-relaxed mb-2">{entry.bio}</p>
             {fact && (
               <p className="text-primary/80 text-[11px] italic leading-relaxed">
                 <span className="not-italic mr-1">⚡</span>
@@ -472,7 +472,7 @@ function DetailsSlide({
       <div className="bg-background rounded-xl p-3 space-y-1">
         <div className="flex items-center justify-between">
           <span className="text-muted text-xs">Floor price</span>
-          <span className="text-white font-bold text-sm">
+          <span className="text-foreground font-bold text-sm">
             {loadingData ? "…" : floorPrice != null ? `$${floorPrice.toFixed(2)}` : "—"}
           </span>
         </div>
@@ -515,7 +515,7 @@ function DetailsSlide({
           {myListing && (
             <div className="bg-primary/10 border border-primary/20 rounded-xl p-3 text-center">
               <p className="text-primary text-xs uppercase tracking-wide">Currently listed</p>
-              <p className="text-white font-black text-2xl">${myListing.price.toFixed(2)}</p>
+              <p className="text-foreground font-black text-2xl">${myListing.price.toFixed(2)}</p>
               {myListing.listExpiresAt && (
                 <p className="text-muted text-[10px] mt-1">{formatRelativeExpiry(myListing.listExpiresAt)}</p>
               )}
@@ -535,7 +535,7 @@ function DetailsSlide({
                 value={listPrice}
                 onChange={(e) => setListPrice(e.target.value)}
                 placeholder="0.00"
-                className="w-full bg-background border border-card-border rounded-xl pl-8 pr-4 py-2.5 text-white text-base font-bold focus:outline-none focus:border-primary"
+                className="w-full bg-background border border-card-border rounded-xl pl-8 pr-4 py-2.5 text-foreground text-base font-bold focus:outline-none focus:border-primary"
               />
             </div>
             <p className="text-muted text-xs mt-1.5">
@@ -569,8 +569,8 @@ function DetailsSlide({
                 {processing ? "Processing…" : `Buy at floor ($${floorPrice.toFixed(2)})`}
               </Button>
               <p className="text-muted text-[11px] text-center leading-relaxed">
-                You pay <span className="text-white">${floorPrice.toFixed(2)}</span>.
-                Seller receives <span className="text-white">${(floorPrice * (1 - MARKETPLACE_FEE_RATE)).toFixed(2)}</span>
+                You pay <span className="text-foreground">${floorPrice.toFixed(2)}</span>.
+                Seller receives <span className="text-foreground">${(floorPrice * (1 - MARKETPLACE_FEE_RATE)).toFixed(2)}</span>
                 {" "}after a {Math.round(MARKETPLACE_FEE_RATE * 100)}% platform fee that fuels Season Zero rewards.
               </p>
             </>
@@ -645,7 +645,7 @@ function OffersSlide({
                 )}
               >
                 <div>
-                  <p className="text-white font-bold text-sm">${price.toFixed(2)}</p>
+                  <p className="text-foreground font-bold text-sm">${price.toFixed(2)}</p>
                   <p className="text-muted text-[11px]">
                     {mine ? "You" : oo.buyerName}
                     {isOwned && !mine && (
@@ -671,7 +671,7 @@ function OffersSlide({
             <>
               <div className="bg-primary/10 border border-primary/20 rounded-xl p-3 text-center">
                 <p className="text-primary text-xs uppercase tracking-wide">Your current offer</p>
-                <p className="text-white font-black text-xl">${Number(myOffer.price_per_card).toFixed(2)}</p>
+                <p className="text-foreground font-black text-xl">${Number(myOffer.price_per_card).toFixed(2)}</p>
               </div>
               <div className="flex gap-2">
                 <Button className="flex-1" onClick={() => setOfferEditMode(true)}>
@@ -700,7 +700,7 @@ function OffersSlide({
                     value={offerAmount}
                     onChange={(e) => setOfferAmount(e.target.value)}
                     placeholder="0.00"
-                    className="w-full bg-background border border-card-border rounded-xl pl-8 pr-4 py-2.5 text-white text-base font-bold focus:outline-none focus:border-primary"
+                    className="w-full bg-background border border-card-border rounded-xl pl-8 pr-4 py-2.5 text-foreground text-base font-bold focus:outline-none focus:border-primary"
                   />
                 </div>
               </div>
@@ -778,7 +778,7 @@ function BarterSlide({
           <button
             onClick={() => setIdx((i) => Math.max(0, i - 1))}
             disabled={idx === 0}
-            className={cn("text-xl px-2", idx === 0 ? "text-muted/30" : "text-white hover:text-primary")}
+            className={cn("text-xl px-2", idx === 0 ? "text-muted/30" : "text-foreground hover:text-primary")}
           >
             ‹
           </button>
@@ -795,7 +795,7 @@ function BarterSlide({
           <button
             onClick={() => setIdx((i) => Math.min(barterOffers.length - 1, i + 1))}
             disabled={idx === barterOffers.length - 1}
-            className={cn("text-xl px-2", idx === barterOffers.length - 1 ? "text-muted/30" : "text-white hover:text-primary")}
+            className={cn("text-xl px-2", idx === barterOffers.length - 1 ? "text-muted/30" : "text-foreground hover:text-primary")}
           >
             ›
           </button>

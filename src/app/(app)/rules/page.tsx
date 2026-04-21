@@ -5,7 +5,7 @@ export default function RulesPage() {
   return (
     <div className="max-w-3xl mx-auto p-4 pt-8">
       <div className="flex items-center gap-3 mb-2">
-        <h1 className="text-3xl font-black text-white">Game Rules</h1>
+        <h1 className="text-3xl font-black text-foreground">Game Rules</h1>
         <HelpButton name="rules" size="sm" />
       </div>
       <p className="text-muted mb-8">Everything you need to know about TeamFooty: World Cup 2026</p>
@@ -31,22 +31,22 @@ export default function RulesPage() {
           <Stat label="Captain bonus" value="1.5x points" />
         </div>
 
-        <h4 className="text-white font-bold text-sm mb-3">Available Formations</h4>
+        <h4 className="text-foreground font-bold text-sm mb-3">Available Formations</h4>
         <div className="grid grid-cols-2 gap-2 text-sm mb-4">
           <div className="bg-background rounded-xl p-3">
-            <p className="text-white font-bold">1-3-3-1</p>
+            <p className="text-foreground font-bold">1-3-3-1</p>
             <p className="text-muted text-xs">Balanced — 3 DEF, 3 MID, 1 FWD</p>
           </div>
           <div className="bg-background rounded-xl p-3">
-            <p className="text-white font-bold">1-3-2-2</p>
+            <p className="text-foreground font-bold">1-3-2-2</p>
             <p className="text-muted text-xs">Solid defense, twin strikers</p>
           </div>
           <div className="bg-background rounded-xl p-3">
-            <p className="text-white font-bold">1-2-3-2</p>
+            <p className="text-foreground font-bold">1-2-3-2</p>
             <p className="text-muted text-xs">Midfield control</p>
           </div>
           <div className="bg-background rounded-xl p-3">
-            <p className="text-white font-bold">1-2-2-3</p>
+            <p className="text-foreground font-bold">1-2-2-3</p>
             <p className="text-muted text-xs">All-out attack — 3 forwards</p>
           </div>
         </div>
@@ -60,7 +60,7 @@ export default function RulesPage() {
 
       {/* Scoring */}
       <Section title="Scoring System">
-        <h4 className="text-white font-bold text-sm mb-3">Universal (All Positions)</h4>
+        <h4 className="text-foreground font-bold text-sm mb-3">Universal (All Positions)</h4>
         <div className="grid grid-cols-2 gap-2 text-sm mb-6">
           <ScoreRow action="60+ minutes played" points="+2" />
           <ScoreRow action="< 60 minutes played" points="+1" />
@@ -71,7 +71,7 @@ export default function RulesPage() {
           <ScoreRow action="Man of the Match" points="+3" />
         </div>
 
-        <h4 className="text-white font-bold text-sm mb-3">Goals (by position)</h4>
+        <h4 className="text-foreground font-bold text-sm mb-3">Goals (by position)</h4>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm mb-6">
           <ScoreRow action="FWD goal" points="+4" />
           <ScoreRow action="MID goal" points="+5" />
@@ -79,7 +79,7 @@ export default function RulesPage() {
           <ScoreRow action="GK goal" points="+10" />
         </div>
 
-        <h4 className="text-white font-bold text-sm mb-3">Goalkeeper</h4>
+        <h4 className="text-foreground font-bold text-sm mb-3">Goalkeeper</h4>
         <div className="grid grid-cols-2 gap-2 text-sm mb-6">
           <ScoreRow action="Clean sheet" points="+4" />
           <ScoreRow action="Every 3 saves" points="+1" />
@@ -87,7 +87,7 @@ export default function RulesPage() {
           <ScoreRow action="Every 2 goals conceded" points="-1" />
         </div>
 
-        <h4 className="text-white font-bold text-sm mb-3">Defender</h4>
+        <h4 className="text-foreground font-bold text-sm mb-3">Defender</h4>
         <div className="grid grid-cols-2 gap-2 text-sm mb-6">
           <ScoreRow action="Clean sheet" points="+4" />
           <ScoreRow action="Tackle won" points="+0.5" />
@@ -97,7 +97,7 @@ export default function RulesPage() {
           <ScoreRow action="Dribbled past" points="-0.5" />
         </div>
 
-        <h4 className="text-white font-bold text-sm mb-3">Midfielder</h4>
+        <h4 className="text-foreground font-bold text-sm mb-3">Midfielder</h4>
         <div className="grid grid-cols-2 gap-2 text-sm mb-6">
           <ScoreRow action="Chance created" points="+1" />
           <ScoreRow action="Key pass" points="+0.5" />
@@ -106,7 +106,7 @@ export default function RulesPage() {
           <ScoreRow action="90%+ pass completion" points="+1" />
         </div>
 
-        <h4 className="text-white font-bold text-sm mb-3">Forward</h4>
+        <h4 className="text-foreground font-bold text-sm mb-3">Forward</h4>
         <div className="grid grid-cols-2 gap-2 text-sm mb-6">
           <ScoreRow action="Shot on target" points="+0.5" />
           <ScoreRow action="Dribble completed" points="+0.5" />
@@ -122,7 +122,7 @@ export default function RulesPage() {
           The knockout stage matters more.
         </p>
         <div className="bg-background rounded-xl p-4 text-center">
-          <p className="text-white font-mono text-lg font-bold">
+          <p className="text-foreground font-mono text-lg font-bold">
             Total = (Group × <span className="text-primary">0.35</span>) + (Knockout × <span className="text-primary">0.65</span>)
           </p>
         </div>
@@ -176,7 +176,7 @@ export default function RulesPage() {
           </p>
         </div>
 
-        <h4 className="text-white font-bold text-sm mb-3">Reward Tiers (After Tournament)</h4>
+        <h4 className="text-foreground font-bold text-sm mb-3">Reward Tiers (After Tournament)</h4>
         <div className="space-y-2 mb-6">
           <div className="bg-gradient-to-r from-yellow-500/10 to-transparent border border-yellow-500/20 rounded-xl p-4">
             <div className="flex items-center justify-between">
@@ -209,7 +209,7 @@ export default function RulesPage() {
               <span className="text-blue-400 font-black text-lg">Pack</span>
             </div>
           </div>
-          <div className="bg-gradient-to-r from-white/5 to-transparent border border-white/10 rounded-xl p-4">
+          <div className="bg-gradient-to-r from-foreground/5 to-transparent border border-foreground/10 rounded-xl p-4">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-muted font-bold">All participants</p>
@@ -220,9 +220,9 @@ export default function RulesPage() {
           </div>
         </div>
 
-        <h4 className="text-white font-bold text-sm mb-3">Season Pool — Preview of 2026/27</h4>
+        <h4 className="text-foreground font-bold text-sm mb-3">Season Pool — Preview of 2026/27</h4>
         <p className="text-muted text-sm mb-3">
-          The Season Pool you see accumulating during World Cup 2026 is real — it's 50% of every marketplace fee. For Season Zero it funds the reward card supply. <strong className="text-white">Starting with the 2026/27 club season it pays out in cash</strong> to top performers in the open leaderboard and Open-mode private leagues.
+          The Season Pool you see accumulating during World Cup 2026 is real — it's 50% of every marketplace fee. For Season Zero it funds the reward card supply. <strong className="text-foreground">Starting with the 2026/27 club season it pays out in cash</strong> to top performers in the open leaderboard and Open-mode private leagues.
         </p>
         <div className="grid grid-cols-2 gap-4 text-sm mb-4">
           <Stat label="Fee per cash trade" value="5%" />
@@ -251,7 +251,7 @@ export default function RulesPage() {
           Burns permanently destroy cards to create new ones. Access the Card Forge from your Profile page.
         </p>
 
-        <h4 className="text-white font-bold text-sm mb-3">Combine (2-10 cards → 1 card)</h4>
+        <h4 className="text-foreground font-bold text-sm mb-3">Combine (2-10 cards → 1 card)</h4>
         <p className="text-muted text-sm mb-2">
           Merge 2-10 same-rank cards. More cards + higher rank = better odds.
           Uses a weight system: Squad Player = 1, First Team = 3, Elite = 8.
@@ -263,14 +263,14 @@ export default function RulesPage() {
           <ScoreRow action="Max weight (5+ Elites)" points="~25% WC, 45% E, 30% FT" />
         </div>
 
-        <h4 className="text-white font-bold text-sm mb-3">Burn (1 card → 2-4 cards)</h4>
+        <h4 className="text-foreground font-bold text-sm mb-3">Burn (1 card → 2-4 cards)</h4>
         <div className="space-y-2 mb-4 text-sm">
           <ScoreRow action="World Class → 2-4 cards" points="Guaranteed 1 Elite + mix" />
           <ScoreRow action="Elite → 2-3 cards" points="Guaranteed 1 First Team + mix" />
           <ScoreRow action="First Team → 2 cards" points="2 Squad Player (always)" />
         </div>
 
-        <h4 className="text-white font-bold text-sm mb-3">Replace (1 → 1, same rank)</h4>
+        <h4 className="text-foreground font-bold text-sm mb-3">Replace (1 → 1, same rank)</h4>
         <p className="text-muted text-sm">Swap a retiring or unsupported-league player for a random active player of the same rank.</p>
       </Section>
 
@@ -285,7 +285,7 @@ export default function RulesPage() {
             <p className="text-muted text-xs">Platform fee</p>
           </div>
           <div className="bg-background rounded-xl p-3 text-center">
-            <p className="text-white font-bold text-lg">Any ratio</p>
+            <p className="text-foreground font-bold text-lg">Any ratio</p>
             <p className="text-muted text-xs">1:1, 2:1, 3:1, etc.</p>
           </div>
         </div>
@@ -294,7 +294,7 @@ export default function RulesPage() {
       {/* Post-Group Stage */}
       <Section title="Post-Group Burn">
         <p className="text-muted text-sm">
-          After the group stage ends, you can <strong className="text-white">burn</strong> player cards
+          After the group stage ends, you can <strong className="text-foreground">burn</strong> player cards
           from eliminated teams to receive cards from teams that advanced to the knockout stage.
           Burns are irreversible — the card is destroyed permanently.
         </p>
@@ -306,7 +306,7 @@ export default function RulesPage() {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="bg-card border border-card-border rounded-2xl p-6 mb-6">
-      <h3 className="text-lg font-bold text-white mb-4">{title}</h3>
+      <h3 className="text-lg font-bold text-foreground mb-4">{title}</h3>
       {children}
     </div>
   )
@@ -316,7 +316,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="bg-background rounded-xl p-3">
       <p className="text-muted text-xs">{label}</p>
-      <p className="text-white font-bold">{value}</p>
+      <p className="text-foreground font-bold">{value}</p>
     </div>
   )
 }
@@ -336,7 +336,7 @@ function TierRow({ tier, color, bg, supply, description }: { tier: string; color
     <div className={cn("rounded-xl p-4 flex items-center gap-4", bg)}>
       <div className={cn("font-black text-lg w-16", color)}>{tier}</div>
       <div className="flex-1">
-        <p className="text-white text-sm font-medium">{supply}</p>
+        <p className="text-foreground text-sm font-medium">{supply}</p>
         <p className="text-muted text-xs">{description}</p>
       </div>
     </div>

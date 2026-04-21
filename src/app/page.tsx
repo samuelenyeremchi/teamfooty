@@ -36,15 +36,15 @@ function HomeContent() {
       <nav className="fixed top-0 left-0 right-0 z-40 bg-background/60 backdrop-blur-xl border-b border-card-border/50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="flex items-center justify-between h-16">
-            <span className="text-xl font-black text-white">
+            <span className="text-xl font-black text-foreground">
               Team<span className="text-primary">Footy</span>
             </span>
             <div className="hidden sm:flex items-center gap-6 text-sm text-muted">
-              <a href="#how-it-works" className="hover:text-white transition-colors">How It Works</a>
+              <a href="#how-it-works" className="hover:text-foreground transition-colors">How It Works</a>
               <button
                 type="button"
                 onClick={login}
-                className="hover:text-white transition-colors"
+                className="hover:text-foreground transition-colors"
                 title="Sign in to browse the marketplace"
               >
                 Marketplace
@@ -52,7 +52,7 @@ function HomeContent() {
               <button
                 type="button"
                 onClick={login}
-                className="hover:text-white transition-colors"
+                className="hover:text-foreground transition-colors"
                 title="Sign in to view the leaderboard"
               >
                 Leaderboard

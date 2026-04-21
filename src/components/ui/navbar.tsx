@@ -140,7 +140,7 @@ export function Navbar() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="flex items-center justify-between h-16">
             <Link href="/" className="flex items-center gap-2">
-              <span className="text-xl font-black text-white">
+              <span className="text-xl font-black text-foreground">
                 Team<span className="text-primary">Footy</span>
               </span>
               <span className="hidden sm:inline text-[10px] bg-primary/10 text-primary px-2 py-0.5 rounded-full font-semibold">
@@ -157,7 +157,7 @@ export function Navbar() {
                     "px-4 py-2 rounded-lg text-sm font-medium transition-colors",
                     pathname === item.href
                       ? "bg-primary/10 text-primary"
-                      : "text-muted hover:text-white hover:bg-white/5"
+                      : "text-muted hover:text-foreground hover:bg-foreground/5"
                   )}
                 >
                   {item.label}
@@ -173,13 +173,13 @@ export function Navbar() {
                     <button
                       onClick={() => setShowNotifications(!showNotifications)}
                       aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"}
-                      className="relative w-9 h-9 flex items-center justify-center rounded-lg hover:bg-white/5 transition-colors"
+                      className="relative w-9 h-9 flex items-center justify-center rounded-lg hover:bg-foreground/5 transition-colors"
                     >
                       <svg className="w-5 h-5 text-muted" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
                       </svg>
                       {unreadCount > 0 && (
-                        <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-500 rounded-full text-[9px] font-bold text-white flex items-center justify-center">
+                        <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-500 rounded-full text-[9px] font-bold text-foreground flex items-center justify-center">
                           {unreadCount > 9 ? "9+" : unreadCount}
                         </span>
                       )}
@@ -191,7 +191,7 @@ export function Navbar() {
                         <div className="fixed inset-0 z-40" onClick={() => setShowNotifications(false)} />
                         <div className="absolute right-0 top-12 w-[calc(100vw-2rem)] sm:w-80 max-w-80 bg-card border border-card-border rounded-2xl shadow-2xl z-50 overflow-hidden">
                           <div className="flex items-center justify-between px-4 py-3 border-b border-card-border">
-                            <h3 className="text-white font-bold text-sm">Notifications</h3>
+                            <h3 className="text-foreground font-bold text-sm">Notifications</h3>
                             {unreadCount > 0 && (
                               <button onClick={markAllRead} className="text-primary text-xs font-medium hover:underline">
                                 Mark all read
@@ -207,14 +207,14 @@ export function Navbar() {
                                   key={notif.id}
                                   onClick={() => handleNotifClick(notif)}
                                   className={cn(
-                                    "w-full text-left px-4 py-3 border-b border-card-border/50 hover:bg-white/5 transition-colors",
+                                    "w-full text-left px-4 py-3 border-b border-card-border/50 hover:bg-foreground/5 transition-colors",
                                     !notif.read && "bg-primary/5",
                                   )}
                                 >
                                   <div className="flex items-start gap-2">
                                     {!notif.read && <span className="w-1.5 h-1.5 bg-primary rounded-full mt-1.5 flex-shrink-0" />}
                                     <div className="flex-1 min-w-0">
-                                      <p className="text-white text-sm font-medium">{notif.title}</p>
+                                      <p className="text-foreground text-sm font-medium">{notif.title}</p>
                                       <p className="text-muted text-xs truncate">{notif.message}</p>
                                       <p className="text-muted text-[10px] mt-0.5">
                                         {new Date(notif.created_at).toLocaleDateString()}
@@ -234,7 +234,7 @@ export function Navbar() {
                   <button
                     onClick={() => setShowSettings(true)}
                     aria-label="Settings"
-                    className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-white/5 transition-colors"
+                    className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-foreground/5 transition-colors"
                   >
                     <svg className="w-5 h-5 text-muted" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 010 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 010-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28z" />
@@ -277,8 +277,8 @@ export function Navbar() {
           <div className="fixed inset-0 z-50 bg-black/60" onClick={() => setShowSettings(false)} />
           <div role="dialog" aria-modal="true" aria-label="Settings" className="fixed top-0 right-0 bottom-0 z-50 w-80 max-w-[85vw] bg-card border-l border-card-border shadow-2xl flex flex-col animate-in slide-in-from-right duration-200">
             <div className="flex items-center justify-between px-5 py-4 border-b border-card-border">
-              <h2 className="text-white font-bold text-lg">Settings</h2>
-              <button onClick={() => setShowSettings(false)} className="text-muted hover:text-white" aria-label="Close settings">
+              <h2 className="text-foreground font-bold text-lg">Settings</h2>
+              <button onClick={() => setShowSettings(false)} className="text-muted hover:text-foreground" aria-label="Close settings">
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                 </svg>
@@ -296,13 +296,13 @@ export function Navbar() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <p className="text-white font-bold truncate">{displayName}</p>
+                      <p className="text-foreground font-bold truncate">{displayName}</p>
                       {!editingName && (
                         <button
                           type="button"
                           onClick={() => { setNameInput(displayName || ""); setEditingName(true) }}
                           aria-label="Edit display name"
-                          className="shrink-0 text-muted hover:text-white transition-colors p-1 -m-1"
+                          className="shrink-0 text-muted hover:text-foreground transition-colors p-1 -m-1"
                         >
                           <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z" />
@@ -323,7 +323,7 @@ export function Navbar() {
                       onChange={(e) => setNameInput(e.target.value)}
                       maxLength={30}
                       autoFocus
-                      className="w-full bg-background border border-card-border rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-primary"
+                      className="w-full bg-background border border-card-border rounded-xl px-4 py-2.5 text-foreground text-sm focus:outline-none focus:border-primary"
                     />
                     <div className="flex gap-2">
                       <Button
@@ -360,25 +360,25 @@ export function Navbar() {
 
               {/* Links */}
               <div className="space-y-1">
-                <Link href="/profile" onClick={() => setShowSettings(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-muted hover:text-white hover:bg-white/5 transition-colors">
+                <Link href="/profile" onClick={() => setShowSettings(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-muted hover:text-foreground hover:bg-foreground/5 transition-colors">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0" />
                   </svg>
                   My Profile
                 </Link>
-                <Link href="/leaderboard" onClick={() => setShowSettings(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-muted hover:text-white hover:bg-white/5 transition-colors">
+                <Link href="/leaderboard" onClick={() => setShowSettings(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-muted hover:text-foreground hover:bg-foreground/5 transition-colors">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 18.75h-9m9 0a3 3 0 013 3h-15a3 3 0 013-3m9 0v-3.375c0-.621-.503-1.125-1.125-1.125h-.871M7.5 18.75v-3.375c0-.621.504-1.125 1.125-1.125h.872m5.007 0H9.497" />
                   </svg>
                   Ranks
                 </Link>
-                <Link href="/profile?tab=forge" onClick={() => setShowSettings(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-muted hover:text-white hover:bg-white/5 transition-colors">
+                <Link href="/profile?tab=forge" onClick={() => setShowSettings(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-muted hover:text-foreground hover:bg-foreground/5 transition-colors">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M15.362 5.214A8.252 8.252 0 0112 21 8.25 8.25 0 016.038 7.047 8.287 8.287 0 009 9.601a8.983 8.983 0 013.361-6.867 8.21 8.21 0 003 2.48z" />
                   </svg>
                   Card Forge
                 </Link>
-                <Link href="/rules" onClick={() => setShowSettings(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-muted hover:text-white hover:bg-white/5 transition-colors">
+                <Link href="/rules" onClick={() => setShowSettings(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-muted hover:text-foreground hover:bg-foreground/5 transition-colors">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.331 0 4.47.89 6.042 2.35" />
                   </svg>

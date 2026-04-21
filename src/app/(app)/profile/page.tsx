@@ -208,7 +208,7 @@ function ProfilePageInner() {
     return (
       <div className="max-w-2xl mx-auto p-4 pt-20 text-center">
         <div className="text-6xl mb-6">&#128100;</div>
-        <h2 className="text-3xl font-black text-white mb-4">Sign In</h2>
+        <h2 className="text-3xl font-black text-foreground mb-4">Sign In</h2>
         <p className="text-muted mb-8">Sign in to view your profile, cards, and stats.</p>
         <Button size="lg" onClick={login}>Sign In</Button>
       </div>
@@ -238,7 +238,7 @@ function ProfilePageInner() {
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h2 className="text-lg sm:text-2xl font-black text-white truncate">{displayName}</h2>
+                <h2 className="text-lg sm:text-2xl font-black text-foreground truncate">{displayName}</h2>
                 <HelpButton name="profile" size="sm" />
               </div>
               <div className="flex items-center gap-3 mt-0.5">
@@ -259,9 +259,9 @@ function ProfilePageInner() {
         </div>
 
         <div className="grid grid-cols-4 gap-2 sm:gap-3">
-          <Stat label="Cards" value={cards.length} color="text-white" />
+          <Stat label="Cards" value={cards.length} color="text-foreground" />
           <Stat label="World Class" value={worldClassCount} color="text-yellow-400" />
-          <Stat label="Squad" value={`${startersAssigned}/8`} color="text-white" />
+          <Stat label="Squad" value={`${startersAssigned}/8`} color="text-foreground" />
           <Stat label="Points" value={userPoints.total || 0} color="text-primary" />
           <div className="bg-background rounded-xl p-3 sm:p-4 text-center col-span-4">
             {balanceLoading ? (
@@ -314,7 +314,7 @@ function ProfilePageInner() {
           Day 10 mobile pass. Pull-rate callouts give enough texture. */}
       {!hasClaimed && (
         <div className="bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/30 rounded-2xl p-6 mb-8 text-center">
-          <h3 className="text-xl font-black text-white mb-1">Claim your free pack</h3>
+          <h3 className="text-xl font-black text-foreground mb-1">Claim your free pack</h3>
           <p className="text-muted text-sm mb-4">11 random player cards — enough to build a full team.</p>
           <div className="flex justify-center gap-4 text-xs text-muted mb-4">
             <span className="text-yellow-400 font-bold">2% World Class</span>
@@ -331,10 +331,10 @@ function ProfilePageInner() {
       {/* Tab switcher */}
       {cards.length > 0 && (
         <div className="flex gap-1 bg-card border border-card-border rounded-xl p-1 mb-6">
-          <button onClick={() => setProfileTab("collection")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", profileTab === "collection" ? "bg-primary text-white" : "text-muted hover:text-white")}>
+          <button onClick={() => setProfileTab("collection")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", profileTab === "collection" ? "bg-primary text-foreground" : "text-muted hover:text-foreground")}>
             Collection
           </button>
-          <button onClick={() => setProfileTab("forge")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", profileTab === "forge" ? "bg-red-600 text-white" : "text-muted hover:text-white")}>
+          <button onClick={() => setProfileTab("forge")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", profileTab === "forge" ? "bg-red-600 text-foreground" : "text-muted hover:text-foreground")}>
             Card Forge
           </button>
         </div>
@@ -344,7 +344,7 @@ function ProfilePageInner() {
       {profileTab === "collection" && cards.length > 0 && (
         <div className="mb-8">
           <div className="flex items-center justify-between mb-3 gap-2">
-            <h3 className="text-base sm:text-lg font-bold text-white flex-shrink-0">Your Collection</h3>
+            <h3 className="text-base sm:text-lg font-bold text-foreground flex-shrink-0">Your Collection</h3>
             <div className="flex gap-1.5 text-[10px] sm:text-xs overflow-x-auto flex-shrink-0">
               {worldClassCount > 0 && (
                 <span className="bg-yellow-500/10 text-yellow-400 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg font-bold whitespace-nowrap">
@@ -401,14 +401,14 @@ function ProfilePageInner() {
           {/* Forge mode selector */}
           <div className="flex gap-1 bg-card border border-card-border rounded-xl p-1 mb-4">
             {([
-              { key: "upward" as const, label: "Combine", desc: "Merge 2-10 cards — more cards + higher rank = better odds", activeClass: "bg-green-600 text-white" },
-              { key: "downward" as const, label: "Burn", desc: "Sacrifice a card for 2-4 lower cards (guaranteed minimums)", activeClass: "bg-red-600 text-white" },
-              { key: "retirement" as const, label: "Retire", desc: "Swap a retiring/unsupported player for same tier", activeClass: "bg-slate-500 text-white" },
+              { key: "upward" as const, label: "Combine", desc: "Merge 2-10 cards — more cards + higher rank = better odds", activeClass: "bg-green-600 text-foreground" },
+              { key: "downward" as const, label: "Burn", desc: "Sacrifice a card for 2-4 lower cards (guaranteed minimums)", activeClass: "bg-red-600 text-foreground" },
+              { key: "retirement" as const, label: "Retire", desc: "Swap a retiring/unsupported player for same tier", activeClass: "bg-slate-500 text-foreground" },
             ]).map(({ key, label, desc, activeClass }) => (
               <button key={key} onClick={() => { setBurnMode(key); setBurnSelected(new Set()); setBurnResult(null); setBurnError(null) }}
-                className={cn("flex-1 px-3 py-2.5 rounded-lg text-center transition-all", burnMode === key ? activeClass : "text-muted hover:text-white")}>
+                className={cn("flex-1 px-3 py-2.5 rounded-lg text-center transition-all", burnMode === key ? activeClass : "text-muted hover:text-foreground")}>
                 <span className="block text-sm font-bold">{label}</span>
-                <span className={cn("text-[9px] block", burnMode === key ? "text-white/70" : "text-muted")}>{desc}</span>
+                <span className={cn("text-[9px] block", burnMode === key ? "text-foreground/70" : "text-muted")}>{desc}</span>
               </button>
             ))}
           </div>
@@ -416,7 +416,7 @@ function ProfilePageInner() {
           {/* Result */}
           {burnResult && (
             <div className="bg-gradient-to-r from-primary/10 to-accent/10 border border-primary/30 rounded-2xl p-4 mb-4 text-center">
-              <p className="text-white font-bold">Forge Complete!</p>
+              <p className="text-foreground font-bold">Forge Complete!</p>
               {burnResult.result && <p className="text-primary">{burnResult.result.playerName} — {RANK_LABELS[burnResult.result.rank as PlayerRank]}</p>}
               {burnResult.results && burnResult.results.map((r: { playerName: string; rank: string }, i: number) => (
                 <p key={i} className="text-primary">{r.playerName} — {RANK_LABELS[r.rank as PlayerRank]}</p>
@@ -430,7 +430,7 @@ function ProfilePageInner() {
             <div className="bg-red-500/10 border border-red-500/30 rounded-2xl p-5 mb-4">
               <h4 className="text-red-400 font-bold mb-2">Confirm Burn</h4>
               <p className="text-muted text-sm mb-4">
-                This is <strong className="text-white">permanent</strong>. {burnSelected.size} card{burnSelected.size > 1 ? "s" : ""} will be destroyed forever.
+                This is <strong className="text-foreground">permanent</strong>. {burnSelected.size} card{burnSelected.size > 1 ? "s" : ""} will be destroyed forever.
                 {burnMode === "upward" && " You will receive 1 card. Higher total weight = better odds at a higher rank."}
                 {burnMode === "downward" && burnSelectedRank === "world-class" && " You will receive 2-4 cards (guaranteed at least 1 Elite)."}
                 {burnMode === "downward" && burnSelectedRank === "elite" && " You will receive 2-3 cards (guaranteed at least 1 First Team)."}
@@ -642,7 +642,7 @@ function ProfileTodoList({ userId, cards, squad, hasClaimed, authFetch }: {
     <div className="bg-card border border-card-border rounded-2xl p-5 mb-8">
       <div className="flex items-center gap-2 mb-3">
         <span className="text-lg">&#9745;</span>
-        <h3 className="text-lg font-bold text-white">To Do</h3>
+        <h3 className="text-lg font-bold text-foreground">To Do</h3>
         <span className="bg-primary/10 text-primary text-xs font-bold px-2 py-0.5 rounded-full">{todos.length}</span>
       </div>
       <div className="space-y-2">
@@ -655,13 +655,13 @@ function ProfileTodoList({ userId, cards, squad, hasClaimed, authFetch }: {
               todo.priority === "urgent"
                 ? "bg-red-500/10 border border-red-500/20 hover:bg-red-500/15"
                 : todo.priority === "low"
-                ? "bg-background/50 hover:bg-white/5"
-                : "bg-background hover:bg-white/5"
+                ? "bg-background/50 hover:bg-foreground/5"
+                : "bg-background hover:bg-foreground/5"
             )}
           >
             <div>
               <p className={cn("text-sm font-bold",
-                todo.priority === "urgent" ? "text-red-400" : todo.priority === "low" ? "text-muted" : "text-white"
+                todo.priority === "urgent" ? "text-red-400" : todo.priority === "low" ? "text-muted" : "text-foreground"
               )}>
                 {todo.title}
               </p>

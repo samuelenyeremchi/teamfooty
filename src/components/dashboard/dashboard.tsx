@@ -3,11 +3,13 @@
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState, useEffect } from "react"
+import { ShoppingCart, Trophy } from "lucide-react"
 import { useAppStore } from "@/lib/store"
 import { useAuth } from "@/lib/auth"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { CompositeCardModal } from "@/components/ui/composite-card-modal"
 import { Button } from "@/components/ui/button"
+import { EmptyState } from "@/components/ui/empty-state"
 import { usePrizePool } from "@/lib/use-prize-pool"
 import { ALL_PLAYERS } from "@/data/players"
 import { cn } from "@/lib/utils"
@@ -305,7 +307,12 @@ export function Dashboard() {
                   )
                 })
               ) : (
-                <p className="text-muted text-sm text-center py-4">No trades yet. Be the first to buy or sell!</p>
+                <EmptyState
+                  icon={<ShoppingCart />}
+                  title="No trades yet"
+                  description="Be the first to buy or sell. Your listings power the Season Pool."
+                  size="sm"
+                />
               )}
             </div>
           </Section>
@@ -368,7 +375,12 @@ export function Dashboard() {
                   </div>
                 ))
               ) : (
-                <p className="text-muted text-sm text-center py-4">Leaderboard will populate once scoring begins</p>
+                <EmptyState
+                  icon={<Trophy />}
+                  title="Opens at kickoff"
+                  description="The top 10 appears here on day 1 of the tournament."
+                  size="sm"
+                />
               )}
             </div>
           </Section>

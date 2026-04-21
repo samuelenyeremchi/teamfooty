@@ -10,6 +10,7 @@ import {
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "./button"
+import { EmptyState } from "./empty-state"
 import { ThemeToggle } from "./theme-toggle"
 import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
@@ -204,7 +205,12 @@ export function Navbar() {
                           </div>
                           <div className="max-h-80 overflow-y-auto">
                             {notifications.length === 0 ? (
-                              <p className="text-muted text-sm text-center py-8">No notifications yet</p>
+                              <EmptyState
+                                icon={<Bell />}
+                                title="All caught up"
+                                description="We'll ping you when your captain scores, an offer lands, or a barter moves."
+                                size="sm"
+                              />
                             ) : (
                               notifications.slice(0, 20).map((notif) => (
                                 <button

@@ -17,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { PushToggle } from "@/components/notifications/push-toggle"
 import { HelpButton } from "@/components/ui/help-button"
 import { ShareProfileButton } from "@/components/profile/share-profile-button"
+import { ReferralPanel } from "@/components/profile/referral-panel"
 import { getStarterSlotKeys } from "@/lib/formations"
 
 export default function ProfilePage() {
@@ -284,6 +285,10 @@ export default function ProfilePage() {
           <PushToggle userId={userId} hasClaimed={hasClaimed} />
         </div>
       )}
+
+      {/* Referral panel — invite link + tier badges. Hidden pre-claim too
+          so the first impression isn't a growth pitch. */}
+      {hasClaimed && <ReferralPanel userId={userId} />}
 
       {/* To Do List */}
       <ProfileTodoList userId={userId} cards={cards} squad={squad} hasClaimed={hasClaimed} authFetch={authFetch} />

@@ -65,7 +65,7 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
                 onClick={handleOpen}
               >
                 {/* Pack background */}
-                <div className="absolute inset-0 bg-gradient-to-b from-primary/80 to-primary rounded-2xl border-2 border-primary shadow-2xl shadow-primary/30 overflow-hidden">
+                <div className="absolute inset-0 bg-gradient-to-b from-primary/80 to-primary rounded-lg border-2 border-primary shadow-2xl shadow-primary/30 overflow-hidden">
                   <div className="absolute inset-0 card-shimmer" />
 
                   {/* Pack design */}
@@ -108,7 +108,7 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
                 }}
                 transition={{ duration: 1.5 }}
               >
-                <div className="absolute inset-0 bg-gradient-to-b from-primary to-primary/80 rounded-2xl border-2 border-yellow-400 shadow-2xl shadow-yellow-400/50 overflow-hidden">
+                <div className="absolute inset-0 bg-gradient-to-b from-primary to-primary/80 rounded-lg border-2 border-yellow-400 shadow-2xl shadow-yellow-400/50 overflow-hidden">
                   <div className="absolute inset-0 bg-white/20" />
                   <div className="absolute inset-0 flex items-center justify-center">
                     <motion.div

@@ -70,7 +70,7 @@ export function AgeGate() {
       aria-modal="true"
       aria-labelledby="age-gate-title"
     >
-      <div className="max-w-md w-full bg-card border border-card-border rounded-2xl p-6 shadow-2xl text-left">
+      <div className="max-w-md w-full bg-card border border-card-border rounded-lg p-6 shadow-2xl text-left">
         <h2 id="age-gate-title" className="text-foreground font-black text-xl mb-1">
           Before you play
         </h2>

@@ -89,7 +89,7 @@ export function PublicProfile({ userId }: { userId: string }) {
       <main className="max-w-4xl mx-auto px-4 py-12">
         {/* Header */}
         <div className="mb-8 text-center">
-          <div className="inline-block bg-card border border-card-border rounded-2xl px-6 py-5">
+          <div className="inline-block bg-card border border-card-border rounded-lg px-6 py-5">
             <p className="text-muted text-[11px] uppercase tracking-wider font-semibold mb-1">TeamFooty Player</p>
             <h1 className="text-3xl sm:text-4xl font-black text-foreground">{displayName}</h1>
             <div className="flex items-center justify-center gap-6 mt-4 text-sm">
@@ -181,7 +181,7 @@ function LoadingState() {
     <div className="min-h-screen">
       <main className="max-w-4xl mx-auto px-4 py-12">
         <div className="mb-8 text-center">
-          <Skeleton className="h-24 w-64 mx-auto rounded-2xl" />
+          <Skeleton className="h-24 w-64 mx-auto rounded-lg" />
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
           {Array.from({ length: 10 }).map((_, i) => (

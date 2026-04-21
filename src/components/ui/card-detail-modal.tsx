@@ -296,7 +296,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
 
   return (
     <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={`${card.player.shortName} card details`} className="bg-card border border-card-border rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label={`${card.player.shortName} card details`} className="bg-card border border-card-border rounded-xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         {/* Card visual */}
         <div className="flex justify-center pt-6 pb-4">
           <PlayerCardComponent player={player} card={card} size="lg" />

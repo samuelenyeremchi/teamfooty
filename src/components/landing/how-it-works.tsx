@@ -60,7 +60,7 @@ export function HowItWorks() {
           {steps.map((step) => (
             <div
               key={step.number}
-              className="relative bg-card border border-card-border rounded-2xl p-6 hover:border-primary/30 transition-all duration-300 group"
+              className="relative bg-card border border-card-border rounded-lg p-6 hover:border-primary/30 transition-all duration-300 group"
             >
               <div className="text-6xl font-black text-foreground/5 absolute top-4 right-4">
                 {step.number}

@@ -236,7 +236,7 @@ function ProfilePageInner() {
   return (
     <div className="max-w-4xl mx-auto p-3 sm:p-4 pt-4 sm:pt-8">
       {/* Profile header */}
-      <div className="bg-card border border-card-border rounded-2xl p-4 sm:p-6 mb-6 sm:mb-8">
+      <div className="bg-card border border-card-border rounded-lg p-4 sm:p-6 mb-6 sm:mb-8">
         <div className="flex items-center justify-between mb-4 sm:mb-6">
           <div className="flex items-center gap-3 sm:gap-4 min-w-0">
             <div className="w-10 h-10 sm:w-16 sm:h-16 bg-primary/20 rounded-full flex items-center justify-center flex-shrink-0">
@@ -321,7 +321,7 @@ function ProfilePageInner() {
           redundant "one free per user" tagline + emoji were cut in the
           Day 10 mobile pass. Pull-rate callouts give enough texture. */}
       {!hasClaimed && (
-        <div className="bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/30 rounded-2xl p-6 mb-8 text-center">
+        <div className="bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/30 rounded-lg p-6 mb-8 text-center">
           <h3 className="text-xl font-black text-foreground mb-1">Claim your free pack</h3>
           <p className="text-muted text-sm mb-4">11 random player cards — enough to build a full team.</p>
           <div className="flex justify-center gap-4 text-xs text-muted mb-4">
@@ -338,7 +338,7 @@ function ProfilePageInner() {
 
       {/* Tab switcher */}
       {cards.length > 0 && (
-        <div className="flex gap-1 bg-card border border-card-border rounded-xl p-1 mb-6">
+        <div className="flex gap-1 bg-card border border-card-border rounded-md p-1 mb-6">
           <button onClick={() => setProfileTab("collection")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", profileTab === "collection" ? "bg-primary text-foreground" : "text-muted hover:text-foreground")}>
             Collection
           </button>
@@ -407,7 +407,7 @@ function ProfilePageInner() {
       {profileTab === "forge" && cards.length > 0 && (
         <div className="mb-8">
           {/* Forge mode selector */}
-          <div className="flex gap-1 bg-card border border-card-border rounded-xl p-1 mb-4">
+          <div className="flex gap-1 bg-card border border-card-border rounded-md p-1 mb-4">
             {([
               { key: "upward" as const, label: "Combine", desc: "Merge 2-10 cards — more cards + higher rank = better odds", activeClass: "bg-green-600 text-foreground" },
               { key: "downward" as const, label: "Burn", desc: "Sacrifice a card for 2-4 lower cards (guaranteed minimums)", activeClass: "bg-red-600 text-foreground" },
@@ -423,7 +423,7 @@ function ProfilePageInner() {
 
           {/* Result */}
           {burnResult && (
-            <div className="bg-gradient-to-r from-primary/10 to-accent/10 border border-primary/30 rounded-2xl p-4 mb-4 text-center">
+            <div className="bg-gradient-to-r from-primary/10 to-accent/10 border border-primary/30 rounded-lg p-4 mb-4 text-center">
               <p className="text-foreground font-bold">Forge Complete!</p>
               {burnResult.result && <p className="text-primary">{burnResult.result.playerName} — {RANK_LABELS[burnResult.result.rank as PlayerRank]}</p>}
               {burnResult.results && burnResult.results.map((r: { playerName: string; rank: string }, i: number) => (
@@ -435,7 +435,7 @@ function ProfilePageInner() {
 
           {/* Confirmation modal */}
           {burnConfirm && (
-            <div className="bg-state-danger/10 border border-state-danger/30 rounded-2xl p-5 mb-4">
+            <div className="bg-state-danger/10 border border-state-danger/30 rounded-lg p-5 mb-4">
               <h4 className="text-state-danger font-bold mb-2">Confirm burn</h4>
               <p className="text-muted text-sm mb-4">
                 This is <strong className="text-foreground">permanent</strong>. {burnSelected.size} card{burnSelected.size > 1 ? "s" : ""} will be destroyed forever.
@@ -647,7 +647,7 @@ function ProfileTodoList({ userId, cards, squad, hasClaimed, authFetch }: {
   if (todos.length === 0) return null
 
   return (
-    <div className="bg-card border border-card-border rounded-2xl p-5 mb-8">
+    <div className="bg-card border border-card-border rounded-lg p-5 mb-8">
       <div className="flex items-center gap-2 mb-3">
         <span className="text-lg">&#9745;</span>
         <h3 className="text-lg font-bold text-foreground">To Do</h3>

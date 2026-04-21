@@ -180,7 +180,7 @@ export function Dashboard() {
       )}
 
       {isAuthenticated && hasClaimed && startersAssigned < 8 && (
-        <div className="bg-gradient-to-r from-blue-500/10 to-blue-400/10 border border-blue-500/30 rounded-2xl p-6 mb-8">
+        <div className="bg-gradient-to-r from-blue-500/10 to-blue-400/10 border border-blue-500/30 rounded-lg p-6 mb-8">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
             <div>
               <h3 className="text-lg font-bold text-foreground">Build your squad</h3>
@@ -386,13 +386,13 @@ export function Dashboard() {
           </Section>
 
           {/* Countdown */}
-          <div className="bg-card border border-card-border rounded-2xl p-6 text-center">
+          <div className="bg-card border border-card-border rounded-lg p-6 text-center">
             <p className="text-muted text-sm mb-3 uppercase tracking-wider font-medium">Kickoff in</p>
             <Countdown />
           </div>
 
           {/* Season Zero rewards */}
-          <div className="bg-gradient-to-b from-primary/10 to-card border border-primary/30 rounded-2xl p-6 text-center">
+          <div className="bg-gradient-to-b from-primary/10 to-card border border-primary/30 rounded-lg p-6 text-center">
             <p className="text-primary text-sm font-semibold uppercase tracking-wider mb-1">Season Zero Rewards</p>
             <p className="text-2xl font-black text-foreground">Packs + Elite Cards</p>
             <p className="text-muted text-xs mt-1">Top performers win exclusive cards. Cash payouts launch S26/27 — watch the Season Pool grow.</p>
@@ -400,7 +400,7 @@ export function Dashboard() {
 
           {/* Not signed in CTA */}
           {!isAuthenticated && (
-            <div className="bg-card border border-card-border rounded-2xl p-6 text-center">
+            <div className="bg-card border border-card-border rounded-lg p-6 text-center">
               <h3 className="text-foreground font-bold mb-2">Join the Game</h3>
               <p className="text-muted text-sm mb-4">Free during Season Zero. Claim your pack.</p>
               <Button onClick={login} className="w-full">Sign in</Button>
@@ -421,7 +421,7 @@ export function Dashboard() {
 
 function StatCard({ label, value, sub, color }: { label: string; value: string; sub: string; color: string }) {
   return (
-    <div className="bg-card border border-card-border rounded-2xl p-4">
+    <div className="bg-card border border-card-border rounded-lg p-4">
       <p className="text-muted text-xs uppercase tracking-wider">{label}</p>
       <p className={cn("text-2xl font-black", color)}>{value}</p>
       <p className="text-muted text-[10px] mt-0.5">{sub}</p>
@@ -431,7 +431,7 @@ function StatCard({ label, value, sub, color }: { label: string; value: string; 
 
 function Section({ title, link, linkText, children }: { title: string; link: string; linkText: string; children: React.ReactNode }) {
   return (
-    <div className="bg-card border border-card-border rounded-2xl p-5">
+    <div className="bg-card border border-card-border rounded-lg p-5">
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-lg font-bold text-foreground">{title}</h3>
         <Link href={link} className="text-primary text-xs font-semibold hover:underline">{linkText}</Link>

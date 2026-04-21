@@ -111,7 +111,7 @@ export function ShareCard({ type, cards, displayName, rank, totalPoints, totalUs
       {/* Share card visual */}
       <div
         ref={cardRef}
-        className="bg-gradient-to-br from-card via-background to-card border border-card-border rounded-2xl p-5 relative overflow-hidden"
+        className="bg-gradient-to-br from-card via-background to-card border border-card-border rounded-lg p-5 relative overflow-hidden"
       >
         {/* Background decoration */}
         <div className="absolute inset-0 pitch-pattern opacity-5" />

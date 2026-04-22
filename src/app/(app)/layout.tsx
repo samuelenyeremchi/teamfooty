@@ -17,6 +17,10 @@ export default function AppLayout({
 }) {
   return (
     <div className="min-h-screen">
+      {/* Skip-link — first focusable element on the page. Lets keyboard
+          users bypass the nav chrome and land directly in content. */}
+      <a href="#main-content" className="skip-link">Skip to content</a>
+
       {/* Only mount AuthSyncProvider when Privy is configured */}
       {isPrivyConfigured() && <AuthSyncProvider />}
       <OfflineIndicator />
@@ -28,7 +32,7 @@ export default function AppLayout({
       <GeoBanner />
       <OnboardingGate />
       <Navbar />
-      <main className="pt-16 pb-20 md:pb-8">
+      <main id="main-content" className="pt-16 pb-20 md:pb-8">
         <ErrorBoundary>
           {children}
         </ErrorBoundary>

@@ -131,7 +131,7 @@ export function CoachMarks({ userId, hasCompletedOnboarding, onFinished }: Coach
       aria-labelledby="onboarding-step-title"
     >
       <div
-        className="bg-card border border-card-border rounded-2xl shadow-xl max-w-md w-full p-6 relative text-left"
+        className="bg-card border border-card-border rounded-lg shadow-xl max-w-md w-full p-6 relative text-left"
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
       >

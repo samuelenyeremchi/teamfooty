@@ -57,36 +57,38 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
               exit={{ scale: 1.2, opacity: 0 }}
               className="text-center"
             >
-              {/* Pack visual */}
+              {/* Pack visual — 63:88 locked to match the card product
+                  ratio; card-shimmer kept here (it's the one surface in
+                  the app allowed to shimmer, per the Phase 2 motion
+                  policy — sealed pack is explicitly the foil moment). */}
               <motion.div
-                className="relative w-64 h-80 mx-auto mb-8 cursor-pointer"
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
+                className="relative w-56 aspect-[63/88] mx-auto mb-8 cursor-pointer"
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.97 }}
                 onClick={handleOpen}
               >
-                {/* Pack background */}
-                <div className="absolute inset-0 bg-gradient-to-b from-primary/80 to-primary rounded-2xl border-2 border-primary shadow-2xl shadow-primary/30 overflow-hidden">
-                  <div className="absolute inset-0 card-shimmer" />
+                <div className="absolute inset-0 bg-gradient-to-b from-brand-emphasis to-primary rounded-lg border border-primary shadow-2xl shadow-primary/30 overflow-hidden">
+                  <div className="absolute inset-0 card-shimmer" aria-hidden />
 
-                  {/* Pack design */}
+                  {/* Pack face */}
                   <div className="absolute inset-0 flex flex-col items-center justify-center p-6">
-                    <div className="text-6xl mb-4">&#9917;</div>
-                    <h3 className="text-white font-black text-2xl">TeamFooty</h3>
-                    <p className="text-white/80 text-sm mt-1">World Cup 2026</p>
-                    <div className="mt-4 bg-white/20 rounded-full px-4 py-1">
-                      <span className="text-white text-sm font-semibold">11 Players</span>
+                    <p className="text-white/85 text-[10px] font-semibold uppercase tracking-[0.18em] mb-2">Season Zero</p>
+                    <h3 className="font-display text-white font-bold text-3xl tracking-tight">TeamFooty</h3>
+                    <p className="text-white/70 text-sm mt-1">World Cup 2026</p>
+                    <div className="mt-6 bg-white/15 border border-white/20 rounded-full px-3 py-1">
+                      <span className="font-display text-white text-xs font-semibold tabular tracking-wide">11 cards</span>
                     </div>
                   </div>
 
-                  {/* Seal line */}
-                  <div className="absolute top-0 left-0 right-0 h-1 bg-yellow-400" />
+                  {/* Seal line — thin gold edge at top */}
+                  <div className="absolute top-0 left-0 right-0 h-0.5 bg-rank-worldclass" aria-hidden />
                 </div>
               </motion.div>
 
-              <h2 className="text-2xl font-bold text-white mb-2">Your Starter Pack</h2>
-              <p className="text-muted mb-6">Tap to open</p>
+              <h2 className="font-display text-2xl font-bold text-white mb-2 tracking-tight">Your starter pack</h2>
+              <p className="text-white/70 mb-6 text-sm">Tap to open.</p>
               <Button onClick={handleOpen} size="lg">
-                Open Pack
+                Open pack
               </Button>
             </motion.div>
           )}
@@ -101,22 +103,23 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
               className="text-center"
             >
               <motion.div
-                className="w-64 h-80 mx-auto relative"
+                className="w-56 aspect-[63/88] mx-auto relative"
                 animate={{
                   rotateY: [0, 10, -10, 15, -15, 0],
                   scale: [1, 1.05, 1.05, 1.1, 1.1, 1.2],
                 }}
                 transition={{ duration: 1.5 }}
               >
-                <div className="absolute inset-0 bg-gradient-to-b from-primary to-primary/80 rounded-2xl border-2 border-yellow-400 shadow-2xl shadow-yellow-400/50 overflow-hidden">
-                  <div className="absolute inset-0 bg-white/20" />
+                <div className="absolute inset-0 bg-gradient-to-b from-primary to-brand-emphasis rounded-lg border-2 border-rank-worldclass shadow-2xl shadow-rank-worldclass/50 overflow-hidden">
+                  <div className="absolute inset-0 bg-white/20" aria-hidden />
                   <div className="absolute inset-0 flex items-center justify-center">
                     <motion.div
-                      animate={{ scale: [1, 2, 3], opacity: [1, 0.5, 0] }}
+                      animate={{ scale: [1, 1.6, 2.2], opacity: [1, 0.5, 0] }}
                       transition={{ duration: 1.5 }}
-                      className="text-8xl"
+                      className="font-display text-white font-black text-6xl tracking-tight"
+                      aria-hidden
                     >
-                      &#9917;
+                      TF
                     </motion.div>
                   </div>
                 </div>
@@ -132,16 +135,16 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
               animate={{ opacity: 1 }}
               className="text-center"
             >
-              <h2 className="text-2xl font-bold text-white mb-2">
-                {phase === "complete" ? "Your Cards" : "Revealing..."}
+              <h2 className="font-display text-2xl font-bold text-white mb-2 tracking-tight">
+                {phase === "complete" ? "Your cards" : "Revealing…"}
               </h2>
               {phase === "complete" && (
-                <p className="text-muted mb-4 text-sm">
-                  {worldClassCount > 0 && <span className="text-yellow-400 font-bold">{worldClassCount} World Class</span>}
+                <p className="text-white/70 mb-4 text-sm tabular">
+                  {worldClassCount > 0 && <span className="text-rank-worldclass font-semibold">{worldClassCount} World Class</span>}
                   {worldClassCount > 0 && eliteCount > 0 && " · "}
-                  {eliteCount > 0 && <span className="text-purple-400 font-bold">{eliteCount} Elite</span>}
+                  {eliteCount > 0 && <span className="text-rank-elite font-semibold">{eliteCount} Elite</span>}
                   {(worldClassCount > 0 || eliteCount > 0) && " · "}
-                  <span className="text-slate-400">{pack.cards.length - worldClassCount - eliteCount} Others</span>
+                  <span className="text-rank-squad">{pack.cards.length - worldClassCount - eliteCount} Others</span>
                 </p>
               )}
 
@@ -169,7 +172,7 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
 
               {phase === "complete" && (
                 <Button onClick={onComplete} size="lg">
-                  Build Your Team
+                  Build your team
                 </Button>
               )}
             </motion.div>

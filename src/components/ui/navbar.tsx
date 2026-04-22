@@ -10,6 +10,7 @@ import {
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "./button"
+import { EmptyState } from "./empty-state"
 import { ThemeToggle } from "./theme-toggle"
 import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
@@ -142,7 +143,7 @@ export function Navbar() {
   return (
     <>
       {/* Desktop top nav */}
-      <nav className="fixed top-0 left-0 right-0 z-40 bg-background/80 backdrop-blur-xl border-b border-card-border">
+      <nav aria-label="Primary" className="fixed top-0 left-0 right-0 z-40 bg-background/80 backdrop-blur-xl border-b border-card-border">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="flex items-center justify-between h-16">
             <Link href="/" className="flex items-center gap-2">
@@ -160,7 +161,7 @@ export function Navbar() {
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "px-4 py-2 rounded-lg text-sm font-medium transition-colors",
+                    "px-4 py-2 rounded-md text-sm font-medium transition-colors",
                     pathname === item.href
                       ? "bg-primary/10 text-primary"
                       : "text-muted hover:text-foreground hover:bg-foreground/5"
@@ -193,7 +194,7 @@ export function Navbar() {
                     {showNotifications && (
                       <>
                         <div className="fixed inset-0 z-40" onClick={() => setShowNotifications(false)} />
-                        <div className="absolute right-0 top-12 w-[calc(100vw-2rem)] sm:w-80 max-w-80 bg-card border border-card-border rounded-2xl shadow-2xl z-50 overflow-hidden">
+                        <div className="absolute right-0 top-12 w-[calc(100vw-2rem)] sm:w-80 max-w-80 bg-card border border-card-border rounded-lg shadow-2xl z-50 overflow-hidden">
                           <div className="flex items-center justify-between px-4 py-3 border-b border-card-border">
                             <h3 className="text-foreground font-bold text-sm">Notifications</h3>
                             {unreadCount > 0 && (
@@ -204,7 +205,12 @@ export function Navbar() {
                           </div>
                           <div className="max-h-80 overflow-y-auto">
                             {notifications.length === 0 ? (
-                              <p className="text-muted text-sm text-center py-8">No notifications yet</p>
+                              <EmptyState
+                                icon={<Bell />}
+                                title="All caught up"
+                                description="We'll ping you when your captain scores, an offer lands, or a barter moves."
+                                size="sm"
+                              />
                             ) : (
                               notifications.slice(0, 20).map((notif) => (
                                 <button
@@ -252,7 +258,7 @@ export function Navbar() {
       </nav>
 
       {/* Mobile bottom nav */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-card/95 backdrop-blur-xl border-t border-card-border">
+      <nav aria-label="Mobile" className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-card/95 backdrop-blur-xl border-t border-card-border">
         <div className="flex items-center justify-around py-2 px-2">
           {navItems.map(({ href, label, Icon }) => (
             <Link

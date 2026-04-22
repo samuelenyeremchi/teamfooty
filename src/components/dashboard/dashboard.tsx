@@ -422,9 +422,9 @@ export function Dashboard() {
 function StatCard({ label, value, sub, color }: { label: string; value: string; sub: string; color: string }) {
   return (
     <div className="bg-card border border-card-border rounded-lg p-4">
-      <p className="text-muted text-xs uppercase tracking-wider">{label}</p>
-      <p className={cn("text-2xl font-black", color)}>{value}</p>
-      <p className="text-muted text-[10px] mt-0.5">{sub}</p>
+      <p className="text-muted text-[11px] font-semibold uppercase tracking-[0.14em]">{label}</p>
+      <p className={cn("font-display text-3xl font-bold tabular leading-none mt-2", color)}>{value}</p>
+      <p className="text-muted text-[11px] mt-1.5 leading-tight">{sub}</p>
     </div>
   )
 }
@@ -433,7 +433,7 @@ function Section({ title, link, linkText, children }: { title: string; link: str
   return (
     <div className="bg-card border border-card-border rounded-lg p-5">
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-lg font-bold text-foreground">{title}</h3>
+        <h3 className="font-display text-lg font-semibold text-foreground tracking-tight">{title}</h3>
         <Link href={link} className="text-primary text-xs font-semibold hover:underline">{linkText}</Link>
       </div>
       {children}

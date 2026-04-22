@@ -100,21 +100,31 @@ export function Dashboard() {
   // Calculate live countdown
   const daysToKickoff = getCountdown(WORLD_CUP_START).days
 
-  // Fetch real dashboard data
+  // Fetch real dashboard data. The "setDashLoading(true)" at the top of
+  // the effect trips React 19's set-state-in-effect lint — intentional
+  // here: we need the skeleton to flash on userId change. Alternative
+  // (useReducer + status state machine) is more complexity than the
+  // problem deserves; a per-line disable with this comment is honest.
   useEffect(() => {
+    let cancelled = false
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setDashLoading(true)
     setDashError(false)
     const url = userId ? `/api/dashboard?userId=${userId}` : "/api/dashboard"
     fetch(url)
       .then((r) => r.json())
-      .then((d) => setData({
-        top10: d.top10 || [],
-        recentSales: d.recentSales || [],
-        userRank: d.userRank || null,
-        totalUsers: d.totalUsers || 0,
-      }))
-      .catch(() => setDashError(true))
-      .finally(() => setDashLoading(false))
+      .then((d) => {
+        if (cancelled) return
+        setData({
+          top10: d.top10 || [],
+          recentSales: d.recentSales || [],
+          userRank: d.userRank || null,
+          totalUsers: d.totalUsers || 0,
+        })
+      })
+      .catch(() => { if (!cancelled) setDashError(true) })
+      .finally(() => { if (!cancelled) setDashLoading(false) })
+    return () => { cancelled = true }
   }, [userId])
 
   const rankDisplay = data.userRank ? `#${data.userRank}` : hasClaimed ? "--" : "--"

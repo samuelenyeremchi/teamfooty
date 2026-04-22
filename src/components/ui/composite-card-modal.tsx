@@ -152,13 +152,17 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "de
   const [offerDuration, setOfferDuration] = useState<number | null>(DEFAULT_DURATION_DAYS)
   const [offerEditMode, setOfferEditMode] = useState(false)
 
-  // Sync "my current offer" into the edit form when it loads
-  useEffect(() => {
-    if (myOffer) {
-      setOfferAmount(String(Number(myOffer.price_per_card)))
-      setOfferDuration(null)
-    }
-  }, [myOffer])
+  // Seed the edit form once when my offer first loads. useState as a
+  // transition tracker + setState-during-render is the React-docs-
+  // blessed "state derived from props you can also override" pattern
+  // (https://react.dev/reference/react/useState#storing-information-from-previous-renders).
+  // Bounded by the id-equality check so it can't loop.
+  const [seededForOfferId, setSeededForOfferId] = useState<string | null>(null)
+  if (myOffer && seededForOfferId !== myOffer.id) {
+    setSeededForOfferId(myOffer.id)
+    setOfferAmount(String(Number(myOffer.price_per_card)))
+    setOfferDuration(null)
+  }
 
   // ---------------- Handlers: listing (owner) ----------------
 
@@ -747,8 +751,10 @@ function BarterSlide({
 }) {
   const [idx, setIdx] = useState(0)
   const containerRef = useRef<HTMLDivElement>(null)
-  // Reset position when list shrinks
-  useEffect(() => { if (idx >= barterOffers.length && barterOffers.length > 0) setIdx(0) }, [barterOffers.length, idx])
+  // Cap idx at render time instead of resetting via setState-in-effect.
+  // When the barter list shrinks below the current index, this clamps it
+  // down in the same render — no cascading re-render required.
+  const safeIdx = barterOffers.length > 0 ? Math.min(idx, barterOffers.length - 1) : 0
 
   if (loadingData) return <p className="text-muted text-sm text-center py-6">Loading barters…</p>
 
@@ -767,7 +773,7 @@ function BarterSlide({
     )
   }
 
-  const offer = barterOffers[idx]
+  const offer = barterOffers[safeIdx]
   const isMine = offer.proposer_id === userId
 
   return (
@@ -777,8 +783,8 @@ function BarterSlide({
         <div className="flex items-center justify-between">
           <button
             onClick={() => setIdx((i) => Math.max(0, i - 1))}
-            disabled={idx === 0}
-            className={cn("text-xl px-2", idx === 0 ? "text-muted/30" : "text-foreground hover:text-primary")}
+            disabled={safeIdx === 0}
+            className={cn("text-xl px-2", safeIdx === 0 ? "text-muted/30" : "text-foreground hover:text-primary")}
           >
             ‹
           </button>
@@ -787,15 +793,15 @@ function BarterSlide({
               <button
                 key={i}
                 onClick={() => setIdx(i)}
-                className={cn("w-1.5 h-1.5 rounded-full transition-all", i === idx ? "bg-primary w-4" : "bg-muted/40")}
+                className={cn("w-1.5 h-1.5 rounded-full transition-all", i === safeIdx ? "bg-primary w-4" : "bg-muted/40")}
                 aria-label={`Offer ${i + 1}`}
               />
             ))}
           </div>
           <button
             onClick={() => setIdx((i) => Math.min(barterOffers.length - 1, i + 1))}
-            disabled={idx === barterOffers.length - 1}
-            className={cn("text-xl px-2", idx === barterOffers.length - 1 ? "text-muted/30" : "text-foreground hover:text-primary")}
+            disabled={safeIdx === barterOffers.length - 1}
+            className={cn("text-xl px-2", safeIdx === barterOffers.length - 1 ? "text-muted/30" : "text-foreground hover:text-primary")}
           >
             ›
           </button>
@@ -841,7 +847,7 @@ function BarterSlide({
 
       {barterOffers.length > 1 && (
         <p className="text-muted text-[10px] text-center">
-          {idx + 1} of {barterOffers.length}
+          {safeIdx + 1} of {barterOffers.length}
         </p>
       )}
     </div>

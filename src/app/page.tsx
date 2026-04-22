@@ -20,9 +20,10 @@ function HomeContent() {
   if (isAuthenticated) {
     return (
       <div className="min-h-screen">
+        <a href="#main-content" className="skip-link">Skip to content</a>
         <OnboardingGate />
         <Navbar />
-        <main className="pt-16 pb-20 md:pb-8">
+        <main id="main-content" className="pt-16 pb-20 md:pb-8">
           <Dashboard />
         </main>
       </div>
@@ -32,47 +33,50 @@ function HomeContent() {
   // Guests see the landing page. Marketplace/Leaderboard links trigger
   // sign-in instead of navigating to the auth wall — no rage-clicks.
   return (
-    <main className="min-h-screen">
-      <nav className="fixed top-0 left-0 right-0 z-40 bg-background/60 backdrop-blur-xl border-b border-card-border/50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <div className="flex items-center justify-between h-16">
-            <span className="text-xl font-black text-foreground">
-              Team<span className="text-primary">Footy</span>
-            </span>
-            <div className="hidden sm:flex items-center gap-6 text-sm text-muted">
-              <a href="#how-it-works" className="hover:text-foreground transition-colors">How it works</a>
+    <>
+      <a href="#main-content" className="skip-link">Skip to content</a>
+      <main id="main-content" className="min-h-screen">
+        <nav aria-label="Main" className="fixed top-0 left-0 right-0 z-40 bg-background/60 backdrop-blur-xl border-b border-card-border/50">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6">
+            <div className="flex items-center justify-between h-16">
+              <span className="text-xl font-black text-foreground">
+                Team<span className="text-primary">Footy</span>
+              </span>
+              <div className="hidden sm:flex items-center gap-6 text-sm text-muted">
+                <a href="#how-it-works" className="hover:text-foreground transition-colors">How it works</a>
+                <button
+                  type="button"
+                  onClick={login}
+                  className="hover:text-foreground transition-colors"
+                  title="Sign in to browse the marketplace"
+                >
+                  Marketplace
+                </button>
+                <button
+                  type="button"
+                  onClick={login}
+                  className="hover:text-foreground transition-colors"
+                  title="Sign in to view the leaderboard"
+                >
+                  Leaderboard
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={login}
-                className="hover:text-foreground transition-colors"
-                title="Sign in to browse the marketplace"
+                className="bg-primary text-primary-foreground px-5 py-2 rounded-md font-semibold text-sm hover:bg-brand-emphasis transition-colors btn-glow"
               >
-                Marketplace
-              </button>
-              <button
-                type="button"
-                onClick={login}
-                className="hover:text-foreground transition-colors"
-                title="Sign in to view the leaderboard"
-              >
-                Leaderboard
+                Get started
               </button>
             </div>
-            <button
-              type="button"
-              onClick={login}
-              className="bg-primary text-primary-foreground px-5 py-2 rounded-xl font-semibold text-sm hover:bg-primary/90 transition-colors btn-glow"
-            >
-              Get Started
-            </button>
           </div>
-        </div>
-      </nav>
-      <Hero />
-      <HowItWorks />
-      <Features />
-      <Footer />
-    </main>
+        </nav>
+        <Hero />
+        <HowItWorks />
+        <Features />
+        <Footer />
+      </main>
+    </>
   )
 }
 

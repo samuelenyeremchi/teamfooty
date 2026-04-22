@@ -237,6 +237,49 @@ body {
               color var(--motion-medium) var(--motion-ease-standard);
 }
 
+/* =========================================================
+   Accessibility — global focus-visible fallback
+   Components can still override with their own ring styles,
+   but anything without an explicit focus treatment falls back
+   to a visible brand-coloured outline. Keyboard-only — mouse
+   clicks won't trigger it (WCAG 2.1 SC 2.4.7).
+   =========================================================*/
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* Skip-link — visible only when focused. Lets keyboard users jump
+   straight to #main-content past the nav/chrome. Positioned off-
+   screen until focus lands on it. */
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: 16px;
+  z-index: 100;
+  padding: 10px 16px;
+  background: var(--brand);
+  color: var(--brand-foreground);
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  font-size: 14px;
+  transition: top var(--motion-fast) var(--motion-ease-standard);
+}
+.skip-link:focus {
+  top: 12px;
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
 /* Display face is opt-in via .font-display utility (or the
    Tailwind class of the same name) — not every header wants
    the geometric personality. Ratings, scorelines, and hero
@@ -366,6 +409,89 @@ body {
 }
 .btn-glow:hover {
   box-shadow: 0 0 20px var(--brand-soft);
+}
+
+/* =========================================================
+   Player-card rank finish — rank-differentiated surface
+   treatments. Applied as a decorative overlay layer inside
+   the card frame; kept in one place so the art direction can
+   retune without touching markup.
+   =========================================================*/
+
+/* World Class — holographic foil. Conic gradient gives an
+   iridescent sheen; mix-blend-mode lets the flag gradient
+   underneath show through. Only the foil overlay is animated
+   (slow rotation), not the whole card. */
+@keyframes foil-rotate {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+.card-foil-worldclass {
+  background:
+    conic-gradient(
+      from 120deg at 50% 50%,
+      rgba(251, 191, 36, 0.35) 0deg,
+      rgba(244, 114, 182, 0.25) 80deg,
+      rgba(96, 165, 250, 0.25) 160deg,
+      rgba(52, 211, 153, 0.22) 240deg,
+      rgba(251, 191, 36, 0.35) 360deg
+    );
+  mix-blend-mode: overlay;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* Elite — subtle diagonal weave. repeating-linear-gradient at
+   low alpha so the violet frame reads without competing with
+   the rating. */
+.card-finish-elite {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(168, 85, 247, 0.06) 0px,
+    rgba(168, 85, 247, 0.06) 1px,
+    transparent 1px,
+    transparent 9px
+  );
+  pointer-events: none;
+}
+
+/* First Team — soft linear sheen, no pattern. Meant to read
+   as clean + pro rather than decorated. */
+.card-finish-firstteam {
+  background: linear-gradient(165deg, rgba(59, 130, 246, 0.08), transparent 65%);
+  pointer-events: none;
+}
+
+/* Squad Player — flat matte (no overlay). Left here for
+   symmetry in the component; renders as transparent. */
+.card-finish-squad {
+  background: transparent;
+  pointer-events: none;
+}
+
+/* Small corner accent for WC + Elite — rendered as a pseudo
+   diamond in the top-left to telegraph "premium" at a glance
+   without leaning entirely on color. */
+.card-corner-mark {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 10px;
+  height: 10px;
+  transform: rotate(45deg);
+  border: 1px solid currentColor;
+  pointer-events: none;
+  opacity: 0.7;
+}
+
+/* =========================================================
+   Reduced motion: kill the foil rotation.
+   =========================================================*/
+@media (prefers-reduced-motion: reduce) {
+  .card-foil-worldclass {
+    animation: none !important;
+  }
 }
 
 /* =========================================================

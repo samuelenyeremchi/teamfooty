@@ -27,7 +27,7 @@ export function Countdown() {
     <div className="flex gap-2 sm:gap-4">
       {units.map((unit) => (
         <div key={unit.label} className="text-center">
-          <div className="bg-card border border-card-border rounded-xl px-2 py-2 sm:px-5 sm:py-3 min-w-[52px] sm:min-w-[80px]">
+          <div className="bg-card border border-card-border rounded-md px-2 py-2 sm:px-5 sm:py-3 min-w-[52px] sm:min-w-[80px]">
             <span className="text-2xl sm:text-4xl font-black text-foreground tabular-nums">
               {String(unit.value).padStart(2, "0")}
             </span>

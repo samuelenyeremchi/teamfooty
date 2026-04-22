@@ -196,7 +196,7 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
 
   return (
     <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-card border border-card-border rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-card border border-card-border rounded-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         {/* Header */}
         <div className="p-6 border-b border-card-border">
           <div className="flex items-center gap-4">
@@ -372,7 +372,7 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
                 <div>
                   <input type="text" placeholder="Optional message..." value={counterMessage}
                     onChange={(e) => setCounterMessage(e.target.value)}
-                    className="w-full bg-background border border-card-border rounded-xl px-4 py-2 text-foreground text-sm placeholder:text-muted focus:outline-none focus:border-primary mb-3" />
+                    className="w-full bg-background border border-card-border rounded-md px-4 py-2 text-foreground text-sm placeholder:text-muted focus:outline-none focus:border-primary mb-3" />
                   <div className="flex gap-3">
                     <Button className="flex-1" onClick={handleNegotiate} disabled={processing}>
                       {processing ? "Sending..." : isProposer ? `Update Offer (${selectedCards.size} cards)` : `Send Counter (${selectedCards.size} cards)`}

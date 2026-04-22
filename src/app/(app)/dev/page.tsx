@@ -69,13 +69,13 @@ export default function DevPage() {
 
   return (
     <div className="max-w-4xl mx-auto p-4 pt-8">
-      <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 mb-8">
+      <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-4 mb-8">
         <h2 className="text-xl font-black text-amber-400 mb-1">Dev Tools</h2>
         <p className="text-amber-400/70 text-sm">Testing tools for development. Not visible in production.</p>
       </div>
 
       {/* Status */}
-      <div className="bg-card border border-card-border rounded-2xl p-6 mb-6">
+      <div className="bg-card border border-card-border rounded-lg p-6 mb-6">
         <h3 className="text-lg font-bold text-foreground mb-4">App State</h3>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
           <StatusItem label="Authenticated" value={isAuthenticated ? "Yes" : "No"} ok={isAuthenticated} />
@@ -90,7 +90,7 @@ export default function DevPage() {
       </div>
 
       {/* Quick Actions */}
-      <div className="bg-card border border-card-border rounded-2xl p-6 mb-6">
+      <div className="bg-card border border-card-border rounded-lg p-6 mb-6">
         <h3 className="text-lg font-bold text-foreground mb-4">Quick Actions</h3>
         <div className="flex flex-wrap gap-3">
           {!isAuthenticated && (
@@ -116,7 +116,7 @@ export default function DevPage() {
       </div>
 
       {/* Scoring Pipeline */}
-      <div className="bg-card border border-card-border rounded-2xl p-6 mb-6">
+      <div className="bg-card border border-card-border rounded-lg p-6 mb-6">
         <h3 className="text-lg font-bold text-foreground mb-2">Scoring Pipeline</h3>
         <p className="text-muted text-sm mb-4">
           Run the scoring pipeline to calculate fantasy points. Mock mode uses simulated tournament data.
@@ -137,7 +137,7 @@ export default function DevPage() {
       </div>
 
       {/* Mock Tournament */}
-      <div className="bg-card border border-card-border rounded-2xl p-6 mb-6">
+      <div className="bg-card border border-card-border rounded-lg p-6 mb-6">
         <h3 className="text-lg font-bold text-foreground mb-2">Mock Tournament Simulation</h3>
         <p className="text-muted text-sm mb-4">
           Simulates a mini 8-team World Cup (FR, BR, AR, GB, DE, ES, PT, NL).
@@ -201,7 +201,7 @@ export default function DevPage() {
       </div>
 
       {/* Testing checklist */}
-      <div className="bg-card border border-card-border rounded-2xl p-6">
+      <div className="bg-card border border-card-border rounded-lg p-6">
         <h3 className="text-lg font-bold text-foreground mb-4">E2E Test Checklist</h3>
         <div className="space-y-2 text-sm">
           <CheckItem label="Sign in (Privy modal opens)" done={isAuthenticated} />

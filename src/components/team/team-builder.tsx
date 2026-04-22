@@ -225,9 +225,9 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Formation pitch */}
         <div className="lg:col-span-2">
-          <div className="relative bg-gradient-to-b from-pitch-green to-pitch-dark rounded-3xl p-2 sm:p-6 min-h-[420px] sm:min-h-[500px] overflow-hidden">
+          <div className="relative bg-gradient-to-b from-pitch-green to-pitch-dark rounded-xl p-2 sm:p-6 min-h-[420px] sm:min-h-[500px] overflow-hidden">
             {/* Pitch markings */}
-            <div className="absolute inset-4 border-2 border-foreground/20 rounded-2xl" />
+            <div className="absolute inset-4 border-2 border-foreground/20 rounded-lg" />
             <div className="absolute top-1/2 left-4 right-4 h-px bg-foreground/20" />
             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-24 h-24 border-2 border-foreground/20 rounded-full" />
 
@@ -297,7 +297,7 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
           </div>
 
           {/* Bench */}
-          <div className="mt-4 bg-card border border-card-border rounded-2xl p-4">
+          <div className="mt-4 bg-card border border-card-border rounded-lg p-4">
             <h3 className="text-sm font-bold text-foreground mb-3">Bench (3 reserves)</h3>
             <div className="flex gap-3">
               {bench.map((card, i) => {
@@ -339,7 +339,7 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
         </div>
 
         {/* Available cards panel */}
-        <div className="bg-card border border-card-border rounded-2xl p-4 max-h-[700px] overflow-y-auto">
+        <div className="bg-card border border-card-border rounded-lg p-4 max-h-[700px] overflow-y-auto">
           <h3 className="text-sm font-bold text-foreground mb-1">
             {selectedSlot
               ? `Select a ${positionFilter || "player"} for ${selectedSlot}`

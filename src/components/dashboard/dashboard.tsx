@@ -3,11 +3,13 @@
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState, useEffect } from "react"
+import { ShoppingCart, Trophy } from "lucide-react"
 import { useAppStore } from "@/lib/store"
 import { useAuth } from "@/lib/auth"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { CompositeCardModal } from "@/components/ui/composite-card-modal"
 import { Button } from "@/components/ui/button"
+import { EmptyState } from "@/components/ui/empty-state"
 import { usePrizePool } from "@/lib/use-prize-pool"
 import { ALL_PLAYERS } from "@/data/players"
 import { cn } from "@/lib/utils"
@@ -178,7 +180,7 @@ export function Dashboard() {
       )}
 
       {isAuthenticated && hasClaimed && startersAssigned < 8 && (
-        <div className="bg-gradient-to-r from-blue-500/10 to-blue-400/10 border border-blue-500/30 rounded-2xl p-6 mb-8">
+        <div className="bg-gradient-to-r from-blue-500/10 to-blue-400/10 border border-blue-500/30 rounded-lg p-6 mb-8">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
             <div>
               <h3 className="text-lg font-bold text-foreground">Build your squad</h3>
@@ -215,24 +217,32 @@ export function Dashboard() {
                         key={player.id}
                         onClick={() => openPlayerFloor(player.id, player.shortName)}
                         disabled={openingCard === player.id}
-                        className="flex-shrink-0 bg-background rounded-xl p-3 w-36 sm:w-40 text-left hover:bg-foreground/5 transition-colors disabled:opacity-50"
+                        // Surface: elevated tier + subtle border so the card reads
+                        // as a distinct chip against the section's raised surface.
+                        // `bg-background` blended into the page color (looked
+                        // "transparent"); `bg-surface-elevated` gives proper
+                        // visual separation in both themes.
+                        className="flex-shrink-0 bg-surface-elevated border border-border-subtle rounded-md p-3 w-36 sm:w-40 text-left hover:border-foreground/20 transition-colors disabled:opacity-50"
                       >
-                        <div className="flex items-center gap-2 mb-1">
+                        <div className="flex items-center gap-2 mb-1.5">
                           <span className={cn(
-                            "text-sm font-black",
-                            i === 0 ? "text-yellow-400" : i === 1 ? "text-slate-300" : i === 2 ? "text-orange-400" : "text-muted"
+                            "font-display text-sm font-bold tabular",
+                            // Medal colours — gold/silver/bronze for 1/2/3. The
+                            // raw Tailwind values still work here since these are
+                            // semantic icons (medal ranks), not theme surfaces.
+                            i === 0 ? "text-amber-500" : i === 1 ? "text-slate-400" : i === 2 ? "text-orange-500" : "text-muted",
                           )}>
                             {i + 1}
                           </span>
                           <span className={cn(
-                            "text-[9px] font-bold px-1.5 py-0.5 rounded text-foreground",
-                            group.color
+                            "text-[10px] font-semibold px-1.5 py-0.5 rounded-xs text-white tabular",
+                            group.color,
                           )}>
                             {player.rating}
                           </span>
                         </div>
-                        <p className="text-foreground text-sm font-bold truncate">{player.shortName}</p>
-                        <p className="text-muted text-[10px] truncate">{player.nationality}</p>
+                        <p className="text-foreground text-sm font-semibold truncate">{player.shortName}</p>
+                        <p className="text-muted text-[11px] truncate">{player.nationality}</p>
                       </button>
                     ))}
                   </div>
@@ -297,7 +307,12 @@ export function Dashboard() {
                   )
                 })
               ) : (
-                <p className="text-muted text-sm text-center py-4">No trades yet. Be the first to buy or sell!</p>
+                <EmptyState
+                  icon={<ShoppingCart />}
+                  title="No trades yet"
+                  description="Be the first to buy or sell. Your listings power the Season Pool."
+                  size="sm"
+                />
               )}
             </div>
           </Section>
@@ -360,19 +375,24 @@ export function Dashboard() {
                   </div>
                 ))
               ) : (
-                <p className="text-muted text-sm text-center py-4">Leaderboard will populate once scoring begins</p>
+                <EmptyState
+                  icon={<Trophy />}
+                  title="Opens at kickoff"
+                  description="The top 10 appears here on day 1 of the tournament."
+                  size="sm"
+                />
               )}
             </div>
           </Section>
 
           {/* Countdown */}
-          <div className="bg-card border border-card-border rounded-2xl p-6 text-center">
+          <div className="bg-card border border-card-border rounded-lg p-6 text-center">
             <p className="text-muted text-sm mb-3 uppercase tracking-wider font-medium">Kickoff in</p>
             <Countdown />
           </div>
 
           {/* Season Zero rewards */}
-          <div className="bg-gradient-to-b from-primary/10 to-card border border-primary/30 rounded-2xl p-6 text-center">
+          <div className="bg-gradient-to-b from-primary/10 to-card border border-primary/30 rounded-lg p-6 text-center">
             <p className="text-primary text-sm font-semibold uppercase tracking-wider mb-1">Season Zero Rewards</p>
             <p className="text-2xl font-black text-foreground">Packs + Elite Cards</p>
             <p className="text-muted text-xs mt-1">Top performers win exclusive cards. Cash payouts launch S26/27 — watch the Season Pool grow.</p>
@@ -380,7 +400,7 @@ export function Dashboard() {
 
           {/* Not signed in CTA */}
           {!isAuthenticated && (
-            <div className="bg-card border border-card-border rounded-2xl p-6 text-center">
+            <div className="bg-card border border-card-border rounded-lg p-6 text-center">
               <h3 className="text-foreground font-bold mb-2">Join the Game</h3>
               <p className="text-muted text-sm mb-4">Free during Season Zero. Claim your pack.</p>
               <Button onClick={login} className="w-full">Sign in</Button>
@@ -401,19 +421,19 @@ export function Dashboard() {
 
 function StatCard({ label, value, sub, color }: { label: string; value: string; sub: string; color: string }) {
   return (
-    <div className="bg-card border border-card-border rounded-2xl p-4">
-      <p className="text-muted text-xs uppercase tracking-wider">{label}</p>
-      <p className={cn("text-2xl font-black", color)}>{value}</p>
-      <p className="text-muted text-[10px] mt-0.5">{sub}</p>
+    <div className="bg-card border border-card-border rounded-lg p-4">
+      <p className="text-muted text-[11px] font-semibold uppercase tracking-[0.14em]">{label}</p>
+      <p className={cn("font-display text-3xl font-bold tabular leading-none mt-2", color)}>{value}</p>
+      <p className="text-muted text-[11px] mt-1.5 leading-tight">{sub}</p>
     </div>
   )
 }
 
 function Section({ title, link, linkText, children }: { title: string; link: string; linkText: string; children: React.ReactNode }) {
   return (
-    <div className="bg-card border border-card-border rounded-2xl p-5">
+    <div className="bg-card border border-card-border rounded-lg p-5">
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-lg font-bold text-foreground">{title}</h3>
+        <h3 className="font-display text-lg font-semibold text-foreground tracking-tight">{title}</h3>
         <Link href={link} className="text-primary text-xs font-semibold hover:underline">{linkText}</Link>
       </div>
       {children}

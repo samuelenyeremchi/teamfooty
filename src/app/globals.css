@@ -237,6 +237,49 @@ body {
               color var(--motion-medium) var(--motion-ease-standard);
 }
 
+/* =========================================================
+   Accessibility — global focus-visible fallback
+   Components can still override with their own ring styles,
+   but anything without an explicit focus treatment falls back
+   to a visible brand-coloured outline. Keyboard-only — mouse
+   clicks won't trigger it (WCAG 2.1 SC 2.4.7).
+   =========================================================*/
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* Skip-link — visible only when focused. Lets keyboard users jump
+   straight to #main-content past the nav/chrome. Positioned off-
+   screen until focus lands on it. */
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: 16px;
+  z-index: 100;
+  padding: 10px 16px;
+  background: var(--brand);
+  color: var(--brand-foreground);
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  font-size: 14px;
+  transition: top var(--motion-fast) var(--motion-ease-standard);
+}
+.skip-link:focus {
+  top: 12px;
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
 /* Display face is opt-in via .font-display utility (or the
    Tailwind class of the same name) — not every header wants
    the geometric personality. Ratings, scorelines, and hero

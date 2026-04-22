@@ -143,7 +143,7 @@ export function Navbar() {
   return (
     <>
       {/* Desktop top nav */}
-      <nav className="fixed top-0 left-0 right-0 z-40 bg-background/80 backdrop-blur-xl border-b border-card-border">
+      <nav aria-label="Primary" className="fixed top-0 left-0 right-0 z-40 bg-background/80 backdrop-blur-xl border-b border-card-border">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="flex items-center justify-between h-16">
             <Link href="/" className="flex items-center gap-2">
@@ -258,7 +258,7 @@ export function Navbar() {
       </nav>
 
       {/* Mobile bottom nav */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-card/95 backdrop-blur-xl border-t border-card-border">
+      <nav aria-label="Mobile" className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-card/95 backdrop-blur-xl border-t border-card-border">
         <div className="flex items-center justify-around py-2 px-2">
           {navItems.map(({ href, label, Icon }) => (
             <Link

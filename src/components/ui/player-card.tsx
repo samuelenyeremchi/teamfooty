@@ -100,9 +100,19 @@ export function PlayerCardComponent({
   const color = rankColor(rank)
   const showCornerMark = rank === "world-class" || rank === "elite"
 
+  // Accessibility: when onClick is provided we want keyboard activation +
+  // a clear role. Render a native <button> so Enter/Space work for free
+  // and screen readers announce "<Player name>, button". When there's no
+  // onClick, render a div (non-interactive display).
+  const Tag = (onClick ? "button" : "div") as "button" | "div"
+  const interactiveProps = onClick
+    ? { type: "button" as const, "aria-label": `${player.shortName}, ${player.nationality}, rated ${player.rating}` }
+    : {}
+
   return (
-    <div
+    <Tag
       onClick={onClick}
+      {...interactiveProps}
       style={{ animationDelay: `${animationDelay}ms` }}
       className={cn(
         "relative rounded-lg overflow-hidden transition-transform duration-200 group",
@@ -260,6 +270,6 @@ export function PlayerCardComponent({
       {/* Hover polish — thin light sheen on hover so the card feels alive
           without any pulsing / shimmer noise. */}
       <div className="absolute inset-0 bg-white/0 group-hover:bg-white/5 transition-colors duration-150 pointer-events-none" />
-    </div>
+    </Tag>
   )
 }

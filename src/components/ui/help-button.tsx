@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react"
 import Link from "next/link"
+import { HelpCircle, X as XIcon } from "lucide-react"
 import { getHelp, type HelpContent } from "@/lib/help-copy"
 
 interface HelpButtonProps {
@@ -54,15 +55,12 @@ export function HelpButton({ name, size = "md", className }: HelpButtonProps) {
         onClick={() => setOpen(true)}
         aria-label={`Help for ${help.title}`}
         className={
-          "inline-flex items-center justify-center rounded-full bg-card border border-card-border text-muted hover:text-foreground hover:border-card-border/80 transition-colors " +
+          "inline-flex items-center justify-center rounded-full bg-card border border-card-border text-muted hover:text-foreground hover:border-border-strong transition-colors " +
           buttonSize +
           (className ? " " + className : "")
         }
       >
-        <svg className={iconSize} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-          <circle cx="12" cy="12" r="9" />
-          <path strokeLinecap="round" strokeLinejoin="round" d="M9.5 9a2.5 2.5 0 015 0c0 1.5-1.5 2-2.5 3v1M12 17h.01" />
-        </svg>
+        <HelpCircle className={iconSize} strokeWidth={1.75} />
       </button>
 
       {open && <HelpModal content={help} onClose={close} />}
@@ -80,11 +78,11 @@ function HelpModal({ content, onClose }: { content: HelpContent; onClose: () => 
       aria-labelledby="help-modal-title"
     >
       <div
-        className="bg-card border border-card-border rounded-lg shadow-xl max-w-md w-full p-6 text-left"
+        className="bg-card border border-card-border rounded-xl shadow-2xl max-w-md w-full p-6 text-left"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 mb-3">
-          <h2 id="help-modal-title" className="text-foreground text-xl font-black leading-tight">
+          <h2 id="help-modal-title" className="font-display text-foreground text-xl font-bold leading-tight tracking-tight">
             {content.title}
           </h2>
           <button
@@ -93,9 +91,7 @@ function HelpModal({ content, onClose }: { content: HelpContent; onClose: () => 
             aria-label="Close help"
             className="text-muted hover:text-foreground transition-colors -mr-1 -mt-1"
           >
-            <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 6l12 12M6 18L18 6" />
-            </svg>
+            <XIcon className="w-5 h-5" strokeWidth={1.75} />
           </button>
         </div>
 
@@ -103,8 +99,8 @@ function HelpModal({ content, onClose }: { content: HelpContent; onClose: () => 
 
         <ul className="space-y-2 mb-4">
           {content.bullets.map((b, i) => (
-            <li key={i} className="flex gap-2 text-sm text-foreground/90 leading-relaxed">
-              <span className="text-primary mt-0.5">•</span>
+            <li key={i} className="flex gap-2.5 text-sm text-foreground leading-relaxed">
+              <span className="text-primary mt-1.5 w-1 h-1 rounded-full bg-primary shrink-0" aria-hidden />
               <span>{b}</span>
             </li>
           ))}

@@ -243,7 +243,7 @@ export function Marketplace() {
   }
 
   // Apply client-side filters
-  let filtered = listings.filter((l) => {
+  const filtered = listings.filter((l) => {
     if (search && !l.card.player.name.toLowerCase().includes(search.toLowerCase()) &&
         !l.card.player.nationality.toLowerCase().includes(search.toLowerCase())) return false
     if (posFilter !== "ALL" && l.card.player.position !== posFilter) return false

@@ -25,15 +25,27 @@ export function PushToggle({ userId, hideBeforeClaim = false, hasClaimed = true 
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
 
+  // One-shot capability probe on mount: read browser permission state
+  // and snap UI to match. React 19's set-state-in-effect lint flags this
+  // as a potential cascade, but it's a single probe → single state set
+  // → done. Documented per-line rather than rewrapped in useReducer.
   useEffect(() => {
     if (!isPushSupported()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setState("unsupported")
       return
     }
     const perm = currentPermission()
-    if (perm === "granted") setState("granted")
-    else if (perm === "denied") setState("denied")
-    else setState("idle")
+    if (perm === "granted") {
+       
+      setState("granted")
+    } else if (perm === "denied") {
+       
+      setState("denied")
+    } else {
+       
+      setState("idle")
+    }
   }, [])
 
   if (state === "unsupported") {

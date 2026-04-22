@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import { useAppStore } from "@/lib/store"
 import { CoachMarks } from "./coach-marks"
 
@@ -10,22 +10,24 @@ import { CoachMarks } from "./coach-marks"
  * state says "already onboarded" or the component's own "finished" flag
  * flips after dismiss.
  *
- * Mounted once at the (app) layout.
+ * Sign-out handling is delegated to React by keying the inner component
+ * on the userId. When the user signs out and back in (even as a different
+ * account), React unmounts the old instance and mounts a fresh one with
+ * `dismissed = false`. No ref-during-render dance, no cascade.
  */
 export function OnboardingGate() {
   const userId = useAppStore((s) => s.userId)
-  const onboardingCompleted = useAppStore((s) => s.onboardingCompleted)
   const isAuthenticated = useAppStore((s) => s.isAuthenticated)
+  if (!isAuthenticated || !userId) return null
+  // Keying on userId remounts the inner dismissable gate fresh whenever
+  // the account changes, so stale `dismissed` state never carries over.
+  return <OnboardingGateInner key={userId} userId={userId} />
+}
+
+function OnboardingGateInner({ userId }: { userId: string }) {
+  const onboardingCompleted = useAppStore((s) => s.onboardingCompleted)
   const [dismissed, setDismissed] = useState(false)
 
-  // Reset the dismissed flag if the user signs out + signs back in, or
-  // otherwise triggers an auth-state change. Prevents carrying a stale
-  // "dismissed" from a previous session into the next account's UX.
-  useEffect(() => {
-    if (!isAuthenticated) setDismissed(false)
-  }, [isAuthenticated])
-
-  if (!isAuthenticated) return null
   if (dismissed) return null
 
   return (

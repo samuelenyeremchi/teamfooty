@@ -96,7 +96,7 @@ describe("generatePack — long-run rarity distribution (10k packs)", () => {
   const iterations = 10_000
 
   it("approximates 2 / 8 / 25 / 65 rank distribution", () => {
-    let totals = { "world-class": 0, "elite": 0, "first-team": 0, "squad-player": 0 }
+    const totals = { "world-class": 0, "elite": 0, "first-team": 0, "squad-player": 0 }
     for (let i = 0; i < iterations; i++) {
       const p = calculatePackValue(generatePack(`user-${i}`))
       totals["world-class"] += p.worldClassCount

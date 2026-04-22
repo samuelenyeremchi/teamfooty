@@ -24,6 +24,8 @@ const EXPECTED_COLUMNS: Record<string, string[]> = {
     "id", "privy_id", "display_name", "wallet_address", "has_claimed_pack",
     "balance", "total_points", "group_stage_points", "knockout_points",
     "weighted_score", "onboarding_completed_at", "ref_code",
+    // Day 10 (migration 034) — age gate + terms of service
+    "age_confirmed_at", "tos_accepted_at",
   ],
   player_cards: ["id", "player_id", "owner_id", "mint_number", "token_id", "list_expires_at", "listable_after", "season_id"],
   squads: ["id", "user_id", "competition_id"],

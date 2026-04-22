@@ -88,11 +88,11 @@ export function PublicProfile({ userId }: { userId: string }) {
     <div className="min-h-screen">
       <main className="max-w-4xl mx-auto px-4 py-12">
         {/* Header */}
-        <div className="mb-8 text-center">
-          <div className="inline-block bg-card border border-card-border rounded-lg px-6 py-5">
-            <p className="text-muted text-[11px] uppercase tracking-wider font-semibold mb-1">TeamFooty Player</p>
-            <h1 className="text-3xl sm:text-4xl font-black text-foreground">{displayName}</h1>
-            <div className="flex items-center justify-center gap-6 mt-4 text-sm">
+        <div className="mb-10 text-center">
+          <div className="inline-block bg-card border border-card-border rounded-lg px-8 py-6">
+            <p className="text-muted text-[11px] uppercase tracking-[0.18em] font-semibold mb-2">TeamFooty player</p>
+            <h1 className="font-display text-3xl sm:text-4xl font-bold text-foreground tracking-tight leading-[1.05]">{displayName}</h1>
+            <div className="flex items-center justify-center gap-8 mt-5 text-sm">
               <Stat label="Points" value={formatPoints(user.totalPoints)} />
               <Stat label="Cards" value={String(cards.length)} />
               {listedCount > 0 && <Stat label="Listed" value={String(listedCount)} />}
@@ -102,9 +102,9 @@ export function PublicProfile({ userId }: { userId: string }) {
 
         {/* Collection */}
         {cards.length === 0 ? (
-          <div className="text-center text-muted py-12">
+          <p className="text-center text-muted py-12 text-sm">
             This player hasn&apos;t claimed any cards yet.
-          </div>
+          </p>
         ) : (
           <div className="space-y-8">
             {RANK_ORDER.map((rank) => {
@@ -112,11 +112,11 @@ export function PublicProfile({ userId }: { userId: string }) {
               if (group.length === 0) return null
               return (
                 <section key={rank}>
-                  <div className="flex items-center gap-2 mb-3">
-                    <h2 className={`text-sm font-black uppercase tracking-wider ${RANK_TEXT[rank]}`}>
+                  <div className="flex items-center gap-2.5 mb-3">
+                    <h2 className={`font-display text-sm font-semibold uppercase tracking-[0.18em] ${RANK_TEXT[rank]}`}>
                       {RANK_LABELS[rank]}
                     </h2>
-                    <span className="text-muted text-xs">{group.length}</span>
+                    <span className="text-muted text-xs tabular">{group.length}</span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
                     {group.map((c) => (
@@ -130,11 +130,11 @@ export function PublicProfile({ userId }: { userId: string }) {
         )}
 
         {/* Footer CTA for visitors */}
-        <div className="mt-12 text-center">
-          <p className="text-muted text-sm mb-3">Want to build your own squad for the World Cup?</p>
+        <div className="mt-16 text-center">
+          <p className="text-muted text-sm mb-4">Want to build your own squad for the World Cup?</p>
           <Link
             href="/"
-            className="inline-block bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-semibold px-6 py-2.5 rounded-xl transition-colors"
+            className="inline-block bg-primary hover:bg-brand-emphasis text-primary-foreground text-sm font-semibold px-6 py-2.5 rounded-md transition-colors"
           >
             Play TeamFooty →
           </Link>
@@ -147,8 +147,8 @@ export function PublicProfile({ userId }: { userId: string }) {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="text-foreground font-black text-xl leading-tight">{value}</p>
-      <p className="text-muted text-[11px] uppercase tracking-wider">{label}</p>
+      <p className="font-display text-foreground font-bold text-xl leading-none tabular">{value}</p>
+      <p className="text-muted text-[11px] uppercase tracking-[0.14em] mt-1.5">{label}</p>
     </div>
   )
 }

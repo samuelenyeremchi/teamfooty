@@ -2,6 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
+import {
+  X as XIcon,
+  Package,
+  Users as UsersIcon,
+  ArrowLeftRight,
+  Trophy,
+  ChevronLeft,
+  ChevronRight,
+  type LucideIcon,
+} from "lucide-react"
 import { useAuthFetch } from "@/lib/auth-fetch"
 
 // Minimum horizontal drag (px) before we count a swipe as a page-change
@@ -15,42 +25,51 @@ const SWIPE_THRESHOLD = 48
  * /api/user with action="complete-onboarding" — timestamp writes are
  * idempotent so double-submits don't matter.
  *
- * Intentionally NOT tied to router navigation. Each step is a fat card
- * with a CTA that deep-links to the relevant page; clicking a CTA finishes
- * onboarding and routes in one shot.
+ * Layout (post-PrediLeague-inspired redesign):
+ *   - Progress dots at the TOP, close X top-right
+ *   - Centered icon puck, title, body
+ *   - Primary CTA (deep-links to the target page)
+ *   - Back (bottom-left) / Next (bottom-right) secondary nav
  */
 
 interface Step {
-  emoji: string
   title: string
   body: string
   cta: { label: string; href: string }
+  Icon: LucideIcon
+  /** Tint token applied to the icon puck. Maps to one of the rank /
+   *  position / brand CSS variables so it themes cleanly. */
+  tint: string
 }
 
 const STEPS: Step[] = [
   {
-    emoji: "🎴",
+    Icon: Package,
+    tint: "var(--brand)",
     title: "Claim your free pack",
-    body: "11 player cards, one per account. This is your starting 11 — rare pulls are your headline cards, common pulls are your depth.",
-    cta: { label: "Claim my pack →", href: "/profile" },
+    body: "11 player cards, one per account. Your starting 11 — rare pulls are headline cards, common pulls are your depth.",
+    cta: { label: "Claim my pack", href: "/profile" },
   },
   {
-    emoji: "⚽",
+    Icon: UsersIcon,
+    tint: "var(--rank-firstteam)",
     title: "Build your squad",
-    body: "8 starters earn points, 3 bench players are your safety net. Pick a captain — their points get multiplied by 1.5×.",
-    cta: { label: "Build squad →", href: "/team" },
+    body: "Pick 8 starters and 3 bench. Name a captain — their points get multiplied by 1.5×.",
+    cta: { label: "Build squad", href: "/team" },
   },
   {
-    emoji: "📈",
+    Icon: ArrowLeftRight,
+    tint: "var(--rank-elite)",
     title: "Trade, barter, top the board",
-    body: "Spot undervalued players. Swap cards directly or make offers on the marketplace. Barter is zero-fee — pure craft.",
-    cta: { label: "Open marketplace →", href: "/marketplace" },
+    body: "Spot undervalued players. Swap cards directly or place offers on the marketplace. Barter is zero-fee — pure craft.",
+    cta: { label: "Open marketplace", href: "/marketplace" },
   },
   {
-    emoji: "🏆",
+    Icon: Trophy,
+    tint: "var(--rank-worldclass)",
     title: "Season Zero rewards",
-    body: "Top performers earn exclusive packs + guaranteed Elite cards for next season. The Season Pool ticks up — watch it to see how the 2026/27 cash mechanic will work.",
-    cta: { label: "See the rules →", href: "/rules" },
+    body: "Top performers earn exclusive packs + guaranteed Elite cards for 2026/27. The Season Pool ticks up as the mechanic takes shape.",
+    cta: { label: "See the rules", href: "/rules" },
   },
 ]
 
@@ -121,83 +140,108 @@ export function CoachMarks({ userId, hasCompletedOnboarding, onFinished }: Coach
   if (!userId) return null
 
   const current = STEPS[step]
+  const isFirst = step === 0
   const isLast = step === STEPS.length - 1
+  const { Icon } = current
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 text-left"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="onboarding-step-title"
     >
       <div
-        className="bg-card border border-card-border rounded-lg shadow-xl max-w-md w-full p-6 relative text-left"
+        className="bg-card border border-card-border rounded-xl shadow-2xl max-w-md w-full px-6 pt-5 pb-6 relative"
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
       >
-        {/* Skip */}
-        <button
-          type="button"
-          onClick={() => finish()}
-          className="absolute top-3 right-3 text-muted hover:text-foreground transition-colors text-xs"
-          aria-label="Skip onboarding"
-        >
-          Skip
-        </button>
-
-        {/* Emoji */}
-        <div className="text-5xl mb-3">{current.emoji}</div>
-
-        <h2 id="onboarding-step-title" className="text-foreground text-2xl font-black leading-tight mb-2">
-          {current.title}
-        </h2>
-
-        <p className="text-muted text-sm leading-relaxed mb-6">{current.body}</p>
-
-        {/* CTA */}
-        <button
-          type="button"
-          onClick={() => finish(current.cta.href)}
-          className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold py-3 rounded-xl transition-colors mb-4"
-        >
-          {current.cta.label}
-        </button>
-
-        {/* Step dots + nav */}
-        <div className="flex items-center justify-between">
-          <div className="flex gap-1.5">
+        {/* Top bar — progress dots centered, close-X on the right.
+            Dots moved here from the bottom per onboarding UX norm; the
+            eye naturally hits "where am I" before content. */}
+        <div className="flex items-center justify-center relative mb-6">
+          <div className="flex gap-1.5" role="tablist" aria-label="Onboarding progress">
             {STEPS.map((_, i) => (
               <button
                 key={i}
                 type="button"
+                role="tab"
+                aria-selected={i === step}
+                aria-label={`Step ${i + 1} of ${STEPS.length}`}
                 onClick={() => setStep(i)}
-                aria-label={`Go to step ${i + 1}`}
                 className={`h-1.5 rounded-full transition-all ${
-                  i === step ? "w-6 bg-primary" : "w-1.5 bg-muted/40"
+                  i === step ? "w-8 bg-primary" : "w-1.5 bg-foreground/15 hover:bg-foreground/30"
                 }`}
               />
             ))}
           </div>
-          <div className="flex gap-2 text-xs">
-            {step > 0 && (
-              <button
-                type="button"
-                onClick={() => setStep(step - 1)}
-                className="text-muted hover:text-foreground transition-colors"
-              >
-                ← Back
-              </button>
-            )}
-            {!isLast && (
-              <button
-                type="button"
-                onClick={() => setStep(step + 1)}
-                className="text-muted hover:text-foreground transition-colors"
-              >
-                Next →
-              </button>
-            )}
+          <button
+            type="button"
+            onClick={() => finish()}
+            aria-label="Skip onboarding"
+            className="absolute right-0 top-1/2 -translate-y-1/2 text-muted hover:text-foreground transition-colors p-1 -m-1"
+          >
+            <XIcon className="w-4 h-4" strokeWidth={1.75} />
+          </button>
+        </div>
+
+        {/* Centered icon puck — slightly smaller than the old w-20 emoji,
+            tint varies per step so the four steps feel distinct. */}
+        <div className="flex justify-center mb-5">
+          <div
+            className="w-14 h-14 rounded-xl flex items-center justify-center"
+            style={{ backgroundColor: `color-mix(in oklch, ${current.tint} 18%, transparent)` }}
+            aria-hidden
+          >
+            <Icon className="w-7 h-7" strokeWidth={1.75} style={{ color: current.tint }} />
           </div>
+        </div>
+
+        {/* Centered title + body */}
+        <h2
+          id="onboarding-step-title"
+          className="font-display text-foreground text-2xl font-bold leading-tight mb-3 text-center tracking-tight"
+        >
+          {current.title}
+        </h2>
+
+        <p className="text-muted text-sm leading-relaxed mb-6 text-center px-2">
+          {current.body}
+        </p>
+
+        {/* Primary CTA — keeps our deep-link semantics (each step lands
+            the user on the actual page, not just a "next"). */}
+        <button
+          type="button"
+          onClick={() => finish(current.cta.href)}
+          className="w-full bg-primary hover:bg-brand-emphasis text-primary-foreground font-semibold py-3 rounded-md transition-colors mb-4"
+        >
+          {current.cta.label}
+        </button>
+
+        {/* Split secondary nav — Back on the left, Next on the right.
+            Both stay visible across steps so the spacing doesn't jump;
+            first step disables Back rather than hiding it. */}
+        <div className="flex items-center justify-between text-sm">
+          <button
+            type="button"
+            onClick={() => setStep(step - 1)}
+            disabled={isFirst}
+            className="inline-flex items-center gap-1 text-muted hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            aria-label="Previous step"
+          >
+            <ChevronLeft className="w-4 h-4" strokeWidth={1.75} />
+            Back
+          </button>
+          <button
+            type="button"
+            onClick={() => (isLast ? finish() : setStep(step + 1))}
+            className="inline-flex items-center gap-1 text-muted hover:text-foreground transition-colors"
+            aria-label={isLast ? "Finish onboarding" : "Next step"}
+          >
+            {isLast ? "Done" : "Next"}
+            <ChevronRight className="w-4 h-4" strokeWidth={1.75} />
+          </button>
         </div>
       </div>
     </div>

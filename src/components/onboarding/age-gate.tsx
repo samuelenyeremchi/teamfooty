@@ -30,11 +30,14 @@ export function AgeGate() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // Gate only shows if the user is signed in AND the server hasn't given us
-  // a timestamp yet. `termsAcceptedAt` null = server returned null (not yet
-  // accepted); undefined = never synced — hide until we know.
+  // Gate shows ONLY when the server has definitively told us the user
+  // hasn't accepted yet (`termsAcceptedAt === null`). Any other value
+  // means either:
+  //   - undefined → we haven't heard back from /api/user yet this
+  //     session; don't flash the modal on reload
+  //   - string → user has already accepted; terminal
   if (!isAuthenticated || !userId) return null
-  if (termsAcceptedAt) return null
+  if (termsAcceptedAt !== null) return null
 
   const canSubmit = ageOk && tosOk && !submitting
 

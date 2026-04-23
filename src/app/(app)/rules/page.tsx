@@ -222,7 +222,7 @@ export default function RulesPage() {
 
         <h4 className="text-foreground font-bold text-sm mb-3">Season Pool — Preview of 2026/27</h4>
         <p className="text-muted text-sm mb-3">
-          The Season Pool you see accumulating during World Cup 2026 is real — it's 50% of every marketplace fee. For Season Zero it funds the reward card supply. <strong className="text-foreground">Starting with the 2026/27 club season it pays out in cash</strong> to top performers in the open leaderboard and Open-mode private leagues.
+          The Season Pool you see accumulating during World Cup 2026 is real — it&rsquo;s 50% of every marketplace fee. For Season Zero it funds the reward card supply. <strong className="text-foreground">Starting with the 2026/27 club season it pays out in cash</strong> to top performers in the open leaderboard and Open-mode private leagues.
         </p>
         <div className="grid grid-cols-2 gap-4 text-sm mb-4">
           <Stat label="Fee per cash trade" value="5%" />
@@ -231,7 +231,7 @@ export default function RulesPage() {
           <Stat label="S26/27+ payout" value="Cash + cards" />
         </div>
         <p className="text-muted text-xs">
-          The Season Pool balance is visible on the dashboard and marketplace. Watch it grow — next season it's yours to compete for.
+          The Season Pool balance is visible on the dashboard and marketplace. Watch it grow — next season it&rsquo;s yours to compete for.
         </p>
       </Section>
 

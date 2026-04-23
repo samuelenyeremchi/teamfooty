@@ -1,14 +1,22 @@
 import { cn } from "@/lib/utils"
 import { HelpButton } from "@/components/ui/help-button"
+import { PageHeader } from "@/components/ui/page-header"
 
 export default function RulesPage() {
   return (
-    <div className="max-w-3xl mx-auto p-4 pt-8">
-      <div className="flex items-center gap-3 mb-2">
-        <h1 className="text-3xl font-black text-foreground">Game Rules</h1>
-        <HelpButton name="rules" size="sm" />
-      </div>
-      <p className="text-muted mb-8">Everything you need to know about TeamFooty: World Cup 2026</p>
+    <>
+      <PageHeader
+        breadcrumb="How the game works"
+        title={
+          <span className="flex items-baseline gap-3">
+            Game rules
+            <HelpButton name="rules" size="sm" />
+          </span>
+        }
+        subtitle="Everything you need to know about TeamFooty — World Cup 2026, Season Zero."
+      />
+
+      <div className="px-5 md:px-10 pt-5 md:pt-6 pb-16 max-w-3xl mx-auto flex flex-col gap-4">
 
       {/* How It Works */}
       <Section title="How It Works">
@@ -31,7 +39,7 @@ export default function RulesPage() {
           <Stat label="Captain bonus" value="1.5x points" />
         </div>
 
-        <h4 className="text-foreground font-bold text-sm mb-3">Available Formations</h4>
+        <h4 className="eyebrow mb-3 mt-1">Available Formations</h4>
         <div className="grid grid-cols-2 gap-2 text-sm mb-4">
           <div className="bg-background rounded-xl p-3">
             <p className="text-foreground font-bold">1-3-3-1</p>
@@ -60,7 +68,7 @@ export default function RulesPage() {
 
       {/* Scoring */}
       <Section title="Scoring System">
-        <h4 className="text-foreground font-bold text-sm mb-3">Universal (All Positions)</h4>
+        <h4 className="eyebrow mb-3 mt-1">Universal (All Positions)</h4>
         <div className="grid grid-cols-2 gap-2 text-sm mb-6">
           <ScoreRow action="60+ minutes played" points="+2" />
           <ScoreRow action="< 60 minutes played" points="+1" />
@@ -71,7 +79,7 @@ export default function RulesPage() {
           <ScoreRow action="Man of the Match" points="+3" />
         </div>
 
-        <h4 className="text-foreground font-bold text-sm mb-3">Goals (by position)</h4>
+        <h4 className="eyebrow mb-3 mt-1">Goals (by position)</h4>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm mb-6">
           <ScoreRow action="FWD goal" points="+4" />
           <ScoreRow action="MID goal" points="+5" />
@@ -79,7 +87,7 @@ export default function RulesPage() {
           <ScoreRow action="GK goal" points="+10" />
         </div>
 
-        <h4 className="text-foreground font-bold text-sm mb-3">Goalkeeper</h4>
+        <h4 className="eyebrow mb-3 mt-1">Goalkeeper</h4>
         <div className="grid grid-cols-2 gap-2 text-sm mb-6">
           <ScoreRow action="Clean sheet" points="+4" />
           <ScoreRow action="Every 3 saves" points="+1" />
@@ -87,7 +95,7 @@ export default function RulesPage() {
           <ScoreRow action="Every 2 goals conceded" points="-1" />
         </div>
 
-        <h4 className="text-foreground font-bold text-sm mb-3">Defender</h4>
+        <h4 className="eyebrow mb-3 mt-1">Defender</h4>
         <div className="grid grid-cols-2 gap-2 text-sm mb-6">
           <ScoreRow action="Clean sheet" points="+4" />
           <ScoreRow action="Tackle won" points="+0.5" />
@@ -97,7 +105,7 @@ export default function RulesPage() {
           <ScoreRow action="Dribbled past" points="-0.5" />
         </div>
 
-        <h4 className="text-foreground font-bold text-sm mb-3">Midfielder</h4>
+        <h4 className="eyebrow mb-3 mt-1">Midfielder</h4>
         <div className="grid grid-cols-2 gap-2 text-sm mb-6">
           <ScoreRow action="Chance created" points="+1" />
           <ScoreRow action="Key pass" points="+0.5" />
@@ -106,7 +114,7 @@ export default function RulesPage() {
           <ScoreRow action="90%+ pass completion" points="+1" />
         </div>
 
-        <h4 className="text-foreground font-bold text-sm mb-3">Forward</h4>
+        <h4 className="eyebrow mb-3 mt-1">Forward</h4>
         <div className="grid grid-cols-2 gap-2 text-sm mb-6">
           <ScoreRow action="Shot on target" points="+0.5" />
           <ScoreRow action="Dribble completed" points="+0.5" />
@@ -176,7 +184,7 @@ export default function RulesPage() {
           </p>
         </div>
 
-        <h4 className="text-foreground font-bold text-sm mb-3">Reward Tiers (After Tournament)</h4>
+        <h4 className="eyebrow mb-3 mt-1">Reward Tiers (After Tournament)</h4>
         <div className="space-y-2 mb-6">
           <div className="bg-gradient-to-r from-yellow-500/10 to-transparent border border-yellow-500/20 rounded-xl p-4">
             <div className="flex items-center justify-between">
@@ -220,7 +228,7 @@ export default function RulesPage() {
           </div>
         </div>
 
-        <h4 className="text-foreground font-bold text-sm mb-3">Season Pool — Preview of 2026/27</h4>
+        <h4 className="eyebrow mb-3 mt-1">Season Pool — Preview of 2026/27</h4>
         <p className="text-muted text-sm mb-3">
           The Season Pool you see accumulating during World Cup 2026 is real — it&rsquo;s 50% of every marketplace fee. For Season Zero it funds the reward card supply. <strong className="text-foreground">Starting with the 2026/27 club season it pays out in cash</strong> to top performers in the open leaderboard and Open-mode private leagues.
         </p>
@@ -238,10 +246,10 @@ export default function RulesPage() {
       {/* Card Tiers */}
       <Section title="Card Tiers">
         <div className="space-y-3">
-          <TierRow tier="World Class" color="text-yellow-400" bg="bg-yellow-500/10" supply="~2% pull rate" description="Top ~30-50 players (Mbappé, Haaland, Bellingham, Vinícius Jr...)" />
-          <TierRow tier="Elite" color="text-purple-400" bg="bg-purple-500/10" supply="~8% pull rate" description="Key players for strong teams (Rodri, Salah, Son, Pedri...)" />
-          <TierRow tier="First Team" color="text-blue-400" bg="bg-blue-500/10" supply="~25% pull rate" description="Regular starters for competitive national teams" />
-          <TierRow tier="Squad Player" color="text-slate-400" bg="bg-slate-500/10" supply="~65% pull rate" description="Bench options, squad depth, rotation players" />
+          <TierRow tier="World Class" color="rank-worldclass" bg="rank-worldclass-soft" supply="~2% pull rate" description="Top ~30-50 players (Mbappé, Haaland, Bellingham, Vinícius Jr...)" />
+          <TierRow tier="Elite" color="rank-elite" bg="rank-elite-soft" supply="~8% pull rate" description="Key players for strong teams (Rodri, Salah, Son, Pedri...)" />
+          <TierRow tier="First Team" color="rank-firstteam" bg="rank-firstteam-soft" supply="~25% pull rate" description="Regular starters for competitive national teams" />
+          <TierRow tier="Squad Player" color="rank-squad" bg="rank-squad-soft" supply="~65% pull rate" description="Bench options, squad depth, rotation players" />
         </div>
       </Section>
 
@@ -251,7 +259,7 @@ export default function RulesPage() {
           Burns permanently destroy cards to create new ones. Access the Card Forge from your Profile page.
         </p>
 
-        <h4 className="text-foreground font-bold text-sm mb-3">Combine (2-10 cards → 1 card)</h4>
+        <h4 className="eyebrow mb-3 mt-1">Combine (2-10 cards → 1 card)</h4>
         <p className="text-muted text-sm mb-2">
           Merge 2-10 same-rank cards. More cards + higher rank = better odds.
           Uses a weight system: Squad Player = 1, First Team = 3, Elite = 8.
@@ -263,14 +271,14 @@ export default function RulesPage() {
           <ScoreRow action="Max weight (5+ Elites)" points="~25% WC, 45% E, 30% FT" />
         </div>
 
-        <h4 className="text-foreground font-bold text-sm mb-3">Burn (1 card → 2-4 cards)</h4>
+        <h4 className="eyebrow mb-3 mt-1">Burn (1 card → 2-4 cards)</h4>
         <div className="space-y-2 mb-4 text-sm">
           <ScoreRow action="World Class → 2-4 cards" points="Guaranteed 1 Elite + mix" />
           <ScoreRow action="Elite → 2-3 cards" points="Guaranteed 1 First Team + mix" />
           <ScoreRow action="First Team → 2 cards" points="2 Squad Player (always)" />
         </div>
 
-        <h4 className="text-foreground font-bold text-sm mb-3">Replace (1 → 1, same rank)</h4>
+        <h4 className="eyebrow mb-3 mt-1">Replace (1 → 1, same rank)</h4>
         <p className="text-muted text-sm">Swap a retiring or unsupported-league player for a random active player of the same rank.</p>
       </Section>
 
@@ -299,45 +307,66 @@ export default function RulesPage() {
           Burns are irreversible — the card is destroyed permanently.
         </p>
       </Section>
-    </div>
+      </div>
+    </>
   )
 }
 
+// Section container — tf-card surface with an italic-serif heading.
+// Replaces the old "bold 18px heading" pattern to match the v2 editorial
+// voice used on every other surface.
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="bg-card border border-card-border rounded-lg p-6 mb-6">
-      <h3 className="text-lg font-bold text-foreground mb-4">{title}</h3>
+    <section className="tf-card p-5 md:p-6">
+      <h3 className="serif text-xl md:text-[22px] font-normal leading-tight mb-4 text-text-primary">
+        {title}
+      </h3>
       {children}
-    </div>
+    </section>
   )
 }
 
+// Small stat tile — eyebrow label + serif tabular value.
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="bg-background rounded-xl p-3">
-      <p className="text-muted text-xs">{label}</p>
-      <p className="text-foreground font-bold">{value}</p>
+    <div className="tf-card-inner px-3.5 py-3">
+      <div className="eyebrow">{label}</div>
+      <div className="serif tab text-[18px] mt-1 text-text-primary leading-none">{value}</div>
     </div>
   )
 }
 
+// Score row — action on the left, signed points chip on the right.
+// Positive uses brand, negative uses state-danger. Mono for the number
+// so the values line up across the grid columns.
 function ScoreRow({ action, points }: { action: string; points: string }) {
   const isNegative = points.startsWith("-")
   return (
-    <div className="flex items-center justify-between bg-background rounded-lg px-3 py-2">
-      <span className="text-muted">{action}</span>
-      <span className={cn("font-bold", isNegative ? "text-state-danger" : "text-primary")}>{points}</span>
+    <div className="flex items-center justify-between bg-surface-elevated border border-border-subtle rounded-md px-3 py-2">
+      <span className="text-text-secondary text-[13px]">{action}</span>
+      <span className={cn("mono tab text-[13px] font-semibold", isNegative ? "text-state-danger" : "text-primary")}>
+        {points}
+      </span>
     </div>
   )
 }
 
+// Tier row — rank colour pill with mono tag + description, reads as
+// part of the rank palette rather than a coloured background block.
 function TierRow({ tier, color, bg, supply, description }: { tier: string; color: string; bg: string; supply: string; description: string }) {
   return (
-    <div className={cn("rounded-xl p-4 flex items-center gap-4", bg)}>
-      <div className={cn("font-black text-lg w-16", color)}>{tier}</div>
-      <div className="flex-1">
-        <p className="text-foreground text-sm font-medium">{supply}</p>
-        <p className="text-muted text-xs">{description}</p>
+    <div
+      className="rounded-md p-4 flex items-center gap-4 border"
+      style={{ background: `var(--${bg})`, borderColor: `color-mix(in oklab, var(--${color}) 22%, transparent)` }}
+    >
+      <div className="serif text-[18px] md:text-[22px] w-24" style={{ color: `var(--${color})` }}>
+        {tier}
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="mono text-[11px] tracking-[0.08em]" style={{ color: `var(--${color})` }}>
+          {supply}
+        </div>
+        <p className="text-text-secondary text-[12px] mt-1 leading-snug">{description}</p>
       </div>
     </div>
   )

@@ -182,35 +182,146 @@ export function Dashboard() {
 
   const currentPositionTop = useMemo(() => topByPosition(positionTab), [positionTab])
 
+  const dateLabel = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })
+
   return (
     <>
-      <PageHeader
-        breadcrumb={isAuthenticated ? `Dashboard · ${new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}` : "Dashboard"}
-        title={
-          <span className="flex items-baseline gap-3">
-            {isAuthenticated ? `Welcome back, ${displayName}` : "Welcome to TeamFooty"}
-            <HelpButton name="dashboard" size="sm" />
-          </span>
-        }
-        subtitle="Matchday-by-matchday fantasy football · World Cup 2026"
-        actions={
-          <>
-            <Button variant="outline" size="sm">
-              <Bell className="w-4 h-4 mr-2" /> Alerts
-            </Button>
-            <Link href={hasClaimed ? "/profile" : "/pack"}>
-              <Button size="sm">
-                <Zap className="w-4 h-4 mr-2" />
-                {hasClaimed ? "Open next pack" : "Claim free pack"}
-              </Button>
-            </Link>
-          </>
-        }
-      />
+      {/* ---- Mobile hero band (md-down) ----------------------------------
+          Replaces the desktop PageHeader. Pitch-stripes backdrop for the
+          broadcast feel, compact italic-serif welcome that highlights
+          the display name in brand green, and a kickoff pill with the
+          full d/h/m countdown inline. */}
+      <div
+        className="md:hidden relative overflow-hidden border-b border-border-subtle"
+        style={{
+          padding: "18px 16px 22px",
+          background: "linear-gradient(180deg, var(--surface-raised) 0%, var(--surface-base) 100%)",
+        }}
+      >
+        <div className="pitch-stripes absolute inset-0 opacity-55" aria-hidden />
+        <div className="relative">
+          <div className="eyebrow mb-1.5">{dateLabel}</div>
+          <h1 className="serif font-normal text-[28px] leading-[1.05] tracking-tight text-text-primary">
+            {isAuthenticated ? (
+              <>
+                Welcome back, <span className="text-primary">{displayName}</span>
+              </>
+            ) : (
+              "Welcome to TeamFooty"
+            )}
+          </h1>
 
-      <div className="px-5 md:px-10 pt-5 md:pt-6 pb-16">
-        {/* ---- Hero stat strip -------------------------------------------- */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden mb-7">
+          {/* Kickoff pill — warn-tinted, three `NN[d|h|m]` pairs inline. */}
+          <div
+            className="mt-3.5 flex items-center gap-2.5 px-3 py-2 rounded-[10px]"
+            style={{
+              background: "rgba(245,182,66,0.08)",
+              border: "1px solid rgba(245,182,66,0.22)",
+            }}
+          >
+            <span className="eyebrow" style={{ color: "var(--rank-worldclass)" }}>
+              Kickoff
+            </span>
+            <div className="ml-auto flex items-baseline gap-1">
+              <span className="serif tab text-[22px] leading-none text-text-primary">{countdown.days}</span>
+              <span className="mono text-[10px] text-muted">d</span>
+              <span className="serif tab text-[22px] leading-none text-text-primary ml-1">{countdown.hours}</span>
+              <span className="mono text-[10px] text-muted">h</span>
+              <span className="serif tab text-[22px] leading-none text-text-primary ml-1">{countdown.minutes}</span>
+              <span className="mono text-[10px] text-muted">m</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ---- Desktop PageHeader (md-up) --------------------------------- */}
+      <div className="hidden md:block">
+        <PageHeader
+          breadcrumb={isAuthenticated ? `Dashboard · ${dateLabel}` : "Dashboard"}
+          title={
+            <span className="flex items-baseline gap-3">
+              {isAuthenticated ? `Welcome back, ${displayName}` : "Welcome to TeamFooty"}
+              <HelpButton name="dashboard" size="sm" />
+            </span>
+          }
+          subtitle="Matchday-by-matchday fantasy football · World Cup 2026"
+          actions={
+            <>
+              <Button variant="outline" size="sm">
+                <Bell className="w-4 h-4 mr-2" /> Alerts
+              </Button>
+              <Link href={hasClaimed ? "/profile" : "/pack"}>
+                <Button size="sm">
+                  <Zap className="w-4 h-4 mr-2" />
+                  {hasClaimed ? "Open next pack" : "Claim free pack"}
+                </Button>
+              </Link>
+            </>
+          }
+        />
+      </div>
+
+      {/* ---- Mobile 3-up stat strip (md-down) ---------------------------
+          Compact density for phones — drops the Days-to-Kickoff cell
+          since the hero kickoff pill already shows that. Hairline
+          dividers sit directly under the hero band with no rounded
+          corners on mobile so the strip reads as part of the header. */}
+      <div className="md:hidden grid grid-cols-3 gap-px bg-border-subtle border-b border-border-subtle">
+        <HeroStat
+          label="Points"
+          value={userPoints.weighted ? userPoints.weighted.toLocaleString() : "0"}
+          sub={userPoints.weighted ? "Weighted score" : "+0 wk"}
+          tone="brand"
+          compact
+        />
+        <HeroStat
+          label="Rank"
+          value={rankDisplay}
+          sub={rankSub}
+          compact
+        />
+        <HeroStat
+          label="Squad $"
+          value={formatCurrency(squadValue)}
+          sub={`${cards.length} card${cards.length === 1 ? "" : "s"}`}
+          compact
+        />
+      </div>
+
+      <div className="px-5 md:px-10 pt-4 md:pt-6 pb-16">
+        {/* ---- Mobile "next pack" sticky CTA (md-down) ------------------
+            Gradient brand pill with a bolt icon and a time-remaining
+            sub-line. Sits between the stat strip and the featured rail
+            so it's the first primary action on the home screen. */}
+        {isAuthenticated && (
+          <Link
+            href={hasClaimed ? "/profile" : "/pack"}
+            className="md:hidden flex items-center gap-3 w-full px-3.5 py-3.5 rounded-[14px] mb-5"
+            style={{
+              background: "linear-gradient(135deg, var(--brand) 0%, #15803d 100%)",
+              color: "var(--brand-foreground)",
+            }}
+          >
+            <div
+              className="w-9 h-9 rounded-[10px] flex items-center justify-center"
+              style={{ background: "rgba(4,17,10,0.15)" }}
+            >
+              <Zap className="w-[18px] h-[18px]" strokeWidth={2.2} />
+            </div>
+            <div className="flex-1 text-left">
+              <div className="text-[14px] font-bold leading-tight">
+                {hasClaimed ? "Next pack ready" : "Claim your free pack"}
+              </div>
+              <div className="text-[12px] opacity-80 font-medium mt-0.5">
+                {hasClaimed ? "Tap to queue · free" : "11 cards — free for Season Zero"}
+              </div>
+            </div>
+            <ChevronRight className="w-[18px] h-[18px]" />
+          </Link>
+        )}
+
+        {/* ---- Desktop 4-up stat strip (md-up) -------------------------- */}
+        <div className="hidden md:grid grid-cols-4 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden mb-7">
           <HeroStat label="Your Points" value={userPoints.weighted ? userPoints.weighted.toLocaleString() : "0"} sub={userPoints.weighted ? "Weighted score" : "Earn in matches"} tone="brand" />
           <HeroStat label="Squad Value" value={formatCurrency(squadValue)} sub={`${cards.length} cards · ${startersAssigned}/8 starters`} />
           <HeroStat label="Global Rank" value={rankDisplay} sub={rankSub} />
@@ -575,23 +686,38 @@ export function Dashboard() {
 
 // ---- Local components -----------------------------------------------------
 
-function HeroStat({ label, value, sub, tone }: {
+function HeroStat({ label, value, sub, tone, compact }: {
   label: string
   value: string
   sub?: string
   tone?: "brand" | "wc" | null
+  /** Compact variant for the 3-up mobile strip: smaller value + eyebrow
+   *  so three cells fit without text truncation at 320px. */
+  compact?: boolean
 }) {
   const color = tone === "brand" ? "var(--brand)" : tone === "wc" ? "var(--rank-worldclass)" : "var(--text-primary)"
   return (
-    <div className="bg-surface-raised px-5 py-5 md:px-[22px] md:py-5">
-      <div className="eyebrow">{label}</div>
+    <div
+      className={cn(
+        "bg-surface-base md:bg-surface-raised",
+        compact ? "px-3 py-3" : "px-5 py-5 md:px-[22px] md:py-5",
+      )}
+    >
+      <div className={cn("eyebrow", compact && "text-[9px]")}>{label}</div>
       <div
-        className="serif tab text-[32px] md:text-[40px] leading-none mt-2.5"
+        className={cn(
+          "serif tab leading-none",
+          compact ? "text-[22px] mt-1.5" : "text-[32px] md:text-[40px] mt-2.5",
+        )}
         style={{ color }}
       >
         {value}
       </div>
-      {sub && <div className="text-[12px] text-muted mt-2">{sub}</div>}
+      {sub && (
+        <div className={cn("text-muted", compact ? "mono text-[10px] mt-1 tracking-[0.04em]" : "text-[12px] mt-2")}>
+          {sub}
+        </div>
+      )}
     </div>
   )
 }

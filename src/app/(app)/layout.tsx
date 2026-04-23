@@ -42,12 +42,14 @@ export default function AppLayout({
       {/* Mobile chrome — top bar + bottom nav (both `md:hidden`). */}
       <Navbar />
 
-      {/* `pt-16` clears the mobile fixed top bar; desktop has no top bar
-          so the sidebar alone governs horizontal layout. `pb-20` clears
-          the mobile bottom nav; desktop gets `pb-0`. */}
+      {/* `pt-[52px]` clears the glass-backed mobile top bar (new v2
+          mobile chrome); desktop has no top bar so the sidebar alone
+          governs horizontal layout. `pb-[90px]` clears the iOS-style
+          mobile bottom tab bar (56px interactive + 34px safe-area
+          strip); desktop gets `pb-0`. */}
       <main
         id="main-content"
-        className="flex-1 min-w-0 pt-16 md:pt-0 pb-20 md:pb-0"
+        className="flex-1 min-w-0 pt-[52px] md:pt-0 pb-[90px] md:pb-0"
       >
         <ErrorBoundary>
           {children}

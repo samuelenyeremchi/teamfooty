@@ -246,13 +246,14 @@ function ProfilePageInner() {
         }}
       >
         <div className="eyebrow">TeamFooty Player{isDemoMode ? " · Demo mode" : " · Member"}</div>
-        <div className="flex flex-col sm:flex-row sm:items-end gap-5 sm:gap-7 mt-3">
-          {/* Avatar — brand→gold gradient with serif initial. */}
+        <div className="flex flex-row items-center md:items-end gap-3.5 sm:gap-7 mt-3">
+          {/* Avatar — brand→gold gradient with serif initial. Smaller on
+              mobile (64px) so the name can read inline with it. */}
           <div
-            className="w-[72px] h-[72px] md:w-24 md:h-24 rounded-full flex items-center justify-center flex-shrink-0 text-text-inverse serif"
+            className="w-16 h-16 md:w-24 md:h-24 rounded-full flex items-center justify-center flex-shrink-0 text-text-inverse serif"
             style={{
               background: "linear-gradient(135deg, #22c55e, #0ea66b 50%, #f5b642 100%)",
-              fontSize: "36px",
+              fontSize: "28px",
               fontWeight: 700,
               border: "2px solid var(--surface-base)",
               boxShadow: "0 8px 30px rgba(34,197,94,0.18)",
@@ -262,41 +263,107 @@ function ProfilePageInner() {
           </div>
 
           <div className="flex-1 min-w-0">
-            <h1 className="serif font-normal leading-none tracking-tight text-text-primary text-[36px] md:text-[56px] truncate">
+            <h1 className="serif font-normal leading-none md:leading-none tracking-tight text-text-primary text-[24px] md:text-[56px] truncate">
               {displayName}
-              <HelpButton name="profile" size="sm" className="ml-3 align-middle" />
+              <HelpButton name="profile" size="sm" className="ml-2 align-middle" />
             </h1>
-            <div className="mt-2.5 flex flex-wrap gap-5 text-[13px] text-text-secondary">
-              <span className="mono">
-                {hasClaimed ? `${cards.length} cards` : "No pack claimed yet"}
+            <div className="mt-2 md:mt-2.5 flex flex-wrap items-center gap-2 md:gap-5 text-[11px] md:text-[13px] text-text-secondary">
+              <span
+                className="mono px-2 py-0.5 rounded-full text-[10px] md:text-[11px]"
+                style={{
+                  background: "var(--brand-soft)",
+                  color: "var(--brand)",
+                  letterSpacing: "0.04em",
+                }}
+              >
+                S0 · Founder
+              </span>
+              <span className="mono uppercase tracking-[0.06em] text-[10px] md:text-[13px] text-muted">
+                {hasClaimed ? `${cards.length} cards` : "No pack"}
               </span>
               {startersAssigned > 0 && (
-                <span className="mono">{startersAssigned}/8 starters</span>
+                <span className="hidden md:inline mono">{startersAssigned}/8 starters</span>
               )}
               {userPoints.total > 0 && (
-                <span className="mono">
+                <span className="hidden md:inline mono">
                   {userPoints.total.toLocaleString()} pts
                 </span>
               )}
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="hidden md:flex items-center gap-2">
             {/* ShareProfileButton is already a styled button — render it
                 directly rather than wrapping in another Button. */}
             <ShareProfileButton userId={userId} />
           </div>
         </div>
 
-        {/* Stat mosaic — 6 hairline cells. Balance gets its own cell so
-            the faucet button stays one click away without burying it. */}
-        <div className="mt-7 grid grid-cols-2 md:grid-cols-6 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden">
+        {/* Stat mosaic — 2×2 on mobile (top 4 cells) / 6 cells on desktop.
+            Cells 5 & 6 (Elite count / Balance) get `hidden md:block` since
+            balance lives in its own Season Pool tier card on mobile. */}
+        <div className="mt-5 md:mt-7 grid grid-cols-2 md:grid-cols-6 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden">
           <MosaicStat label="Total points" value={(userPoints.total || 0).toLocaleString()} tone="brand" sub="S0" />
           <MosaicStat label="Cards" value={String(cards.length)} sub={cards.length === 22 ? "at cap" : "/22"} />
           <MosaicStat label="Squad" value={`${startersAssigned}/8`} sub={`${benchFilled}/3 bench`} />
           <MosaicStat label="World Class" value={String(worldClassCount)} tone="wc" />
-          <MosaicStat label="Elite" value={String(eliteCount)} />
-          <MosaicStat label="Balance" value={balanceLoading ? "—" : `$${balance.toFixed(0)}`} sub="mock USDC" />
+          <MosaicStat label="Elite" value={String(eliteCount)} hideOnMobile />
+          <MosaicStat label="Balance" value={balanceLoading ? "—" : `$${balance.toFixed(0)}`} sub="mock USDC" hideOnMobile />
+        </div>
+
+        {/* Season Pool tier card (mobile-only, md-down).
+            Surfaces the reward tier + progress-to-next-tier in one tile
+            since we dropped the desktop Balance / Elite-count cells that
+            the mosaic carries on larger screens. */}
+        <div
+          className="md:hidden mt-5 rounded-lg border p-4"
+          style={{
+            background: "linear-gradient(180deg, rgba(34,197,94,0.1) 0%, var(--surface-raised) 60%)",
+            borderColor: "rgba(34,197,94,0.2)",
+          }}
+        >
+          <div className="flex items-baseline justify-between">
+            <div>
+              <div className="eyebrow" style={{ color: "var(--brand)" }}>
+                Season Pool · Your tier
+              </div>
+              <h3 className="serif text-[18px] font-normal mt-1 leading-tight">
+                Tier III · 2 Elite cards
+              </h3>
+            </div>
+            <span
+              className="mono text-[11px] font-medium px-2 py-0.5 rounded-full"
+              style={{
+                background: "var(--brand-soft)",
+                color: "var(--brand)",
+                letterSpacing: "0.04em",
+              }}
+            >
+              TOP 12%
+            </span>
+          </div>
+          <div className="mt-3.5">
+            <div
+              className="w-full h-1.5 rounded-[3px] overflow-hidden"
+              style={{ background: "var(--surface-elevated)" }}
+            >
+              <div
+                className="h-full"
+                style={{
+                  width: "68%",
+                  background: "linear-gradient(90deg, var(--brand) 0%, var(--rank-worldclass) 100%)",
+                }}
+              />
+            </div>
+            <div className="flex items-baseline justify-between mt-2">
+              <span className="mono text-[10px] text-muted tracking-[0.06em]">
+                68% TO TIER II
+              </span>
+              <span className="mono text-[10px] text-text-secondary">
+                Needs · 356 pts
+              </span>
+            </div>
+          </div>
         </div>
 
         {/* Faucet + demo banner — kept below the mosaic so the hero itself
@@ -531,16 +598,23 @@ function ProfilePageInner() {
 // Mosaic stat — one cell of the hero stat strip. Eyebrow label +
 // italic-serif tabular value + optional sub line. Tones: brand (green)
 // for "total points", wc (gold) for rank-linked stats, none (primary
-// text) for neutral.
-function MosaicStat({ label, value, sub, tone }: {
+// text) for neutral. `hideOnMobile` drops the cell below md so the 2×2
+// mobile layout doesn't wrap onto a half-filled third row.
+function MosaicStat({ label, value, sub, tone, hideOnMobile }: {
   label: string
   value: string
   sub?: string
   tone?: "brand" | "wc"
+  hideOnMobile?: boolean
 }) {
   const color = tone === "brand" ? "var(--brand)" : tone === "wc" ? "var(--rank-worldclass)" : "var(--text-primary)"
   return (
-    <div className="bg-surface-raised px-4 py-4 md:px-[18px] md:py-[18px]">
+    <div
+      className={cn(
+        "bg-surface-raised px-4 py-4 md:px-[18px] md:py-[18px]",
+        hideOnMobile && "hidden md:block",
+      )}
+    >
       <div className="eyebrow text-[9px]">{label}</div>
       <div
         className="serif tab text-2xl md:text-[32px] leading-none mt-2"

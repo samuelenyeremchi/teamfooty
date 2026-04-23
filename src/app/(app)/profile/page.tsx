@@ -13,7 +13,6 @@ import { PlayerCard, Pack, RANK_LABELS, type PlayerRank } from "@/types"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { refreshUserCards } from "@/lib/marketplace"
 import { cn } from "@/lib/utils"
-import { Skeleton } from "@/components/ui/skeleton"
 import { PushToggle } from "@/components/notifications/push-toggle"
 import { HelpButton } from "@/components/ui/help-button"
 import { ShareProfileButton } from "@/components/profile/share-profile-button"
@@ -234,71 +233,85 @@ function ProfilePageInner() {
   const squadPlayerCount = cards.filter((c) => c.player.rank === "squad-player").length
 
   return (
-    <div className="max-w-4xl mx-auto p-3 sm:p-4 pt-4 sm:pt-8">
-      {/* Profile header */}
-      <div className="bg-card border border-card-border rounded-lg p-4 sm:p-6 mb-6 sm:mb-8">
-        <div className="flex items-center justify-between mb-4 sm:mb-6">
-          <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-            <div className="w-10 h-10 sm:w-16 sm:h-16 bg-primary/20 rounded-full flex items-center justify-center flex-shrink-0">
-              <span className="text-primary text-lg sm:text-2xl font-black">
-                {(displayName || "U")[0].toUpperCase()}
+    <>
+      {/* ---- Editorial hero ---- */}
+      <div
+        className="px-5 md:px-10 pt-8 md:pt-12 pb-6 border-b border-border-subtle"
+        style={{
+          background: `
+            radial-gradient(80% 60% at 20% 0%, rgba(34,197,94,0.08) 0%, transparent 50%),
+            radial-gradient(50% 60% at 90% 0%, rgba(245,182,66,0.06) 0%, transparent 60%),
+            linear-gradient(180deg, var(--surface-raised) 0%, var(--surface-base) 100%)
+          `,
+        }}
+      >
+        <div className="eyebrow">TeamFooty Player{isDemoMode ? " · Demo mode" : " · Member"}</div>
+        <div className="flex flex-col sm:flex-row sm:items-end gap-5 sm:gap-7 mt-3">
+          {/* Avatar — brand→gold gradient with serif initial. */}
+          <div
+            className="w-[72px] h-[72px] md:w-24 md:h-24 rounded-full flex items-center justify-center flex-shrink-0 text-text-inverse serif"
+            style={{
+              background: "linear-gradient(135deg, #22c55e, #0ea66b 50%, #f5b642 100%)",
+              fontSize: "36px",
+              fontWeight: 700,
+              border: "2px solid var(--surface-base)",
+              boxShadow: "0 8px 30px rgba(34,197,94,0.18)",
+            }}
+          >
+            {(displayName || "U")[0].toUpperCase()}
+          </div>
+
+          <div className="flex-1 min-w-0">
+            <h1 className="serif font-normal leading-none tracking-tight text-text-primary text-[36px] md:text-[56px] truncate">
+              {displayName}
+              <HelpButton name="profile" size="sm" className="ml-3 align-middle" />
+            </h1>
+            <div className="mt-2.5 flex flex-wrap gap-5 text-[13px] text-text-secondary">
+              <span className="mono">
+                {hasClaimed ? `${cards.length} cards` : "No pack claimed yet"}
               </span>
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg sm:text-2xl font-black text-foreground truncate">{displayName}</h2>
-                <HelpButton name="profile" size="sm" />
-              </div>
-              <div className="flex items-center gap-3 mt-0.5">
-                <p className="text-muted text-sm">
-                  {hasClaimed ? `${cards.length} cards` : "No pack claimed yet"}
-                  {startersAssigned > 0 && ` / ${startersAssigned}/8 starters`}
-                </p>
-                <span className="text-muted/30">·</span>
-                <ShareProfileButton userId={userId} />
-              </div>
-              {isDemoMode && (
-                <span className="text-[10px] bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded-full font-semibold">
-                  Demo Mode
+              {startersAssigned > 0 && (
+                <span className="mono">{startersAssigned}/8 starters</span>
+              )}
+              {userPoints.total > 0 && (
+                <span className="mono">
+                  {userPoints.total.toLocaleString()} pts
                 </span>
               )}
             </div>
           </div>
-        </div>
 
-        <div className="grid grid-cols-4 gap-2 sm:gap-3">
-          <Stat label="Cards" value={cards.length} color="text-foreground" />
-          <Stat label="World Class" value={worldClassCount} color="text-yellow-400" />
-          <Stat label="Squad" value={`${startersAssigned}/8`} color="text-foreground" />
-          <Stat label="Points" value={userPoints.total || 0} color="text-primary" />
-          <div className="bg-background rounded-xl p-3 sm:p-4 text-center col-span-4">
-            {balanceLoading ? (
-              <div className="flex items-center justify-center gap-4">
-                <div>
-                  <Skeleton className="h-8 w-28 mx-auto mb-1" />
-                  <Skeleton className="h-3 w-24 mx-auto" />
-                </div>
-                <Skeleton className="h-9 w-24 rounded-lg" />
-              </div>
-            ) : (
-              <div className="flex items-center justify-center gap-4">
-                <div>
-                  <p className="text-2xl font-black text-green-400">${balance.toFixed(2)}</p>
-                  <p className="text-muted text-xs">Balance (mock USDC)</p>
-                </div>
-                {faucetClaimed ? (
-                  <span className="text-muted text-xs italic">Faucet claimed</span>
-                ) : (
-                  <Button size="sm" onClick={handleClaimFaucet} disabled={claimingFaucet} variant="outline">
-                    {claimingFaucet ? "Claiming..." : "Claim $100"}
-                  </Button>
-                )}
-              </div>
-            )}
-            {faucetMsg && <p className="text-primary text-xs mt-2">{faucetMsg}</p>}
+          <div className="flex items-center gap-2">
+            {/* ShareProfileButton is already a styled button — render it
+                directly rather than wrapping in another Button. */}
+            <ShareProfileButton userId={userId} />
           </div>
         </div>
+
+        {/* Stat mosaic — 6 hairline cells. Balance gets its own cell so
+            the faucet button stays one click away without burying it. */}
+        <div className="mt-7 grid grid-cols-2 md:grid-cols-6 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden">
+          <MosaicStat label="Total points" value={(userPoints.total || 0).toLocaleString()} tone="brand" sub="S0" />
+          <MosaicStat label="Cards" value={String(cards.length)} sub={cards.length === 22 ? "at cap" : "/22"} />
+          <MosaicStat label="Squad" value={`${startersAssigned}/8`} sub={`${benchFilled}/3 bench`} />
+          <MosaicStat label="World Class" value={String(worldClassCount)} tone="wc" />
+          <MosaicStat label="Elite" value={String(eliteCount)} />
+          <MosaicStat label="Balance" value={balanceLoading ? "—" : `$${balance.toFixed(0)}`} sub="mock USDC" />
+        </div>
+
+        {/* Faucet + demo banner — kept below the mosaic so the hero itself
+            stays clean; faucet is a one-time onboarding action. */}
+        {!balanceLoading && !faucetClaimed && (
+          <div className="mt-4 flex items-center gap-3">
+            <Button size="sm" variant="outline" onClick={handleClaimFaucet} disabled={claimingFaucet}>
+              {claimingFaucet ? "Claiming..." : "Claim $100 faucet"}
+            </Button>
+            {faucetMsg && <p className="text-primary text-xs">{faucetMsg}</p>}
+          </div>
+        )}
       </div>
+
+    <div className="px-5 md:px-10 pt-6 pb-16">
 
       {/* Push notification opt-in. Hidden pre-claim so new users aren't
           hit with a permission prompt before they've done anything. The
@@ -510,6 +523,32 @@ function ProfilePageInner() {
         />
       )}
 
+      </div>
+    </>
+  )
+}
+
+// Mosaic stat — one cell of the hero stat strip. Eyebrow label +
+// italic-serif tabular value + optional sub line. Tones: brand (green)
+// for "total points", wc (gold) for rank-linked stats, none (primary
+// text) for neutral.
+function MosaicStat({ label, value, sub, tone }: {
+  label: string
+  value: string
+  sub?: string
+  tone?: "brand" | "wc"
+}) {
+  const color = tone === "brand" ? "var(--brand)" : tone === "wc" ? "var(--rank-worldclass)" : "var(--text-primary)"
+  return (
+    <div className="bg-surface-raised px-4 py-4 md:px-[18px] md:py-[18px]">
+      <div className="eyebrow text-[9px]">{label}</div>
+      <div
+        className="serif tab text-2xl md:text-[32px] leading-none mt-2"
+        style={{ color }}
+      >
+        {value}
+      </div>
+      {sub && <div className="text-[11px] text-muted mt-1.5">{sub}</div>}
     </div>
   )
 }

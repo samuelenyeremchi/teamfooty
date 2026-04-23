@@ -195,22 +195,28 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
   const isWaitingForResponse = !hasCounterPending && thread.length > 1
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-card border border-card-border rounded-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-        {/* Header */}
-        <div className="p-6 border-b border-card-border">
-          <div className="flex items-center gap-4">
-            {wantedPlayer && <PlayerCardComponent player={wantedPlayer} size="sm" />}
-            <div>
-              <h3 className="text-xl font-bold text-foreground">
-                {isProposer ? `You want ${wantedPlayer?.shortName}` : `${offer.proposerName} wants your ${wantedPlayer?.shortName}`}
+    <div className="fixed inset-0 z-50 bg-black/85 flex items-end sm:items-center justify-center sm:p-4 not-italic" onClick={onClose}>
+      <div className="bg-card border border-card-border rounded-t-2xl sm:rounded-xl max-w-3xl w-full max-h-[92vh] sm:max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        {/* Header — serif title, mono eyebrow for "Barter Negotiation" */}
+        <div className="p-4 sm:p-6 border-b border-card-border">
+          <div className="flex items-start gap-3 sm:gap-4 min-w-0">
+            {wantedPlayer && (
+              <div className="flex-shrink-0">
+                <PlayerCardComponent player={wantedPlayer} size="sm" />
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <div className="eyebrow">Barter negotiation</div>
+              <h3 className="serif font-normal text-[20px] sm:text-2xl mt-1 text-text-primary leading-snug break-words">
+                {isProposer
+                  ? `You want ${wantedPlayer?.shortName}`
+                  : `${offer.proposerName} wants your ${wantedPlayer?.shortName}`}
               </h3>
-              <p className="text-muted text-sm">Barter Negotiation</p>
             </div>
           </div>
         </div>
 
-        <div className="p-6 space-y-5">
+        <div className="p-4 sm:p-6 space-y-5">
           {/* Status */}
           {status && (
             <div className={cn(
@@ -281,11 +287,11 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
                   <div className="bg-amber-500/5 border border-amber-500/20 rounded-xl p-4">
                     <h4 className="text-amber-400 font-bold text-sm mb-1">Counter-Offer — they want these instead:</h4>
                     {renderCards(counterOffer)}
-                    <div className="flex gap-3 mt-3">
-                      <Button className="flex-1" onClick={handleAccept} disabled={processing}>
-                        {processing ? "Processing..." : "Accept Counter"}
+                    <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 mt-3">
+                      <Button className="w-full sm:flex-1" onClick={handleAccept} disabled={processing}>
+                        {processing ? "Processing..." : "Accept counter"}
                       </Button>
-                      <Button variant="outline" className="flex-1" onClick={() => setShowNegotiate(true)}>
+                      <Button variant="outline" className="w-full sm:flex-1" onClick={() => setShowNegotiate(true)}>
                         Renegotiate
                       </Button>
                     </div>
@@ -312,11 +318,11 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
                 </div>
 
                 {myCardOfWantedPlayer && (
-                  <div className="flex gap-3">
-                    <Button className="flex-1" onClick={handleAccept} disabled={processing}>
-                      {processing ? "Processing..." : `Accept (trade your ${wantedPlayer?.shortName})`}
+                  <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
+                    <Button className="w-full sm:flex-1" onClick={handleAccept} disabled={processing}>
+                      {processing ? "Processing..." : `Accept · trade your ${wantedPlayer?.shortName}`}
                     </Button>
-                    <Button variant="outline" className="flex-1" onClick={() => setShowNegotiate(true)}>
+                    <Button variant="outline" className="w-full sm:flex-1" onClick={() => setShowNegotiate(true)}>
                       Negotiate
                     </Button>
                   </div>

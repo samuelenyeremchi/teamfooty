@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { Pencil, Check, X as XIcon } from "lucide-react"
+import { Plus } from "lucide-react"
 import { PlayerCard, Position, Squad } from "@/types"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Button } from "@/components/ui/button"
@@ -9,6 +10,8 @@ import { PageHeader } from "@/components/ui/page-header"
 import { HelpButton } from "@/components/ui/help-button"
 import { cn } from "@/lib/utils"
 import { FORMATIONS, type FormationConfig } from "@/lib/formations"
+import { getNationGradient } from "@/lib/nation-colors"
+import { getPositionColor } from "@/lib/scoring"
 
 interface TeamBuilderProps {
   cards: PlayerCard[]
@@ -248,10 +251,82 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
         </div>
       )}
 
-      <div className="px-5 md:px-10 pt-5 md:pt-6 pb-16 grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6">
-        {/* ---- Pitch -------------------------------------------------------- */}
+      {/* ---- Mobile portrait pitch (md-down) -----------------------------
+          No rounded corners / outer padding — flush full-bleed strip so
+          the 62px avatar-dot slots read as the focus. */}
+      <section
+        className="md:hidden relative overflow-hidden"
+        style={{
+          height: 520,
+          background: `
+            radial-gradient(100% 70% at 50% 20%, rgba(34,197,94,0.18) 0%, transparent 60%),
+            linear-gradient(180deg, #0d1811 0%, #0a120d 100%)
+          `,
+        }}
+      >
+        {/* Vertical stripes — mowed-turf for the portrait orientation. */}
+        <div
+          className="absolute inset-0"
+          aria-hidden
+          style={{
+            background: `repeating-linear-gradient(180deg,
+              rgba(34,197,94,0.05) 0 52px,
+              rgba(34,197,94,0.02) 52px 104px)`,
+          }}
+        />
+
+        {/* Pitch lines — portrait. Drawn in a viewport-stretched SVG so
+            the markings scale proportionally regardless of device width. */}
+        <svg
+          viewBox="0 0 100 180"
+          preserveAspectRatio="none"
+          className="absolute inset-0 w-full h-full pointer-events-none"
+          aria-hidden
+        >
+          <g stroke="rgba(255,255,255,0.12)" strokeWidth="0.25" fill="none">
+            <rect x="2" y="2" width="96" height="176" />
+            <line x1="2" y1="90" x2="98" y2="90" />
+            <circle cx="50" cy="90" r="10" />
+            <rect x="25" y="2" width="50" height="22" />
+            <rect x="25" y="156" width="50" height="22" />
+            <rect x="38" y="2" width="24" height="10" />
+            <rect x="38" y="168" width="24" height="10" />
+          </g>
+        </svg>
+
+        {/* Avatar-dot slots, absolutely positioned by row/col percentages.
+            Order top→bottom: FWD → MID → DEF → GK. */}
+        {slots.map((slot) => {
+          // Row → Y percentage mapping (portrait pitch).
+          const yPct = slot.row === 1 ? 18 : slot.row === 2 ? 44 : slot.row === 3 ? 70 : 88
+          // X% distributes evenly across the row's slots.
+          const col = slot.col - 1
+          const n = slot.totalInRow
+          const xPct = n === 1 ? 50 : 18 + (col * (64 / Math.max(1, n - 1)))
+          return (
+            <MobilePitchSlot
+              key={slot.key}
+              slot={slot}
+              x={xPct}
+              y={yPct}
+              card={starters[slot.key] || null}
+              isCaptain={captainId === starters[slot.key]?.id}
+              isSelected={selectedSlot === slot.key}
+              onSlotClick={() => handleSlotClick(slot.key)}
+              onSetCaptain={() => {
+                const c = starters[slot.key]
+                if (c) setCaptainId(c.id)
+              }}
+              onRemove={() => handleRemoveCard(slot.key)}
+            />
+          )
+        })}
+      </section>
+
+      <div className="px-5 md:px-10 pt-4 md:pt-6 pb-16 lg:grid lg:grid-cols-[1fr_360px] lg:gap-6">
+        {/* ---- Desktop pitch (md-up) ------------------------------------- */}
         <section
-          className="relative rounded-2xl border border-border-subtle p-5 md:p-8 overflow-hidden"
+          className="hidden md:block relative rounded-2xl border border-border-subtle p-5 md:p-8 overflow-hidden"
           style={{ background: "linear-gradient(180deg, #0d2819 0%, #07180f 100%)", minHeight: 720 }}
         >
           {/* Broadcast layers: mowed-turf stripes + subtle grid overlay. */}
@@ -543,6 +618,158 @@ function Summary({ label, value, tone }: { label: string; value: string; tone?: 
       >
         {value}
       </div>
+    </div>
+  )
+}
+
+// --------------------------------------------------------------------------
+// MobilePitchSlot — portrait-pitch avatar dot (62px circle with rating +
+// position chip + optional captain badge + name label). Absolute-positioned
+// by percentage so the layout scales with device width. Empty slot is a
+// dashed circle with a plus icon and the role label.
+
+function MobilePitchSlot({
+  slot,
+  x,
+  y,
+  card,
+  isCaptain,
+  isSelected,
+  onSlotClick,
+  onSetCaptain,
+  onRemove,
+}: {
+  slot: Slot
+  x: number
+  y: number
+  card: PlayerCard | null
+  isCaptain: boolean
+  isSelected: boolean
+  onSlotClick: () => void
+  onSetCaptain: () => void
+  onRemove: () => void
+}) {
+  const posClass = getPositionColor(slot.position)
+  // Extract hex from Tailwind class fallback by reading from --position-* tokens.
+  const positionVar = `var(--position-${slot.position.toLowerCase()})`
+
+  if (!card) {
+    return (
+      <button
+        onClick={onSlotClick}
+        aria-label={`Empty ${slot.label} slot`}
+        className={cn(
+          "absolute flex flex-col items-center justify-center gap-1 w-16 h-16 rounded-full -translate-x-1/2 -translate-y-1/2",
+          "transition-colors",
+          isSelected ? "ring-2 ring-primary" : "",
+        )}
+        style={{
+          left: `${x}%`,
+          top: `${y}%`,
+          background: "rgba(10,12,15,0.55)",
+          border: `1.5px dashed ${positionVar}55`,
+          color: positionVar,
+        }}
+      >
+        <Plus className="w-[18px] h-[18px]" strokeWidth={1.75} />
+        <span className="mono text-[9px] font-bold tracking-[0.08em]">{slot.label}</span>
+      </button>
+    )
+  }
+
+  const nation = getNationGradient(card.player.nationalityCode)
+  const rankColor =
+    card.player.rank === "world-class"  ? "var(--rank-worldclass)" :
+    card.player.rank === "elite"        ? "var(--rank-elite)" :
+    card.player.rank === "first-team"   ? "var(--rank-firstteam)" :
+                                          "var(--rank-squad)"
+  // Show captain/remove tray only when this slot is selected; otherwise
+  // tapping the dot simply selects it (subsequent tap on a card in the
+  // Available panel fills or swaps).
+  return (
+    <div
+      className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1.5 w-[88px]"
+      style={{ left: `${x}%`, top: `${y}%` }}
+    >
+      <button
+        onClick={onSlotClick}
+        aria-label={`${card.player.shortName}, ${slot.label}`}
+        className={cn(
+          "relative w-[62px] h-[62px] rounded-full flex flex-col items-center justify-center",
+          "transition-transform",
+          isSelected && "scale-[1.06]",
+        )}
+        style={{
+          background: `radial-gradient(circle at 50% 30%, ${nation.from}88 0%, ${nation.to} 100%)`,
+          border: `2px solid ${rankColor}`,
+          boxShadow: `0 8px 20px -8px ${rankColor}`,
+        }}
+      >
+        <span
+          className="serif tab text-[22px] leading-[0.9] text-white"
+          style={{ textShadow: "0 1px 2px rgba(0,0,0,0.5)" }}
+        >
+          {card.player.rating}
+        </span>
+        <span
+          className={cn("mono text-[8px] font-bold mt-0.5", posClass)}
+          style={{
+            color: "#0a0c0f",
+            background: positionVar,
+            padding: "1px 5px",
+            borderRadius: 2,
+            letterSpacing: "0.04em",
+          }}
+        >
+          {card.player.position}
+        </span>
+        {isCaptain && (
+          <span
+            className="absolute -top-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center font-mono text-[11px] font-black"
+            style={{
+              background: "#f5b642",
+              color: "#0a0c0f",
+              boxShadow: "0 2px 8px rgba(245,182,66,0.5)",
+            }}
+          >
+            C
+          </span>
+        )}
+      </button>
+
+      <div
+        className="px-1.5 py-0.5 rounded-[4px] text-[10px] font-semibold text-white max-w-[88px] truncate"
+        style={{
+          background: "rgba(10,12,15,0.85)",
+          border: "1px solid var(--border-subtle)",
+        }}
+      >
+        {card.player.shortName.split(" ").slice(-1)[0]}
+      </div>
+
+      {/* Captain toggle + remove tray — only when selected so the dot
+          stays uncluttered the rest of the time. */}
+      {isSelected && (
+        <div className="flex gap-1 mt-0.5">
+          <button
+            onClick={(e) => { e.stopPropagation(); onSetCaptain() }}
+            className={cn(
+              "mono text-[10px] px-1.5 py-0.5 rounded-sm font-semibold transition-colors",
+              isCaptain ? "bg-rank-worldclass text-text-inverse" : "bg-foreground/10 text-foreground/70",
+            )}
+            title="Captain earns 1.5×"
+          >
+            {isCaptain ? "C 1.5×" : "C"}
+          </button>
+          <button
+            onClick={(e) => { e.stopPropagation(); onRemove() }}
+            className="mono text-[10px] px-1.5 py-0.5 rounded-sm bg-state-danger/20 text-state-danger font-semibold"
+            aria-label="Remove"
+          >
+            <XIcon className="w-3 h-3" />
+          </button>
+        </div>
+      )}
     </div>
   )
 }

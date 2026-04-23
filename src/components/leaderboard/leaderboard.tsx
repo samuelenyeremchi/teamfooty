@@ -9,6 +9,7 @@ import { HelpButton } from "@/components/ui/help-button"
 import { ShareCard } from "@/components/ui/share-card"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
+import { PageHeader } from "@/components/ui/page-header"
 import { supabase, isDemoMode } from "@/lib/supabase"
 import { useAppStore } from "@/lib/store"
 import { WORLD_CUP_START, getCountdown } from "@/lib/utils"
@@ -45,7 +46,7 @@ export function Leaderboard() {
     async function fetchLeaderboard() {
       try {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const { data, error } = await (supabase!.from("users") as any)
+        const { data } = await (supabase!.from("users") as any)
           .select("id, display_name, total_points, group_stage_points, knockout_points, weighted_score")
           .order("weighted_score", { ascending: false })
           .limit(100)
@@ -86,7 +87,6 @@ export function Leaderboard() {
     return () => { supabase!.removeChannel(channel) }
   }, [])
 
-  // Find current user's position
   const yourEntry = leaderboard.find((e) => e.userId === userId)
   const yourRank = yourEntry?.rank
 
@@ -108,211 +108,304 @@ export function Leaderboard() {
   }
 
   const sorted = getSortedData()
+  const liveChip = isLive && (
+    <span className="inline-flex items-center gap-1.5 mono text-[10px] text-primary tracking-[0.12em]">
+      <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+      LIVE
+    </span>
+  )
 
   return (
-    <div className="max-w-4xl mx-auto p-4">
-      <div className="mb-8">
-        <div className="flex items-center gap-3 mb-2">
-          <h2 className="text-3xl font-black text-foreground">Leaderboard</h2>
-          <HelpButton name="leaderboard" size="sm" />
-        </div>
-        <p className="text-muted">
-          Top performers earn exclusive packs + Elite cards
-          {isLive && <span className="text-primary ml-2">Live</span>}
-        </p>
-      </div>
+    <>
+      <PageHeader
+        breadcrumb="Global standings"
+        title={
+          <span className="flex items-baseline gap-3">
+            Ranks
+            <HelpButton name="leaderboard" size="sm" />
+          </span>
+        }
+        subtitle={
+          <span>
+            Top performers win exclusive packs + Elite cards. Weighted score blends group-stage (35%) and knockout (65%).
+            {isLive ? <span className="ml-2">{liveChip}</span> : null}
+          </span>
+        }
+      />
 
-      {/* Your position card */}
-      {yourEntry && (
-        <div className="bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/30 rounded-lg p-4 mb-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-primary/20 rounded-full flex items-center justify-center">
-                <span className="text-primary font-black text-lg">#{yourRank}</span>
-              </div>
-              <div>
-                <p className="text-foreground font-bold">Your Position</p>
-                <p className="text-muted text-sm">Top {Math.round(((yourRank || 50) / leaderboard.length) * 100)}%</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <p className="text-foreground font-black text-2xl">{yourEntry.weightedScore}</p>
-                <p className="text-muted text-xs">weighted pts</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowShareCard((s) => !s)}
-                className="text-xs text-muted hover:text-foreground transition-colors"
-                aria-label="Share your rank"
-              >
-                {showShareCard ? "Hide" : "Share"}
-              </button>
-            </div>
-          </div>
-          {showShareCard && yourRank && (
-            <div className="mt-4">
-              <ShareCard
-                type="rank"
-                displayName={yourEntry.displayName}
-                rank={yourRank}
-                totalPoints={yourEntry.totalPoints}
-                totalUsers={leaderboard.length}
-              />
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Tabs */}
-      <div className="flex gap-1 bg-card border border-card-border rounded-md p-1 mb-6">
-        {([
-          { key: "overall", label: "Overall" },
-          { key: "group", label: "Group Stage (35%)" },
-          { key: "knockout", label: "Knockout (65%)" },
-        ] as const).map(({ key, label }) => (
-          <button
-            key={key}
-            onClick={() => setTab(key)}
-            className={cn(
-              "flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all",
-              tab === key ? "bg-primary text-foreground" : "text-muted hover:text-foreground"
-            )}
+      <div className="px-5 md:px-10 pt-5 md:pt-6 pb-16 flex flex-col gap-6">
+        {/* ---- Your position card ---------------------------------------- */}
+        {yourEntry && yourRank && (
+          <section
+            className="rounded-lg border p-5 md:p-6"
+            style={{
+              background: "linear-gradient(135deg, rgba(34,197,94,0.1) 0%, rgba(245,182,66,0.06) 100%)",
+              borderColor: "rgba(34,197,94,0.3)",
+            }}
           >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {/* Prize tiers */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-6">
-        {[
-          { tier: "Top 10%", reward: "Elite Bundle", color: "text-yellow-400", bg: "bg-yellow-500/10", border: "border-yellow-500/20" },
-          { tier: "Next 5%", reward: "Elite Card", color: "text-purple-400", bg: "bg-purple-500/10", border: "border-purple-500/20" },
-          { tier: "Next 15%", reward: "Free Pack", color: "text-blue-400", bg: "bg-blue-500/10", border: "border-blue-500/20" },
-          { tier: "All Players", reward: "Starter Pack", color: "text-muted", bg: "bg-foreground/5", border: "border-foreground/10" },
-        ].map(({ tier, reward, color, bg, border }) => (
-          <div key={tier} className={cn("rounded-xl p-3 text-center border", bg, border)}>
-            <p className={cn("text-xs font-bold", color)}>{tier}</p>
-            <p className="text-[10px] text-muted mt-0.5">{reward}</p>
-          </div>
-        ))}
-      </div>
-
-      {fetchError && (
-        <div className="bg-state-danger/10 border border-state-danger/20 rounded-xl p-3 mb-4 text-center">
-          <p className="text-state-danger text-sm">Failed to load leaderboard. <button className="underline" onClick={() => window.location.reload()}>Retry</button></p>
-        </div>
-      )}
-
-      {/* Table */}
-      <div className="bg-card border border-card-border rounded-lg overflow-hidden">
-        <div className="grid grid-cols-12 gap-2 px-4 py-3 bg-foreground/5 text-xs text-muted font-semibold uppercase tracking-wider">
-          <div className="col-span-1">#</div>
-          <div className="col-span-5 sm:col-span-5">Player</div>
-          <div className="col-span-3 sm:col-span-2 text-right hidden sm:block">Group</div>
-          <div className="col-span-3 sm:col-span-2 text-right hidden sm:block">KO</div>
-          <div className="col-span-6 sm:col-span-2 text-right">Total</div>
-        </div>
-
-        {isLoading ? (
-          Array.from({ length: 10 }).map((_, i) => (
-            <div
-              key={i}
-              className="grid grid-cols-12 gap-2 px-4 py-3 border-t border-card-border items-center"
-            >
-              <div className="col-span-1">
-                <Skeleton className="h-5 w-5" />
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-4 min-w-0">
+                <div
+                  className="w-14 h-14 md:w-16 md:h-16 rounded-full flex items-center justify-center flex-shrink-0"
+                  style={{ background: "rgba(34,197,94,0.15)" }}
+                >
+                  <span className="serif tab text-lg md:text-xl text-primary">#{yourRank}</span>
+                </div>
+                <div className="min-w-0">
+                  <div className="eyebrow" style={{ color: "var(--brand)" }}>Your position</div>
+                  <div className="text-[13px] text-muted mt-1 mono">
+                    Top {Math.round(((yourRank) / Math.max(1, leaderboard.length)) * 100)}% · {leaderboard.length.toLocaleString()} players
+                  </div>
+                </div>
               </div>
-              <div className="col-span-5 flex items-center gap-2">
-                <Skeleton className="w-8 h-8 rounded-full" />
-                <Skeleton className="h-4 w-24" />
-              </div>
-              <div className="col-span-2 hidden sm:flex justify-end">
-                <Skeleton className="h-4 w-12" />
-              </div>
-              <div className="col-span-2 hidden sm:flex justify-end">
-                <Skeleton className="h-4 w-12" />
-              </div>
-              <div className="col-span-6 sm:col-span-2 flex justify-end">
-                <Skeleton className="h-4 w-14" />
+              <div className="flex items-center gap-4 flex-shrink-0">
+                <div className="text-right">
+                  <div className="eyebrow text-[9px]">Weighted</div>
+                  <div className="serif tab text-2xl md:text-[32px] leading-none mt-1 text-text-primary">
+                    {yourEntry.weightedScore.toLocaleString()}
+                  </div>
+                </div>
+                <Button size="sm" variant="outline" onClick={() => setShowShareCard((s) => !s)}>
+                  {showShareCard ? "Hide" : "Share"}
+                </Button>
               </div>
             </div>
-          ))
-        ) : sorted.length === 0 ? (
-          // Pre-tournament — anticipation rather than "nothing to see".
-          // Shows days-to-kickoff + top-3 placeholder stripe so the page
-          // still has visual weight before match data lands.
-          <PreTournamentState hasClaimed={hasClaimed} />
-        ) : sorted.map((entry, i) => {
-          const isYou = entry.userId === userId
-          const isTop3 = i < 3
-          return (
-            <div
-              key={entry.userId}
-              onMouseEnter={() => setHighlightedRank(entry.rank)}
-              onMouseLeave={() => setHighlightedRank(null)}
+            {showShareCard && (
+              <div className="mt-4">
+                <ShareCard
+                  type="rank"
+                  displayName={yourEntry.displayName}
+                  rank={yourRank}
+                  totalPoints={yourEntry.totalPoints}
+                  totalUsers={leaderboard.length}
+                />
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* ---- Tabs — underline style, matches marketplace --------------- */}
+        <div className="flex gap-1 border-b border-border-subtle overflow-x-auto">
+          {([
+            { key: "overall", label: "Overall", hint: "weighted" },
+            { key: "group", label: "Group stage", hint: "35%" },
+            { key: "knockout", label: "Knockout", hint: "65%" },
+          ] as const).map(({ key, label, hint }) => (
+            <button
+              key={key}
+              onClick={() => setTab(key)}
               className={cn(
-                "grid grid-cols-12 gap-2 px-4 py-3 border-t border-card-border items-center transition-colors",
-                isYou && "bg-primary/5",
-                highlightedRank === entry.rank && "bg-foreground/5",
+                "px-4 py-2.5 text-[13px] font-medium transition-colors whitespace-nowrap -mb-px border-b-2",
+                tab === key
+                  ? "text-text-primary border-primary"
+                  : "text-muted border-transparent hover:text-text-primary",
               )}
             >
-              <div className="col-span-1">
-                {isTop3 ? (
-                  <span className={cn(
-                    "font-black text-lg",
-                    i === 0 ? "text-yellow-400" : i === 1 ? "text-slate-300" : "text-orange-400"
-                  )}>
-                    {i + 1}
-                  </span>
-                ) : (
-                  <span className="text-muted text-sm">{i + 1}</span>
-                )}
-              </div>
-              <div className="col-span-5 flex items-center gap-2">
-                <div className={cn(
-                  "w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold",
-                  isYou ? "bg-primary text-foreground" : "bg-foreground/5 text-muted"
-                )}>
-                  {entry.displayName.substring(0, 2).toUpperCase()}
-                </div>
-                <span className={cn("font-medium text-sm", isYou ? "text-primary" : "text-foreground")}>
-                  {entry.displayName}
-                  {isYou && <span className="text-primary text-xs ml-1">(You)</span>}
-                </span>
-              </div>
-              <div className="col-span-2 text-right text-sm text-muted hidden sm:block">
-                {entry.groupStagePoints}
-              </div>
-              <div className="col-span-2 text-right text-sm text-muted hidden sm:block">
-                {entry.knockoutPoints}
-              </div>
-              <div className="col-span-6 sm:col-span-2 text-right">
-                <span className={cn("font-bold text-sm", isTop3 ? "text-foreground" : "text-muted")}>
-                  {getPointsDisplay(entry)}
-                </span>
-              </div>
-            </div>
-          )
-        })}
-      </div>
+              {label}
+              <span className={cn(
+                "mono tab text-[10px] ml-1.5",
+                tab === key ? "text-primary" : "text-muted",
+              )}>
+                {hint}
+              </span>
+            </button>
+          ))}
+        </div>
 
-    </div>
+        {/* ---- Prize tier mosaic ----------------------------------------- */}
+        <div>
+          <div className="eyebrow mb-3">Prize tiers</div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden">
+            {[
+              { tier: "Top 10%", reward: "Elite bundle", tone: "wc" as const },
+              { tier: "Next 5%", reward: "Elite card", tone: "el" as const },
+              { tier: "Next 15%", reward: "Free pack", tone: "ft" as const },
+              { tier: "All players", reward: "Starter pack", tone: null },
+            ].map(({ tier, reward, tone }) => {
+              const color = tone === "wc" ? "var(--rank-worldclass)"
+                : tone === "el" ? "var(--rank-elite)"
+                : tone === "ft" ? "var(--rank-firstteam)"
+                : "var(--text-primary)"
+              return (
+                <div key={tier} className="bg-surface-raised px-4 py-4">
+                  <div className="eyebrow text-[9px]" style={{ color }}>{tier}</div>
+                  <div className="serif text-[18px] md:text-[22px] leading-tight mt-1.5 text-text-primary">
+                    {reward}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+
+        {fetchError && (
+          <div className="bg-state-danger/10 border border-state-danger/20 rounded-md px-4 py-2 text-center">
+            <p className="text-state-danger text-sm">
+              Failed to load rankings.{" "}
+              <button className="underline" onClick={() => window.location.reload()}>Retry</button>
+            </p>
+          </div>
+        )}
+
+        {/* ---- Rankings -------------------------------------------------- */}
+        {isLoading ? (
+          <section className="tf-card p-2 overflow-hidden">
+            {Array.from({ length: 10 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-3 px-3 py-2.5 border-b border-border-subtle last:border-0">
+                <Skeleton className="h-4 w-6" />
+                <Skeleton className="w-8 h-8 rounded-full" />
+                <Skeleton className="h-4 flex-1" />
+                <Skeleton className="h-4 w-14" />
+              </div>
+            ))}
+          </section>
+        ) : sorted.length === 0 ? (
+          <section className="tf-card p-6 md:p-10">
+            <PreTournamentState hasClaimed={hasClaimed} />
+          </section>
+        ) : (
+          <>
+            {/* Desktop table (md-up) */}
+            <section className="hidden md:block tf-card overflow-hidden">
+              <div
+                className="grid gap-3 px-5 py-2.5 bg-surface-elevated border-b border-border-subtle"
+                style={{ gridTemplateColumns: "40px 1fr 96px 96px 96px" }}
+              >
+                {["#", "Player", "Group", "KO", "Total"].map((h, i) => (
+                  <div
+                    key={i}
+                    className={cn("eyebrow text-[9px]", i > 1 && "text-right")}
+                  >
+                    {h}
+                  </div>
+                ))}
+              </div>
+              {sorted.map((entry, i) => {
+                const isYou = entry.userId === userId
+                const rankColor = i === 0 ? "var(--rank-worldclass)"
+                  : i === 1 ? "var(--rank-squad)"
+                  : i === 2 ? "#c68456"
+                  : "var(--text-muted)"
+                return (
+                  <div
+                    key={entry.userId}
+                    onMouseEnter={() => setHighlightedRank(entry.rank)}
+                    onMouseLeave={() => setHighlightedRank(null)}
+                    className={cn(
+                      "grid gap-3 px-5 py-3 items-center border-b border-border-subtle last:border-0 transition-colors",
+                      isYou && "bg-primary/5",
+                      highlightedRank === entry.rank && !isYou && "bg-surface-elevated",
+                    )}
+                    style={{ gridTemplateColumns: "40px 1fr 96px 96px 96px" }}
+                  >
+                    <span
+                      className="serif tab text-[18px] leading-none"
+                      style={{ color: rankColor }}
+                    >
+                      {i + 1}
+                    </span>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={cn(
+                          "w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold flex-shrink-0",
+                          isYou ? "bg-primary text-brand-foreground" : "bg-surface-elevated text-muted",
+                        )}
+                      >
+                        {entry.displayName.substring(0, 2).toUpperCase()}
+                      </div>
+                      <span className={cn(
+                        "truncate text-sm font-medium",
+                        isYou ? "text-primary" : "text-text-primary",
+                      )}>
+                        {entry.displayName}
+                        {isYou && <span className="mono text-[10px] ml-2 text-primary">YOU</span>}
+                      </span>
+                    </div>
+                    <span className="mono tab text-[13px] text-text-secondary text-right">
+                      {entry.groupStagePoints.toLocaleString()}
+                    </span>
+                    <span className="mono tab text-[13px] text-text-secondary text-right">
+                      {entry.knockoutPoints.toLocaleString()}
+                    </span>
+                    <span className={cn(
+                      "serif tab text-[18px] text-right leading-none",
+                      i < 3 ? "text-text-primary" : "text-text-secondary",
+                    )}>
+                      {getPointsDisplay(entry).toLocaleString()}
+                    </span>
+                  </div>
+                )
+              })}
+            </section>
+
+            {/* Mobile list view (md-down) — compact rows, no Group/KO
+                columns (those details sit in the composite share-card
+                at tap). Rank uses the same medal colours desktop does. */}
+            <section className="md:hidden -mx-5 border-y border-border-subtle divide-y divide-border-subtle bg-surface-base">
+              {sorted.map((entry, i) => {
+                const isYou = entry.userId === userId
+                const rankColor = i === 0 ? "var(--rank-worldclass)"
+                  : i === 1 ? "var(--rank-squad)"
+                  : i === 2 ? "#c68456"
+                  : "var(--text-muted)"
+                return (
+                  <div
+                    key={entry.userId}
+                    className={cn(
+                      "flex items-center gap-3 px-4 py-2.5",
+                      isYou && "bg-primary/5",
+                    )}
+                  >
+                    <span
+                      className="serif tab text-[18px] leading-none w-7 text-center flex-shrink-0"
+                      style={{ color: rankColor }}
+                    >
+                      {i + 1}
+                    </span>
+                    <div
+                      className={cn(
+                        "w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-semibold flex-shrink-0",
+                        isYou ? "bg-primary text-brand-foreground" : "bg-surface-elevated text-muted",
+                      )}
+                    >
+                      {entry.displayName.substring(0, 2).toUpperCase()}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className={cn(
+                        "truncate text-[14px] font-medium",
+                        isYou ? "text-primary" : "text-text-primary",
+                      )}>
+                        {entry.displayName}
+                      </div>
+                      <div className="mono text-[10px] text-muted tracking-[0.06em] mt-0.5">
+                        G · {entry.groupStagePoints.toLocaleString()}
+                        <span className="mx-1.5">·</span>
+                        KO · {entry.knockoutPoints.toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="serif tab text-[18px] leading-none text-text-primary flex-shrink-0">
+                      {getPointsDisplay(entry).toLocaleString()}
+                    </div>
+                  </div>
+                )
+              })}
+            </section>
+          </>
+        )}
+      </div>
+    </>
   )
 }
 
-// ---- Pre-tournament leaderboard state ---------------------------------
-// Shown when no scores exist yet (pre-WC). Rather than a blank "populates
-// later" line, we render three podium placeholders + days-to-kickoff so
-// the surface has weight and reads as anticipation rather than emptiness.
-// CTA routes depend on whether the viewer has claimed their pack.
+// ---- Pre-tournament state -------------------------------------------------
+// Shown when no scores exist yet (pre-WC). Podium placeholders + days-to-
+// kickoff copy instead of a blank list so the page has visual weight.
 
 function PreTournamentState({ hasClaimed }: { hasClaimed: boolean }) {
   const { days, hours } = getCountdown(WORLD_CUP_START)
 
   return (
-    <div className="py-10 sm:py-14">
+    <div>
       <EmptyState
         icon={<Trophy />}
         title="Leaderboard opens at kickoff"
@@ -334,17 +427,17 @@ function PreTournamentState({ hasClaimed }: { hasClaimed: boolean }) {
         }
       />
 
-      {/* Placeholder podium — reserves the top 3 slots visually so users
-          can imagine themselves in them. Unclaimed numeric chips mirror
-          the same look as a real leaderboard row. */}
+      {/* Placeholder podium — reserves the top 3 slots visually. */}
       <div className="mt-8 max-w-md mx-auto grid grid-cols-3 gap-3">
         {[2, 1, 3].map((rank, i) => {
-          const medal = rank === 1 ? "text-amber-500" : rank === 2 ? "text-slate-400" : "text-orange-500"
+          const medal = rank === 1 ? "var(--rank-worldclass)"
+            : rank === 2 ? "var(--rank-squad)"
+            : "#c68456"
           const heights = ["h-20", "h-28", "h-16"]
           return (
             <div key={rank} className="flex flex-col items-center gap-2">
               <div className="w-9 h-9 rounded-full bg-surface-elevated border border-border-subtle flex items-center justify-center">
-                <span className={cn("font-display text-sm font-bold tabular", medal)}>{rank}</span>
+                <span className="serif tab text-base" style={{ color: medal }}>{rank}</span>
               </div>
               <div
                 className={cn(

@@ -14,7 +14,11 @@ interface AppState {
   /** null = unknown (not yet synced). true/false = known. */
   onboardingCompleted: boolean | null
   /** null = unknown, "" / missing = not yet accepted, iso-string = accepted. */
-  termsAcceptedAt: string | null
+  // `null` means the server has returned "not accepted yet" → the
+  // AgeGate modal should show. `undefined` means we haven't heard from
+  // the server yet this session — don't flash the modal while we wait.
+  // An ISO timestamp string means the user has accepted → terminal.
+  termsAcceptedAt: string | null | undefined
   userPoints: { total: number; group: number; knockout: number; weighted: number }
 
   // Cards
@@ -78,7 +82,11 @@ export const useAppStore = create<AppState>()(
       isSyncing: false,
       hasClaimed: false,
       onboardingCompleted: null,
-      termsAcceptedAt: null,
+      // Undefined = "haven't heard from server yet". Flips to null once
+      // /api/user returns "not accepted" (AgeGate shows) or to an ISO
+      // string once accepted. Kept out of `partialize` so reloads always
+      // start undefined and the modal doesn't flash before the sync.
+      termsAcceptedAt: undefined,
       squadDirty: false,
       pendingNavigationHref: null,
       userPoints: { total: 0, group: 0, knockout: 0, weighted: 0 },
@@ -113,7 +121,9 @@ export const useAppStore = create<AppState>()(
           isSyncing: false,
           hasClaimed: false,
           onboardingCompleted: null,
-          termsAcceptedAt: null,
+          // On sign-out, drop back to "haven't synced" so the next login
+          // doesn't flash the gate before the new user's status lands.
+          termsAcceptedAt: undefined,
           userPoints: { total: 0, group: 0, knockout: 0, weighted: 0 },
           cards: [],
           squad: {

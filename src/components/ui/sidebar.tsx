@@ -135,7 +135,12 @@ export function Sidebar() {
             </div>
             <div className="flex-1 min-w-0">
               <div className="text-[13px] font-semibold text-text-primary truncate">{displayName}</div>
-              <div className="text-[11px] text-muted mono tab">TeamFooty Player</div>
+              <span
+                className="mono text-[10px] tracking-[0.04em] px-1.5 py-0.5 rounded-full inline-block mt-0.5"
+                style={{ background: "var(--brand-soft)", color: "var(--brand)" }}
+              >
+                S0 · Founder
+              </span>
             </div>
             <NotificationBell variant="icon" />
             <button

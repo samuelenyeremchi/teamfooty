@@ -49,11 +49,11 @@ export function SettingsDrawer({ open, onClose }: SettingsDrawerProps) {
             aria-label="Settings"
             className="fixed top-0 right-0 bottom-0 z-50 w-80 max-w-[85vw] bg-card border-l border-card-border shadow-2xl flex flex-col animate-in slide-in-from-right duration-200"
           >
-            <div className="flex items-center justify-between px-5 py-4 border-b border-card-border">
-              <h2 className="text-foreground font-bold text-lg">Settings</h2>
+            <div className="flex items-center justify-between px-5 py-4 border-b border-border-subtle">
+              <h2 className="serif text-xl font-normal text-text-primary">Settings</h2>
               <button
                 onClick={onClose}
-                className="text-muted hover:text-foreground transition-colors"
+                className="text-muted hover:text-text-primary transition-colors"
                 aria-label="Close settings"
               >
                 <XIcon className="w-5 h-5" strokeWidth={1.75} />
@@ -66,14 +66,15 @@ export function SettingsDrawer({ open, onClose }: SettingsDrawerProps) {
                   estate. Clicking the pencil expands an input below. */}
               <div>
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 bg-primary/20 rounded-full flex items-center justify-center flex-shrink-0">
-                    <span className="text-primary text-lg font-black">
-                      {(displayName || "U")[0].toUpperCase()}
-                    </span>
+                  <div
+                    className="w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 serif text-lg text-text-inverse"
+                    style={{ background: "linear-gradient(135deg, #22c55e, #0ea66b 50%, #f5b642 100%)", fontWeight: 700 }}
+                  >
+                    {(displayName || "U")[0].toUpperCase()}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <p className="text-foreground font-bold truncate">{displayName}</p>
+                      <p className="text-text-primary font-semibold truncate">{displayName}</p>
                       {!editingName && (
                         <button
                           type="button"
@@ -82,13 +83,18 @@ export function SettingsDrawer({ open, onClose }: SettingsDrawerProps) {
                             setEditingName(true)
                           }}
                           aria-label="Edit display name"
-                          className="shrink-0 text-muted hover:text-foreground transition-colors p-1 -m-1"
+                          className="shrink-0 text-muted hover:text-text-primary transition-colors p-1 -m-1"
                         >
                           <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} />
                         </button>
                       )}
                     </div>
-                    <p className="text-muted text-xs">TeamFooty Player</p>
+                    <span
+                      className="mono text-[10px] tracking-[0.04em] px-1.5 py-0.5 rounded-full inline-block mt-1"
+                      style={{ background: "var(--brand-soft)", color: "var(--brand)" }}
+                    >
+                      S0 · Founder
+                    </span>
                   </div>
                 </div>
 

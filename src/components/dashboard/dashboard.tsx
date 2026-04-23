@@ -656,7 +656,7 @@ export function Dashboard() {
                 <QuickAction
                   href="/profile?tab=forge"
                   icon={<Flame className="w-4 h-4" />}
-                  label="Forge card"
+                  label="Forge cards"
                   sub="Upgrade 3 → 1"
                 />
                 <QuickAction

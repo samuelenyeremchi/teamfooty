@@ -24,11 +24,14 @@ a Vercel preview, triage the breakpoints, and ship fixes before launch.
    (same drill as Day 8 API testing) for each throwaway account, then
    build the fixture JSONs.
 
-3. Fixture files (git-ignored — these hold tokens):
-   - `tokens.json` — `[{ userId, bearer }]`
-   - `buyers.json` — `[{ userId, bearer }]` of pre-funded buyer accounts
-   - `listings.json` — `[{ cardId, sellerId, price }]` of 10 live listings
-   - `players.json` — array of player_id strings (e.g. `["e-fwd-1", "e-mid-2", ...]`)
+3. Fixture files (git-ignored — these hold tokens). Sizes below match
+   the scaled-down diagnostic variants in `stress/*.js`:
+   - `tokens.json` — `[{ userId, bearer }]` × 5 throwaway accounts
+   - `buyers.json` — `[{ userId, bearer }]` × 5 pre-funded buyers
+   - `listings.json` — `[{ cardId, sellerId, price }]` × 3 live listings
+     from 3 different sellers
+   - `players.json` — array of ~10 player_id strings
+     (e.g. `["e-fwd-1", "e-mid-2", ...]`)
 
 ## Scenarios
 
@@ -55,8 +58,13 @@ TOKENS_FILE=./tokens.json \
 
 ### 2. Marketplace contention — `stress/marketplace-buy.js`
 
-100 buyers × 10 listings = 10 VUs per card, exactly-one-winner invariant.
-Tests whether `execute_card_purchase` RPC serializes correctly.
+Scaled-down diagnostic: 15 VUs across 3 listings → ~5 concurrent buyers
+per card, exactly-one-winner invariant. Tests whether
+`execute_card_purchase` RPC serializes correctly without needing a
+hundred pre-funded throwaway accounts. Per-status counters split `200
+won` from `200 lost` (RPC returning `{success:false}` at 200 vs the
+preferred 409) and a first-body-per-status log surfaces Vercel ACM
+intercepts in the first 3 seconds.
 
 ```sh
 BASE_URL=... BUYERS_FILE=./buyers.json LISTINGS_FILE=./listings.json \
@@ -74,9 +82,12 @@ FROM trades GROUP BY card_id HAVING COUNT(*) > 1;` as a post-run sanity.
 
 ### 3. Offer-create write pressure — `stress/offer-create.js`
 
-200 VUs ramping up, creating offers against a shared pool of ~50 players.
-Tests the `create_open_offer` RPC, the (buyer, player) uniqueness index,
-and the trade rate-limit preset (20/min) behaviour under burst.
+Scaled-down diagnostic: 5 buyers, ~10 players, peak 20 VUs ramping over
+~50s. Enough volume to push each buyer past the trade preset's 20/min
+rate limit — 429s from there are EXPECTED; the `status_429_with_retry_after`
+counter asserts they come back with a clean `Retry-After` header. Tests
+the `create_open_offer` RPC and the `(buyer, player)` uniqueness index
+(collisions should surface as `400 duplicate`, never a 23505 bubble-up).
 
 ```sh
 BASE_URL=... BUYERS_FILE=./buyers.json PLAYERS_FILE=./players.json \

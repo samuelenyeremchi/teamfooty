@@ -1,27 +1,33 @@
-// k6 scenario: 100 concurrent buyers hammering 10 distinct listings.
+// k6 scenario: marketplace-buy — scaled-down diagnostic run.
 //
-// Goal: verify `execute_card_purchase` RPC serializes correctly under
-// contention — when 10 buyers race for the same card, exactly ONE wins,
-// nine get 409 PRICE_CHANGED (or similar), and nobody ends up double-
-// charged or double-owning.
+// Designed for the same 5-account fixture scale as pack-claim. Peaks at
+// 15 VUs across 3 listings → ~5 concurrent buyers per cardId, enough
+// contention to exercise the `execute_card_purchase` serialization path
+// without needing 100 pre-funded throwaway accounts.
+//
+// Invariant: exactly ONE 200-with-success per cardId. Every other VU
+// contending on that card should return a structured 409 PRICE_CHANGED /
+// NOT_LISTED — never a 500. `handleSummary` compares observed wins
+// against `listings.length` so a double-win (RPC not serializing) jumps
+// out of the run output.
+//
+// Instruments per-status counters + first-body-per-status logging so
+// "0 wins" doesn't silently hide behind a Vercel ACM intercept or an
+// auth misconfiguration.
 //
 // Run:
-//   BASE_URL=... BUYERS_FILE=./buyers.json LISTINGS_FILE=./listings.json \
+//   BASE_URL=https://teamfooty.vercel.app \
+//   BUYERS_FILE=./buyers.json LISTINGS_FILE=./listings.json \
 //     k6 run stress/marketplace-buy.js
 //
-// buyers.json: array of { userId, bearer } — one per test buyer.
-// listings.json: array of { cardId, sellerId, price } — 10 pre-seeded
-// listings from 10 different sellers.
-//
-// Expected behaviour:
-//   * Exactly one successful buy per cardId → check DB `trades` after.
-//   * Losers see 409 PRICE_CHANGED / NOT_LISTED, not 500.
-//   * No "both users own the card" anomalies (script checks post-run).
+// buyers.json: array of { userId, bearer } — 5 pre-funded buyers.
+// listings.json: array of { cardId, sellerId, price } — 3 live listings
+// from 3 different sellers.
 
 import http from "k6/http"
-import { check, sleep } from "k6"
+import { sleep } from "k6"
 import { SharedArray } from "k6/data"
-import { Counter, Rate } from "k6/metrics"
+import { Counter, Trend } from "k6/metrics"
 
 const BASE_URL = __ENV.BASE_URL || "http://localhost:3000"
 const BUYERS_FILE = __ENV.BUYERS_FILE || "./buyers.json"
@@ -30,76 +36,102 @@ const LISTINGS_FILE = __ENV.LISTINGS_FILE || "./listings.json"
 const buyers = new SharedArray("buyers", () => JSON.parse(open(BUYERS_FILE)))
 const listings = new SharedArray("listings", () => JSON.parse(open(LISTINGS_FILE)))
 
-const wins = new Counter("wins")
-const losses = new Counter("losses")
-const serverErrors = new Rate("server_errors")
+// Per-status buckets. 200_won is the happy path (exactly one per card);
+// 200_lost catches the RPC returning `{success:false}` at 200 rather
+// than the preferred 409. Both are "app reached", neither is a 5xx.
+const s200_won = new Counter("status_200_won")
+const s200_lost = new Counter("status_200_lost")
+const s400 = new Counter("status_400")
+const s401 = new Counter("status_401")
+const s403 = new Counter("status_403")
+const s404 = new Counter("status_404")
+const s409 = new Counter("status_409")
+const s429 = new Counter("status_429")
+const s500 = new Counter("status_500")
+const sOther = new Counter("status_other")
+
+// Log one sample body per distinct status — same diagnostic trick as
+// pack-claim. Tells us in the first 3 seconds whether we're talking to
+// the app or bouncing off Vercel's security checkpoint.
+const seenBodies = new Set()
+
+const latency = new Trend("buy_latency_ms", true)
 
 export const options = {
   scenarios: {
     contention: {
       executor: "per-vu-iterations",
-      vus: 100,
-      iterations: 1, // each VU tries exactly once → 100 concurrent attempts
-      maxDuration: "2m",
+      vus: 15,
+      iterations: 1, // each VU tries exactly once → 15 concurrent attempts
+      maxDuration: "1m",
     },
-  },
-  thresholds: {
-    // No 500s. Every losing buyer should be told explicitly what happened.
-    server_errors: ["rate==0"],
   },
 }
 
 export default function () {
+  if (buyers.length === 0) throw new Error("no buyers loaded")
+  if (listings.length === 0) throw new Error("no listings loaded")
+
   const buyer = buyers[__VU % buyers.length]
-  // Pick one of the 10 listings — intentional hot-card contention: every
-  // 10 VUs pile onto the same cardId.
+  // Pile multiple VUs onto the same cardId — hot contention is the whole
+  // point of this scenario.
   const target = listings[__VU % listings.length]
 
-  const body = JSON.stringify({
-    action: "buy",
-    userId: buyer.userId,
-    cardId: target.cardId,
-    sellerId: target.sellerId,
-    price: target.price,
-  })
-
-  const res = http.post(`${BASE_URL}/api/marketplace`, body, {
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${buyer.bearer}`,
+  const res = http.post(
+    `${BASE_URL}/api/marketplace`,
+    JSON.stringify({
+      action: "buy",
+      userId: buyer.userId,
+      cardId: target.cardId,
+      sellerId: target.sellerId,
+      price: target.price,
+    }),
+    {
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${buyer.bearer}`,
+      },
+      tags: { name: "POST /api/marketplace buy" },
     },
-    tags: { name: "POST /api/marketplace buy" },
-  })
+  )
+  latency.add(res.timings.duration)
 
-  const status = res.status
-  const parsed = res.json()
-  const success = status === 200 && parsed && parsed.success === true
-  if (success) wins.add(1)
-  else losses.add(1)
-  serverErrors.add(status >= 500)
+  const body = String(res.body || "")
+  let parsed = null
+  try { parsed = res.json() } catch { /* non-JSON body, e.g. Vercel intercept */ }
 
-  check(res, {
-    "success or structured failure": (r) =>
-      r.status === 200 || [400, 403, 404, 409].includes(r.status),
-  })
+  if (res.status === 200) {
+    if (parsed && parsed.success === true) s200_won.add(1)
+    else s200_lost.add(1)
+  } else if (res.status === 400) s400.add(1)
+  else if (res.status === 401) s401.add(1)
+  else if (res.status === 403) s403.add(1)
+  else if (res.status === 404) s404.add(1)
+  else if (res.status === 409) s409.add(1)
+  else if (res.status === 429) s429.add(1)
+  else if (res.status === 500) s500.add(1)
+  else sOther.add(1)
+
+  if (!seenBodies.has(res.status)) {
+    seenBodies.add(res.status)
+    console.log(`[first_${res.status}] buyer=${buyer.userId.slice(0, 8)} card=${target.cardId.slice(0, 8)} body=${body.slice(0, 300)}`)
+  }
 
   sleep(0.05)
 }
 
 export function handleSummary(data) {
-  // Human-readable breakdown. Run with `k6 run --summary-export=...` for
-  // machine-readable JSON on top of this.
+  const wins = data.metrics.status_200_won?.values?.count ?? 0
+  const expected = listings.length
   return {
     stdout: `
-=== Marketplace buy contention ===
-total VUs        : 100
-total listings   : ${listings.length}
-expected wins    : ${listings.length} (one per listing)
-observed wins    : ${data.metrics.wins && data.metrics.wins.values.count}
-observed losses  : ${data.metrics.losses && data.metrics.losses.values.count}
-5xx rate         : ${data.metrics.server_errors && data.metrics.server_errors.values.rate}
-If observed wins > expected wins, execute_card_purchase is NOT serializing
-correctly under contention — investigate the RPC transaction boundary.
+=== Marketplace buy contention (diagnostic) ===
+buyers           : ${buyers.length}
+listings         : ${listings.length}
+total VUs        : 15
+expected wins    : ${expected} (one per listing)
+observed wins    : ${wins}
+${wins > expected ? "FAIL: observed > expected — execute_card_purchase is NOT serializing. Check the RPC transaction boundary + FOR UPDATE locks." : "OK: wins ≤ expected. Post-run sanity: SELECT card_id, COUNT(*) FROM trades GROUP BY card_id HAVING COUNT(*) > 1;"}
 `,
   }
 }

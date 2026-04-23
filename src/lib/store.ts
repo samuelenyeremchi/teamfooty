@@ -44,6 +44,15 @@ interface AppState {
   currentPack: Pack | null
   packOpened: boolean
 
+  // Ephemeral navigation guard — set by the team builder when the
+  // in-memory squad diverges from the last saved version. Any guarded
+  // nav link checks this and stashes its destination in
+  // `pendingNavigationHref` instead of actually navigating, so the
+  // team builder can show a "save changes?" prompt before letting
+  // the user leave. Both values are NOT persisted (see `partialize`).
+  squadDirty: boolean
+  pendingNavigationHref: string | null
+
   // Actions
   demoLogin: () => void
   logout: () => void
@@ -53,6 +62,8 @@ interface AppState {
   setSquadSlot: (slot: string, cardId: string | null) => void
   setCaptain: (cardId: string | null) => void
   saveSquad: (fetchFn?: (url: string, options?: RequestInit) => Promise<Response>) => Promise<{ success: boolean; error?: string }>
+  setSquadDirty: (dirty: boolean) => void
+  setPendingNavigationHref: (href: string | null) => void
 }
 
 export const useAppStore = create<AppState>()(
@@ -68,6 +79,8 @@ export const useAppStore = create<AppState>()(
       hasClaimed: false,
       onboardingCompleted: null,
       termsAcceptedAt: null,
+      squadDirty: false,
+      pendingNavigationHref: null,
       userPoints: { total: 0, group: 0, knockout: 0, weighted: 0 },
       cards: [],
       squad: {
@@ -225,6 +238,16 @@ export const useAppStore = create<AppState>()(
 
       setCaptain: (cardId) => {
         set((state) => ({ squad: { ...state.squad, captainCardId: cardId } }))
+      },
+
+      setSquadDirty: (dirty) => {
+        // Only update if actually changed — avoids gratuitous subscriber
+        // re-renders while the team builder recomputes on every edit.
+        if (get().squadDirty !== dirty) set({ squadDirty: dirty })
+      },
+
+      setPendingNavigationHref: (href) => {
+        set({ pendingNavigationHref: href })
       },
 
       saveSquad: async (fetchFn) => {

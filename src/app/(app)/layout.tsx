@@ -1,6 +1,7 @@
 "use client"
 
 import { Navbar } from "@/components/ui/navbar"
+import { Sidebar } from "@/components/ui/sidebar"
 import { ErrorBoundary } from "@/components/ui/error-boundary"
 import { OfflineIndicator } from "@/components/ui/offline-indicator"
 import { ServiceWorkerNavigator } from "@/components/notifications/sw-navigator"
@@ -16,7 +17,10 @@ export default function AppLayout({
   children: React.ReactNode
 }) {
   return (
-    <div className="min-h-screen">
+    // Flex row on desktop: sticky sidebar + main. Column on mobile: the
+    // Navbar renders its own fixed top/bottom chrome; main just needs to
+    // clear those.
+    <div className="min-h-screen flex flex-col md:flex-row">
       {/* Skip-link — first focusable element on the page. Lets keyboard
           users bypass the nav chrome and land directly in content. */}
       <a href="#main-content" className="skip-link">Skip to content</a>
@@ -31,8 +35,20 @@ export default function AppLayout({
       <AgeGate />
       <GeoBanner />
       <OnboardingGate />
+
+      {/* Desktop persistent left rail (hidden below md). */}
+      <Sidebar />
+
+      {/* Mobile chrome — top bar + bottom nav (both `md:hidden`). */}
       <Navbar />
-      <main id="main-content" className="pt-16 pb-20 md:pb-8">
+
+      {/* `pt-16` clears the mobile fixed top bar; desktop has no top bar
+          so the sidebar alone governs horizontal layout. `pb-20` clears
+          the mobile bottom nav; desktop gets `pb-0`. */}
+      <main
+        id="main-content"
+        className="flex-1 min-w-0 pt-16 md:pt-0 pb-20 md:pb-0"
+      >
         <ErrorBoundary>
           {children}
         </ErrorBoundary>

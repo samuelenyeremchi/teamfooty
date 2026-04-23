@@ -7,7 +7,6 @@ import {
   ShoppingCart,
   Trophy,
   Zap,
-  Bell,
   Users as UsersIcon,
   Store,
   Flame,
@@ -145,6 +144,7 @@ export function Dashboard() {
   // starters than actually assigned and the "Build your squad" banner
   // stayed visible forever.
   const starterSlots = getStarterSlotKeys(squad.formationId || "1-3-3-1")
+  const totalStarters = starterSlots.length
   type SquadRec = Record<string, string | null | unknown>
   const squadRec = squad as SquadRec
   const startersAssigned = starterSlots.filter((s) => squadRec[s] != null).length
@@ -241,7 +241,12 @@ export function Dashboard() {
         </div>
       </div>
 
-      {/* ---- Desktop PageHeader (md-up) --------------------------------- */}
+      {/* ---- Desktop PageHeader (md-up) ---------------------------------
+          Actions intentionally empty — notifications live in the sidebar
+          chip, and the primary onboarding CTA is the gradient pill
+          rendered just below the stat strip (handles both claim-pack
+          and build-squad states). Keeping the header clean avoids
+          three competing calls-to-action on first paint. */}
       <div className="hidden md:block">
         <PageHeader
           breadcrumb={isAuthenticated ? `Dashboard · ${dateLabel}` : "Dashboard"}
@@ -252,19 +257,6 @@ export function Dashboard() {
             </span>
           }
           subtitle="Matchday-by-matchday fantasy football · World Cup 2026"
-          actions={
-            <>
-              <Button variant="outline" size="sm">
-                <Bell className="w-4 h-4 mr-2" /> Alerts
-              </Button>
-              <Link href={hasClaimed ? "/profile" : "/pack"}>
-                <Button size="sm">
-                  <Zap className="w-4 h-4 mr-2" />
-                  {hasClaimed ? "Open next pack" : "Claim free pack"}
-                </Button>
-              </Link>
-            </>
-          }
         />
       </div>
 
@@ -296,35 +288,48 @@ export function Dashboard() {
       </div>
 
       <div className="px-5 md:px-10 pt-4 md:pt-6 pb-16">
-        {/* ---- Mobile "claim pack" sticky CTA (md-down, pre-claim only)
-            Each user gets exactly one free pack in Season Zero, so once
-            `hasClaimed` flips true this CTA has nothing to do and we
-            hide it entirely. Users who want to browse their cards have
-            the Profile / "You" tab in the bottom nav. */}
-        {isAuthenticated && !hasClaimed && (
-          <Link
-            href="/pack"
-            className="md:hidden flex items-center gap-3 w-full px-3.5 py-3.5 rounded-[14px] mb-5"
-            style={{
-              background: "linear-gradient(135deg, var(--brand) 0%, #15803d 100%)",
-              color: "var(--brand-foreground)",
-            }}
-          >
-            <div
-              className="w-9 h-9 rounded-[10px] flex items-center justify-center"
-              style={{ background: "rgba(4,17,10,0.15)" }}
+        {/* ---- Onboarding pill ---------------------------------------------
+            Single CTA that flips copy based on state:
+              pre-claim             → "Claim your free pack"
+              post-claim, < 8 start → "Build your squad"
+              complete              → hidden
+            Replaces the two legacy `CtaBanner` cards + the mobile-only
+            sticky pill. S0 gives each user exactly one pack, so there's
+            never a "next pack ready" state. */}
+        {isAuthenticated && (() => {
+          if (hasClaimed && startersAssigned >= totalStarters) return null
+          const preClaim = !hasClaimed
+          const pillHref = preClaim ? "/pack" : "/team"
+          const title = preClaim ? "Claim your free pack" : "Build your squad"
+          const sub = preClaim
+            ? "11 cards — enough to build a full squad"
+            : `${startersAssigned}/${totalStarters} starters assigned — pick the rest to earn points`
+          const Icon = preClaim ? Zap : UsersIcon
+          return (
+            <Link
+              href={pillHref}
+              className="flex items-center gap-3 w-full px-3.5 py-3.5 rounded-[14px] mb-5"
+              style={{
+                background: "linear-gradient(135deg, var(--brand) 0%, #15803d 100%)",
+                color: "var(--brand-foreground)",
+              }}
             >
-              <Zap className="w-[18px] h-[18px]" strokeWidth={2.2} />
-            </div>
-            <div className="flex-1 text-left">
-              <div className="text-[14px] font-bold leading-tight">Claim your free pack</div>
-              <div className="text-[12px] opacity-80 font-medium mt-0.5">
-                11 cards — free for Season Zero
+              <div
+                className="w-9 h-9 rounded-[10px] flex items-center justify-center flex-shrink-0"
+                style={{ background: "rgba(4,17,10,0.15)" }}
+              >
+                <Icon className="w-[18px] h-[18px]" strokeWidth={2.2} />
               </div>
-            </div>
-            <ChevronRight className="w-[18px] h-[18px]" />
-          </Link>
-        )}
+              <div className="flex-1 text-left min-w-0">
+                <div className="text-[14px] font-bold leading-tight">{title}</div>
+                <div className="text-[12px] opacity-80 font-medium mt-0.5 truncate">
+                  {sub}
+                </div>
+              </div>
+              <ChevronRight className="w-[18px] h-[18px] flex-shrink-0" />
+            </Link>
+          )
+        })()}
 
         {/* ---- Desktop 4-up stat strip (md-up) -------------------------- */}
         <div className="hidden md:grid grid-cols-4 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden mb-7">
@@ -341,14 +346,6 @@ export function Dashboard() {
               <button className="underline" onClick={() => window.location.reload()}>Retry</button>
             </p>
           </div>
-        )}
-
-        {/* ---- Onboarding CTAs (kept above the fold on desktop too) ------- */}
-        {isAuthenticated && !hasClaimed && (
-          <CtaBanner tone="brand" title="Claim your free pack" body="11 player cards — enough to build a full squad." ctaHref="/pack" ctaLabel="Open pack" />
-        )}
-        {isAuthenticated && hasClaimed && startersAssigned < 8 && (
-          <CtaBanner tone="info" title="Build your squad" body={`You have ${cards.length} cards. Assign your starting 8 to earn points.`} ctaHref="/team" ctaLabel="Build squad" />
         )}
 
         {/* ---- Two-column body -------------------------------------------- */}
@@ -752,32 +749,6 @@ function Section({ title, subtitle, linkHref, linkText, eyebrow, children }: {
       </div>
       {children}
     </section>
-  )
-}
-
-function CtaBanner({ tone, title, body, ctaHref, ctaLabel }: {
-  tone: "brand" | "info"
-  title: string
-  body: string
-  ctaHref: string
-  ctaLabel: string
-}) {
-  const bg = tone === "brand"
-    ? "linear-gradient(135deg, rgba(34,197,94,0.1) 0%, rgba(245,182,66,0.08) 100%)"
-    : "linear-gradient(135deg, rgba(56,189,248,0.1) 0%, rgba(96,165,250,0.08) 100%)"
-  const border = tone === "brand" ? "rgba(34,197,94,0.3)" : "rgba(56,189,248,0.3)"
-  return (
-    <div className="rounded-lg p-5 mb-6 border" style={{ background: bg, borderColor: border }}>
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h3 className="serif text-lg font-normal text-text-primary">{title}</h3>
-          <p className="text-muted text-[13px] mt-1">{body}</p>
-        </div>
-        <Link href={ctaHref} className="flex-shrink-0">
-          <Button size="md">{ctaLabel}</Button>
-        </Link>
-      </div>
-    </div>
   )
 }
 

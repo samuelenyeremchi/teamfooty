@@ -70,8 +70,14 @@ export function HelpButton({ name, size = "md", className }: HelpButtonProps) {
 
 function HelpModal({ content, onClose }: { content: HelpContent; onClose: () => void }) {
   return (
+    // `not-italic` resets the font-style back to normal. Many call sites
+    // mount HelpButton inside an `h1.serif` (dashboard / team / profile
+    // hero), and `font-style: italic` from that ancestor inherits all the
+    // way down — the modal is a descendant in the DOM even though it's
+    // visually fixed-position. Without this reset every line in the
+    // modal renders italic serif.
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 backdrop-blur-sm p-4 pt-[10vh] overflow-y-auto text-left"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 backdrop-blur-sm p-4 pt-[10vh] overflow-y-auto text-left not-italic"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -89,7 +95,7 @@ function HelpModal({ content, onClose }: { content: HelpContent; onClose: () => 
             type="button"
             onClick={onClose}
             aria-label="Close help"
-            className="text-muted hover:text-foreground transition-colors -mr-1 -mt-1"
+            className="text-muted hover:text-foreground transition-colors -mr-1 -mt-1 flex-shrink-0"
           >
             <XIcon className="w-5 h-5" strokeWidth={1.75} />
           </button>
@@ -101,7 +107,11 @@ function HelpModal({ content, onClose }: { content: HelpContent; onClose: () => 
           {content.bullets.map((b, i) => (
             <li key={i} className="flex gap-2.5 text-sm text-foreground leading-relaxed">
               <span className="text-primary mt-1.5 w-1 h-1 rounded-full bg-primary shrink-0" aria-hidden />
-              <span>{b}</span>
+              {/* `min-w-0` lets the flex child shrink below its content's
+                  natural width; `break-words` breaks long words so the
+                  row can't push past the modal's `max-w-md` on narrow
+                  screens. */}
+              <span className="min-w-0 break-words">{b}</span>
             </li>
           ))}
         </ul>

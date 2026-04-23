@@ -28,6 +28,7 @@ import { WORLD_CUP_START, getCountdown, formatCurrency } from "@/lib/utils"
 import { Skeleton } from "@/components/ui/skeleton"
 import { HelpButton } from "@/components/ui/help-button"
 import { fetchCardById, fetchListings } from "@/lib/marketplace"
+import { getStarterSlotKeys } from "@/lib/formations"
 import type { PlayerCard, Position, PlayerRank } from "@/types"
 import { RANK_LABELS } from "@/types"
 
@@ -139,8 +140,14 @@ export function Dashboard() {
     setSelectedCard(floor.card)
   }
 
-  const starterSlots = ["gk", "def1", "def2", "def3", "mid1", "mid2", "mid3", "fwd1"] as const
-  const startersAssigned = starterSlots.filter((s) => squad[s] !== null).length
+  // Formation-aware starter count — earlier this was hardcoded to the
+  // 1-3-3-1 slot list, so squads on any other formation reported fewer
+  // starters than actually assigned and the "Build your squad" banner
+  // stayed visible forever.
+  const starterSlots = getStarterSlotKeys(squad.formationId || "1-3-3-1")
+  type SquadRec = Record<string, string | null | unknown>
+  const squadRec = squad as SquadRec
+  const startersAssigned = starterSlots.filter((s) => squadRec[s] != null).length
   const countdown = getCountdown(WORLD_CUP_START)
 
   // Rough squad value — sum of rating × $1.2 across the user's cards.
@@ -281,7 +288,7 @@ export function Dashboard() {
           compact
         />
         <HeroStat
-          label="Squad $"
+          label="Squad Val"
           value={formatCurrency(squadValue)}
           sub={`${cards.length} card${cards.length === 1 ? "" : "s"}`}
           compact
@@ -289,13 +296,14 @@ export function Dashboard() {
       </div>
 
       <div className="px-5 md:px-10 pt-4 md:pt-6 pb-16">
-        {/* ---- Mobile "next pack" sticky CTA (md-down) ------------------
-            Gradient brand pill with a bolt icon and a time-remaining
-            sub-line. Sits between the stat strip and the featured rail
-            so it's the first primary action on the home screen. */}
-        {isAuthenticated && (
+        {/* ---- Mobile "claim pack" sticky CTA (md-down, pre-claim only)
+            Each user gets exactly one free pack in Season Zero, so once
+            `hasClaimed` flips true this CTA has nothing to do and we
+            hide it entirely. Users who want to browse their cards have
+            the Profile / "You" tab in the bottom nav. */}
+        {isAuthenticated && !hasClaimed && (
           <Link
-            href={hasClaimed ? "/profile" : "/pack"}
+            href="/pack"
             className="md:hidden flex items-center gap-3 w-full px-3.5 py-3.5 rounded-[14px] mb-5"
             style={{
               background: "linear-gradient(135deg, var(--brand) 0%, #15803d 100%)",
@@ -309,11 +317,9 @@ export function Dashboard() {
               <Zap className="w-[18px] h-[18px]" strokeWidth={2.2} />
             </div>
             <div className="flex-1 text-left">
-              <div className="text-[14px] font-bold leading-tight">
-                {hasClaimed ? "Next pack ready" : "Claim your free pack"}
-              </div>
+              <div className="text-[14px] font-bold leading-tight">Claim your free pack</div>
               <div className="text-[12px] opacity-80 font-medium mt-0.5">
-                {hasClaimed ? "Tap to queue · free" : "11 cards — free for Season Zero"}
+                11 cards — free for Season Zero
               </div>
             </div>
             <ChevronRight className="w-[18px] h-[18px]" />
@@ -650,7 +656,7 @@ export function Dashboard() {
                 <QuickAction
                   href="/profile?tab=forge"
                   icon={<Flame className="w-4 h-4" />}
-                  label="Forge composite card"
+                  label="Forge card"
                   sub="Upgrade 3 → 1"
                 />
                 <QuickAction

@@ -5,9 +5,9 @@
 // `NotificationBell` and `SettingsDrawer` so the polling/drawer logic
 // lives in one place.
 
-import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useState } from "react"
+import { GuardedLink } from "./guarded-link"
 import {
   Settings as SettingsIcon,
   Home as HomeIcon,
@@ -49,10 +49,10 @@ export function Navbar() {
         style={{ background: "rgba(10,12,15,0.72)", height: 52 }}
       >
         <div className="h-full flex items-center justify-between px-4">
-          <Link href="/" className="flex items-baseline gap-0.5 min-w-0">
+          <GuardedLink href="/" className="flex items-baseline gap-0.5 min-w-0">
             <span className="serif text-[22px] leading-none text-text-primary">Team</span>
             <span className="serif text-[22px] leading-none text-primary">Footy</span>
-          </Link>
+          </GuardedLink>
 
           <div className="flex items-center gap-1">
             {isAuthenticated ? (
@@ -92,7 +92,7 @@ export function Navbar() {
           {navItems.map(({ href, label, Icon }) => {
             const active = pathname === href
             return (
-              <Link
+              <GuardedLink
                 key={href}
                 href={href}
                 className={cn(
@@ -113,7 +113,7 @@ export function Navbar() {
                 <span className="text-[10px] font-semibold tracking-[0.04em]">
                   {label}
                 </span>
-              </Link>
+              </GuardedLink>
             )
           })}
         </div>

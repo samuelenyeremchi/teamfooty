@@ -40,19 +40,21 @@
   --motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --motion-ease-emphasized: cubic-bezier(0.3, 0, 0, 1);
 
-  /* ---- Brand + semantic ranks (theme-invariant) ---- */
-  --rank-worldclass: #f59e0b;
-  --rank-worldclass-soft: rgba(245, 158, 11, 0.12);
-  --rank-elite: #a855f7;
-  --rank-elite-soft: rgba(168, 85, 247, 0.12);
-  --rank-firstteam: #3b82f6;
-  --rank-firstteam-soft: rgba(59, 130, 246, 0.12);
+  /* ---- Rank defaults (dark-theme values; light theme overrides below for
+     contrast). v2 design pushes the rank ramp slightly warmer/softer so
+     the ratings read as editorial rather than signage. ---- */
+  --rank-worldclass: #f5b642;
+  --rank-worldclass-soft: rgba(245, 182, 66, 0.14);
+  --rank-elite: #c084fc;
+  --rank-elite-soft: rgba(192, 132, 252, 0.14);
+  --rank-firstteam: #60a5fa;
+  --rank-firstteam-soft: rgba(96, 165, 250, 0.14);
   --rank-squad: #94a3b8;
-  --rank-squad-soft: rgba(148, 163, 184, 0.12);
+  --rank-squad-soft: rgba(148, 163, 184, 0.14);
 
   /* ---- Position chips (brighter than ranks — they're quick signals) ---- */
   --position-gk: #eab308;
-  --position-def: #3b82f6;
+  --position-def: #60a5fa;
   --position-mid: #22c55e;
   --position-fwd: #ef4444;
 
@@ -70,23 +72,34 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --surface-base: #0a0a0a;
-  --surface-raised: #111827;
-  --surface-elevated: #1f2937;
-  --surface-inverse: #fafafa;
+  /* Warmer charcoals — v2 editorial palette. The four surface steps give
+     enough separation that we can lean on surface alone for hierarchy
+     and keep borders hairline-thin. */
+  --surface-base: #0a0c0f;
+  --surface-raised: #12151a;
+  --surface-elevated: #1a1e25;
+  --surface-elevated-2: #232831;
+  --surface-inverse: #f5f5f4;
 
-  --border-subtle: #1f2937;
-  --border-strong: #334155;
+  /* Hairline borders via rgba — blend with whatever surface they land on
+     so we don't need per-surface border tokens. Three strengths:
+     subtle = hairline, soft = visible divider, strong = assertive rule. */
+  --border-subtle: rgba(255, 255, 255, 0.055);
+  --border-soft: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.16);
 
-  --text-primary: #f1f5f9;
-  --text-secondary: #cbd5e1;
-  --text-muted: #8b94a8;
-  --text-inverse: #0a0a0a;
+  /* Warm-cast text ramp; the blue-grey ramp we had before competed with
+     the new green brand. 4 steps (primary → quaternary). */
+  --text-primary: #f5f5f4;
+  --text-secondary: #c7c9ce;
+  --text-muted: #8a8f99;
+  --text-quaternary: #5a5f6a;
+  --text-inverse: #0a0c0f;
 
   --brand: #22c55e;
   --brand-emphasis: #16a34a;
-  --brand-soft: rgba(34, 197, 94, 0.12);
-  --brand-foreground: #ffffff;
+  --brand-soft: rgba(34, 197, 94, 0.14);
+  --brand-foreground: #04110a;
 
   --state-success: #22c55e;
   --state-success-soft: rgba(34, 197, 94, 0.15);
@@ -111,14 +124,18 @@
   --surface-base: #fafafa;
   --surface-raised: #ffffff;
   --surface-elevated: #ffffff;
+  --surface-elevated-2: #f4f4f5;
   --surface-inverse: #0f172a;
 
-  --border-subtle: #e5e7eb;
-  --border-strong: #94a3b8;
+  /* Same three-strength hairline system as dark, but black-on-light. */
+  --border-subtle: rgba(0, 0, 0, 0.06);
+  --border-soft: rgba(0, 0, 0, 0.1);
+  --border-strong: rgba(0, 0, 0, 0.18);
 
   --text-primary: #0f172a;
   --text-secondary: #334155;
   --text-muted: #64748b;
+  --text-quaternary: #94a3b8;
   --text-inverse: #fafafa;
 
   --brand: #16a34a;
@@ -167,16 +184,19 @@
   --color-surface-base: var(--surface-base);
   --color-surface-raised: var(--surface-raised);
   --color-surface-elevated: var(--surface-elevated);
+  --color-surface-elevated-2: var(--surface-elevated-2);
   --color-surface-inverse: var(--surface-inverse);
 
   /* New semantic text */
   --color-text-primary: var(--text-primary);
   --color-text-secondary: var(--text-secondary);
   --color-text-muted: var(--text-muted);
+  --color-text-quaternary: var(--text-quaternary);
   --color-text-inverse: var(--text-inverse);
 
-  /* Borders */
+  /* Borders — hairline / soft / strong */
   --color-border-subtle: var(--border-subtle);
+  --color-border-soft: var(--border-soft);
   --color-border-strong: var(--border-strong);
 
   /* Brand */
@@ -217,10 +237,12 @@
   --radius-xl: var(--radius-xl);
   --radius-full: var(--radius-full);
 
-  /* Fonts — populated from next/font CSS variables set in layout.tsx */
+  /* Fonts — populated from next/font CSS variables set in layout.tsx.
+     Display is the v2 italic serif; mono is JetBrains Mono for the
+     editorial numeric/label treatment. */
   --font-sans: var(--font-text), system-ui, -apple-system, sans-serif;
-  --font-display: var(--font-display), "Space Grotesk", system-ui, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  --font-display: var(--font-display), "Instrument Serif", "Times New Roman", serif;
+  --font-mono: var(--font-mono-text), ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
 }
 
 * {
@@ -280,19 +302,69 @@ a:focus-visible,
   outline-offset: 2px;
 }
 
-/* Display face is opt-in via .font-display utility (or the
-   Tailwind class of the same name) — not every header wants
-   the geometric personality. Ratings, scorelines, and hero
-   headlines do. Body / UI stays on the text face. */
-.font-display {
-  font-family: var(--font-display), system-ui, -apple-system, sans-serif;
+/* Display face is opt-in via .font-display / .serif — ratings, scorelines,
+   hero headlines only. Body / UI stays on the text face. v2 direction is
+   italic serif for the editorial/broadcast feel. */
+.font-display,
+.serif {
+  font-family: var(--font-display), "Instrument Serif", "Times New Roman", serif;
+  font-style: italic;
   letter-spacing: -0.01em;
 }
 
-/* Numeric utility — every stat/price/score gets tabular lining
-   so columns line up regardless of digit width. */
+/* Mono — JetBrains at zero-slashed glyphs. For numeric labels, prices,
+   stat columns, and eyebrow metadata. */
+.mono {
+  font-family: var(--font-mono-text), ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  font-feature-settings: "zero", "cv11";
+}
+
+/* Numeric utility — every stat/price/score gets tabular lining so columns
+   align regardless of digit width. `.tab` is the short alias; `.tabular`
+   kept for backward compat with older markup. */
+.tab,
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* Eyebrow — the section label above every card/section title. 10px,
+   mono, tracked, uppercase, muted. Used everywhere in v2. */
+.eyebrow {
+  font-family: var(--font-mono-text), ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  font-feature-settings: "zero", "cv11";
+  font-size: 10px;
+  line-height: 1.2;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+/* v2 shared card surfaces — raised + elevated variants with hairline
+   borders. Component markup can just apply these two classes and skip
+   re-declaring the same bg+border+radius combo every time. */
+.tf-card {
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+}
+.tf-card-inner {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+/* Subtle hover on clickable rows — bg step up + border step up.
+   Transition is deliberately short (120ms) so the row settles into its
+   hover state without feeling animated. */
+.hover-lift {
+  transition: background-color var(--motion-fast) var(--motion-ease-standard),
+              border-color var(--motion-fast) var(--motion-ease-standard),
+              transform var(--motion-fast) var(--motion-ease-standard);
+}
+.hover-lift:hover {
+  background: var(--surface-elevated);
+  border-color: var(--border-soft);
 }
 
 /* =========================================================
@@ -503,6 +575,24 @@ a:focus-visible,
     linear-gradient(rgba(22, 163, 74, 0.1) 1px, transparent 1px),
     linear-gradient(90deg, rgba(22, 163, 74, 0.1) 1px, transparent 1px);
   background-size: 40px 40px;
+}
+
+/* v2 pitch treatments — used on the team tactics board. Grid is
+   slightly warmer/finer than the original; stripes give the broadcast
+   mowed-turf effect behind the formation. */
+.pitch-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+.pitch-stripes {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(34, 197, 94, 0.09) 0 64px,
+      rgba(34, 197, 94, 0.05) 64px 128px
+    );
 }
 
 .gradient-text {

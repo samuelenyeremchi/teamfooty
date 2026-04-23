@@ -1,0 +1,154 @@
+"use client"
+
+// Desktop-only persistent left sidebar — the v2 primary chrome.
+// Mobile uses the bottom nav + top chrome rendered by `Navbar` instead
+// (see `md:hidden` guards there). Sidebar hosts: wordmark, primary nav,
+// secondary "More" nav, Season Pool widget, user chip → settings drawer.
+
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+import { useState } from "react"
+import {
+  Home as HomeIcon,
+  Store,
+  Users as UsersIcon,
+  User as UserIcon,
+  Trophy,
+  Flame,
+  BookOpen,
+  Settings as SettingsIcon,
+} from "lucide-react"
+import { cn } from "@/lib/utils"
+import { useAuth } from "@/lib/auth"
+import { Button } from "./button"
+import { NotificationBell } from "./notification-bell"
+import { SettingsDrawer } from "./settings-drawer"
+
+const primaryNav: { href: string; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
+  { href: "/",            label: "Home",    Icon: HomeIcon },
+  { href: "/marketplace", label: "Market",  Icon: Store },
+  { href: "/team",        label: "Team",    Icon: UsersIcon },
+  { href: "/profile",     label: "Profile", Icon: UserIcon },
+]
+
+const secondaryNav: { href: string; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
+  { href: "/leaderboard",     label: "Ranks",  Icon: Trophy },
+  { href: "/profile?tab=forge", label: "Forge", Icon: Flame },
+  { href: "/rules",           label: "Rules", Icon: BookOpen },
+]
+
+export function Sidebar() {
+  const pathname = usePathname()
+  const { isAuthenticated, displayName, login } = useAuth()
+  const [settingsOpen, setSettingsOpen] = useState(false)
+
+  return (
+    <>
+      <aside
+        className="hidden md:flex w-60 flex-shrink-0 border-r border-border-subtle bg-surface-base p-4 pt-5 flex-col gap-6 sticky top-0 h-screen z-30"
+        aria-label="Primary"
+      >
+        {/* Wordmark — serif "Team Footy" with the green half and the
+            eyebrow WC · 2026 hairline underneath. */}
+        <Link href="/" className="px-2.5 block">
+          <div className="flex items-baseline gap-1.5">
+            <span className="serif text-3xl leading-none text-text-primary">Team</span>
+            <span className="serif text-3xl leading-none text-primary">Footy</span>
+          </div>
+          <div className="eyebrow mt-1.5">World Cup · 2026</div>
+        </Link>
+
+        {/* Primary nav — Home / Market / Team / Profile. Active row gets
+            a surface-elevated background + hairline border + green dot
+            on the right; inactive rows are muted text on transparent. */}
+        <nav className="flex flex-col gap-0.5">
+          {primaryNav.map(({ href, label, Icon }) => {
+            const active = pathname === href
+            return (
+              <Link
+                key={href}
+                href={href}
+                className={cn(
+                  "flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-colors",
+                  active
+                    ? "bg-surface-elevated border border-border-subtle text-text-primary"
+                    : "text-muted hover:text-text-primary hover:bg-foreground/5 border border-transparent",
+                )}
+              >
+                <Icon className="w-4 h-4" />
+                <span>{label}</span>
+                {active && <span className="ml-auto w-1 h-1 rounded-full bg-primary" />}
+              </Link>
+            )
+          })}
+        </nav>
+
+        {/* Secondary "More" section — divider + same row pattern, smaller
+            and always muted. These pages are lower-volume than the four
+            primary ones and don't need the active highlight treatment. */}
+        <div className="border-t border-border-subtle pt-4">
+          <div className="eyebrow px-3 mb-1.5">More</div>
+          <nav className="flex flex-col gap-0.5">
+            {secondaryNav.map(({ href, label, Icon }) => (
+              <Link
+                key={href}
+                href={href}
+                className="flex items-center gap-3 px-3 py-2 rounded-md text-[13px] font-medium text-muted hover:text-text-primary hover:bg-foreground/5 transition-colors"
+              >
+                <Icon className="w-4 h-4" />
+                <span>{label}</span>
+              </Link>
+            ))}
+          </nav>
+        </div>
+
+        {/* Season Pool widget — brand-tinted gradient, serif value, the
+            ground-truth disclosure that S0 pays in cards. Values are
+            placeholder until the /api/prize-pool hook is wired through. */}
+        <div
+          className="mt-auto p-3.5 rounded-md border"
+          style={{
+            background: "linear-gradient(180deg, rgba(34,197,94,0.12) 0%, rgba(34,197,94,0.02) 100%)",
+            borderColor: "rgba(34,197,94,0.18)",
+          }}
+        >
+          <div className="eyebrow" style={{ color: "var(--brand)" }}>Season Pool</div>
+          <div className="serif tab text-3xl leading-none mt-1 text-text-primary">
+            $24,890
+          </div>
+          <p className="text-[11px] text-muted mt-1.5 leading-snug">
+            Cash payouts launch S26/27. Season Zero pays in packs + Elite cards.
+          </p>
+        </div>
+
+        {/* User chip — avatar + name + rank/points, with a settings gear
+            on the right. Signed-out users see a sign-in button instead. */}
+        {isAuthenticated ? (
+          <div className="flex items-center gap-2.5 p-2.5 rounded-md border border-border-subtle">
+            <div className="w-8 h-8 rounded-full flex items-center justify-center text-brand-foreground font-bold text-xs"
+              style={{ background: "linear-gradient(135deg, #22c55e, #0ea66b)" }}
+            >
+              {(displayName || "U")[0].toUpperCase()}
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="text-[13px] font-semibold text-text-primary truncate">{displayName}</div>
+              <div className="text-[11px] text-muted mono tab">TeamFooty Player</div>
+            </div>
+            <NotificationBell variant="icon" />
+            <button
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Settings"
+              className="text-muted hover:text-text-primary transition-colors"
+            >
+              <SettingsIcon className="w-4 h-4" />
+            </button>
+          </div>
+        ) : (
+          <Button size="sm" onClick={login} className="w-full">Sign in</Button>
+        )}
+      </aside>
+
+      <SettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+    </>
+  )
+}

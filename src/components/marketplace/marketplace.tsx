@@ -117,7 +117,7 @@ export function Marketplace() {
   // "mine"    = offers I've made (card-specific + open)
   // "browse"  = public market of open offers + create a new one
   const [offersSubTab, setOffersSubTab] = useState<"on-mine" | "mine" | "browse">("on-mine")
-  const [barterSubTab, setBarterSubTab] = useState<"all" | "mine">("all")
+  const [barterSubTab, setBarterSubTab] = useState<"all" | "mine" | "on-mine">("on-mine")
   const [openOffers, setOpenOffers] = useState<OpenOffer[]>([])
   const [myOutgoingCardOffers, setMyOutgoingCardOffers] = useState<OutgoingCardOffer[]>([])
   const [myOutgoingOpenOffers, setMyOutgoingOpenOffers] = useState<OutgoingOpenOffer[]>([])
@@ -787,13 +787,61 @@ export function Marketplace() {
         </div>
       ) : tab === "barter" ? (
         <div>
-          {/* Sub-tabs */}
+          {/* Sub-tabs — default "On My Cards" (actionable incoming
+              barters for players the user owns) so barters land in a
+              high-signal list on first view, mirroring the Offers tab's
+              default. "All Barters" is the full browse experience;
+              "My Barters" is outgoing. */}
           <div className="flex gap-1 bg-background rounded-lg p-1 mb-4">
+            <button onClick={() => setBarterSubTab("on-mine")} className={cn("flex-1 py-1.5 rounded-md text-xs font-semibold", barterSubTab === "on-mine" ? "bg-card text-foreground" : "text-muted")}>On My Cards</button>
             <button onClick={() => setBarterSubTab("all")} className={cn("flex-1 py-1.5 rounded-md text-xs font-semibold", barterSubTab === "all" ? "bg-card text-foreground" : "text-muted")}>All Barters</button>
             <button onClick={() => setBarterSubTab("mine")} className={cn("flex-1 py-1.5 rounded-md text-xs font-semibold", barterSubTab === "mine" ? "bg-card text-foreground" : "text-muted")}>My Barters</button>
           </div>
 
-          {barterSubTab === "mine" ? (
+          {barterSubTab === "on-mine" ? (() => {
+            // Filter: other people's barters that want a player the
+            // current user owns — the subset we can actually fulfil.
+            const ownedPlayerIds = new Set(cards.map((c) => c.playerId))
+            const incoming = barterOffers.filter(
+              (b: BarterOffer) =>
+                b.proposer_id !== userId &&
+                ownedPlayerIds.has(b.wanted_player_id) &&
+                b.status === "open",
+            )
+            return (
+              <div className="bg-card border border-card-border rounded-lg p-5">
+                <h3 className="text-foreground font-bold mb-3">Barters wanting your players</h3>
+                {incoming.length === 0 ? (
+                  <div className="text-center py-6">
+                    <p className="text-muted text-sm mb-2">No one is currently offering a barter for any card you own.</p>
+                    <Button variant="outline" size="sm" onClick={() => setBarterSubTab("all")}>Browse all barters</Button>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {incoming.map((bo: BarterOffer) => {
+                      const player = getPlayerById(bo.wanted_player_id)
+                      return (
+                        <div key={bo.id} className="bg-background rounded-xl px-4 py-3 border border-primary/20">
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <p className="text-foreground text-sm font-bold">Wants: {player?.shortName || bo.wanted_player_id}</p>
+                              <p className="text-muted text-xs">
+                                Offering {bo.offeredCount ?? bo.offered_card_ids.length} card{(bo.offeredCount ?? bo.offered_card_ids.length) === 1 ? "" : "s"}
+                                {bo.proposerName ? ` · ${bo.proposerName}` : ""}
+                              </p>
+                            </div>
+                            <Button size="sm" variant="outline" onClick={() => setNegotiateOffer(bo)}>
+                              Respond
+                            </Button>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            )
+          })() : barterSubTab === "mine" ? (
             <div className="bg-card border border-card-border rounded-lg p-5">
               <h3 className="text-foreground font-bold mb-3">Your Active Barter Offers</h3>
               {barterOffers.filter((b: BarterOffer) => b.proposer_id === userId).length === 0 ? (

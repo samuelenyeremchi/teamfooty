@@ -1,6 +1,7 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { useRouter } from "next/navigation"
 import { Pencil, Check, X as XIcon } from "lucide-react"
 import { Plus } from "lucide-react"
 import { PlayerCard, Position, Squad } from "@/types"
@@ -12,6 +13,7 @@ import { cn } from "@/lib/utils"
 import { FORMATIONS, type FormationConfig } from "@/lib/formations"
 import { getNationGradient } from "@/lib/nation-colors"
 import { getPositionColor } from "@/lib/scoring"
+import { useAppStore } from "@/lib/store"
 
 interface TeamBuilderProps {
   cards: PlayerCard[]
@@ -119,18 +121,125 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
     setSelectedSlot(selectedSlot === slot ? null : slot)
   }
 
+  // Unified card tap:
+  //   - If a slot is selected, the card goes there (swap-safe: whatever
+  //     was in the slot returns to the card's source slot when possible,
+  //     falls to the first empty bench slot otherwise).
+  //   - If no slot is selected:
+  //     * Tapping a card already in the lineup selects its slot (so the
+  //       next tap can be a swap partner).
+  //     * Tapping an unassigned (available) or bench card auto-fills the
+  //       first empty lineup slot of that position, else the first empty
+  //       bench slot.
+  //
+  // This replaces the old "must select a slot first" flow, which didn't
+  // allow swapping a lineup player with a bench player in one motion.
   const handleCardSelect = (card: PlayerCard) => {
-    if (!selectedSlot) return
-    if (selectedSlot.startsWith("bench")) {
-      const idx = parseInt(selectedSlot.replace("bench", ""))
-      const newBench = [...bench]
-      newBench[idx] = card
-      setBench(newBench)
-    } else {
-      const slotConfig = slots.find((s) => s.key === selectedSlot)
-      if (slotConfig && card.player.position !== slotConfig.position) return
-      setStarters({ ...starters, [selectedSlot]: card })
+    const fromBenchIdx = bench.findIndex((b) => b?.id === card.id)
+    const fromSlotKey = (Object.entries(starters).find(([, c]) => c?.id === card.id) ?? [undefined])[0] as string | undefined
+
+    // ---- No slot selected — auto-fill or select ----
+    if (!selectedSlot) {
+      // Tapping a lineup card just primes a swap — keep the old
+      // "select the slot" behaviour.
+      if (fromSlotKey) {
+        setSelectedSlot(fromSlotKey)
+        return
+      }
+
+      // Bench or available → drop into first empty matching lineup slot.
+      const pos = card.player.position
+      const emptyLineup = slots.find((s) => s.position === pos && !starters[s.key])
+      if (emptyLineup) {
+        const newStarters = { ...starters, [emptyLineup.key]: card }
+        if (fromBenchIdx >= 0) {
+          const newBench = [...bench]
+          newBench[fromBenchIdx] = null
+          setBench(newBench)
+        }
+        setStarters(newStarters)
+        return
+      }
+
+      // Lineup of this position is full. If the card came from Available,
+      // put it on the bench (if there's room).
+      if (fromBenchIdx < 0) {
+        const emptyBenchIdx = bench.findIndex((b) => b === null)
+        if (emptyBenchIdx >= 0) {
+          const newBench = [...bench]
+          newBench[emptyBenchIdx] = card
+          setBench(newBench)
+          return
+        }
+      }
+
+      // Bench card + lineup full + no other empty bench → just select the
+      // bench slot so the user can decide what to do next.
+      if (fromBenchIdx >= 0) {
+        setSelectedSlot(`bench${fromBenchIdx}`)
+      }
+      return
     }
+
+    // ---- A bench slot is selected ----
+    if (selectedSlot.startsWith("bench")) {
+      const destIdx = parseInt(selectedSlot.replace("bench", ""))
+      const destCard = bench[destIdx] || null
+      const newBench = [...bench]
+      newBench[destIdx] = card
+
+      if (fromBenchIdx >= 0 && fromBenchIdx !== destIdx) {
+        // Bench ↔ bench reorder.
+        newBench[fromBenchIdx] = destCard
+      } else if (fromSlotKey) {
+        // Bench slot picks up a lineup card — displaced bench card goes
+        // into that lineup slot (position-compatible).
+        const srcSlotCfg = slots.find((s) => s.key === fromSlotKey)
+        const newStarters = { ...starters }
+        newStarters[fromSlotKey] = (destCard && srcSlotCfg && destCard.player.position === srcSlotCfg.position)
+          ? destCard
+          : null
+        if (destCard && !(srcSlotCfg && destCard.player.position === srcSlotCfg.position)) {
+          // Displaced wouldn't fit — find another empty bench spot or drop.
+          const otherEmpty = newBench.findIndex((b, i) => b === null && i !== destIdx)
+          if (otherEmpty >= 0) newBench[otherEmpty] = destCard
+        }
+        setStarters(newStarters)
+      }
+      // Source was Available → displaced (if any) is dropped to Available.
+      setBench(newBench)
+      setSelectedSlot(null)
+      return
+    }
+
+    // ---- A lineup slot is selected ----
+    const slotCfg = slots.find((s) => s.key === selectedSlot)
+    if (slotCfg && card.player.position !== slotCfg.position) return
+    // Tapping the currently-selected slot's own card — just deselect.
+    if (fromSlotKey && fromSlotKey === selectedSlot) {
+      setSelectedSlot(null)
+      return
+    }
+
+    const destCard = starters[selectedSlot] || null
+    const newStarters = { ...starters, [selectedSlot]: card }
+    const newBench = [...bench]
+
+    if (fromSlotKey) {
+      // Lineup ↔ lineup swap — both slots have the same position per the
+      // position check above.
+      newStarters[fromSlotKey] = destCard
+    } else if (fromBenchIdx >= 0) {
+      // Bench → lineup: displaced lineup card takes the vacated bench spot.
+      newBench[fromBenchIdx] = destCard
+    } else if (destCard) {
+      // Available → lineup: displaced card tries for an empty bench spot.
+      const emptyBenchIdx = newBench.findIndex((b) => b === null)
+      if (emptyBenchIdx >= 0) newBench[emptyBenchIdx] = destCard
+    }
+
+    setStarters(newStarters)
+    setBench(newBench)
     setSelectedSlot(null)
   }
 
@@ -148,8 +257,77 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
   const filledCount = slots.filter((s) => starters[s.key]).length
   const isSquadComplete = filledCount === totalStarters
 
+  // ---- Unsaved-changes navigation guard --------------------------------
+  // Snapshot the starting state so "dirty" is always relative to the
+  // last-persisted squad (what the parent passed in as `initialSquad`).
+  // The ref never updates after mount — saves write through
+  // `handleSave` and we reset the snapshot there so subsequent edits
+  // register as dirty again.
+  const router = useRouter()
+  const setSquadDirty = useAppStore((s) => s.setSquadDirty)
+  const pendingNavigationHref = useAppStore((s) => s.pendingNavigationHref)
+  const setPendingNavigationHref = useAppStore((s) => s.setPendingNavigationHref)
+
+  const takeSnapshot = (
+    s: Record<string, PlayerCard | null>,
+    b: (PlayerCard | null)[],
+    cap: string | null,
+    fid: string,
+  ) => JSON.stringify({
+    s: Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v?.id ?? null])),
+    b: b.map((x) => x?.id ?? null),
+    cap,
+    fid,
+  })
+
+  const baselineSnapshot = useRef<string>(
+    takeSnapshot(
+      initialSquad?.starters || {},
+      initialSquad?.bench || [null, null, null],
+      initialSquad?.captainCardId || null,
+      initialSquad?.formationId || savedFormation.id,
+    ),
+  )
+
+  const currentSnapshot = useMemo(
+    () => takeSnapshot(starters, bench, captainId, formation.id),
+    [starters, bench, captainId, formation.id],
+  )
+  const isDirty = currentSnapshot !== baselineSnapshot.current
+
+  useEffect(() => {
+    setSquadDirty(isDirty)
+  }, [isDirty, setSquadDirty])
+
+  // Always release the guard when the team builder unmounts — otherwise
+  // the dirty flag leaks to other routes and starts blocking navigation
+  // from unrelated pages.
+  useEffect(() => {
+    return () => {
+      setSquadDirty(false)
+      setPendingNavigationHref(null)
+    }
+  }, [setSquadDirty, setPendingNavigationHref])
+
+  const [savePromptBusy, setSavePromptBusy] = useState(false)
+  const [savePromptError, setSavePromptError] = useState<string | null>(null)
+
+  const handleDiscardChanges = () => {
+    setStarters(initialSquad?.starters || {})
+    setBench(initialSquad?.bench || [null, null, null])
+    setCaptainId(initialSquad?.captainCardId || null)
+    setFormation(savedFormation)
+    setSelectedSlot(null)
+    // Ref doesn't change — the reset restores the original snapshot so
+    // `isDirty` flips to false via the useMemo above.
+  }
+
   const handleSave = () => {
     if (!isSquadComplete) return
+    // Commit new baseline to the ref so subsequent edits flip dirty
+    // back on. Done before onSave runs because save is a one-shot
+    // action and the store state is already up to date.
+    baselineSnapshot.current = currentSnapshot
     onSave({
       id: `squad-${Date.now()}`,
       userId: "",
@@ -424,7 +602,10 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
                       player={card.player}
                       card={card}
                       size="sm"
-                      onClick={() => handleSlotClick(benchSlot)}
+                      // Tap a filled bench card → `handleCardSelect` which
+                      // swaps with the selected lineup slot (or auto-fills
+                      // when nothing is selected), matching the v2 UX.
+                      onClick={() => handleCardSelect(card)}
                       selected={selectedSlot === benchSlot}
                     />
                     <button
@@ -518,6 +699,96 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
           </section>
         </aside>
       </div>
+
+      {/* ---- Unsaved-changes save prompt ---------------------------------
+          Triggered when the user taps any guarded nav link while this
+          builder has dirty state. Three actions: Save & Leave (completes
+          the save, then navigates), Discard (resets to last-saved state
+          and navigates), Cancel (stays, keeps edits). */}
+      {pendingNavigationHref && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-4 not-italic"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="save-squad-prompt-title"
+          onClick={() => {
+            if (savePromptBusy) return
+            setPendingNavigationHref(null)
+            setSavePromptError(null)
+          }}
+        >
+          <div
+            className="bg-card border border-card-border rounded-xl shadow-2xl max-w-md w-full p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 id="save-squad-prompt-title" className="font-display text-foreground text-xl font-bold leading-tight tracking-tight">
+              Save squad changes?
+            </h2>
+            <p className="text-muted text-sm leading-relaxed mt-2">
+              You&rsquo;ve edited your lineup but haven&rsquo;t saved yet. Save now so your squad scores on matchday, or discard to go back to your last saved version.
+            </p>
+
+            {savePromptError && (
+              <p className="mt-3 text-state-danger text-xs">{savePromptError}</p>
+            )}
+
+            <div className="mt-5 flex flex-col gap-2">
+              <Button
+                disabled={savePromptBusy || !isSquadComplete}
+                onClick={async () => {
+                  if (!isSquadComplete) {
+                    setSavePromptError("Finish filling your 8 starters before saving.")
+                    return
+                  }
+                  const dest = pendingNavigationHref
+                  setSavePromptBusy(true)
+                  setSavePromptError(null)
+                  try {
+                    handleSave()
+                    // Give parent (TeamPage.handleSave) a tick to run its
+                    // async persistence before navigating away. The store
+                    // writes are synchronous, so the destination page will
+                    // render with up-to-date data on next paint.
+                    setSquadDirty(false)
+                    setPendingNavigationHref(null)
+                    router.push(dest)
+                  } catch (err) {
+                    setSavePromptError(err instanceof Error ? err.message : "Save failed")
+                  } finally {
+                    setSavePromptBusy(false)
+                  }
+                }}
+              >
+                {savePromptBusy ? "Saving…" : "Save & leave"}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={savePromptBusy}
+                onClick={() => {
+                  const dest = pendingNavigationHref
+                  handleDiscardChanges()
+                  setSquadDirty(false)
+                  setPendingNavigationHref(null)
+                  router.push(dest)
+                }}
+                className="text-state-danger border-state-danger/30"
+              >
+                Discard changes
+              </Button>
+              <Button
+                variant="ghost"
+                disabled={savePromptBusy}
+                onClick={() => {
+                  setPendingNavigationHref(null)
+                  setSavePromptError(null)
+                }}
+              >
+                Keep editing
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   )
 }

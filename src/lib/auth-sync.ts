@@ -9,12 +9,165 @@ import { captureRefFromUrl, consumePendingRef } from "@/lib/referrals-client"
 // Syncs Privy auth → API → Zustand store
 // On login: resolves Privy ID to Supabase UUID via /api/user
 // Restores cards + squad from /api/pack if user has claimed
+//
+// Function declarations are lifted above the useEffects that call them.
+// Function hoisting lets runtime code work regardless, but a flat source
+// order (decls → effects) keeps TypeScript's "cannot access before
+// declared" lint happy and reads top-down for the next contributor.
 
 export function AuthSyncProvider() {
   const { ready, authenticated, user, getAccessToken } = usePrivy()
   const setUser = useAppStore((s) => s.setUser)
   const storeLogout = useAppStore((s) => s.logout)
   const synced = useRef(false)
+
+  // ---- Helpers (declared above the effects that use them) -------------
+
+  async function recordPendingReferral(
+    refereeId: string,
+    getToken: () => Promise<string | null>,
+  ) {
+    const refCode = consumePendingRef()
+    if (!refCode) return
+    try {
+      // Grab a fresh Privy access token — referral endpoint requires auth
+      // so the server can enforce "only the referee can record their own".
+      const token = await getToken().catch(() => null)
+      await fetch("/api/referrals", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          action: "record",
+          refCode,
+          refereeId,
+        }),
+      })
+      // We don't care about the response code — invalid code, self-referral,
+      // already-referred all return non-OK and are fine to silently drop.
+    } catch {
+      // Network failure — referral is lost. User can still share their own
+      // code; no retry needed for this class of data.
+    }
+  }
+
+  async function restoreCards(userId: string) {
+    try {
+      const res = await fetch(`/api/pack?userId=${userId}`)
+      const data = await res.json()
+
+      if (data.cards && data.cards.length > 0) {
+        const cards = data.cards.map((c: { id: string; player_id: string; mint_number: number; is_listed: boolean; list_price: number | null; acquired_at: string }) => {
+          const player = getPlayerById(c.player_id)
+          if (!player) return null
+          return {
+            id: c.id,
+            playerId: c.player_id,
+            player,
+            mintNumber: c.mint_number,
+            ownerId: userId,
+            isListed: c.is_listed,
+            listPrice: c.list_price,
+            acquiredAt: new Date(c.acquired_at),
+          }
+        }).filter(Boolean)
+
+        useAppStore.setState({ hasClaimed: true, packOpened: true, cards })
+      }
+    } catch {
+      // Card restoration failed — user can refresh to retry
+    }
+  }
+
+  async function resolveUser(privyId: string, displayName: string, walletAddress: string | null) {
+    try {
+      const res = await fetch("/api/user", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ privyId, displayName, walletAddress }),
+      })
+      const data = await res.json()
+
+      if (data.userId) {
+        // Use DB display name if available (user may have changed it), otherwise Privy-derived
+        const resolvedName = data.displayName || displayName
+        setUser(data.userId, resolvedName)
+
+        // Store Privy ID and wallet address
+        useAppStore.setState({ privyId, walletAddress: walletAddress || useAppStore.getState().walletAddress })
+
+        // CRITICAL: propagate hasClaimed from the server's canonical view
+        // BEFORE attempting to fetch cards. If the cards fetch fails (rate
+        // limit, network blip), we still show "claimed" correctly on the UI.
+        // Previously the store's hasClaimed only flipped inside restoreCards
+        // when cards loaded successfully — which stranded users on "No pack
+        // claimed yet" whenever the GET failed even though the DB knew better.
+        if (typeof data.hasClaimed === "boolean") {
+          useAppStore.setState({ hasClaimed: data.hasClaimed })
+        }
+
+        // If user has claimed, restore their cards. restoreCards now ONLY
+        // populates the cards array; hasClaimed was already set above.
+        if (data.hasClaimed) {
+          await restoreCards(data.userId)
+        }
+
+        // Store points
+        if (data.points) {
+          useAppStore.setState({ userPoints: data.points })
+        }
+
+        // Store onboarding flag — undefined in legacy responses is treated
+        // as "unknown" so we don't flash the walkthrough to existing users
+        // whose row predates migration 030. Once the server starts returning
+        // onboardingCompleted we respect it.
+        if (typeof data.onboardingCompleted === "boolean") {
+          useAppStore.setState({ onboardingCompleted: data.onboardingCompleted })
+        }
+
+        // Age gate / ToS acceptance (migration 034). `null` from server means
+        // "has not accepted yet" → the AgeGate modal will show. An ISO
+        // timestamp means they've acknowledged; we treat it as terminal.
+        if (data.termsAcceptedAt !== undefined) {
+          useAppStore.setState({ termsAcceptedAt: data.termsAcceptedAt ?? null })
+        }
+
+        // Record pending referral if present. Fire-and-forget — the UX
+        // doesn't wait, and 409/invalid-code failures are expected (stale
+        // code, self-referral, already-recorded) and handled silently.
+        recordPendingReferral(data.userId, getAccessToken)
+      } else {
+        // API returned a response but no userId (e.g. DB error, validation error)
+        // Retry once after a short delay
+        console.warn("resolveUser: API did not return userId, retrying...", data.error || data)
+        await new Promise((r) => setTimeout(r, 1000))
+        const retryRes = await fetch("/api/user", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ privyId, displayName, walletAddress }),
+        })
+        const retryData = await retryRes.json()
+        if (retryData.userId) {
+          setUser(retryData.userId, displayName)
+          useAppStore.setState({ privyId })
+          if (typeof retryData.hasClaimed === "boolean") {
+            useAppStore.setState({ hasClaimed: retryData.hasClaimed })
+          }
+          if (retryData.hasClaimed) await restoreCards(retryData.userId)
+          if (retryData.points) useAppStore.setState({ userPoints: retryData.points })
+        } else {
+          console.error("resolveUser: Retry also failed", retryData.error || retryData)
+        }
+      }
+    } catch (err) {
+      // Network error — log and leave userId as null (UI will show appropriate state)
+      console.error("resolveUser: Network error", err)
+    }
+  }
+
+  // ---- Effects --------------------------------------------------------
 
   // One-shot: on mount, pull any ?ref=<code> off the URL and stash it.
   // Runs before Privy's signup flow so a redirect/reload can't lose it.
@@ -103,150 +256,6 @@ export function AuthSyncProvider() {
         })
     }
   }, [user?.wallet?.address, user?.id, getAccessToken])
-
-  async function resolveUser(privyId: string, displayName: string, walletAddress: string | null) {
-    try {
-      const res = await fetch("/api/user", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ privyId, displayName, walletAddress }),
-      })
-      const data = await res.json()
-
-      if (data.userId) {
-        // Use DB display name if available (user may have changed it), otherwise Privy-derived
-        const resolvedName = data.displayName || displayName
-        setUser(data.userId, resolvedName)
-
-        // Store Privy ID and wallet address
-        useAppStore.setState({ privyId, walletAddress: walletAddress || useAppStore.getState().walletAddress })
-
-        // CRITICAL: propagate hasClaimed from the server's canonical view
-        // BEFORE attempting to fetch cards. If the cards fetch fails (rate
-        // limit, network blip), we still show "claimed" correctly on the UI.
-        // Previously the store's hasClaimed only flipped inside restoreCards
-        // when cards loaded successfully — which stranded users on "No pack
-        // claimed yet" whenever the GET failed even though the DB knew better.
-        if (typeof data.hasClaimed === "boolean") {
-          useAppStore.setState({ hasClaimed: data.hasClaimed })
-        }
-
-        // If user has claimed, restore their cards. restoreCards now ONLY
-        // populates the cards array; hasClaimed was already set above.
-        if (data.hasClaimed) {
-          await restoreCards(data.userId)
-        }
-
-        // Store points
-        if (data.points) {
-          useAppStore.setState({ userPoints: data.points })
-        }
-
-        // Store onboarding flag — undefined in legacy responses is treated
-        // as "unknown" so we don't flash the walkthrough to existing users
-        // whose row predates migration 030. Once the server starts returning
-        // onboardingCompleted we respect it.
-        if (typeof data.onboardingCompleted === "boolean") {
-          useAppStore.setState({ onboardingCompleted: data.onboardingCompleted })
-        }
-
-        // Age gate / ToS acceptance (migration 034). `null` from server means
-        // "has not accepted yet" → the AgeGate modal will show. An ISO
-        // timestamp means they've acknowledged; we treat it as terminal.
-        if (data.termsAcceptedAt !== undefined) {
-          useAppStore.setState({ termsAcceptedAt: data.termsAcceptedAt ?? null })
-        }
-
-        // Record pending referral if present. Fire-and-forget — the UX
-        // doesn't wait, and 409/invalid-code failures are expected (stale
-        // code, self-referral, already-recorded) and handled silently.
-        recordPendingReferral(data.userId, getAccessToken)
-      } else {
-        // API returned a response but no userId (e.g. DB error, validation error)
-        // Retry once after a short delay
-        console.warn("resolveUser: API did not return userId, retrying...", data.error || data)
-        await new Promise((r) => setTimeout(r, 1000))
-        const retryRes = await fetch("/api/user", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ privyId, displayName, walletAddress }),
-        })
-        const retryData = await retryRes.json()
-        if (retryData.userId) {
-          setUser(retryData.userId, displayName)
-          useAppStore.setState({ privyId })
-          if (typeof retryData.hasClaimed === "boolean") {
-            useAppStore.setState({ hasClaimed: retryData.hasClaimed })
-          }
-          if (retryData.hasClaimed) await restoreCards(retryData.userId)
-          if (retryData.points) useAppStore.setState({ userPoints: retryData.points })
-        } else {
-          console.error("resolveUser: Retry also failed", retryData.error || retryData)
-        }
-      }
-    } catch (err) {
-      // Network error — log and leave userId as null (UI will show appropriate state)
-      console.error("resolveUser: Network error", err)
-    }
-  }
-
-  async function recordPendingReferral(
-    refereeId: string,
-    getToken: () => Promise<string | null>,
-  ) {
-    const refCode = consumePendingRef()
-    if (!refCode) return
-    try {
-      // Grab a fresh Privy access token — referral endpoint requires auth
-      // so the server can enforce "only the referee can record their own".
-      const token = await getToken().catch(() => null)
-      await fetch("/api/referrals", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          action: "record",
-          refCode,
-          refereeId,
-        }),
-      })
-      // We don't care about the response code — invalid code, self-referral,
-      // already-referred all return non-OK and are fine to silently drop.
-    } catch {
-      // Network failure — referral is lost. User can still share their own
-      // code; no retry needed for this class of data.
-    }
-  }
-
-  async function restoreCards(userId: string) {
-    try {
-      const res = await fetch(`/api/pack?userId=${userId}`)
-      const data = await res.json()
-
-      if (data.cards && data.cards.length > 0) {
-        const cards = data.cards.map((c: { id: string; player_id: string; mint_number: number; is_listed: boolean; list_price: number | null; acquired_at: string }) => {
-          const player = getPlayerById(c.player_id)
-          if (!player) return null
-          return {
-            id: c.id,
-            playerId: c.player_id,
-            player,
-            mintNumber: c.mint_number,
-            ownerId: userId,
-            isListed: c.is_listed,
-            listPrice: c.list_price,
-            acquiredAt: new Date(c.acquired_at),
-          }
-        }).filter(Boolean)
-
-        useAppStore.setState({ hasClaimed: true, packOpened: true, cards })
-      }
-    } catch {
-      // Card restoration failed — user can refresh to retry
-    }
-  }
 
   return null
 }

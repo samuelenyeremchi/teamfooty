@@ -1,11 +1,11 @@
 "use client"
 
-import { createContext, useContext, useEffect, useState, useCallback } from "react"
+import { createContext, useContext, useEffect, useState, useCallback, useSyncExternalStore } from "react"
 
 // Three-state theme: "auto" follows prefers-color-scheme, "light" and
 // "dark" are explicit overrides. Persisted to localStorage so the user's
 // choice survives reloads. Initial resolution happens in app/layout.tsx
-// via an inline script (see ThemeBootScript) to avoid a flash of the
+// via an inline script (see THEME_BOOT_SCRIPT) to avoid a flash of the
 // wrong theme on first paint.
 
 export type ThemeChoice = "auto" | "light" | "dark"
@@ -23,12 +23,6 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null)
 
-function resolveChoice(choice: ThemeChoice): ResolvedTheme {
-  if (choice === "light" || choice === "dark") return choice
-  if (typeof window === "undefined") return "dark"
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
-}
-
 function readStoredChoice(): ThemeChoice {
   if (typeof window === "undefined") return "auto"
   try {
@@ -40,30 +34,45 @@ function readStoredChoice(): ThemeChoice {
   return "auto"
 }
 
+// useSyncExternalStore hooks for the OS preference. Lets React subscribe
+// directly to the matchMedia event source without a "setState in effect"
+// cascade — the React 19 idiomatic pattern for this class of problem.
+
+function subscribePrefersDark(onChange: () => void) {
+  if (typeof window === "undefined") return () => {}
+  const mq = window.matchMedia("(prefers-color-scheme: dark)")
+  mq.addEventListener("change", onChange)
+  return () => mq.removeEventListener("change", onChange)
+}
+
+function getPrefersDarkSnapshot(): boolean {
+  if (typeof window === "undefined") return true
+  return window.matchMedia("(prefers-color-scheme: dark)").matches
+}
+
+function getPrefersDarkServerSnapshot(): boolean {
+  return true // SSR default — boot script re-applies correct value on mount
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [choice, setChoiceState] = useState<ThemeChoice>("auto")
-  const [resolved, setResolved] = useState<ResolvedTheme>("dark")
+  // Lazy initial — reads localStorage on first render. Safe because
+  // ThemeProvider is a client component; the boot script in <head> has
+  // already painted data-theme before we ever reach here.
+  const [choice, setChoiceState] = useState<ThemeChoice>(() => readStoredChoice())
 
-  // Hydrate from localStorage after mount. The boot script has already
-  // applied the correct data-theme; this just syncs React state to match.
-  useEffect(() => {
-    const stored = readStoredChoice()
-    setChoiceState(stored)
-    setResolved(resolveChoice(stored))
-  }, [])
+  // External-store subscription to the OS dark preference. Snapshot
+  // re-computes every time the media query flips; React re-renders the
+  // provider automatically. No setState-in-effect cascade.
+  const prefersDark = useSyncExternalStore(
+    subscribePrefersDark,
+    getPrefersDarkSnapshot,
+    getPrefersDarkServerSnapshot,
+  )
 
-  // Follow the OS when set to "auto". Re-resolve whenever the media query
-  // flips (user changes their system theme while the app is open).
-  useEffect(() => {
-    if (choice !== "auto") return
-    if (typeof window === "undefined") return
-    const mq = window.matchMedia("(prefers-color-scheme: dark)")
-    const onChange = () => setResolved(mq.matches ? "dark" : "light")
-    mq.addEventListener("change", onChange)
-    return () => mq.removeEventListener("change", onChange)
-  }, [choice])
+  const resolved: ResolvedTheme =
+    choice === "light" || choice === "dark" ? choice : prefersDark ? "dark" : "light"
 
-  // Whenever the resolved theme changes, paint it onto the document.
+  // Paint the resolved theme onto <html> whenever it changes.
   useEffect(() => {
     if (typeof document === "undefined") return
     document.documentElement.setAttribute("data-theme", resolved)
@@ -71,7 +80,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const setChoice = useCallback((c: ThemeChoice) => {
     setChoiceState(c)
-    setResolved(resolveChoice(c))
     try {
       localStorage.setItem(STORAGE_KEY, c)
     } catch {

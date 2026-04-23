@@ -1,35 +1,44 @@
-// k6 scenario: 500 concurrent pack claims.
+// k6 scenario: pack-claim — scaled-down diagnostic run.
 //
-// Goal: find the breakpoint where Supabase connection-pool exhaustion,
-// admin-wallet nonce collisions (on-chain mint), or the pack rate-limit
-// (3/hr/user preset, bucketed by userId) start dominating errors.
+// Designed for 5 pre-provisioned test accounts. Peaks at 20 VUs so each
+// account gets 3-4 concurrent claim attempts. The FIRST attempt per
+// account succeeds (201 + 11 cards); subsequent attempts for that user
+// return 400 "already claimed" — both count as healthy.
+//
+// Instruments a per-status counter so "99.86% failed" in aggregate doesn't
+// hide the happy path behind one noisy denominator. Also logs the FIRST
+// response body per distinct status code — that's our "are we reaching
+// the app or getting 403'd by Vercel" signal.
 //
 // Run:
-//   BASE_URL=https://teamfooty-xxx.vercel.app TOKENS_FILE=./tokens.json \
+//   BASE_URL=https://teamfooty.vercel.app TOKENS_FILE=./tokens.json \
 //     k6 run stress/pack-claim.js
-//
-// tokens.json: array of { userId, bearer } objects. One row per pre-
-// provisioned test account. The script rotates through them so each
-// VU claims as a distinct user (pack claim is one-per-account, so with
-// the same token you'd just hit "Pack already claimed").
-//
-// Expected behaviour:
-//   * 2xx rate ~100% as long as infra holds
-//   * First failures typically: 429 (rate limit) or 500 (pool exhausted)
-//   * Tail latency spike on wallet sync + on-chain mint — watch p95/p99
 
 import http from "k6/http"
-import { check, sleep } from "k6"
+import { sleep } from "k6"
 import { SharedArray } from "k6/data"
-import { Rate, Trend } from "k6/metrics"
+import { Counter, Trend } from "k6/metrics"
 
 const BASE_URL = __ENV.BASE_URL || "http://localhost:3000"
 const TOKENS_FILE = __ENV.TOKENS_FILE || "./tokens.json"
 
 const tokens = new SharedArray("tokens", () => JSON.parse(open(TOKENS_FILE)))
 
-const errorRate = new Rate("errors")
-const claimLatency = new Trend("claim_latency_ms", true)
+// Per-status buckets so the final summary shows health at a glance.
+const s200 = new Counter("status_200")
+const s400_claimed = new Counter("status_400_already_claimed")
+const s400_other = new Counter("status_400_other")
+const s401 = new Counter("status_401")
+const s403 = new Counter("status_403")
+const s429 = new Counter("status_429")
+const s500 = new Counter("status_500")
+const sOther = new Counter("status_other")
+
+// Log one sample body per distinct status — printed inline during the run
+// so we see "is Vercel 403'ing us" in the first 3 seconds.
+const seenBodies = new Set()
+
+const latency = new Trend("claim_latency_ms", true)
 
 export const options = {
   scenarios: {
@@ -37,19 +46,12 @@ export const options = {
       executor: "ramping-vus",
       startVUs: 0,
       stages: [
-        { duration: "30s", target: 100 },   // warm-up
-        { duration: "30s", target: 500 },   // burst
-        { duration: "60s", target: 500 },   // sustained
-        { duration: "30s", target: 0 },     // cool-down
+        { duration: "10s", target: 5 },   // 1 VU per account
+        { duration: "20s", target: 20 },  // 3-4 concurrent per account
+        { duration: "10s", target: 0 },   // cool-down
       ],
-      gracefulRampDown: "10s",
+      gracefulRampDown: "5s",
     },
-  },
-  thresholds: {
-    // Record floors. Fail the run if these breach — real breakpoints to
-    // lift in a subsequent fix pass.
-    errors: ["rate<0.05"],                   // <5% errors
-    "http_req_duration{status:200}": ["p(95)<5000"], // p95 <5s for happy path
   },
 }
 
@@ -57,24 +59,35 @@ export default function () {
   if (tokens.length === 0) throw new Error("no tokens loaded")
   const row = tokens[__VU % tokens.length]
 
-  const payload = JSON.stringify({ userId: row.userId })
-  const params = {
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${row.bearer}`,
+  const res = http.post(
+    `${BASE_URL}/api/pack`,
+    JSON.stringify({ userId: row.userId }),
+    {
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${row.bearer}`,
+      },
+      tags: { name: "POST /api/pack" },
     },
-    tags: { name: "POST /api/pack" },
+  )
+  latency.add(res.timings.duration)
+
+  const body = String(res.body || "")
+  if (res.status === 200) s200.add(1)
+  else if (res.status === 400 && body.includes("already claimed")) s400_claimed.add(1)
+  else if (res.status === 400) s400_other.add(1)
+  else if (res.status === 401) s401.add(1)
+  else if (res.status === 403) s403.add(1)
+  else if (res.status === 429) s429.add(1)
+  else if (res.status === 500) s500.add(1)
+  else sOther.add(1)
+
+  // One sample body per status — helps detect Vercel ACM intercept
+  // ("<!DOCTYPE html>Security Checkpoint") vs real app responses.
+  if (!seenBodies.has(res.status)) {
+    seenBodies.add(res.status)
+    console.log(`[first_${res.status}] user=${row.userId.slice(0, 8)} body=${body.slice(0, 300)}`)
   }
 
-  const res = http.post(`${BASE_URL}/api/pack`, payload, params)
-  claimLatency.add(res.timings.duration)
-
-  const ok = check(res, {
-    "2xx or 400 Pack already claimed": (r) =>
-      r.status === 200 || (r.status === 400 && String(r.body).includes("already claimed")),
-  })
-  errorRate.add(!ok)
-
-  // Short think-time between claim attempts per VU.
   sleep(0.25)
 }

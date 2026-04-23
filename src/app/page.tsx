@@ -6,6 +6,7 @@ import { Features } from "@/components/landing/features"
 import { Footer } from "@/components/landing/footer"
 import { Dashboard } from "@/components/dashboard/dashboard"
 import { Navbar } from "@/components/ui/navbar"
+import { Sidebar } from "@/components/ui/sidebar"
 import { OnboardingGate } from "@/components/onboarding/onboarding-gate"
 import { isPrivyConfigured } from "@/lib/env"
 import { AuthSyncProvider } from "@/lib/auth-sync"
@@ -19,11 +20,16 @@ function HomeContent() {
   // actually land on after sign-up — not buried behind a /profile click.
   if (isAuthenticated) {
     return (
-      <div className="min-h-screen">
+      // Same flex-row shell as `(app)/layout.tsx` so the Sidebar stays
+      // persistent on desktop for logged-in users landing on `/`.
+      // Keeping the layout inline (vs. moving `/` under the `(app)`
+      // group) preserves the guest branch below that still owns `/`.
+      <div className="min-h-screen flex flex-col md:flex-row">
         <a href="#main-content" className="skip-link">Skip to content</a>
         <OnboardingGate />
+        <Sidebar />
         <Navbar />
-        <main id="main-content" className="pt-16 pb-20 md:pb-8">
+        <main id="main-content" className="flex-1 min-w-0 pt-16 md:pt-0 pb-20 md:pb-0">
           <Dashboard />
         </main>
       </div>

@@ -1,7 +1,7 @@
 "use client"
 
-// Mobile-only chrome — top bar (logo + notifications + settings gear)
-// and bottom nav. Desktop uses `Sidebar` instead; both variants share
+// Mobile-only chrome — glass-backed 52px top bar + iOS-style bottom
+// tab bar. Desktop uses `Sidebar` instead; both variants share
 // `NotificationBell` and `SettingsDrawer` so the polling/drawer logic
 // lives in one place.
 
@@ -21,15 +21,15 @@ import { NotificationBell } from "./notification-bell"
 import { SettingsDrawer } from "./settings-drawer"
 import { useAuth } from "@/lib/auth"
 
-// Primary nav order matches the desktop Sidebar's. Profile last because
+// Primary nav order matches the desktop Sidebar's. "You" is last because
 // it's the low-frequency "me" destination — Home / Market / Team are
 // the daily-use tabs. Icons via Lucide so the whole nav shares one
 // stroke weight + visual vocabulary.
-const navItems: { href: string; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
+const navItems: { href: string; label: string; Icon: React.ComponentType<{ className?: string; strokeWidth?: number }> }[] = [
   { href: "/",            label: "Home",    Icon: HomeIcon },
   { href: "/marketplace", label: "Market",  Icon: Store },
   { href: "/team",        label: "Team",    Icon: UsersIcon },
-  { href: "/profile",     label: "Profile", Icon: UserIcon },
+  { href: "/profile",     label: "You",     Icon: UserIcon },
 ]
 
 export function Navbar() {
@@ -39,60 +39,83 @@ export function Navbar() {
 
   return (
     <>
-      {/* Mobile top bar — `md:hidden` because the Sidebar renders the
-          wordmark, notifications, and settings on desktop. */}
+      {/* Mobile top bar — 52px glass-backed. `md:hidden` because Sidebar
+          renders the wordmark + notifications + settings on desktop.
+          Uses a raw rgba background with `backdrop-blur-xl` so content
+          behind the bar subtly reads through. */}
       <nav
         aria-label="Primary"
-        className="md:hidden fixed top-0 left-0 right-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border-subtle"
+        className="md:hidden fixed top-0 left-0 right-0 z-40 border-b border-border-subtle backdrop-blur-xl"
+        style={{ background: "rgba(10,12,15,0.72)", height: 52 }}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <div className="flex items-center justify-between h-16">
-            <Link href="/" className="flex items-center gap-2">
-              <span className="serif text-2xl leading-none">
-                <span className="text-text-primary">Team</span>
-                <span className="text-primary">Footy</span>
-              </span>
-            </Link>
+        <div className="h-full flex items-center justify-between px-4">
+          <Link href="/" className="flex items-baseline gap-0.5 min-w-0">
+            <span className="serif text-[22px] leading-none text-text-primary">Team</span>
+            <span className="serif text-[22px] leading-none text-primary">Footy</span>
+          </Link>
 
-            <div className="flex items-center gap-2">
-              {isAuthenticated ? (
-                <>
-                  <NotificationBell variant="icon" />
-                  <button
-                    onClick={() => setSettingsOpen(true)}
-                    aria-label="Settings"
-                    className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-foreground/5 transition-colors"
-                  >
-                    <SettingsIcon className="w-5 h-5 text-muted" strokeWidth={1.75} />
-                  </button>
-                </>
-              ) : (
-                <Button size="sm" onClick={login}>Sign in</Button>
-              )}
-            </div>
+          <div className="flex items-center gap-1">
+            {isAuthenticated ? (
+              <>
+                <NotificationBell variant="icon" />
+                <button
+                  onClick={() => setSettingsOpen(true)}
+                  aria-label="Settings"
+                  className="w-9 h-9 flex items-center justify-center rounded-[10px] hover:bg-foreground/5 transition-colors"
+                >
+                  <SettingsIcon className="w-[19px] h-[19px] text-text-secondary" strokeWidth={1.75} />
+                </button>
+              </>
+            ) : (
+              <Button size="sm" onClick={login}>Sign in</Button>
+            )}
           </div>
         </div>
       </nav>
 
-      {/* Mobile bottom nav. `md:hidden` — Sidebar replaces it on desktop. */}
+      {/* Mobile bottom tab bar — 90px total (56px interactive + 34px iOS
+          safe-area strip at the bottom so the home indicator has room).
+          Active tab shows a green dot above the icon, not a text colour
+          change alone — matches the v2 iOS spec. `md:hidden` — Sidebar
+          replaces this on desktop. */}
       <nav
         aria-label="Mobile"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-card/95 backdrop-blur-xl border-t border-border-subtle"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-border-subtle backdrop-blur-xl"
+        style={{
+          background: "rgba(10,12,15,0.88)",
+          height: 90,
+          paddingBottom: 34,
+          paddingTop: 8,
+        }}
       >
-        <div className="flex items-center justify-around py-2 px-2">
-          {navItems.map(({ href, label, Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              className={cn(
-                "flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-lg transition-colors min-w-[56px]",
-                pathname === href ? "text-primary" : "text-muted",
-              )}
-            >
-              <Icon className="w-5 h-5" />
-              <span className="text-[10px] font-medium">{label}</span>
-            </Link>
-          ))}
+        <div className="flex items-start justify-around h-full">
+          {navItems.map(({ href, label, Icon }) => {
+            const active = pathname === href
+            return (
+              <Link
+                key={href}
+                href={href}
+                className={cn(
+                  "relative flex flex-col items-center gap-[3px] flex-1 pt-1 transition-colors",
+                  active ? "text-text-primary" : "text-text-quaternary",
+                )}
+              >
+                {/* Indicator dot above the icon — the iOS 26 pattern.
+                    Only renders on the active tab so inactive tabs stay
+                    quiet. */}
+                {active && (
+                  <span className="absolute top-1 w-1 h-1 rounded-full bg-primary" />
+                )}
+                <Icon
+                  className="w-[22px] h-[22px]"
+                  strokeWidth={active ? 2 : 1.75}
+                />
+                <span className="text-[10px] font-semibold tracking-[0.04em]">
+                  {label}
+                </span>
+              </Link>
+            )
+          })}
         </div>
       </nav>
 

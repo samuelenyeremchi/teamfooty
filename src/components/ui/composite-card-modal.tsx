@@ -2,12 +2,13 @@
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import { motion, AnimatePresence, type PanInfo } from "framer-motion"
-import { type PlayerCard, RANK_LABELS, RANK_COLORS, getStatDisplay } from "@/types"
+import { type Player, type PlayerCard, RANK_LABELS, RANK_COLORS } from "@/types"
 import { PlayerCardComponent } from "./player-card"
 import { Button } from "./button"
 import { DurationPicker } from "./duration-picker"
 import { cn, formatRelativeExpiry, MARKETPLACE_FEE_RATE } from "@/lib/utils"
 import { getPlayerBio, pickFunFact } from "@/data/player-bios"
+import { getPlayerMeta } from "@/data/player-meta"
 import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
@@ -351,7 +352,9 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "de
                   card={card}
                   isOwned={isOwned}
                   floorPrice={floorPrice}
+                  listingCount={playerListings.length}
                   topOffer={topOffer}
+                  offerCount={openOffers.length}
                   myListing={myListing}
                   listPrice={listPrice}
                   setListPrice={setListPrice}
@@ -412,10 +415,283 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "de
   )
 }
 
+// ---------------- Editorial primitives (ported from design v2) ----------------
+
+// Position-aware season stats. Values are seeded pseudo-random for
+// Season Zero; the API is the same once football-data.org feeds land,
+// so the call-site doesn't change.
+function getKeyStats(player: Player): { label: string; value: string | number }[] {
+  const seed = (player.rating + player.name.length * 7) % 20
+  switch (player.position) {
+    case "FWD":
+      return [
+        { label: "Goals",           value: 10 + (seed % 9) },
+        { label: "Assists",         value: 4 + (seed % 6) },
+        { label: "Chances created", value: 22 + (seed % 14) },
+      ]
+    case "MID":
+      return [
+        { label: "Assists",         value: 7 + (seed % 7) },
+        { label: "Chances created", value: 26 + (seed % 18) },
+        { label: "Pass completion", value: `${80 + (seed % 14)}%` },
+      ]
+    case "DEF":
+      return [
+        { label: "Clean sheets",      value: 6 + (seed % 5) },
+        { label: "Defensive actions", value: 42 + (seed % 20) },
+        { label: "Goals + Assists",   value: 1 + (seed % 4) },
+      ]
+    case "GK":
+      return [
+        { label: "Clean sheets",   value: 7 + (seed % 6) },
+        { label: "Saves",          value: 48 + (seed % 18) },
+        { label: "Goals conceded", value: 8 + (seed % 7) },
+      ]
+  }
+}
+
+// 6-bar last-rounds sparkline. Values are seeded; last bar is the most
+// recent round, painted in the rank accent.
+function getSparkBars(player: Player): number[] {
+  const seed = player.id.charCodeAt(player.id.length - 1) + player.rating
+  const bars = []
+  for (let i = 0; i < 6; i++) {
+    const raw = Math.sin((seed + i * 13) * 0.37) * 0.5 + 0.5
+    bars.push(0.28 + raw * 0.7)
+  }
+  return bars
+}
+
+// Renders the editorial numeric/label block that replaces the old
+// 6-stat FIFA grid on the Details slide.
+function PlayerInsightBlock({ card }: { card: PlayerCard }) {
+  const { player } = card
+  const meta = getPlayerMeta(player.id)
+  const keyStats = getKeyStats(player)
+  const bars = getSparkBars(player)
+  const rank = RANK_COLORS[player.rank]
+  // CSS-var name for the rank accent — lets inline styles opacity-blend
+  // cleanly without relying on Tailwind JIT picking up dynamic classes.
+  const rankVar = {
+    "world-class": "--rank-worldclass",
+    "elite": "--rank-elite",
+    "first-team": "--rank-firstteam",
+    "squad-player": "--rank-squad",
+  }[player.rank]
+
+  return (
+    <div className="bg-background rounded-xl p-4 space-y-4">
+      {/* Meta strip — Age / Height / Foot (+ kit if known). Falls
+          through cleanly if the player has no meta entry yet. */}
+      {meta && (
+        <div className="flex justify-between pb-3 border-b border-card-border/60">
+          {[
+            { l: "AGE",    v: String(meta.age) },
+            { l: "HEIGHT", v: meta.height },
+            { l: "FOOT",   v: meta.foot },
+            ...(meta.kit != null ? [{ l: "KIT", v: `#${meta.kit}` }] : []),
+          ].map((m) => (
+            <div key={m.l} className="text-center">
+              <p className="mono text-[9px] text-muted tracking-widest">{m.l}</p>
+              <p className="tab text-foreground font-semibold text-sm mt-0.5">{m.v}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Dot-leader key stats — 3 rows, position-aware. Editorial
+          scorecard layout: label · · · · value. */}
+      <div>
+        <p className={cn("mono text-[10px] tracking-widest uppercase font-semibold mb-2 opacity-70", rank.text)}>
+          Key stats · season
+        </p>
+        <div className="space-y-2.5">
+          {keyStats.map((s) => (
+            <div key={s.label} className="flex items-baseline gap-2">
+              <span className="text-foreground/85 text-sm">{s.label}</span>
+              <span className="flex-1 border-b border-dotted border-card-border -translate-y-[3px]" />
+              <span className={cn("serif tab text-2xl leading-none", rank.text)}>{s.value}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Last 6 rounds sparkline */}
+      <div className="flex items-end gap-1 h-7 pt-1">
+        {bars.map((v, i) => (
+          <div
+            key={i}
+            className="flex-1 rounded-sm"
+            style={{
+              height: `${v * 100}%`,
+              background: `var(${rankVar})`,
+              opacity: i === bars.length - 1 ? 0.95 : 0.35,
+            }}
+          />
+        ))}
+        <span className="mono text-[9px] text-muted tracking-widest ml-1.5 self-center">LAST 6</span>
+      </div>
+    </div>
+  )
+}
+
+// Editorial price block — big italic serif numeral with a small "$",
+// optional trend chip, and a muted caption line. Used for floor + top
+// offer on the Details slide.
+function EditorialPrice({
+  label, value, caption, trend, tone = "foreground",
+}: {
+  label: string
+  value: number | null
+  caption?: string | null
+  trend?: { delta: number } | null
+  tone?: "foreground" | "primary"
+}) {
+  const toneClass = tone === "primary" ? "text-primary" : "text-foreground"
+  return (
+    <div>
+      <p className="mono text-[10px] text-muted tracking-widest uppercase">{label}</p>
+      {value != null ? (
+        <div className="flex items-baseline gap-1 mt-0.5">
+          <span className="serif text-lg text-muted">$</span>
+          <span className={cn("serif tab text-4xl leading-none font-normal", toneClass)}>
+            {value.toFixed(2)}
+          </span>
+          {trend && (
+            <span
+              className={cn(
+                "mono text-[11px] font-semibold ml-2",
+                trend.delta >= 0 ? "text-emerald-400" : "text-rose-400",
+              )}
+            >
+              {trend.delta >= 0 ? "↑" : "↓"} {Math.abs(trend.delta).toFixed(1)}%
+            </span>
+          )}
+        </div>
+      ) : (
+        <p className="serif tab text-3xl text-muted/60 italic mt-0.5">—</p>
+      )}
+      {caption && (
+        <p className="mono text-[10px] text-muted/80 tracking-wider mt-1.5">{caption}</p>
+      )}
+    </div>
+  )
+}
+
+// Trade equation — YOURS card on the left, two-way swap arrow in the
+// middle, offered cards stacked on the right, balance meter below. The
+// balance formula is indicative (rating-based, with a diminishing-bulk
+// discount); swap for real trade-value when scoring lands.
+function BarterTradeEquation({
+  card, offer, isMine,
+}: {
+  card: PlayerCard
+  offer: {
+    offeredCards?: { playerId: string; playerName?: string; rank?: string; position?: string; rating: number }[]
+    offeredCount?: number
+  }
+  isMine: boolean
+}) {
+  const offered = offer.offeredCards ?? []
+  const offeredCount = offered.length || offer.offeredCount || 0
+
+  const yoursWeight = card.player.rating * 12
+  // Diminishing-bulk factor — two 88-rated cards together weigh a bit
+  // less per card than one 88 on its own.
+  const factor = offeredCount > 0 ? 12 / Math.pow(offeredCount, 0.8) : 0
+  const offeredWeight = offered.reduce((s, c) => s + c.rating, 0) * factor
+  const balance =
+    offeredWeight > 0 && yoursWeight > 0
+      ? Math.round((offeredWeight / yoursWeight - 1) * 100)
+      : 0
+
+  const rank = RANK_COLORS[card.player.rank]
+  const rankVar = {
+    "world-class": "--rank-worldclass",
+    "elite": "--rank-elite",
+    "first-team": "--rank-firstteam",
+    "squad-player": "--rank-squad",
+  }[card.player.rank]
+
+  return (
+    <div className="bg-background rounded-xl p-4">
+      <div className="flex items-center justify-center gap-3 mb-4">
+        {/* YOURS — the card being discussed */}
+        <div className="relative shrink-0">
+          <span className={cn(
+            "mono absolute -top-2 left-1/2 -translate-x-1/2 z-10 text-[9px] tracking-widest font-bold px-1.5 py-0.5 rounded bg-card",
+            rank.text,
+          )}>
+            {isMine ? "WANTED" : "YOURS"}
+          </span>
+          <PlayerCardComponent player={card.player} size="sm" />
+        </div>
+
+        {/* Swap arrows */}
+        <div className="flex flex-col gap-1.5 shrink-0" style={{ color: `var(${rankVar})` }}>
+          <svg width="20" height="10" viewBox="0 0 18 10" fill="none" aria-hidden>
+            <path d="M1 5H17M17 5L13 1M17 5L13 9" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <svg width="20" height="10" viewBox="0 0 18 10" fill="none" aria-hidden>
+            <path d="M17 5H1M1 5L5 1M1 5L5 9" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </div>
+
+        {/* Offered cards — stacked vertically when 2+, single when 1 */}
+        <div className="flex flex-col gap-1.5 items-center">
+          {offered.length > 0 ? (
+            offered.slice(0, 3).map((c, i) => {
+              const p = getPlayerById(c.playerId)
+              return p ? <PlayerCardComponent key={i} player={p} size="sm" /> : null
+            })
+          ) : offeredCount > 0 ? (
+            <p className="text-muted text-sm">{offeredCount} card{offeredCount === 1 ? "" : "s"}</p>
+          ) : null}
+          {offered.length > 3 && (
+            <p className="mono text-[9px] text-muted tracking-wider">+{offered.length - 3} more</p>
+          )}
+        </div>
+      </div>
+
+      {/* Balance meter */}
+      <div>
+        <div className="flex items-baseline justify-between mb-1.5">
+          <span className="mono text-[9px] text-muted tracking-widest">BARTER WEIGHT</span>
+          <span className={cn(
+            "mono tab text-[11px] font-semibold",
+            balance >= 0 ? "text-emerald-400" : "text-rose-400",
+          )}>
+            {balance >= 0 ? "+" : ""}{balance}%
+          </span>
+        </div>
+        <div className="relative h-1.5 rounded-full bg-card-border/60 overflow-hidden">
+          {/* centre tick */}
+          <div className="absolute inset-y-0 left-1/2 w-px bg-muted/40" />
+          <div
+            className="absolute inset-y-0 rounded-full"
+            style={{
+              left: "50%",
+              width: `${Math.min(Math.abs(balance), 50)}%`,
+              transform: balance >= 0 ? "translateX(0)" : "translateX(-100%)",
+              background: balance >= 0
+                ? `linear-gradient(90deg, color-mix(in srgb, var(${rankVar}) 35%, transparent), var(${rankVar}))`
+                : "linear-gradient(90deg, rgba(244,63,94,0.35), rgba(244,63,94,0.95))",
+            }}
+          />
+        </div>
+        <div className="flex justify-between mt-1.5">
+          <span className="mono text-[9px] text-muted/60 tracking-wider">{Math.round(yoursWeight)}</span>
+          <span className="mono text-[9px] text-muted/60 tracking-wider">{Math.round(offeredWeight)}</span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ---------------- Slide: Details ----------------
 
 function DetailsSlide({
-  card, isOwned, floorPrice, topOffer, myListing,
+  card, isOwned, floorPrice, listingCount, topOffer, offerCount, myListing,
   listPrice, setListPrice, listDuration, setListDuration,
   processing, loadingData,
   onList, onUpdatePrice, onCancelListing, onBuyFloor, onJumpToOffers,
@@ -423,7 +699,9 @@ function DetailsSlide({
   card: PlayerCard
   isOwned: boolean
   floorPrice: number | null
+  listingCount: number
   topOffer: number | null
+  offerCount: number
   myListing: ListingData | undefined
   listPrice: string
   setListPrice: (s: string) => void
@@ -440,15 +718,11 @@ function DetailsSlide({
   const { player } = card
   return (
     <div className="space-y-3">
-      {/* Stats — relabeled for GK (DIV/HAN/KIC/REF/SPD/POS) */}
-      <div className="grid grid-cols-6 gap-2">
-        {getStatDisplay(player).map((s) => (
-          <div key={s.label} className="bg-background rounded-lg p-2 text-center" title={s.fullName}>
-            <p className="text-foreground font-bold text-sm">{s.value}</p>
-            <p className="text-muted text-[9px]">{s.label}</p>
-          </div>
-        ))}
-      </div>
+      {/* Player insight — Age/Height/Foot meta strip + dot-leader
+          season stats + last-6 sparkline. Replaces the old 6-stat
+          FIFA-attribute grid; attribute scores are still rendered on
+          the card face above. */}
+      <PlayerInsightBlock card={card} />
 
       {/* Story — promoted above market snapshot so mobile users see the
           narrative without scrolling. Only renders for seeded players;
@@ -472,24 +746,37 @@ function DetailsSlide({
         )
       })()}
 
-      {/* Market snapshot — floor + top offer for everyone */}
-      <div className="bg-background rounded-xl p-3 space-y-1">
-        <div className="flex items-center justify-between">
-          <span className="text-muted text-xs">Floor price</span>
-          <span className="text-foreground font-bold text-sm">
-            {loadingData ? "…" : floorPrice != null ? `$${floorPrice.toFixed(2)}` : "—"}
-          </span>
+      {/* Market snapshot — editorial numerals for floor + top offer.
+          Big italic serif number with small "$" lockup, broadcast style. */}
+      <div className="bg-background rounded-xl p-4 space-y-4">
+        <p className="mono text-[10px] text-muted tracking-widest uppercase">Market · live</p>
+        <EditorialPrice
+          label="Floor price"
+          value={loadingData ? null : floorPrice}
+          caption={floorPrice != null ? `${listingCount} active listing${listingCount === 1 ? "" : "s"}` : null}
+        />
+        <div className="flex items-center gap-2">
+          <div className="flex-1 h-px bg-card-border" />
+          <span className="mono text-[9px] text-muted/60 tracking-widest">vs</span>
+          <div className="flex-1 h-px bg-card-border" />
         </div>
-        <div className="flex items-center justify-between">
-          <span className="text-muted text-xs">Top offer</span>
-          <button
-            onClick={onJumpToOffers}
-            className="text-primary font-semibold text-sm hover:underline disabled:text-muted disabled:no-underline"
-            disabled={topOffer == null}
-          >
-            {loadingData ? "…" : topOffer != null ? `$${topOffer.toFixed(2)} →` : "—"}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onJumpToOffers}
+          disabled={topOffer == null}
+          className="block w-full text-left group disabled:cursor-default"
+        >
+          <EditorialPrice
+            label="Top offer"
+            value={loadingData ? null : topOffer}
+            tone="primary"
+            caption={
+              topOffer != null
+                ? `${offerCount} standing · tap to view →`
+                : null
+            }
+          />
+        </button>
       </div>
 
       {/* Evolution */}
@@ -517,11 +804,16 @@ function DetailsSlide({
       {isOwned ? (
         <div className="space-y-3">
           {myListing && (
-            <div className="bg-primary/10 border border-primary/20 rounded-xl p-3 text-center">
-              <p className="text-primary text-xs uppercase tracking-wide">Currently listed</p>
-              <p className="text-foreground font-black text-2xl">${myListing.price.toFixed(2)}</p>
+            <div className="bg-primary/10 border border-primary/20 rounded-xl p-4 text-center">
+              <p className="mono text-[10px] text-primary tracking-widest uppercase">Currently listed</p>
+              <div className="flex items-baseline justify-center gap-1 mt-1">
+                <span className="serif text-lg text-primary/70">$</span>
+                <span className="serif tab text-4xl leading-none text-foreground font-normal">
+                  {myListing.price.toFixed(2)}
+                </span>
+              </div>
               {myListing.listExpiresAt && (
-                <p className="text-muted text-[10px] mt-1">{formatRelativeExpiry(myListing.listExpiresAt)}</p>
+                <p className="mono text-[10px] text-muted tracking-wide mt-2">{formatRelativeExpiry(myListing.listExpiresAt)}</p>
               )}
             </div>
           )}
@@ -673,9 +965,14 @@ function OffersSlide({
         <div className="pt-2 border-t border-card-border/60 space-y-3">
           {myOffer && !offerEditMode && (
             <>
-              <div className="bg-primary/10 border border-primary/20 rounded-xl p-3 text-center">
-                <p className="text-primary text-xs uppercase tracking-wide">Your current offer</p>
-                <p className="text-foreground font-black text-xl">${Number(myOffer.price_per_card).toFixed(2)}</p>
+              <div className="bg-primary/10 border border-primary/20 rounded-xl p-4 text-center">
+                <p className="mono text-[10px] text-primary tracking-widest uppercase">Your current offer</p>
+                <div className="flex items-baseline justify-center gap-1 mt-1">
+                  <span className="serif text-lg text-primary/70">$</span>
+                  <span className="serif tab text-4xl leading-none text-foreground font-normal">
+                    {Number(myOffer.price_per_card).toFixed(2)}
+                  </span>
+                </div>
               </div>
               <div className="flex gap-2">
                 <Button className="flex-1" onClick={() => setOfferEditMode(true)}>
@@ -808,22 +1105,13 @@ function BarterSlide({
         </div>
       )}
 
-      {/* Offered cards row */}
-      <div className="bg-background rounded-xl p-3">
-        <div className="flex flex-wrap gap-2 justify-center mb-2">
-          {(offer.offeredCards || []).map((c, i) => {
-            const p = getPlayerById(c.playerId)
-            return p ? <PlayerCardComponent key={i} player={p} size="sm" /> : null
-          })}
-          {(!offer.offeredCards || offer.offeredCards.length === 0) && (
-            <p className="text-muted text-sm">{offer.offeredCount} cards offered</p>
-          )}
-        </div>
-        <p className="text-muted text-[11px] text-right">
-          {isMine ? "Your offer" : `by ${offer.proposerName}`}
-          {offer.counter_status === "pending" && <span className="text-amber-400 ml-2">Counter pending</span>}
-        </p>
-      </div>
+      {/* Trade equation — YOURS ↔ offered. Balance meter below shows
+          whether the offered side over- or under-weighs your card. */}
+      <BarterTradeEquation card={card} offer={offer} isMine={isMine} />
+      <p className="text-muted text-[11px] text-right">
+        {isMine ? "Your offer" : `by ${offer.proposerName}`}
+        {offer.counter_status === "pending" && <span className="text-amber-400 ml-2">Counter pending</span>}
+      </p>
 
       {/* Action row */}
       {isMine ? (

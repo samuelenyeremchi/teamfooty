@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
+import { createPortal } from "react-dom"
 import Link from "next/link"
 import { HelpCircle, X as XIcon } from "lucide-react"
 import { getHelp, type HelpContent } from "@/lib/help-copy"
@@ -69,30 +70,34 @@ export function HelpButton({ name, size = "md", className }: HelpButtonProps) {
 }
 
 function HelpModal({ content, onClose }: { content: HelpContent; onClose: () => void }) {
-  return (
-    // `not-italic` resets the font-style back to normal. Many call sites
-    // mount HelpButton inside an `h1.serif` (dashboard / team / profile
-    // hero), and `font-style: italic` from that ancestor inherits all the
-    // way down — the modal is a descendant in the DOM even though it's
-    // visually fixed-position. Without this reset every line in the
-    // modal renders italic serif.
+  // Render to `document.body` via a portal so the modal escapes the
+  // DOM hierarchy of whatever mounted the HelpButton. Many call sites
+  // nest HelpButton inside an `h1.serif` (dashboard / profile hero),
+  // and the profile h1 also has `truncate` — `font-style: italic` AND
+  // `white-space: nowrap` both inherit through DOM descendants even
+  // when fixed-positioned, which was clipping the 4th bullet because
+  // `overflow-wrap: anywhere` can't break text that has `white-space:
+  // nowrap` set. Portalling to body means the modal's only ancestor
+  // is `<body>`, which has sensible defaults.
+  if (typeof document === "undefined") return null
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 backdrop-blur-sm p-4 pt-[10vh] overflow-y-auto text-left not-italic"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 backdrop-blur-sm p-4 pt-[10vh] overflow-y-auto text-left"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="help-modal-title"
     >
       <div
-        // `min-w-0` + `overflow-hidden` make the card a hard shrink
-        // boundary — no child's intrinsic text width can push it past
-        // the flex centre. Combined with the max-w calc below it stays
-        // inside the viewport on every device.
         className="bg-card border border-card-border rounded-xl shadow-2xl w-full max-w-[min(28rem,100%)] min-w-0 overflow-hidden p-6 text-left"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 mb-3">
-          <h2 id="help-modal-title" className="font-display text-foreground text-xl font-bold leading-tight tracking-tight min-w-0 break-words">
+          <h2
+            id="help-modal-title"
+            className="font-display text-foreground text-xl font-bold leading-tight tracking-tight min-w-0 break-words"
+          >
             {content.title}
           </h2>
           <button
@@ -111,13 +116,9 @@ function HelpModal({ content, onClose }: { content: HelpContent; onClose: () => 
           {content.bullets.map((b, i) => (
             <li key={i} className="flex gap-2.5 text-sm text-foreground leading-relaxed min-w-0">
               <span className="text-primary mt-1.5 w-1 h-1 rounded-full bg-primary shrink-0" aria-hidden />
-              {/* `min-w-0` lets the flex child shrink below its content's
-                  natural width. `[overflow-wrap:anywhere]` breaks on any
-                  character (including em-dashes and hyphens), which
-                  `break-words` won't — the 4th bullet in `profile` has
-                  `match-day — we ping you...` and neither em-dash nor
-                  hyphen is a soft break for `break-word`. */}
-              <span className="min-w-0 [overflow-wrap:anywhere]">{b}</span>
+              <span className="min-w-0 break-words" style={{ overflowWrap: "anywhere" }}>
+                {b}
+              </span>
             </li>
           ))}
         </ul>
@@ -132,6 +133,7 @@ function HelpModal({ content, onClose }: { content: HelpContent; onClose: () => 
           </Link>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

@@ -449,8 +449,13 @@ export async function POST(req: NextRequest) {
         })
 
         if (rpcErr) {
-          logger.error("execute_card_purchase RPC error", { error: rpcErr.message, cardId, buyerId: userId })
-          return NextResponse.json({ error: "Purchase failed. Please try again." }, { status: 500 })
+          // Structured error so schema drift / cast issues / missing
+          // columns surface as code + message + hint rather than the
+          // opaque "Purchase failed" blank the user used to see. In prod
+          // the body omits details/hint (handled by helper).
+          return supabaseErrorResponse(rpcErr, "execute_card_purchase RPC error", {
+            cardId, buyerId: userId,
+          })
         }
 
         const result = rpcResult as { success?: boolean; error?: string; code?: string; trade_id?: string; seller_id?: string; player_id?: string }
@@ -725,8 +730,9 @@ export async function POST(req: NextRequest) {
           p_prize_share: PRIZE_POOL_FEE_SHARE,
         })
         if (rpcErr) {
-          logger.error("fill_open_offer RPC error", { error: rpcErr.message, offerId, cardId })
-          return NextResponse.json({ error: "Accept failed. Please try again." }, { status: 500 })
+          return supabaseErrorResponse(rpcErr, "fill_open_offer RPC error (accept-offer path)", {
+            offerId, cardId,
+          })
         }
 
         const result = rpcResult as { success?: boolean; error?: string; code?: string; trade_id?: string; buyer_id?: string; player_id?: string; price?: number }
@@ -878,8 +884,9 @@ export async function POST(req: NextRequest) {
         })
 
         if (rpcErr) {
-          logger.error("fill_open_offer RPC error", { error: rpcErr.message, userId, offerId: fillId })
-          return NextResponse.json({ error: "Fill failed. Please try again." }, { status: 500 })
+          return supabaseErrorResponse(rpcErr, "fill_open_offer RPC error (fill path)", {
+            userId, offerId: fillId, cardId: fillCardId,
+          })
         }
 
         const result = rpcResult as { success?: boolean; error?: string; code?: string; trade_id?: string; buyer_id?: string; player_id?: string; price?: number }

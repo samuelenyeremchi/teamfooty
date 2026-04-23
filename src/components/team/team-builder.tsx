@@ -491,6 +491,7 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
               isCaptain={captainId === starters[slot.key]?.id}
               isSelected={selectedSlot === slot.key}
               onSlotClick={() => handleSlotClick(slot.key)}
+              onCardTap={handleCardSelect}
               onSetCaptain={() => {
                 const c = starters[slot.key]
                 if (c) setCaptainId(c.id)
@@ -551,6 +552,7 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
                       isSelected={selectedSlot === slot.key}
                       isCaptain={captainId === starters[slot.key]?.id}
                       onSlotClick={() => handleSlotClick(slot.key)}
+                      onCardTap={handleCardSelect}
                       onSetCaptain={() => {
                         const c = starters[slot.key]
                         if (c) setCaptainId(c.id)
@@ -804,6 +806,7 @@ function PitchSlot({
   isSelected,
   isCaptain,
   onSlotClick,
+  onCardTap,
   onSetCaptain,
   onRemove,
 }: {
@@ -811,7 +814,12 @@ function PitchSlot({
   card: PlayerCard | null
   isSelected: boolean
   isCaptain: boolean
+  /** Called when the user taps the slot and it is EMPTY. */
   onSlotClick: () => void
+  /** Called when the user taps the slot and it holds a card. Routes
+   *  through the parent's `handleCardSelect` so a pre-selected bench
+   *  slot can swap with this lineup card on a single tap. */
+  onCardTap: (card: PlayerCard) => void
   onSetCaptain: () => void
   onRemove: () => void
 }) {
@@ -835,7 +843,7 @@ function PitchSlot({
             player={card.player}
             card={card}
             size="sm"
-            onClick={onSlotClick}
+            onClick={() => onCardTap(card)}
             selected={isSelected}
             isCaptain={isCaptain}
           />
@@ -907,6 +915,7 @@ function MobilePitchSlot({
   isCaptain,
   isSelected,
   onSlotClick,
+  onCardTap,
   onSetCaptain,
   onRemove,
 }: {
@@ -916,7 +925,11 @@ function MobilePitchSlot({
   card: PlayerCard | null
   isCaptain: boolean
   isSelected: boolean
+  /** Called for empty slot taps. */
   onSlotClick: () => void
+  /** Called when the user taps a filled avatar-dot. Routes through
+   *  `handleCardSelect` so bench → lineup swaps work in one tap. */
+  onCardTap: (card: PlayerCard) => void
   onSetCaptain: () => void
   onRemove: () => void
 }) {
@@ -963,7 +976,7 @@ function MobilePitchSlot({
       style={{ left: `${x}%`, top: `${y}%` }}
     >
       <button
-        onClick={onSlotClick}
+        onClick={() => onCardTap(card)}
         aria-label={`${card.player.shortName}, ${slot.label}`}
         className={cn(
           "relative w-[62px] h-[62px] rounded-full flex flex-col items-center justify-center",

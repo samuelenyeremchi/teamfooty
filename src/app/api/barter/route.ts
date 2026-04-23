@@ -548,9 +548,25 @@ export async function POST(req: NextRequest) {
         const { data: offerData } = await db.from("open_barter_offers").select("*").eq("id", threadId).single()
         if (!offerData) return NextResponse.json({ error: "Barter not found" }, { status: 404 })
 
-        // Only participants can view the negotiation thread
-        if (offerData.proposer_id !== userId && offerData.counter_by !== userId) {
-          return NextResponse.json({ error: "Not a participant in this barter" }, { status: 403 })
+        // Participants: proposer (who made the barter), counter_by (who
+        // already stepped into the negotiation), OR a user who owns a
+        // card of the `wanted_player_id` — they're the pool of eligible
+        // responders and need to see the current offer before deciding
+        // whether to accept / counter / ignore. Without this the
+        // "Barter · On My Cards" entry point couldn't load the thread.
+        const isProposerOrCounter =
+          offerData.proposer_id === userId || offerData.counter_by === userId
+        if (!isProposerOrCounter) {
+          const { data: myCardOfWanted } = await db
+            .from("player_cards")
+            .select("id")
+            .eq("owner_id", userId)
+            .eq("player_id", offerData.wanted_player_id)
+            .limit(1)
+            .maybeSingle()
+          if (!myCardOfWanted) {
+            return NextResponse.json({ error: "Not a participant in this barter" }, { status: 403 })
+          }
         }
 
         const { data: messages } = await db.from("barter_messages")

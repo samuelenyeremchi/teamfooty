@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Space_Grotesk } from "next/font/google";
+import { Inter, Instrument_Serif, JetBrains_Mono } from "next/font/google";
 import { PrivyProvider } from "@/components/providers/privy-provider";
 import { ThemeProvider, THEME_BOOT_SCRIPT } from "@/components/providers/theme-provider";
 import "./globals.css";
@@ -13,13 +13,23 @@ const inter = Inter({
   display: "swap",
 });
 
-// Display face — used for ratings, scorelines, hero headlines. The
-// `.font-display` utility class in globals.css opts a surface into it.
-// Geometric and slightly industrial, which lands closer to broadcast
-// sports aesthetics than Inter alone.
-const spaceGrotesk = Space_Grotesk({
+// Display face — used for ratings, scorelines, hero headlines. Italic
+// serif gives the editorial/broadcast-sports feel that a geometric sans
+// can't. Opt-in via `.font-display` / `.serif` so body type stays Inter.
+const instrumentSerif = Instrument_Serif({
   subsets: ["latin"],
+  weight: "400",
+  style: ["normal", "italic"],
   variable: "--font-display",
+  display: "swap",
+});
+
+// Mono face — numeric labels, prices, stat columns, eyebrow metadata.
+// Tabular by default with zero-slashed glyphs turned on in the `.mono`
+// utility, so columns of stats align without needing per-element tweaks.
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-mono-text",
   display: "swap",
 });
 
@@ -63,7 +73,7 @@ export default function RootLayout({
   return (
     // No hard-coded `dark` class; the boot script flips data-theme
     // based on the stored choice / prefers-color-scheme before paint.
-    <html lang="en" className={`h-full antialiased ${inter.variable} ${spaceGrotesk.variable}`}>
+    <html lang="en" className={`h-full antialiased ${inter.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable}`}>
       <head>
         {/* Runs synchronously before React hydrates — eliminates the
             flash of the wrong theme. Content is a tiny IIFE defined in

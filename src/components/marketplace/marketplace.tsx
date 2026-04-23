@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
-import { Store, Inbox, SendHorizontal, Handshake, Package, Search } from "lucide-react"
+import { Store, Inbox, SendHorizontal, Handshake, Package, Search, Plus } from "lucide-react"
 import { type Position, type PlayerRank, type PlayerCard, type Player, RANK_LABELS } from "@/types"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { CardDetailModal } from "@/components/ui/card-detail-modal"
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { HelpButton } from "@/components/ui/help-button"
 import { EmptyState } from "@/components/ui/empty-state"
+import { PageHeader } from "@/components/ui/page-header"
 import { cn, formatRelativeExpiry } from "@/lib/utils"
 import { ALL_PLAYERS } from "@/data/players"
 import { useAppStore } from "@/lib/store"
@@ -306,54 +307,95 @@ export function Marketplace() {
     }
   }
 
+  const totalListings = stats.totalListings || listings.length
+  const totalVolumeFormatted = stats.totalVolume > 0 ? `$${stats.totalVolume.toFixed(0)}` : "$0"
+  const avgWcPrice = (() => {
+    const wc = listings.filter((l) => l.card?.player?.rank === "world-class")
+    if (wc.length === 0) return "—"
+    const avg = wc.reduce((s, l) => s + l.price, 0) / wc.length
+    return `$${avg.toFixed(2)}`
+  })()
+
   return (
-    <div className="max-w-7xl mx-auto p-4">
-      <div className="mb-6">
-        <div className="flex items-center gap-3 mb-2">
-          <h2 className="text-3xl font-black text-foreground">Marketplace</h2>
-          <HelpButton name="marketplace" size="sm" />
+    <>
+      <PageHeader
+        breadcrumb={`Marketplace · ${totalListings.toLocaleString()} listings`}
+        title={
+          <span className="flex items-baseline gap-3">
+            Open market
+            <HelpButton name="marketplace" size="sm" />
+          </span>
+        }
+        subtitle="5% platform fee funds the Season Pool · barters are fee-free"
+        actions={
+          <>
+            <Button variant="outline" size="sm" onClick={() => setTab("barter")}>
+              <Handshake className="w-4 h-4 mr-2" /> Propose barter
+            </Button>
+            <Button size="sm" onClick={() => setTab("my-cards")}>
+              <Plus className="w-4 h-4 mr-2" /> List a card
+            </Button>
+          </>
+        }
+      />
+
+      {/* Market stats strip — five hairline-divided cells, eyebrow label +
+          serif tabular value. Season Pool first (it's the economic
+          mechanic users care about), then live volume / pricing signals. */}
+      <div className="px-5 md:px-10 pt-5">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden">
+          {[
+            { l: "Season Pool", v: `$${stats.prizePool > 0 ? stats.prizePool.toFixed(0) : prizePoolBalance}`, tone: "brand" as const },
+            { l: "Active listings", v: totalListings.toLocaleString() },
+            { l: "Total volume", v: totalVolumeFormatted },
+            { l: "Avg WC price", v: avgWcPrice },
+            { l: "Trades", v: stats.totalTrades.toLocaleString() },
+          ].map((s, i) => (
+            <div key={i} className="bg-surface-raised px-4 py-4 md:px-[18px] md:py-[14px]">
+              <div className="eyebrow text-[9px]">{s.l}</div>
+              <div
+                className="serif tab text-[22px] md:text-2xl leading-none mt-1.5"
+                style={{ color: s.tone === "brand" ? "var(--brand)" : "var(--text-primary)" }}
+              >
+                {s.v}
+              </div>
+            </div>
+          ))}
         </div>
-        <p className="text-muted">
-          Buy, sell, or barter player cards. Cash trades pay a 5% fee that fuels Season Zero rewards — barters are free.
-        </p>
       </div>
 
-      {/* Stats banner */}
-      <div className="bg-gradient-to-r from-primary/10 to-accent/10 border border-primary/20 rounded-lg p-4 mb-6 grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div>
-          <p className="text-muted text-xs">Season Pool</p>
-          <p className="text-foreground font-black text-xl">${stats.prizePool > 0 ? stats.prizePool.toFixed(2) : prizePoolBalance}</p>
-          <p className="text-muted text-[10px] mt-0.5 leading-tight">Preview — pays out S26/27</p>
+      <div className="px-5 md:px-10 pt-6 pb-16">
+        {/* Tabs — v2 uses an underline-style active indicator, not a pill.
+            Reads quieter and lets the content below carry the weight. */}
+        <div className="flex gap-1 mb-5 border-b border-border-subtle overflow-x-auto">
+          {[
+            { id: "browse" as const, label: "Browse" },
+            { id: "my-cards" as const, label: "My cards", count: cards.length || null },
+            { id: "open-offers" as const, label: "Offers", onClick: () => { loadOpenOffers(); loadMyIncomingOffers(); loadMyOutgoingOffers() } },
+            { id: "barter" as const, label: "Barter", onClick: () => loadBarterOffers() },
+          ].map((t) => (
+            <button
+              key={t.id}
+              onClick={() => { setTab(t.id); t.onClick?.() }}
+              className={cn(
+                "px-4 py-2.5 text-[13px] font-medium transition-colors whitespace-nowrap -mb-px border-b-2",
+                tab === t.id
+                  ? "text-text-primary border-primary"
+                  : "text-muted border-transparent hover:text-text-primary",
+              )}
+            >
+              {t.label}
+              {t.count !== null && t.count !== undefined && (
+                <span className={cn(
+                  "mono tab text-[10px] ml-1.5",
+                  tab === t.id ? "text-primary" : "text-muted",
+                )}>
+                  {t.count}
+                </span>
+              )}
+            </button>
+          ))}
         </div>
-        <div>
-          <p className="text-muted text-xs">Listings</p>
-          <p className="text-foreground font-black text-xl">{stats.totalListings || listings.length}</p>
-        </div>
-        <div>
-          <p className="text-muted text-xs">Total Volume</p>
-          <p className="text-foreground font-black text-xl">${stats.totalVolume.toFixed(2)}</p>
-        </div>
-        <div>
-          <p className="text-muted text-xs">Trades</p>
-          <p className="text-foreground font-black text-xl">{stats.totalTrades}</p>
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex gap-1 bg-card border border-card-border rounded-md p-1 mb-6">
-        <button onClick={() => setTab("browse")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", tab === "browse" ? "bg-primary text-foreground" : "text-muted hover:text-foreground")}>
-          Browse
-        </button>
-        <button onClick={() => setTab("my-cards")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", tab === "my-cards" ? "bg-primary text-foreground" : "text-muted hover:text-foreground")}>
-          My Cards ({cards.length})
-        </button>
-        <button onClick={() => { setTab("open-offers"); loadOpenOffers(); loadMyIncomingOffers(); loadMyOutgoingOffers() }} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", tab === "open-offers" ? "bg-primary text-foreground" : "text-muted hover:text-foreground")}>
-          Offers
-        </button>
-        <button onClick={() => { setTab("barter"); loadBarterOffers() }} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", tab === "barter" ? "bg-primary text-foreground" : "text-muted hover:text-foreground")}>
-          Barter
-        </button>
-      </div>
 
       {tab === "my-cards" ? (
         <div>
@@ -1322,7 +1364,8 @@ export function Marketplace() {
           onCancel={() => setConfirmAction(null)}
         />
       )}
-    </div>
+      </div>
+    </>
   )
 }
 

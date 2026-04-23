@@ -5,9 +5,9 @@
 // (see `md:hidden` guards there). Sidebar hosts: wordmark, primary nav,
 // secondary "More" nav, Season Pool widget, user chip → settings drawer.
 
-import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useState } from "react"
+import { GuardedLink } from "./guarded-link"
 import {
   Home as HomeIcon,
   Store,
@@ -49,23 +49,26 @@ export function Sidebar() {
         aria-label="Primary"
       >
         {/* Wordmark — serif "Team Footy" with the green half and the
-            eyebrow WC · 2026 hairline underneath. */}
-        <Link href="/" className="px-2.5 block">
+            eyebrow WC · 2026 hairline underneath. Guarded so a dirty
+            team builder can intercept. */}
+        <GuardedLink href="/" className="px-2.5 block">
           <div className="flex items-baseline gap-1.5">
             <span className="serif text-3xl leading-none text-text-primary">Team</span>
             <span className="serif text-3xl leading-none text-primary">Footy</span>
           </div>
           <div className="eyebrow mt-1.5">World Cup · 2026</div>
-        </Link>
+        </GuardedLink>
 
         {/* Primary nav — Home / Market / Team / Profile. Active row gets
             a surface-elevated background + hairline border + green dot
-            on the right; inactive rows are muted text on transparent. */}
+            on the right; inactive rows are muted text on transparent.
+            Uses GuardedLink so dirty in-page state (team builder with
+            unsaved changes) can intercept and prompt. */}
         <nav className="flex flex-col gap-0.5">
           {primaryNav.map(({ href, label, Icon }) => {
             const active = pathname === href
             return (
-              <Link
+              <GuardedLink
                 key={href}
                 href={href}
                 className={cn(
@@ -78,7 +81,7 @@ export function Sidebar() {
                 <Icon className="w-4 h-4" />
                 <span>{label}</span>
                 {active && <span className="ml-auto w-1 h-1 rounded-full bg-primary" />}
-              </Link>
+              </GuardedLink>
             )
           })}
         </nav>
@@ -90,14 +93,14 @@ export function Sidebar() {
           <div className="eyebrow px-3 mb-1.5">More</div>
           <nav className="flex flex-col gap-0.5">
             {secondaryNav.map(({ href, label, Icon }) => (
-              <Link
+              <GuardedLink
                 key={href}
                 href={href}
                 className="flex items-center gap-3 px-3 py-2 rounded-md text-[13px] font-medium text-muted hover:text-text-primary hover:bg-foreground/5 transition-colors"
               >
                 <Icon className="w-4 h-4" />
                 <span>{label}</span>
-              </Link>
+              </GuardedLink>
             ))}
           </nav>
         </div>

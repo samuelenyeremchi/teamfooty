@@ -35,11 +35,11 @@ interface Notification {
 }
 
 /** Which composite-modal slide each notification type should land on. */
-function slideForType(type: string): "details" | "offers" | "barter" {
-  if (type === "offer_received") return "offers"
-  if (type === "offer_accepted") return "details"
+function slideForType(type: string): "face" | "stats" | "market" | "barter" {
+  if (type === "offer_received") return "market"
+  if (type === "offer_accepted") return "market"
   if (type === "barter_update") return "barter"
-  return "details"
+  return "face"
 }
 
 interface NotificationBellProps {
@@ -55,7 +55,7 @@ export function NotificationBell({ variant = "icon", className }: NotificationBe
   const authFetch = useAuthFetch()
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [open, setOpen] = useState(false)
-  const [notifCard, setNotifCard] = useState<{ card: PlayerCard; slide: "details" | "offers" | "barter" } | null>(null)
+  const [notifCard, setNotifCard] = useState<{ card: PlayerCard; slide: "face" | "stats" | "market" | "barter" } | null>(null)
 
   const unreadCount = notifications.filter((n) => !n.read).length
 

@@ -24,6 +24,7 @@ import {
 } from "@/lib/marketplace"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { getPlayerById } from "@/data/players"
+import { getNationGradient } from "@/lib/nation-colors"
 import { BarterNegotiate } from "./barter-negotiate"
 import { ConfirmModal } from "@/components/ui/confirm-modal"
 
@@ -339,22 +340,29 @@ export function Marketplace() {
         }
       />
 
-      {/* Market stats strip — five hairline-divided cells, eyebrow label +
-          serif tabular value. Season Pool first (it's the economic
-          mechanic users care about), then live volume / pricing signals. */}
+      {/* Market stats strip — five hairline-divided cells on desktop,
+          the top three (Season Pool / Volume / Listings) on mobile so
+          the row doesn't wrap or crowd at 320px. Avg WC price + Trades
+          are hidden below md so we keep a single flush row. */}
       <div className="px-5 md:px-10 pt-5">
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden">
+        <div className="grid grid-cols-3 md:grid-cols-5 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden">
           {[
-            { l: "Season Pool", v: `$${stats.prizePool > 0 ? stats.prizePool.toFixed(0) : prizePoolBalance}`, tone: "brand" as const },
-            { l: "Active listings", v: totalListings.toLocaleString() },
-            { l: "Total volume", v: totalVolumeFormatted },
-            { l: "Avg WC price", v: avgWcPrice },
-            { l: "Trades", v: stats.totalTrades.toLocaleString() },
+            { l: "Season Pool", v: `$${stats.prizePool > 0 ? stats.prizePool.toFixed(0) : prizePoolBalance}`, tone: "brand" as const, mobile: true },
+            { l: "24h volume", v: totalVolumeFormatted, mobile: true },
+            { l: "Listings", v: totalListings.toLocaleString(), mobile: true },
+            { l: "Avg WC price", v: avgWcPrice, mobile: false },
+            { l: "Trades", v: stats.totalTrades.toLocaleString(), mobile: false },
           ].map((s, i) => (
-            <div key={i} className="bg-surface-raised px-4 py-4 md:px-[18px] md:py-[14px]">
+            <div
+              key={i}
+              className={cn(
+                "bg-surface-raised px-3 py-3 md:px-[18px] md:py-[14px]",
+                !s.mobile && "hidden md:block",
+              )}
+            >
               <div className="eyebrow text-[9px]">{s.l}</div>
               <div
-                className="serif tab text-[22px] md:text-2xl leading-none mt-1.5"
+                className="serif tab text-[18px] md:text-2xl leading-none mt-1.5"
                 style={{ color: s.tone === "brand" ? "var(--brand)" : "var(--text-primary)" }}
               >
                 {s.v}
@@ -1042,7 +1050,30 @@ export function Marketplace() {
                 {groupedListings.length} player{groupedListings.length !== 1 ? "s" : ""} · {filtered.length} listing{filtered.length !== 1 ? "s" : ""}
               </p>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 sm:gap-4">
+              {/* Mobile list view (md-down) — the v2 MPlayerRow pattern.
+                  Denser than a card grid and scans faster one-handed.
+                  Each row: 44px rating tile (rank-bordered, nation-tinted)
+                  + name/club/rank stack + right-aligned serif price and
+                  offer count. */}
+              <div className="md:hidden -mx-5 border-y border-border-subtle divide-y divide-border-subtle bg-surface-base">
+                {groupedListings.slice(0, displayCount).map((group) => (
+                  <MarketListRow
+                    key={group.playerId}
+                    player={group.floor.card.player}
+                    price={group.floor.price}
+                    offerCount={group.floor.offerCount}
+                    copyCount={group.count}
+                    onClick={() => {
+                      if (group.count === 1) setSelectedListing(group.floor)
+                      else setListingGroupPicker(group.listings)
+                    }}
+                  />
+                ))}
+              </div>
+
+              {/* Desktop grid view (md-up) — player cards at full v2
+                  treatment. */}
+              <div className="hidden md:grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 sm:gap-4">
                 {groupedListings.slice(0, displayCount).map((group) => (
                   <div key={group.playerId} className="relative group">
                     <PlayerCardComponent
@@ -1666,5 +1697,93 @@ function OfferRowsCarousel({ offers, iOwnThisCard, userId, cards, myOffer, onAcc
         <p className="text-center text-muted text-[10px] mt-2">Page {page + 1} of {totalPages} ({offers.length} total offers)</p>
       )}
     </div>
+  )
+}
+
+// --------------------------------------------------------------------------
+// MarketListRow — mobile flat-list row (v2 MPlayerRow pattern).
+// 44×44 rank-bordered rating tile + name/club/rank stack + right-aligned
+// serif price and offer / copy count. Denser than a card grid; the primary
+// market-scan pattern at phone widths.
+function MarketListRow({ player, price, offerCount, copyCount, onClick }: {
+  player: Player
+  price: number
+  offerCount: number
+  copyCount: number
+  onClick: () => void
+}) {
+  const nation = getNationGradient(player.nationalityCode)
+  const rankColor =
+    player.rank === "world-class"  ? "var(--rank-worldclass)" :
+    player.rank === "elite"        ? "var(--rank-elite)" :
+    player.rank === "first-team"   ? "var(--rank-firstteam)" :
+                                     "var(--rank-squad)"
+
+  return (
+    <button
+      onClick={onClick}
+      className="flex items-center gap-3 w-full px-4 py-2.5 bg-transparent text-left hover:bg-surface-elevated/50 transition-colors"
+    >
+      <div
+        className="w-11 h-11 rounded-[8px] flex flex-col items-center justify-center flex-shrink-0 relative overflow-hidden"
+        style={{
+          background: `linear-gradient(135deg, ${nation.from}55 0%, ${nation.to}66 100%)`,
+          border: `1.25px solid ${rankColor}`,
+        }}
+      >
+        <span
+          className="serif tab text-[22px] leading-[0.9]"
+          style={{ color: rankColor }}
+        >
+          {player.rating}
+        </span>
+        <span
+          className="mono text-[7.5px] font-bold mt-0.5"
+          style={{
+            color: "rgba(255,255,255,0.6)",
+            letterSpacing: "0.08em",
+          }}
+        >
+          {player.position}
+        </span>
+      </div>
+
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-1.5">
+          <span className="text-[15px] font-semibold text-text-primary truncate">
+            {player.shortName}
+          </span>
+          {copyCount > 1 && (
+            <span className="mono tab text-[10px] text-muted flex-shrink-0">×{copyCount}</span>
+          )}
+        </div>
+        <div className="flex items-center gap-2 mt-0.5">
+          <span className="mono text-[10px] text-muted uppercase tracking-[0.06em] truncate">
+            {player.nationality}
+          </span>
+          <span className="w-[2px] h-[2px] rounded-full bg-text-quaternary flex-shrink-0" />
+          <span
+            className="mono text-[10px] tracking-[0.08em] font-semibold"
+            style={{ color: rankColor }}
+          >
+            {RANK_LABELS[player.rank].toUpperCase()}
+          </span>
+        </div>
+      </div>
+
+      <div className="text-right flex-shrink-0">
+        <div className="serif tab text-[18px] leading-none text-text-primary">
+          ${price.toFixed(0)}
+        </div>
+        <div
+          className={cn(
+            "mono text-[10px] mt-[3px] tracking-[0.04em]",
+            offerCount > 0 ? "text-primary" : "text-muted",
+          )}
+        >
+          {offerCount > 0 ? `${offerCount} offer${offerCount > 1 ? "s" : ""}` : "floor"}
+        </div>
+      </div>
+    </button>
   )
 }

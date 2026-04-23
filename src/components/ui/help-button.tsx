@@ -84,11 +84,15 @@ function HelpModal({ content, onClose }: { content: HelpContent; onClose: () => 
       aria-labelledby="help-modal-title"
     >
       <div
-        className="bg-card border border-card-border rounded-xl shadow-2xl max-w-md w-full p-6 text-left"
+        // `min-w-0` + `overflow-hidden` make the card a hard shrink
+        // boundary — no child's intrinsic text width can push it past
+        // the flex centre. Combined with the max-w calc below it stays
+        // inside the viewport on every device.
+        className="bg-card border border-card-border rounded-xl shadow-2xl w-full max-w-[min(28rem,100%)] min-w-0 overflow-hidden p-6 text-left"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 mb-3">
-          <h2 id="help-modal-title" className="font-display text-foreground text-xl font-bold leading-tight tracking-tight">
+          <h2 id="help-modal-title" className="font-display text-foreground text-xl font-bold leading-tight tracking-tight min-w-0 break-words">
             {content.title}
           </h2>
           <button
@@ -101,17 +105,19 @@ function HelpModal({ content, onClose }: { content: HelpContent; onClose: () => 
           </button>
         </div>
 
-        <p className="text-muted text-sm leading-relaxed mb-4">{content.intro}</p>
+        <p className="text-muted text-sm leading-relaxed mb-4 break-words">{content.intro}</p>
 
         <ul className="space-y-2 mb-4">
           {content.bullets.map((b, i) => (
-            <li key={i} className="flex gap-2.5 text-sm text-foreground leading-relaxed">
+            <li key={i} className="flex gap-2.5 text-sm text-foreground leading-relaxed min-w-0">
               <span className="text-primary mt-1.5 w-1 h-1 rounded-full bg-primary shrink-0" aria-hidden />
               {/* `min-w-0` lets the flex child shrink below its content's
-                  natural width; `break-words` breaks long words so the
-                  row can't push past the modal's `max-w-md` on narrow
-                  screens. */}
-              <span className="min-w-0 break-words">{b}</span>
+                  natural width. `[overflow-wrap:anywhere]` breaks on any
+                  character (including em-dashes and hyphens), which
+                  `break-words` won't — the 4th bullet in `profile` has
+                  `match-day — we ping you...` and neither em-dash nor
+                  hyphen is a soft break for `break-word`. */}
+              <span className="min-w-0 [overflow-wrap:anywhere]">{b}</span>
             </li>
           ))}
         </ul>

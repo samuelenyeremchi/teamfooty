@@ -318,7 +318,7 @@ export default function RulesPage() {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="tf-card p-5 md:p-6">
-      <h3 className="font-display text-xl md:text-[22px] leading-tight mb-4 text-text-primary">
+      <h3 className="serif text-xl md:text-[22px] font-normal leading-tight mb-4 text-text-primary">
         {title}
       </h3>
       {children}

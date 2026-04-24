@@ -22,18 +22,23 @@ import {
 } from "@/lib/marketplace"
 
 /**
- * Swipable 3-slide composite modal for card interactions outside the
+ * Swipable 4-slide composite modal for card interactions outside the
  * marketplace (Profile collection, Dashboard, Home/Trending, notifications).
  *
- * Slides:
- *   0 Details — stats, evolution, price/floor, list/cancel (owner) or buy/offer (non-owner)
- *   1 Offers  — player-scoped open offers sorted desc; accept (owner) or make/edit (non-owner)
- *   2 Barter  — nested swipe through active barter proposals
+ * Slides (mirrors the v2 composite design):
+ *   0 Face   — the full card, bio meta (age/height/foot/kit), story + fun fact
+ *   1 Stats  — compact header band, position-aware dot-leader stats, last-6 sparkline
+ *   2 Market — compact header band, editorial floor + top offer, offer list, list/buy/offer actions
+ *   3 Barter — compact header band, YOURS↔offered trade equation, balance meter, accept/propose
+ *
+ * The full PlayerCard renders only on slide 0; slides 1-3 use a compact
+ * HeaderBand (rating · name · pos/rank) so the identity stays visible
+ * without repeating the full artwork.
  *
  * Marketplace keeps its focused tab-specific modals — this component is the
  * "do-everything-inline" entry point for any card click elsewhere in the app.
  */
-const SLIDES = ["details", "offers", "barter"] as const
+const SLIDES = ["face", "stats", "market", "barter"] as const
 type SlideKey = (typeof SLIDES)[number]
 
 interface CompositeCardModalProps {
@@ -58,7 +63,7 @@ type BarterOffer = {
   perceivedValue?: number
 }
 
-export function CompositeCardModal({ card, onClose, onAction, initialSlide = "details" }: CompositeCardModalProps) {
+export function CompositeCardModal({ card, onClose, onAction, initialSlide = "face" }: CompositeCardModalProps) {
   const { userId, cards } = useAppStore()
   const authFetch = useAuthFetch()
   const { isAuthenticated, login } = useAuth()
@@ -283,29 +288,37 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "de
       className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4"
       onClick={onClose}
     >
-      <div
+      <motion.div
         role="dialog"
         aria-modal="true"
         aria-label={`${player.shortName} card`}
-        className="bg-card border border-card-border rounded-xl max-w-lg w-full max-h-[92vh] overflow-hidden flex flex-col"
+        className="bg-card border border-card-border rounded-xl max-w-lg w-full max-h-[92vh] overflow-hidden flex flex-col touch-pan-y"
         onClick={(e) => e.stopPropagation()}
+        // Pan gesture on the whole dialog — so swipes work anywhere on
+        // the card, including over the PlayerCard art on slide 1. Inner
+        // motion.div handles animation only (no drag).
+        onPanEnd={(_e, info: PanInfo) => {
+          if (Math.abs(info.offset.x) <= Math.abs(info.offset.y)) return
+          if (info.offset.x < -60 && slideIdx < SLIDES.length - 1) paginate(1)
+          else if (info.offset.x > 60 && slideIdx > 0) paginate(-1)
+        }}
       >
-        {/* Shared header */}
-        <div className="flex justify-center pt-6 pb-2 shrink-0">
-          <PlayerCardComponent player={player} card={card} size="lg" />
-        </div>
-        <div className="text-center px-6 pb-3 shrink-0">
-          <h3 className="text-xl font-bold text-foreground">{player.name}</h3>
-          <p className="text-muted text-xs">
-            {player.position} / {player.nationality} /{" "}
-            <span className={RANK_COLORS[player.rank]?.text || "text-muted"}>
-              {RANK_LABELS[player.rank] || player.rank}
-            </span>
-          </p>
+        {/* Slide pager — 1 / 4 · SECTION in mono, matches the v2 design top strip. */}
+        <div className="flex items-center justify-between px-5 pt-4 pb-3 shrink-0">
+          <span className="mono text-[10px] text-muted tracking-widest uppercase">
+            {slideIdx + 1} / {SLIDES.length} · {SLIDES[slideIdx]}
+          </span>
+          <button
+            onClick={onClose}
+            aria-label="Close"
+            className="w-7 h-7 rounded-full text-muted hover:text-foreground hover:bg-card-border/40 transition-colors flex items-center justify-center text-lg"
+          >
+            ×
+          </button>
         </div>
 
-        {/* Dot indicators (also work as jump buttons for a11y) */}
-        <div className="flex gap-2 justify-center pb-3 shrink-0" role="tablist" aria-label="Card sections">
+        {/* Pill dot indicators (active = 32px, others = 6px round) */}
+        <div className="flex gap-1.5 justify-center pb-3 shrink-0" role="tablist" aria-label="Card sections">
           {SLIDES.map((s, i) => (
             <button
               key={s}
@@ -328,7 +341,8 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "de
           </div>
         )}
 
-        {/* Slide container — Framer Motion drag + AnimatePresence */}
+        {/* Slide container — AnimatePresence only; pan gesture lives on
+            the outer dialog so the whole card area is swipeable. */}
         <div className="flex-1 overflow-hidden relative">
           <AnimatePresence mode="wait" initial={false} custom={direction}>
             <motion.div
@@ -338,43 +352,24 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "de
               animate={{ x: 0, opacity: 1 }}
               exit={{ x: -direction * 40, opacity: 0 }}
               transition={{ duration: 0.18 }}
-              drag="x"
-              dragElastic={0.15}
-              dragConstraints={{ left: 0, right: 0 }}
-              onDragEnd={(_: unknown, info: PanInfo) => {
-                if (info.offset.x < -60 && slideIdx < SLIDES.length - 1) paginate(1)
-                else if (info.offset.x > 60 && slideIdx > 0) paginate(-1)
-              }}
               className="h-full overflow-y-auto px-6 pb-4"
             >
-              {SLIDES[slideIdx] === "details" && (
-                <DetailsSlide
+              {SLIDES[slideIdx] === "face" && <FaceSlide card={card} />}
+              {SLIDES[slideIdx] === "stats" && <StatsSlide card={card} />}
+              {SLIDES[slideIdx] === "market" && (
+                <MarketSlide
                   card={card}
                   isOwned={isOwned}
                   floorPrice={floorPrice}
                   listingCount={playerListings.length}
                   topOffer={topOffer}
-                  offerCount={openOffers.length}
+                  offers={openOffers}
+                  myOffer={myOffer}
                   myListing={myListing}
                   listPrice={listPrice}
                   setListPrice={setListPrice}
                   listDuration={listDuration}
                   setListDuration={setListDuration}
-                  processing={processing}
-                  loadingData={loadingData}
-                  onList={handleList}
-                  onUpdatePrice={handleUpdatePrice}
-                  onCancelListing={handleCancelListing}
-                  onBuyFloor={handleBuyFloor}
-                  onJumpToOffers={() => goto(1)}
-                />
-              )}
-              {SLIDES[slideIdx] === "offers" && (
-                <OffersSlide
-                  card={card}
-                  isOwned={isOwned}
-                  offers={openOffers}
-                  myOffer={myOffer}
                   offerAmount={offerAmount}
                   setOfferAmount={setOfferAmount}
                   offerDuration={offerDuration}
@@ -383,6 +378,10 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "de
                   setOfferEditMode={setOfferEditMode}
                   processing={processing}
                   loadingData={loadingData}
+                  onList={handleList}
+                  onUpdatePrice={handleUpdatePrice}
+                  onCancelListing={handleCancelListing}
+                  onBuyFloor={handleBuyFloor}
                   onMakeOrUpdate={handleMakeOrUpdateOffer}
                   onCancelMine={handleCancelMyOffer}
                   onAcceptOffer={handleAcceptOffer}
@@ -404,13 +403,7 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "de
           </AnimatePresence>
         </div>
 
-        <button
-          onClick={onClose}
-          className="w-full py-3 text-muted text-sm hover:text-foreground transition-colors border-t border-card-border shrink-0"
-        >
-          Close
-        </button>
-      </div>
+      </motion.div>
     </div>
   )
 }
@@ -462,75 +455,77 @@ function getSparkBars(player: Player): number[] {
   return bars
 }
 
-// Renders the editorial numeric/label block that replaces the old
-// 6-stat FIFA grid on the Details slide.
-function PlayerInsightBlock({ card }: { card: PlayerCard }) {
-  const { player } = card
-  const meta = getPlayerMeta(player.id)
-  const keyStats = getKeyStats(player)
-  const bars = getSparkBars(player)
-  const rank = RANK_COLORS[player.rank]
-  // CSS-var name for the rank accent — lets inline styles opacity-blend
-  // cleanly without relying on Tailwind JIT picking up dynamic classes.
-  const rankVar = {
+// Rank accent as a CSS-var name. Lets inline styles opacity-blend
+// without fighting Tailwind JIT's dynamic-class detection.
+function rankVarName(rank: PlayerCard["player"]["rank"]): string {
+  return ({
     "world-class": "--rank-worldclass",
     "elite": "--rank-elite",
     "first-team": "--rank-firstteam",
     "squad-player": "--rank-squad",
-  }[player.rank]
+  } as const)[rank]
+}
 
+// Compact header band — rating · name · pos/rank. Renders on slides
+// 2-4 so the viewer keeps player identity without repeating the full
+// card artwork (which lives only on slide 1).
+function HeaderBand({ card }: { card: PlayerCard }) {
+  const { player } = card
+  const rank = RANK_COLORS[player.rank]
   return (
-    <div className="bg-background rounded-xl p-4 space-y-4">
-      {/* Meta strip — Age / Height / Foot (+ kit if known). Falls
-          through cleanly if the player has no meta entry yet. */}
-      {meta && (
-        <div className="flex justify-between pb-3 border-b border-card-border/60">
-          {[
-            { l: "AGE",    v: String(meta.age) },
-            { l: "HEIGHT", v: meta.height },
-            { l: "FOOT",   v: meta.foot },
-            ...(meta.kit != null ? [{ l: "KIT", v: `#${meta.kit}` }] : []),
-          ].map((m) => (
-            <div key={m.l} className="text-center">
-              <p className="mono text-[9px] text-muted tracking-widest">{m.l}</p>
-              <p className="tab text-foreground font-semibold text-sm mt-0.5">{m.v}</p>
-            </div>
-          ))}
+    <div className="flex items-center gap-3 pb-3 border-b border-card-border/60">
+      <div className={cn("serif tab text-3xl leading-none font-normal", rank.text)}>
+        {player.rating}
+      </div>
+      <div className="w-px h-7 bg-card-border" />
+      <div className="flex-1 min-w-0">
+        <p className="text-foreground text-base font-semibold truncate">{player.name}</p>
+        <p className="mono text-[10px] text-muted tracking-widest uppercase mt-0.5">
+          {player.position} · <span className={rank.text}>{RANK_LABELS[player.rank]}</span>
+        </p>
+      </div>
+    </div>
+  )
+}
+
+// Age / Height / Foot (+ kit if known) editorial meta strip. Opt-in on
+// player meta — absent entries render nothing.
+function FaceMetaStrip({ card }: { card: PlayerCard }) {
+  const meta = getPlayerMeta(card.player.id)
+  if (!meta) return null
+  const items = [
+    { l: "AGE",    v: String(meta.age) },
+    { l: "HEIGHT", v: meta.height },
+    { l: "FOOT",   v: meta.foot },
+    ...(meta.kit != null ? [{ l: "KIT", v: `#${meta.kit}` }] : []),
+  ]
+  return (
+    <div className="bg-background rounded-xl px-4 py-3 flex justify-between">
+      {items.map((m) => (
+        <div key={m.l} className="text-center">
+          <p className="mono text-[9px] text-muted tracking-widest">{m.l}</p>
+          <p className="tab text-foreground font-semibold text-sm mt-0.5">{m.v}</p>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// Story block — short bio + one fun fact. Opt-in on player-bios.
+function StoryBlock({ card }: { card: PlayerCard }) {
+  const entry = getPlayerBio(card.player.id)
+  if (!entry) return null
+  const fact = pickFunFact(card.player.id, card.id)
+  return (
+    <div className="bg-background rounded-xl p-4">
+      <p className="mono text-[10px] text-muted tracking-widest uppercase mb-2">Story</p>
+      <p className="text-foreground/90 text-[13px] leading-relaxed">{entry.bio}</p>
+      {fact && (
+        <div className="mt-3 pt-3 border-t border-dashed border-card-border/60 flex items-start gap-2">
+          <span className="text-primary text-sm leading-none mt-0.5">✦</span>
+          <p className="text-primary/85 text-[12px] leading-relaxed italic">{fact}</p>
         </div>
       )}
-
-      {/* Dot-leader key stats — 3 rows, position-aware. Editorial
-          scorecard layout: label · · · · value. */}
-      <div>
-        <p className={cn("mono text-[10px] tracking-widest uppercase font-semibold mb-2 opacity-70", rank.text)}>
-          Key stats · season
-        </p>
-        <div className="space-y-2.5">
-          {keyStats.map((s) => (
-            <div key={s.label} className="flex items-baseline gap-2">
-              <span className="text-foreground/85 text-sm">{s.label}</span>
-              <span className="flex-1 border-b border-dotted border-card-border -translate-y-[3px]" />
-              <span className={cn("serif tab text-2xl leading-none", rank.text)}>{s.value}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Last 6 rounds sparkline */}
-      <div className="flex items-end gap-1 h-7 pt-1">
-        {bars.map((v, i) => (
-          <div
-            key={i}
-            className="flex-1 rounded-sm"
-            style={{
-              height: `${v * 100}%`,
-              background: `var(${rankVar})`,
-              opacity: i === bars.length - 1 ? 0.95 : 0.35,
-            }}
-          />
-        ))}
-        <span className="mono text-[9px] text-muted tracking-widest ml-1.5 self-center">LAST 6</span>
-      </div>
     </div>
   )
 }
@@ -688,120 +683,221 @@ function BarterTradeEquation({
   )
 }
 
-// ---------------- Slide: Details ----------------
+// ---------------- Slide 1: Face ----------------
+// Full card + Age/Height/Foot/Kit meta strip + Story/fun-fact.
+// Nothing else — stats, market, barter all live on later slides.
 
-function DetailsSlide({
-  card, isOwned, floorPrice, listingCount, topOffer, offerCount, myListing,
+function FaceSlide({ card }: { card: PlayerCard }) {
+  const { player } = card
+  const rank = RANK_COLORS[player.rank]
+  return (
+    <div className="space-y-3">
+      {/* The card itself — keeps the existing PlayerCard surface with
+          its placeholder silhouette + attribute bars. */}
+      <div className="flex flex-col items-center gap-3">
+        <PlayerCardComponent player={player} card={card} size="lg" />
+        <div className="text-center">
+          <h3 className="text-foreground font-semibold text-lg leading-tight">{player.name}</h3>
+          <p className="mono text-[10px] text-muted tracking-widest uppercase mt-1">
+            {player.position} · {player.nationality} · <span className={rank.text}>{RANK_LABELS[player.rank]}</span>
+          </p>
+        </div>
+      </div>
+
+      {/* Age / Height / Foot / Kit — before the bio, per spec. */}
+      <FaceMetaStrip card={card} />
+
+      {/* Bio + fun fact — only renders for seeded players; absent
+          otherwise so the slide collapses cleanly. */}
+      <StoryBlock card={card} />
+    </div>
+  )
+}
+
+// ---------------- Slide 2: Stats ----------------
+// Compact header band + position-aware dot-leader stats + Total
+// Points / Last Round + LAST 6 sparkline. No full card here.
+
+function StatsSlide({ card }: { card: PlayerCard }) {
+  const { player } = card
+  const rank = RANK_COLORS[player.rank]
+  const rankVar = rankVarName(player.rank)
+  const keyStats = getKeyStats(player)
+  const bars = getSparkBars(player)
+  // Indicative totals — swap in real scoring once per-card matchday
+  // points are wired through.
+  const totalPoints = Math.max(0, Math.round(player.rating * 3 - 5))
+  const lastRound = Math.max(0, Math.round(player.rating / 2.6))
+
+  return (
+    <div className="space-y-3">
+      <HeaderBand card={card} />
+
+      <div className="bg-background rounded-xl p-4 space-y-4">
+        <p className={cn("mono text-[10px] tracking-widest uppercase font-semibold opacity-80", rank.text)}>
+          Key stats · season
+        </p>
+
+        {/* Dot-leader rows — editorial scorecard layout */}
+        <div className="space-y-2.5">
+          {keyStats.map((s) => (
+            <div key={s.label} className="flex items-baseline gap-2">
+              <span className="text-foreground/85 text-sm">{s.label}</span>
+              <span className="flex-1 border-b border-dotted border-card-border -translate-y-[3px]" />
+              <span className={cn("serif tab text-2xl leading-none", rank.text)}>{s.value}</span>
+            </div>
+          ))}
+        </div>
+
+        {/* Gilt divider */}
+        <div className="h-px" style={{
+          background: `linear-gradient(90deg, transparent 0%, var(${rankVar}) 50%, transparent 100%)`,
+          opacity: 0.35,
+        }} />
+
+        {/* Total / Last round — editorial numerals */}
+        <div className="flex items-baseline justify-between">
+          <div>
+            <p className="mono text-[10px] text-muted tracking-widest uppercase">Total points</p>
+            <p className="serif tab text-4xl leading-none text-foreground mt-1">{totalPoints}</p>
+          </div>
+          <div className="text-right">
+            <p className="mono text-[10px] text-muted tracking-widest uppercase">Last round</p>
+            <p className={cn("serif tab text-4xl leading-none mt-1", rank.text)}>+{lastRound}</p>
+          </div>
+        </div>
+
+        {/* Last 6 sparkline */}
+        <div className="flex items-end gap-1 h-7">
+          {bars.map((v, i) => (
+            <div
+              key={i}
+              className="flex-1 rounded-sm"
+              style={{
+                height: `${v * 100}%`,
+                background: `var(${rankVar})`,
+                opacity: i === bars.length - 1 ? 0.95 : 0.35,
+              }}
+            />
+          ))}
+          <span className="mono text-[9px] text-muted tracking-widest ml-1.5 self-center">LAST 6</span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ---------------- Slide 3: Market ----------------
+// Compact header band + editorial floor + top offer + offer list +
+// list/buy/offer actions. Merges the old Details + Offers into one.
+
+function MarketSlide({
+  card, isOwned, floorPrice, listingCount, topOffer, offers, myOffer, myListing,
   listPrice, setListPrice, listDuration, setListDuration,
+  offerAmount, setOfferAmount, offerDuration, setOfferDuration,
+  offerEditMode, setOfferEditMode,
   processing, loadingData,
-  onList, onUpdatePrice, onCancelListing, onBuyFloor, onJumpToOffers,
+  onList, onUpdatePrice, onCancelListing, onBuyFloor,
+  onMakeOrUpdate, onCancelMine, onAcceptOffer,
 }: {
   card: PlayerCard
   isOwned: boolean
   floorPrice: number | null
   listingCount: number
   topOffer: number | null
-  offerCount: number
+  offers: OpenOffer[]
+  myOffer: OpenOffer | undefined
   myListing: ListingData | undefined
   listPrice: string
   setListPrice: (s: string) => void
   listDuration: number | null
   setListDuration: (d: number | null) => void
+  offerAmount: string
+  setOfferAmount: (s: string) => void
+  offerDuration: number | null
+  setOfferDuration: (d: number | null) => void
+  offerEditMode: boolean
+  setOfferEditMode: (b: boolean) => void
   processing: boolean
   loadingData: boolean
   onList: () => void
   onUpdatePrice: () => void
   onCancelListing: () => void
   onBuyFloor: () => void
-  onJumpToOffers: () => void
+  onMakeOrUpdate: () => void
+  onCancelMine: () => void
+  onAcceptOffer: (oo: OpenOffer) => void
 }) {
-  const { player } = card
+  const sortedOffers = [...offers].sort((a, b) => Number(b.price_per_card) - Number(a.price_per_card))
+  const rankVar = rankVarName(card.player.rank)
   return (
     <div className="space-y-3">
-      {/* Player insight — Age/Height/Foot meta strip + dot-leader
-          season stats + last-6 sparkline. Replaces the old 6-stat
-          FIFA-attribute grid; attribute scores are still rendered on
-          the card face above. */}
-      <PlayerInsightBlock card={card} />
+      <HeaderBand card={card} />
 
-      {/* Story — promoted above market snapshot so mobile users see the
-          narrative without scrolling. Only renders for seeded players;
-          silently absent otherwise so the slide stays clean. Fun fact is
-          deterministically picked from the card id (no flicker on reopen). */}
-      {(() => {
-        const entry = getPlayerBio(player.id)
-        if (!entry) return null
-        const fact = pickFunFact(player.id, card.id)
-        return (
-          <div className="bg-background rounded-xl p-3">
-            <p className="text-muted text-[10px] uppercase mb-2">Story</p>
-            <p className="text-foreground/90 text-xs leading-relaxed mb-2">{entry.bio}</p>
-            {fact && (
-              <p className="text-primary/80 text-[11px] italic leading-relaxed">
-                <span className="not-italic mr-1">⚡</span>
-                {fact}
-              </p>
-            )}
-          </div>
-        )
-      })()}
-
-      {/* Market snapshot — editorial numerals for floor + top offer.
-          Big italic serif number with small "$" lockup, broadcast style. */}
+      {/* Editorial price block — floor + spark divider + top offer. */}
       <div className="bg-background rounded-xl p-4 space-y-4">
         <p className="mono text-[10px] text-muted tracking-widest uppercase">Market · live</p>
+
         <EditorialPrice
           label="Floor price"
           value={loadingData ? null : floorPrice}
           caption={floorPrice != null ? `${listingCount} active listing${listingCount === 1 ? "" : "s"}` : null}
         />
-        <div className="flex items-center gap-2">
-          <div className="flex-1 h-px bg-card-border" />
-          <span className="mono text-[9px] text-muted/60 tracking-widest">vs</span>
-          <div className="flex-1 h-px bg-card-border" />
+
+        {/* Spark-divider — gives the two prices a broadcast feel. */}
+        <div className="flex items-center gap-2 -my-1">
+          <div className="flex-1 h-px" style={{ background: `var(${rankVar})`, opacity: 0.22 }} />
+          <svg width="54" height="18" viewBox="0 0 54 18" aria-hidden style={{ color: `var(${rankVar})`, opacity: 0.8 }}>
+            <polyline points="0,13 9,9 18,11 27,6 36,8 45,3 54,5"
+              fill="none" stroke="currentColor" strokeWidth="1.2"
+              strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <div className="flex-1 h-px" style={{ background: `var(${rankVar})`, opacity: 0.22 }} />
         </div>
-        <button
-          type="button"
-          onClick={onJumpToOffers}
-          disabled={topOffer == null}
-          className="block w-full text-left group disabled:cursor-default"
-        >
-          <EditorialPrice
-            label="Top offer"
-            value={loadingData ? null : topOffer}
-            tone="primary"
-            caption={
-              topOffer != null
-                ? `${offerCount} standing · tap to view →`
-                : null
-            }
-          />
-        </button>
+
+        <EditorialPrice
+          label="Top offer"
+          value={loadingData ? null : topOffer}
+          tone="primary"
+          caption={topOffer != null ? `${sortedOffers.length} standing` : null}
+        />
       </div>
 
-      {/* Evolution */}
-      <div className="bg-background rounded-xl p-3">
-        <p className="text-muted text-[10px] uppercase mb-2">Evolution</p>
-        {card.rankHistory && card.rankHistory.length > 0 ? (
-          card.rankHistory.map((entry, i) => (
-            <div key={i} className="flex items-center justify-between text-xs">
-              <span className="text-muted">{entry.season}</span>
-              <span className={RANK_COLORS[entry.rank]?.text || "text-muted"}>{RANK_LABELS[entry.rank]}</span>
-            </div>
-          ))
-        ) : (
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-muted">World Cup 2026</span>
-            <span className={RANK_COLORS[player.rank]?.text || "text-muted"}>{RANK_LABELS[player.rank] || player.rank}</span>
-          </div>
-        )}
-        <p className="text-muted text-[9px] mt-2">
-          Card opened: {card.acquiredAt ? new Date(card.acquiredAt).toLocaleDateString() : "Unknown"}
-        </p>
-      </div>
+      {/* Offer list — compact, visible when any exist. */}
+      {sortedOffers.length > 0 && (
+        <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+          {sortedOffers.map((oo) => {
+            const mine = oo.buyer_id === myOffer?.buyer_id
+            const price = Number(oo.price_per_card)
+            const sellerNet = price * (1 - MARKETPLACE_FEE_RATE)
+            return (
+              <div
+                key={oo.id}
+                className={cn(
+                  "bg-background rounded-lg px-3 py-2 flex items-center justify-between",
+                  mine && "ring-1 ring-primary/40",
+                )}
+              >
+                <div>
+                  <p className="tab text-foreground font-semibold text-sm">${price.toFixed(2)}</p>
+                  <p className="mono text-[10px] text-muted tracking-wide">
+                    {mine ? "YOU" : oo.buyerName}
+                    {isOwned && !mine && <> · NET ${sellerNet.toFixed(2)}</>}
+                  </p>
+                </div>
+                {isOwned && !mine && (
+                  <Button size="sm" onClick={() => onAcceptOffer(oo)} disabled={processing}>
+                    Accept
+                  </Button>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
 
-      {/* Action block — owner vs non-owner */}
-      {isOwned ? (
+      {/* Owner action block — list / update / cancel. */}
+      {isOwned && (
         <div className="space-y-3">
           {myListing && (
             <div className="bg-primary/10 border border-primary/20 rounded-xl p-4 text-center">
@@ -857,112 +953,19 @@ function DetailsSlide({
             </Button>
           )}
         </div>
-      ) : (
-        <div className="space-y-2">
+      )}
+
+      {/* Non-owner action block — buy at floor + make/edit offer. */}
+      {!isOwned && (
+        <div className="space-y-3">
           {floorPrice != null ? (
-            <>
-              <Button className="w-full" onClick={onBuyFloor} disabled={processing}>
-                {processing ? "Processing…" : `Buy at floor ($${floorPrice.toFixed(2)})`}
-              </Button>
-              <p className="text-muted text-[11px] text-center leading-relaxed">
-                You pay <span className="text-foreground">${floorPrice.toFixed(2)}</span>.
-                Seller receives <span className="text-foreground">${(floorPrice * (1 - MARKETPLACE_FEE_RATE)).toFixed(2)}</span>
-                {" "}after a {Math.round(MARKETPLACE_FEE_RATE * 100)}% platform fee that fuels Season Zero rewards.
-              </p>
-            </>
+            <Button className="w-full" onClick={onBuyFloor} disabled={processing}>
+              {processing ? "Processing…" : `Buy now · $${floorPrice.toFixed(2)}`}
+            </Button>
           ) : (
             <p className="text-muted text-xs text-center py-2">No active listings for this player.</p>
           )}
-          <Button variant="outline" className="w-full" onClick={onJumpToOffers}>
-            Make an Offer →
-          </Button>
-        </div>
-      )}
-    </div>
-  )
-}
 
-// ---------------- Slide: Offers ----------------
-
-function OffersSlide({
-  card, isOwned, offers, myOffer,
-  offerAmount, setOfferAmount, offerDuration, setOfferDuration,
-  offerEditMode, setOfferEditMode,
-  processing, loadingData,
-  onMakeOrUpdate, onCancelMine, onAcceptOffer,
-}: {
-  card: PlayerCard
-  isOwned: boolean
-  offers: OpenOffer[]
-  myOffer: OpenOffer | undefined
-  offerAmount: string
-  setOfferAmount: (s: string) => void
-  offerDuration: number | null
-  setOfferDuration: (d: number | null) => void
-  offerEditMode: boolean
-  setOfferEditMode: (b: boolean) => void
-  processing: boolean
-  loadingData: boolean
-  onMakeOrUpdate: () => void
-  onCancelMine: () => void
-  onAcceptOffer: (oo: OpenOffer) => void
-}) {
-  const sorted = [...offers].sort((a, b) => Number(b.price_per_card) - Number(a.price_per_card))
-  return (
-    <div className="space-y-3">
-      {loadingData && <p className="text-muted text-sm text-center py-6">Loading offers…</p>}
-
-      {/* Empty state — mirrors the barter tab's pattern (darker box, CTA
-          for non-owners) so the two slides feel consistent on mobile. */}
-      {!loadingData && sorted.length === 0 && !myOffer && (
-        <div className="bg-background rounded-xl p-5 text-center space-y-3">
-          <p className="text-muted text-sm">
-            {isOwned ? "No offers on this player yet." : `No offers on ${card.player.shortName} yet.`}
-          </p>
-          {!isOwned && (
-            <p className="text-muted/70 text-xs">Be the first bidder using the form below.</p>
-          )}
-        </div>
-      )}
-
-      {/* Offer list (visible to everyone; top 4 with scroll) */}
-      {sorted.length > 0 && (
-        <div className="space-y-2 max-h-[232px] overflow-y-auto pr-1">
-          {sorted.map((oo) => {
-            const mine = oo.buyer_id === myOffer?.buyer_id
-            const price = Number(oo.price_per_card)
-            const sellerNet = price * (1 - MARKETPLACE_FEE_RATE)
-            return (
-              <div
-                key={oo.id}
-                className={cn(
-                  "bg-background rounded-xl px-3 py-2 flex items-center justify-between",
-                  mine && "ring-1 ring-primary/40",
-                )}
-              >
-                <div>
-                  <p className="text-foreground font-bold text-sm">${price.toFixed(2)}</p>
-                  <p className="text-muted text-[11px]">
-                    {mine ? "You" : oo.buyerName}
-                    {isOwned && !mine && (
-                      <> · you net ${sellerNet.toFixed(2)}</>
-                    )}
-                  </p>
-                </div>
-                {isOwned && !mine && (
-                  <Button size="sm" onClick={() => onAcceptOffer(oo)} disabled={processing}>
-                    Accept
-                  </Button>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      {/* Bottom action (non-owner only) */}
-      {!isOwned && (
-        <div className="pt-2 border-t border-card-border/60 space-y-3">
           {myOffer && !offerEditMode && (
             <>
               <div className="bg-primary/10 border border-primary/20 rounded-xl p-4 text-center">
@@ -1019,7 +1022,7 @@ function OffersSlide({
                   </Button>
                 </div>
               ) : (
-                <Button className="w-full" onClick={onMakeOrUpdate} disabled={processing || !offerAmount}>
+                <Button variant="outline" className="w-full" onClick={onMakeOrUpdate} disabled={processing || !offerAmount}>
                   {processing ? "Sending…" : "Make Offer"}
                 </Button>
               )}
@@ -1053,19 +1056,29 @@ function BarterSlide({
   // down in the same render — no cascading re-render required.
   const safeIdx = barterOffers.length > 0 ? Math.min(idx, barterOffers.length - 1) : 0
 
-  if (loadingData) return <p className="text-muted text-sm text-center py-6">Loading barters…</p>
+  if (loadingData) {
+    return (
+      <div className="space-y-3">
+        <HeaderBand card={card} />
+        <p className="text-muted text-sm text-center py-6">Loading barters…</p>
+      </div>
+    )
+  }
 
   if (barterOffers.length === 0) {
     return (
-      <div className="bg-background rounded-xl p-5 text-center space-y-3">
-        <p className="text-muted text-sm">
-          {isOwned ? "No barter offers on this player yet." : `No barter proposals for ${card.player.shortName}.`}
-        </p>
-        {!isOwned && (
-          <Button variant="outline" className="w-full" onClick={onMakeOrNegotiate}>
-            Propose a Barter
-          </Button>
-        )}
+      <div className="space-y-3" ref={containerRef}>
+        <HeaderBand card={card} />
+        <div className="bg-background rounded-xl p-5 text-center space-y-3">
+          <p className="text-muted text-sm">
+            {isOwned ? "No barter offers on this player yet." : `No barter proposals for ${card.player.shortName}.`}
+          </p>
+          {!isOwned && (
+            <Button variant="outline" className="w-full" onClick={onMakeOrNegotiate}>
+              Propose a Barter
+            </Button>
+          )}
+        </div>
       </div>
     )
   }
@@ -1075,6 +1088,8 @@ function BarterSlide({
 
   return (
     <div className="space-y-3" ref={containerRef}>
+      <HeaderBand card={card} />
+
       {/* Nested navigation for multi-proposal lists */}
       {barterOffers.length > 1 && (
         <div className="flex items-center justify-between">
@@ -1085,15 +1100,8 @@ function BarterSlide({
           >
             ‹
           </button>
-          <div className="flex gap-1.5">
-            {barterOffers.map((_, i) => (
-              <button
-                key={i}
-                onClick={() => setIdx(i)}
-                className={cn("w-1.5 h-1.5 rounded-full transition-all", i === safeIdx ? "bg-primary w-4" : "bg-muted/40")}
-                aria-label={`Offer ${i + 1}`}
-              />
-            ))}
+          <div className="mono text-[10px] text-muted tracking-widest">
+            {safeIdx + 1} / {barterOffers.length} OFFERS
           </div>
           <button
             onClick={() => setIdx((i) => Math.min(barterOffers.length - 1, i + 1))}
@@ -1105,13 +1113,13 @@ function BarterSlide({
         </div>
       )}
 
-      {/* Trade equation — YOURS ↔ offered. Balance meter below shows
-          whether the offered side over- or under-weighs your card. */}
+      {/* Trade equation — YOURS ↔ offered, balance meter below. */}
       <BarterTradeEquation card={card} offer={offer} isMine={isMine} />
-      <p className="text-muted text-[11px] text-right">
-        {isMine ? "Your offer" : `by ${offer.proposerName}`}
-        {offer.counter_status === "pending" && <span className="text-amber-400 ml-2">Counter pending</span>}
-      </p>
+
+      <div className="mono text-[10px] text-muted tracking-widest uppercase text-center">
+        {isMine ? "Your offer" : `From ${offer.proposerName || "anon"}`}
+        {offer.counter_status === "pending" && <span className="text-amber-400 ml-2">· counter pending</span>}
+      </div>
 
       {/* Action row */}
       {isMine ? (
@@ -1120,23 +1128,22 @@ function BarterSlide({
         </Button>
       ) : isOwned ? (
         <div className="flex gap-2">
-          <Button className="flex-1" onClick={() => onAccept(offer)} disabled={processing}>
-            Accept
-          </Button>
           <Button variant="outline" className="flex-1" onClick={onMakeOrNegotiate}>
             Negotiate
           </Button>
+          <Button className="flex-1" onClick={() => onAccept(offer)} disabled={processing}>
+            Accept barter
+          </Button>
         </div>
       ) : (
-        <Button variant="outline" className="w-full" onClick={onMakeOrNegotiate}>
-          Propose Your Own Barter
-        </Button>
-      )}
-
-      {barterOffers.length > 1 && (
-        <p className="text-muted text-[10px] text-center">
-          {safeIdx + 1} of {barterOffers.length}
-        </p>
+        <div className="flex gap-2">
+          <Button variant="outline" className="flex-1" onClick={onMakeOrNegotiate}>
+            Counter
+          </Button>
+          <Button className="flex-1" onClick={onMakeOrNegotiate}>
+            Offer a barter
+          </Button>
+        </div>
       )}
     </div>
   )

@@ -477,6 +477,12 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
                 if (info.offset.x < -60 && slideIdx < SLIDES.length - 1) paginate(1)
                 else if (info.offset.x > 60 && slideIdx > 0) paginate(-1)
               }}
+              // touch-action: pan-y lets the browser handle vertical
+              // scroll (on the overflow-y-auto child) while reserving
+              // horizontal gestures for Framer's drag handler. Without
+              // this, iOS Safari greedily consumes the horizontal
+              // pointer events and drag="x" never fires on mobile.
+              style={{ touchAction: "pan-y" }}
               className="h-full"
             >
               <div className="h-full overflow-y-auto px-6 pb-5 overscroll-contain">

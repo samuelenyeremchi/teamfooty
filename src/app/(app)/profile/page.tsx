@@ -263,7 +263,7 @@ function ProfilePageInner() {
           </div>
 
           <div className="flex-1 min-w-0">
-            <h1 className="serif font-normal leading-none md:leading-none tracking-tight text-text-primary text-[24px] md:text-[56px] truncate">
+            <h1 className="font-display leading-none md:leading-none text-text-primary text-[24px] md:text-[56px] truncate">
               {displayName}
               <HelpButton name="profile" size="sm" className="ml-2 align-middle" />
             </h1>
@@ -327,7 +327,7 @@ function ProfilePageInner() {
               <div className="eyebrow" style={{ color: "var(--brand)" }}>
                 Season Pool · Your tier
               </div>
-              <h3 className="serif text-[18px] font-normal mt-1 leading-tight">
+              <h3 className="font-display text-[18px] mt-1 leading-tight">
                 Tier III · 2 Elite cards
               </h3>
             </div>

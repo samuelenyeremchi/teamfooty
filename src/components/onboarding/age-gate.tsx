@@ -88,7 +88,7 @@ export function AgeGate() {
         <div className="eyebrow mb-2">Welcome to TeamFooty</div>
         <h2
           id="age-gate-title"
-          className="serif font-normal text-text-primary text-[28px] sm:text-[32px] leading-[1.1] tracking-tight"
+          className="font-display text-text-primary text-[28px] sm:text-[32px] leading-[1.1]"
         >
           Before you play
         </h2>

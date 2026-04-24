@@ -244,7 +244,7 @@ export function Dashboard() {
         <div className="pitch-stripes absolute inset-0 opacity-55" aria-hidden />
         <div className="relative">
           <div className="eyebrow mb-1.5">{dateLabel}</div>
-          <h1 className="font-display text-[28px] leading-[1.05] tracking-tight text-text-primary">
+          <h1 className="font-display text-[28px] leading-[1.05] text-text-primary">
             {isAuthenticated ? (
               <>
                 Welcome back, <span className="text-primary">{displayName}</span>
@@ -588,7 +588,7 @@ export function Dashboard() {
             {/* Top 10 leaderboard */}
             <section className="tf-card p-5">
               <div className="flex items-baseline justify-between mb-3.5">
-                <h3 className="serif text-lg font-normal">Top 10</h3>
+                <h3 className="font-display text-lg">Top 10</h3>
                 <span className="eyebrow">Live</span>
               </div>
               {dashLoading ? (
@@ -673,7 +673,7 @@ export function Dashboard() {
 
             {/* Quick actions */}
             <section className="tf-card p-5">
-              <h3 className="serif text-lg font-normal mb-3.5">Quick actions</h3>
+              <h3 className="font-display text-lg mb-3.5">Quick actions</h3>
               <div className="flex flex-col gap-1.5">
                 <QuickAction
                   href="/team"
@@ -705,7 +705,7 @@ export function Dashboard() {
             {/* Signed-out CTA */}
             {!isAuthenticated && (
               <section className="tf-card p-5">
-                <h3 className="serif text-lg font-normal mb-1">Join the game</h3>
+                <h3 className="font-display text-lg mb-1">Join the game</h3>
                 <p className="text-muted text-[13px] mb-3.5">Free during Season Zero. Claim your pack.</p>
                 <Button onClick={login} className="w-full">Sign in</Button>
               </section>
@@ -774,7 +774,7 @@ function Section({ title, subtitle, linkHref, linkText, eyebrow, children }: {
     <section className="tf-card p-5 md:p-6">
       <div className="flex items-baseline justify-between mb-4">
         <div>
-          <h2 className="serif text-xl md:text-[26px] font-normal leading-tight">{title}</h2>
+          <h2 className="font-display text-xl md:text-[26px] leading-tight">{title}</h2>
           {subtitle && <p className="text-muted text-[13px] mt-1">{subtitle}</p>}
         </div>
         {eyebrow && <span className="eyebrow">{eyebrow}</span>}

@@ -305,9 +305,10 @@ a:focus-visible,
 /* Two display faces, two intents. The v2 design splits "page/section
    titles" from "hero numerals":
    - `.font-display` → Inter semibold sans, tight tracking. Page titles,
-     section headings, the long form display copy. Non-italic.
+     section headings, wordmark, display copy. Non-italic.
    - `.serif`        → italic Instrument Serif. Reserved for hero
-     numerals (ratings, prices, points) and rare editorial moments.
+     numerals (ratings, prices, points), the "$" prefix on prices,
+     and rare editorial marks (e.g. the "E" avatar monogram).
    Body / UI stays on the text face. */
 .font-display {
   font-family: var(--font-text), system-ui, -apple-system, sans-serif;

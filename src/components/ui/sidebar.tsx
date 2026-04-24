@@ -53,8 +53,8 @@ export function Sidebar() {
             team builder can intercept. */}
         <GuardedLink href="/" className="px-2.5 block">
           <div className="flex items-baseline gap-1.5">
-            <span className="serif text-3xl leading-none text-text-primary">Team</span>
-            <span className="serif text-3xl leading-none text-primary">Footy</span>
+            <span className="font-display text-3xl leading-none text-text-primary">Team</span>
+            <span className="font-display text-3xl leading-none text-primary">Footy</span>
           </div>
           <div className="eyebrow mt-1.5">World Cup · 2026</div>
         </GuardedLink>

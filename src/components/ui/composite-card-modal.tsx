@@ -1022,7 +1022,9 @@ function MarketSlide({
   // Primary action form is collapsed by default. Tapping the action
   // button expands it inline; the slide body scrolls to reveal the
   // input + duration picker + submit row.
-  const [expanded, setExpanded] = useState<null | "list" | "offer">(null)
+  // Non-owner's Make-offer form is collapsed by default; owners see
+  // the listing form flat (see render below for why).
+  const [expanded, setExpanded] = useState<null | "offer">(null)
 
   return (
     <div className="space-y-3">
@@ -1082,70 +1084,69 @@ function MarketSlide({
         </Button>
       )}
 
-      {/* Collapsible action button. Label + ▾ indicator. Cancel (listing
-          or offer) lives INSIDE the expanded form next to the submit,
-          not as a separate chip — keeps the collapsed state clean. */}
+      {/* Owner action: flat, always visible. They're here to manage
+          the listing; hiding the form behind a toggle adds an extra
+          tap and leaves slide 3 with awkward whitespace.
+          Non-owner stays collapsed (browsing-first — don't push the
+          offer form on someone who might just be checking the price). */}
       {isOwned ? (
-        <CollapsibleAction
-          label={card.isListed ? "Edit listing" : "List for sale"}
-          open={expanded === "list"}
-          onToggle={() => setExpanded(expanded === "list" ? null : "list")}
-        >
-          <div className="space-y-3 pt-3">
-            <div>
-              <label htmlFor="composite-list-price" className="text-muted text-xs block mb-1">
-                {card.isListed ? "New price (USD)" : "Price (USD)"}
-              </label>
-              <div className="relative">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted">$</span>
-                <input
-                  id="composite-list-price"
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  value={listPrice}
-                  onChange={(e) => setListPrice(e.target.value)}
-                  placeholder="0.00"
-                  className="w-full bg-background border border-card-border rounded-xl pl-8 pr-4 py-2.5 text-foreground text-base font-bold focus:outline-none focus:border-primary"
-                />
-              </div>
-              <p className="text-muted text-xs mt-1.5">
-                You receive: ${listPrice && isFinite(parseFloat(listPrice)) ? (parseFloat(listPrice) * 0.95).toFixed(2) : "0.00"} (5% fee)
-              </p>
+        <div className="space-y-3">
+          <p className="mono text-[10px] text-muted tracking-widest uppercase">
+            {card.isListed ? "Edit listing" : "List for sale"}
+          </p>
+          <div>
+            <label htmlFor="composite-list-price" className="text-muted text-xs block mb-1">
+              {card.isListed ? "New price (USD)" : "Price (USD)"}
+            </label>
+            <div className="relative">
+              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted">$</span>
+              <input
+                id="composite-list-price"
+                type="number"
+                step="0.01"
+                min="0.01"
+                value={listPrice}
+                onChange={(e) => setListPrice(e.target.value)}
+                placeholder="0.00"
+                className="w-full bg-background border border-card-border rounded-xl pl-8 pr-4 py-2.5 text-foreground text-base font-bold focus:outline-none focus:border-primary"
+              />
             </div>
-            <div>
-              <p className="text-muted text-xs mb-1.5">{card.isListed ? "Extend listing" : "Expires in"}</p>
-              <DurationPicker value={listDuration} onChange={setListDuration} allowKeep={card.isListed} />
-            </div>
-            {card.isListed ? (
-              <div className="flex gap-2">
-                <Button
-                  className="flex-1"
-                  onClick={onUpdatePrice}
-                  disabled={processing || !listPrice}
-                >
-                  {processing ? "…" : "Update listing"}
-                </Button>
-                <Button
-                  variant="outline"
-                  className="flex-1"
-                  onClick={onCancelListing}
-                  disabled={processing}
-                >
-                  Cancel listing
-                </Button>
-              </div>
-            ) : (
+            <p className="text-muted text-xs mt-1.5">
+              You receive: ${listPrice && isFinite(parseFloat(listPrice)) ? (parseFloat(listPrice) * 0.95).toFixed(2) : "0.00"} (5% fee)
+            </p>
+          </div>
+          <div>
+            <p className="text-muted text-xs mb-1.5">{card.isListed ? "Extend listing" : "Expires in"}</p>
+            <DurationPicker value={listDuration} onChange={setListDuration} allowKeep={card.isListed} />
+          </div>
+          {card.isListed ? (
+            <div className="flex gap-2">
               <Button
-                className="w-full"
-                onClick={onList}
+                className="flex-1"
+                onClick={onUpdatePrice}
                 disabled={processing || !listPrice}
               >
-                {processing ? "…" : "List for sale"}
+                {processing ? "…" : "Update listing"}
               </Button>
-            )}
-          </div>
-        </CollapsibleAction>
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={onCancelListing}
+                disabled={processing}
+              >
+                Cancel listing
+              </Button>
+            </div>
+          ) : (
+            <Button
+              className="w-full"
+              onClick={onList}
+              disabled={processing || !listPrice}
+            >
+              {processing ? "…" : "List for sale"}
+            </Button>
+          )}
+        </div>
       ) : (
         <CollapsibleAction
           label={myOffer ? `Your offer: $${Number(myOffer.price_per_card).toFixed(2)} · Edit` : "Make offer"}

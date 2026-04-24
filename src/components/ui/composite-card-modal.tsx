@@ -899,7 +899,7 @@ function StatsSlide({ card }: { card: PlayerCard }) {
             <div key={s.label} className="flex items-baseline gap-2">
               <span className="text-foreground/85 text-sm">{s.label}</span>
               <span className="flex-1 border-b border-dotted border-card-border -translate-y-[3px]" />
-              <span className={cn("serif tab text-2xl leading-none", rank.text)}>{s.value}</span>
+              <span className={cn("tab text-2xl leading-none font-semibold", rank.text)}>{s.value}</span>
             </div>
           ))}
         </div>
@@ -948,15 +948,15 @@ function StatsSlide({ card }: { card: PlayerCard }) {
         </p>
         <div className="flex items-baseline justify-between">
           <span className="text-foreground/85 text-sm">Captained</span>
-          <span className={cn("serif tab text-xl leading-none", rank.text)}>× {stamps.captained}</span>
+          <span className={cn("tab text-lg leading-none font-semibold", rank.text)}>× {stamps.captained}</span>
         </div>
         <div className="flex items-baseline justify-between">
           <span className="text-foreground/85 text-sm">Man of the Match</span>
-          <span className={cn("serif tab text-xl leading-none", rank.text)}>× {stamps.motm}</span>
+          <span className={cn("tab text-lg leading-none font-semibold", rank.text)}>× {stamps.motm}</span>
         </div>
         <div className="flex items-baseline justify-between">
           <span className="text-foreground/85 text-sm">Best round</span>
-          <span className={cn("serif tab text-xl leading-none", rank.text)}>+{stamps.bestRound}</span>
+          <span className={cn("tab text-lg leading-none font-semibold", rank.text)}>+{stamps.bestRound}</span>
         </div>
       </div>
     </div>
@@ -1064,8 +1064,8 @@ function MarketSlide({
           <div>
             <p className="mono text-[10px] text-primary tracking-widest uppercase">Currently listed</p>
             <div className="flex items-baseline gap-1 mt-0.5">
-              <span className="serif text-base text-primary/70">$</span>
-              <span className="serif tab text-2xl leading-none text-foreground font-normal">
+              <span className="mono text-sm text-primary/70">$</span>
+              <span className="tab text-2xl leading-none text-foreground font-semibold">
                 {myListing.price.toFixed(2)}
               </span>
             </div>

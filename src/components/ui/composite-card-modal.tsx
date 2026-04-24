@@ -95,6 +95,15 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
     return () => window.removeEventListener("keydown", handler)
   }, [onClose, paginate])
 
+  // --- status banner (declared above the data fetch so refreshData
+  // can surface non-fatal errors via showStatus without hitting a TDZ). ---
+  const [status, setStatus] = useState<string | null>(null)
+  const [processing, setProcessing] = useState(false)
+  const showStatus = useCallback((msg: string, ttl = 2500) => {
+    setStatus(msg)
+    if (ttl > 0) setTimeout(() => setStatus(null), ttl)
+  }, [])
+
   // --- shared data fetch ---
   const [floorPrice, setFloorPrice] = useState<number | null>(null)
   const [playerListings, setPlayerListings] = useState<ListingData[]>([])
@@ -103,22 +112,42 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
   const [loadingData, setLoadingData] = useState(true)
 
   const refreshData = useCallback(async () => {
+    // Barter fetch is the only one that used to silently swallow errors.
+    // Surface non-OK responses + network failures so a broken barter tab
+    // becomes debuggable instead of just showing "no offers".
+    const bartersPromise = fetch("/api/barter", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "get-open-barters", playerId: card.playerId }),
+    }).then(async (r) => {
+      const data = await r.json().catch(() => ({}))
+      if (!r.ok) {
+        // eslint-disable-next-line no-console
+        console.warn("[CompositeCardModal] barter fetch failed", { status: r.status, data, playerId: card.playerId })
+        return { offers: [], _error: data?.error || `HTTP ${r.status}` }
+      }
+      return data
+    }).catch((err) => {
+      console.warn("[CompositeCardModal] barter fetch network error", err)
+      return { offers: [], _error: "Network error" }
+    })
+
     const [listingsRes, offers, bartersRes] = await Promise.all([
       fetchListings(),
       getOpenOffers(authFetch, card.playerId, userId || undefined),
-      fetch("/api/barter", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "get-open-barters", playerId: card.playerId }),
-      }).then((r) => r.json()).catch(() => ({ offers: [] })),
+      bartersPromise,
     ])
     const forPlayer = listingsRes.listings.filter((l) => l.playerId === card.playerId)
     setPlayerListings(forPlayer)
     setFloorPrice(forPlayer.length ? Math.min(...forPlayer.map((l) => l.price)) : null)
     setOpenOffers(offers)
     setBarterOffers(bartersRes.offers || [])
+    if (bartersRes._error) {
+      // Non-blocking — modal still shows other tabs.
+      showStatus(`Barter: ${bartersRes._error}`, 4000)
+    }
     setLoadingData(false)
-  }, [authFetch, card.playerId, userId])
+  }, [authFetch, card.playerId, userId, showStatus])
 
   useEffect(() => {
     let cancelled = false
@@ -132,14 +161,6 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
   const topOffer = openOffers[0] ? Number(openOffers[0].price_per_card) : null
   // Listing belonging to this specific card (if owner has it listed)
   const myListing = playerListings.find((l) => l.cardId === card.id)
-
-  // --- status banner ---
-  const [status, setStatus] = useState<string | null>(null)
-  const [processing, setProcessing] = useState(false)
-  const showStatus = (msg: string, ttl = 2500) => {
-    setStatus(msg)
-    if (ttl > 0) setTimeout(() => setStatus(null), ttl)
-  }
 
   const afterAction = useCallback(async () => {
     if (userId) {

@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { getPlayerById } from "@/data/players"
+import { BarterBuilder } from "./barter-builder"
 import {
   listCard, cancelListing, updateListingPrice, buyCard,
   createOpenOffer, cancelOpenOffer, fillOpenOffer,
@@ -38,6 +39,23 @@ import {
  * "do-everything-inline" entry point for any card click elsewhere in the app.
  */
 const SLIDES = ["face", "stats", "market", "barter"] as const
+
+// Barter weight formula. Each card's contribution scales with both its
+// rating AND its rank — a 92 World Class is categorically heavier than
+// a 79 Squad Player, not just 92/79 heavier. The multipliers reflect
+// rarity (pull rates: WC 2%, Elite 8%, First Team 25%, Squad 65%).
+// The meter is a guide only — card owners still negotiate the actual
+// trade — but the guide stops casuals from offering three Squad cards
+// for a World Class and wondering why the owner never replies.
+const RANK_WEIGHT_MULT: Record<PlayerCard["player"]["rank"], number> = {
+  "world-class": 1.4,
+  "elite": 1.1,
+  "first-team": 0.9,
+  "squad-player": 0.7,
+}
+function cardWeight(rating: number, rank: PlayerCard["player"]["rank"]): number {
+  return rating * (RANK_WEIGHT_MULT[rank] ?? 1) * 12
+}
 type SlideKey = (typeof SLIDES)[number]
 
 interface CompositeCardModalProps {
@@ -340,10 +358,33 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
     })
   }
 
-  const handleOpenCreateBarter = () => {
-    // Deep-link into the marketplace barter tab with this player pre-selected.
+  // Counter / Negotiate flows still deep-link to marketplace — those
+  // need the full barter thread UI. Kept separate from the inline
+  // "create new barter" flow below.
+  const handleOpenMarketplaceNegotiate = () => {
     onClose()
     window.location.href = `/marketplace?tab=barter&wantedPlayerId=${card.playerId}`
+  }
+
+  // Create a brand-new open barter for this player, inline. Replaces
+  // the old deep-link so users stay in the modal.
+  const handleCreateBarter = async (offeredCardIds: string[]) => {
+    if (!isAuthenticated || !userId) { login(); return }
+    if (offeredCardIds.length === 0) return
+    setProcessing(true)
+    const res = await authFetch("/api/barter", {
+      method: "POST",
+      body: JSON.stringify({
+        action: "create-open-barter",
+        userId,
+        wantedPlayerId: card.playerId,
+        offeredCardIds,
+      }),
+    })
+    const data = await res.json().catch(() => ({}))
+    setProcessing(false)
+    if (data?.success) { showStatus("Barter posted!"); afterAction() }
+    else showStatus(data?.error || "Failed to create barter")
   }
 
   // ---------------- Render ----------------
@@ -363,20 +404,22 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
         // on desktop. Individual slides scroll vertically when they
         // overflow this fixed canvas.
         style={{
-          // Canvas sized to slide 1 (lg card + meta strip + chrome).
-          // Slides 2-4 share the exact same canvas; if their content
-          // overflows (expanded market form, multi-card barter) the
-          // body scrolls vertically inside.
+          // Canvas sized to slide 1 (xl card + meta strip + cert strip
+          // + chrome). Slides 2-4 share the exact same canvas; if their
+          // content overflows (expanded market form, multi-card barter
+          // builder) the body scrolls vertically inside.
           width: "min(420px, calc(100vw - 24px))",
-          height: "min(520px, calc(100vh - 48px))",
+          height: "min(620px, calc(100vh - 48px))",
         }}
         className="bg-card border border-card-border rounded-2xl overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Slide pager — 1 / 4 · SECTION in mono, matches the v2 design top strip. */}
+        {/* Slide pager — just the N / 4 counter. The section name
+            (FACE / STATS / etc) is self-evident from the slide content;
+            the pill dots below carry navigation state. */}
         <div className="flex items-center justify-between px-5 pt-4 pb-3 shrink-0">
-          <span className="mono text-[10px] text-muted tracking-widest uppercase">
-            {slideIdx + 1} / {SLIDES.length} · {SLIDES[slideIdx]}
+          <span className="mono text-[10px] text-muted tracking-widest">
+            {slideIdx + 1} / {SLIDES.length}
           </span>
           <button
             onClick={onClose}
@@ -473,11 +516,13 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
                   card={card}
                   isOwned={isOwned}
                   userId={userId}
+                  userCards={cards}
                   barterOffers={barterOffers}
                   loadingData={loadingData}
                   processing={processing}
                   onAccept={handleAcceptBarter}
-                  onMakeOrNegotiate={handleOpenCreateBarter}
+                  onNegotiateExternal={handleOpenMarketplaceNegotiate}
+                  onCreateBarter={handleCreateBarter}
                 />
               )}
               </div>
@@ -650,11 +695,15 @@ function BarterTradeEquation({
   const offered = offer.offeredCards ?? []
   const offeredCount = offered.length || offer.offeredCount || 0
 
-  const yoursWeight = card.player.rating * 12
-  // Diminishing-bulk factor — two 88-rated cards together weigh a bit
-  // less per card than one 88 on its own.
-  const factor = offeredCount > 0 ? 12 / Math.pow(offeredCount, 0.8) : 0
-  const offeredWeight = offered.reduce((s, c) => s + c.rating, 0) * factor
+  const yoursWeight = cardWeight(card.player.rating, card.player.rank)
+  // Diminishing-bulk factor — N small cards shouldn't cleanly sum to
+  // one big card's weight, so individual contributions taper as the
+  // offered stack grows.
+  const bulkFactor = offeredCount > 0 ? 1 / Math.pow(offeredCount, 0.25) : 0
+  const offeredWeight = offered.reduce(
+    (s, c) => s + cardWeight(c.rating, (c.rank as PlayerCard["player"]["rank"]) ?? "squad-player"),
+    0,
+  ) * bulkFactor
   const balance =
     offeredWeight > 0 && yoursWeight > 0
       ? Math.round((offeredWeight / yoursWeight - 1) * 100)
@@ -756,13 +805,26 @@ function BarterTradeEquation({
 function FaceSlide({ card }: { card: PlayerCard }) {
   const { player } = card
   const rank = RANK_COLORS[player.rank]
+  const rankVar = rankVarName(player.rank)
+  // Rank in surviving population. For Season Zero we seed with the
+  // static mint number; once burns can decrement earlier mints the
+  // server will compute a real dynamic rank. UI label stays "RANK"
+  // either way so the word doesn't have to change later.
+  const rank_ = card.mintNumber > 0 ? card.mintNumber : null
   return (
-    <div className="space-y-4">
-      {/* The card itself — existing PlayerCard surface (placeholder
-          silhouette + attribute bars). `lg` size fills the canvas so
-          slide 1's natural height drives the modal height. */}
+    <div className="space-y-3">
+      {/* Card itself — xl size for slide 1 so it dominates the canvas.
+          Slab-tinted drop shadow (rank accent) gives the card a
+          "graded" presence without needing an outer frame element. */}
       <div className="flex flex-col items-center gap-2">
-        <PlayerCardComponent player={player} card={card} size="lg" />
+        <div
+          className="rounded-xl"
+          style={{
+            boxShadow: `0 12px 32px -12px color-mix(in srgb, var(${rankVar}) 65%, transparent), 0 0 0 1px color-mix(in srgb, var(${rankVar}) 22%, transparent)`,
+          }}
+        >
+          <PlayerCardComponent player={player} card={card} size="xl" />
+        </div>
         <div className="text-center">
           <h3 className="text-foreground font-semibold text-base leading-tight">{player.name}</h3>
           <p className="mono text-[10px] text-muted tracking-widest uppercase mt-1">
@@ -771,9 +833,26 @@ function FaceSlide({ card }: { card: PlayerCard }) {
         </div>
       </div>
 
-      {/* Age / Height / Foot / Kit. Bio/story pulled for now — will
-          reintroduce once the card design is settled. */}
+      {/* Age / Height / Foot / Kit. Kept outside the card to stop the
+          card face from getting busy. */}
       <FaceMetaStrip card={card} />
+
+      {/* Cert strip — tournament + rank. Reads like the slab footer on
+          a graded card. Rank is dynamic (shifts as earlier mints burn);
+          a title tooltip explains it on hover. */}
+      <div className="flex items-center justify-between px-3">
+        <span className="mono text-[10px] text-muted/80 tracking-widest uppercase">
+          World Cup 2026
+        </span>
+        {rank_ != null && (
+          <span
+            className={cn("mono tab text-[10px] tracking-widest uppercase font-semibold", rank.text)}
+            title="Your rank in the surviving population. Shifts as earlier cards are burned."
+          >
+            Rank #{rank_}
+          </span>
+        )}
+      </div>
     </div>
   )
 }
@@ -792,6 +871,12 @@ function StatsSlide({ card }: { card: PlayerCard }) {
   // points are wired through.
   const totalPoints = Math.max(0, Math.round(player.rating * 3 - 5))
   const lastRound = Math.max(0, Math.round(player.rating / 2.6))
+  // Per-card-instance narrative stamps — see ROADMAP.md "card-as-ledger".
+  // Seeded placeholder values derived from card id so each card shows
+  // consistent numbers between reloads; replace with real per-card
+  // matchday counters (captained_count, motm_count, best_round_points)
+  // once scoring pipeline writes them.
+  const stamps = getCardStamps(card)
 
   return (
     <div className="space-y-3">
@@ -847,8 +932,44 @@ function StatsSlide({ card }: { card: PlayerCard }) {
           <span className="mono text-[9px] text-muted tracking-widest ml-1.5 self-center">LAST 6</span>
         </div>
       </div>
+
+      {/* This card — per-instance history. Captain picks, MOTM awards,
+          best single-round earned while this owner held the card. The
+          "ledger" idea that makes digital cards > physical cards. */}
+      <div className="bg-background rounded-xl p-4 space-y-2.5">
+        <p className={cn("mono text-[10px] tracking-widest uppercase font-semibold opacity-80", rank.text)}>
+          This card
+        </p>
+        <div className="flex items-baseline justify-between">
+          <span className="text-foreground/85 text-sm">Captained</span>
+          <span className={cn("serif tab text-xl leading-none", rank.text)}>× {stamps.captained}</span>
+        </div>
+        <div className="flex items-baseline justify-between">
+          <span className="text-foreground/85 text-sm">Man of the Match</span>
+          <span className={cn("serif tab text-xl leading-none", rank.text)}>× {stamps.motm}</span>
+        </div>
+        <div className="flex items-baseline justify-between">
+          <span className="text-foreground/85 text-sm">Best round</span>
+          <span className={cn("serif tab text-xl leading-none", rank.text)}>+{stamps.bestRound}</span>
+        </div>
+      </div>
     </div>
   )
+}
+
+// Seeded per-card narrative stamps. Deterministic on card id so a given
+// card always shows the same counters between reloads; swap out for
+// real values from the scoring pipeline once matchday counters are
+// wired through (see ROADMAP.md).
+function getCardStamps(card: PlayerCard): { captained: number; motm: number; bestRound: number } {
+  let h = 0
+  for (let i = 0; i < card.id.length; i++) h = (h * 31 + card.id.charCodeAt(i)) | 0
+  const seed = Math.abs(h)
+  return {
+    captained: seed % 6,
+    motm: (seed >> 3) % 4,
+    bestRound: 12 + ((seed >> 7) % 36),
+  }
 }
 
 // ---------------- Slide 3: Market ----------------
@@ -1161,23 +1282,25 @@ function CollapsibleAction({
 // ---------------- Slide: Barter (nested mini-swipe) ----------------
 
 function BarterSlide({
-  card, isOwned, userId, barterOffers, loadingData, processing,
-  onAccept, onMakeOrNegotiate,
+  card, isOwned, userId, userCards, barterOffers, loadingData, processing,
+  onAccept, onNegotiateExternal, onCreateBarter,
 }: {
   card: PlayerCard
   isOwned: boolean
   userId: string | null
+  userCards: PlayerCard[]
   barterOffers: BarterOffer[]
   loadingData: boolean
   processing: boolean
   onAccept: (bo: BarterOffer) => void
-  onMakeOrNegotiate: () => void
+  onNegotiateExternal: () => void
+  onCreateBarter: (offeredCardIds: string[]) => void | Promise<void>
 }) {
   const [idx, setIdx] = useState(0)
+  // Non-owner toggles into "build" mode to propose a new barter inline.
+  // Counter/Negotiate flows still open the full marketplace thread.
+  const [mode, setMode] = useState<"view" | "build">("view")
   const containerRef = useRef<HTMLDivElement>(null)
-  // Cap idx at render time instead of resetting via setState-in-effect.
-  // When the barter list shrinks below the current index, this clamps it
-  // down in the same render — no cascading re-render required.
   const safeIdx = barterOffers.length > 0 ? Math.min(idx, barterOffers.length - 1) : 0
 
   if (loadingData) {
@@ -1189,10 +1312,29 @@ function BarterSlide({
     )
   }
 
+  // Builder mode — inline composer. Only non-owners ever enter this.
+  if (mode === "build") {
+    return (
+      <div className="space-y-3">
+        <HeaderBand card={card} />
+        <BarterBuilder
+          targetPlayer={card.player}
+          userCards={userCards}
+          processing={processing}
+          submitLabel="Post barter"
+          onCancel={() => setMode("view")}
+          onSubmit={async (ids) => {
+            await onCreateBarter(ids)
+            setMode("view")
+          }}
+        />
+      </div>
+    )
+  }
+
   if (barterOffers.length === 0) {
-    // Empty panel fills the whole slide below the HeaderBand. Message
-    // stays centred; for non-owners the propose CTA sits at the bottom
-    // of the panel so the gesture target is predictable.
+    // Empty panel fills the whole slide below the HeaderBand. Non-owners
+    // get a Propose CTA pinned to the bottom; tapping enters builder mode.
     return (
       <div className="flex flex-col h-full space-y-3" ref={containerRef}>
         <HeaderBand card={card} />
@@ -1205,8 +1347,8 @@ function BarterSlide({
             </p>
           </div>
           {!isOwned && (
-            <Button variant="outline" className="w-full" onClick={onMakeOrNegotiate}>
-              Propose a Barter
+            <Button className="w-full" onClick={() => setMode("build")}>
+              Propose a barter
             </Button>
           )}
         </div>
@@ -1254,12 +1396,12 @@ function BarterSlide({
 
       {/* Action row */}
       {isMine ? (
-        <Button variant="outline" className="w-full" onClick={onMakeOrNegotiate}>
+        <Button variant="outline" className="w-full" onClick={onNegotiateExternal}>
           View / Edit in Marketplace
         </Button>
       ) : isOwned ? (
         <div className="flex gap-2">
-          <Button variant="outline" className="flex-1" onClick={onMakeOrNegotiate}>
+          <Button variant="outline" className="flex-1" onClick={onNegotiateExternal}>
             Negotiate
           </Button>
           <Button className="flex-1" onClick={() => onAccept(offer)} disabled={processing}>
@@ -1268,10 +1410,10 @@ function BarterSlide({
         </div>
       ) : (
         <div className="flex gap-2">
-          <Button variant="outline" className="flex-1" onClick={onMakeOrNegotiate}>
+          <Button variant="outline" className="flex-1" onClick={onNegotiateExternal}>
             Counter
           </Button>
-          <Button className="flex-1" onClick={onMakeOrNegotiate}>
+          <Button className="flex-1" onClick={() => setMode("build")}>
             Offer a barter
           </Button>
         </div>

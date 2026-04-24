@@ -49,7 +49,7 @@ function getFlagEmoji(countryCode: string): string {
 interface PlayerCardProps {
   player: Player
   card?: PlayerCardType
-  size?: "sm" | "md" | "lg"
+  size?: "sm" | "md" | "lg" | "xl"
   onClick?: () => void
   selected?: boolean
   isCaptain?: boolean
@@ -62,20 +62,24 @@ interface PlayerCardProps {
 // Aspect-ratio-locked card. Every size preserves the 63:88 ratio that
 // trading-card products use (Panini / FIFA Ultimate Team / Topps). Height
 // is derived from width via aspect-[63/88] so resizing is one-lever.
-const SIZE_WIDTH: Record<"sm" | "md" | "lg", string> = {
+// xl is the "hero" size used only in the composite-card modal's face
+// slide — bleeds close to the modal width so the card dominates.
+const SIZE_WIDTH: Record<"sm" | "md" | "lg" | "xl", string> = {
   sm: "w-24 sm:w-28",
   md: "w-36 sm:w-40",
   lg: "w-48 sm:w-52",
+  xl: "w-64 sm:w-72",
 }
 
 // Scale factor per size for the internal type/spacing ramp. The v2 mock
 // was built at a fixed 152px width — the actual sizes here are ~112 (sm),
 // ~160 (md), ~208 (lg) after the Tailwind responsive widths resolve, so
 // the scale multiplier tunes type up/down without duplicating markup.
-const SIZE_SCALE: Record<"sm" | "md" | "lg", number> = {
+const SIZE_SCALE: Record<"sm" | "md" | "lg" | "xl", number> = {
   sm: 0.78,
   md: 1,
   lg: 1.28,
+  xl: 1.6,
 }
 
 export function PlayerCardComponent({

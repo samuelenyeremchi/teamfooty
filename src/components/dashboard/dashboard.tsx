@@ -110,33 +110,69 @@ export function Dashboard() {
   const [positionTab, setPositionTab] = useState<Position>("MID")
 
   // Open the composite modal for a card the viewer doesn't necessarily own
-  // (Recent Sales / notification deep-link). Tries local store first,
-  // then the single-card endpoint, then falls back to a filtered
-  // marketplace view so the click is never inert.
-  const openCardById = async (cardId: string, fallbackPlayerName?: string) => {
+  // (Recent Sales / notification deep-link). Resolution order: local store
+  // → single-card endpoint → preview card for the player → give up.
+  // Never routes to the marketplace — clicks on cards should always land
+  // in the modal so users don't leave the browse context.
+  const openCardById = async (cardId: string, fallbackPlayerName?: string, fallbackPlayerId?: string) => {
     const owned = cards.find((c) => c.id === cardId)
     if (owned) { setSelectedCard(owned); return }
     setOpeningCard(cardId)
     const fetched = await fetchCardById(cardId)
     setOpeningCard(null)
     if (fetched) { setSelectedCard(fetched); return }
+    const pid = fallbackPlayerId
+    if (pid) {
+      const player = ALL_PLAYERS.find((p) => p.id === pid)
+      if (player) {
+        setSelectedCard({
+          id: `preview:${pid}`,
+          playerId: pid,
+          player,
+          mintNumber: 0,
+          ownerId: "",
+          isListed: false,
+          acquiredAt: new Date(),
+        })
+        return
+      }
+    }
+    // Last resort — only when we can't resolve player at all (pre-seed
+    // sale records missing playerId). Search the marketplace instead.
     if (fallbackPlayerName) router.push(`/marketplace?q=${encodeURIComponent(fallbackPlayerName)}`)
   }
 
-  // Top-Rated Players don't carry a specific card. If there's an active
-  // listing for the player we open the floor listing; otherwise drop the
-  // user on the filtered marketplace so they can still make an offer.
-  const openPlayerFloor = async (playerId: string, playerName: string) => {
+  // Top-Rated / Featured cards represent a *player*, not a specific
+  // owned card instance. Instead of routing to the marketplace (which
+  // interrupts the browse flow), we always open the composite modal.
+  // If there's an active listing we open with that card (so Buy-now
+  // lights up). If there's none, we synthesise a preview card — the
+  // modal renders face / stats normally, shows floor as "—", and the
+  // user can still make an open offer or a barter proposal.
+  const openPlayerFloor = async (playerId: string, _playerName: string) => {
     setOpeningCard(playerId)
     const { listings } = await fetchListings()
     setOpeningCard(null)
     const forPlayer = listings.filter((l) => l.playerId === playerId)
-    if (forPlayer.length === 0) {
-      router.push(`/marketplace?q=${encodeURIComponent(playerName)}`)
+    if (forPlayer.length > 0) {
+      const floor = forPlayer.reduce((a, b) => (a.price <= b.price ? a : b))
+      setSelectedCard(floor.card)
       return
     }
-    const floor = forPlayer.reduce((a, b) => (a.price <= b.price ? a : b))
-    setSelectedCard(floor.card)
+    // No listings — build a preview PlayerCard so the modal has
+    // something to render. ownerId is blank so isOwned reads false and
+    // the viewer gets the buy / offer / barter action block.
+    const player = ALL_PLAYERS.find((p) => p.id === playerId)
+    if (!player) return
+    setSelectedCard({
+      id: `preview:${playerId}`,
+      playerId,
+      player,
+      mintNumber: 0,
+      ownerId: "",
+      isListed: false,
+      acquiredAt: new Date(),
+    })
   }
 
   // Formation-aware starter count — earlier this was hardcoded to the
@@ -397,7 +433,8 @@ export function Dashboard() {
                     data.recentSales.slice(0, 5).map((sale, i) => {
                       const tone = rankTone(sale.rank as PlayerRank)
                       const handle = () => {
-                        if (sale.cardId) openCardById(sale.cardId, sale.playerName)
+                        if (sale.cardId) openCardById(sale.cardId, sale.playerName, sale.playerId)
+                        else if (sale.playerId) openPlayerFloor(sale.playerId, sale.playerName)
                         else router.push(`/marketplace?q=${encodeURIComponent(sale.playerName)}`)
                       }
                       return (

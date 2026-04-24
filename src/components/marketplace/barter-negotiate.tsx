@@ -207,7 +207,7 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
             )}
             <div className="min-w-0 flex-1">
               <div className="eyebrow">Barter negotiation</div>
-              <h3 className="serif font-normal text-[20px] sm:text-2xl mt-1 text-text-primary leading-snug break-words">
+              <h3 className="font-display text-[20px] sm:text-2xl mt-1 text-text-primary leading-snug break-words">
                 {isProposer
                   ? `You want ${wantedPlayer?.shortName}`
                   : `${offer.proposerName} wants your ${wantedPlayer?.shortName}`}

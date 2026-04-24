@@ -6,8 +6,7 @@ import { type Player, type PlayerCard, RANK_LABELS, RANK_COLORS } from "@/types"
 import { PlayerCardComponent } from "./player-card"
 import { Button } from "./button"
 import { DurationPicker } from "./duration-picker"
-import { cn, formatRelativeExpiry, MARKETPLACE_FEE_RATE } from "@/lib/utils"
-import { getPlayerBio } from "@/data/player-bios"
+import { cn, formatRelativeExpiry } from "@/lib/utils"
 import { getPlayerMeta } from "@/data/player-meta"
 import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
@@ -156,7 +155,6 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
   const [listDuration, setListDuration] = useState<number | null>(card.isListed ? null : DEFAULT_DURATION_DAYS)
   const [offerAmount, setOfferAmount] = useState("")
   const [offerDuration, setOfferDuration] = useState<number | null>(DEFAULT_DURATION_DAYS)
-  const [offerEditMode, setOfferEditMode] = useState(false)
 
   // Seed the edit form once when my offer first loads. useState as a
   // transition tracker + setState-during-render is the React-docs-
@@ -237,7 +235,6 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
     setProcessing(false)
     if (r.success) {
       showStatus(myOffer ? `Offer updated to $${amt.toFixed(2)}` : `Offer of $${amt.toFixed(2)} sent!`)
-      setOfferEditMode(false)
       afterAction()
     } else showStatus(r.error || "Failed to send offer")
   }
@@ -247,7 +244,7 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
     setProcessing(true)
     const r = await cancelOpenOffer(authFetch, myOffer.id, userId)
     setProcessing(false)
-    if (r.success) { showStatus("Offer cancelled"); setOfferEditMode(false); afterAction() }
+    if (r.success) { showStatus("Offer cancelled"); afterAction() }
     else showStatus(r.error || "Failed to cancel offer")
   }
 
@@ -298,8 +295,12 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
         // on desktop. Individual slides scroll vertically when they
         // overflow this fixed canvas.
         style={{
+          // Canvas sized to slide 1 (card + meta strip + chrome ≈ 560).
+          // Slides 2-4 use the same canvas; if their content overflows
+          // (expanded market form, 3+ card barter) they scroll vertically
+          // inside the modal.
           width: "min(420px, calc(100vw - 24px))",
-          height: "min(720px, calc(100vh - 48px))",
+          height: "min(580px, calc(100vh - 48px))",
         }}
         className="bg-card border border-card-border rounded-2xl overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
@@ -388,8 +389,6 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
                   setOfferAmount={setOfferAmount}
                   offerDuration={offerDuration}
                   setOfferDuration={setOfferDuration}
-                  offerEditMode={offerEditMode}
-                  setOfferEditMode={setOfferEditMode}
                   processing={processing}
                   loadingData={loadingData}
                   onList={handleList}
@@ -524,62 +523,6 @@ function FaceMetaStrip({ card }: { card: PlayerCard }) {
   )
 }
 
-// Story block — short bio only. Fun facts removed for launch; can be
-// reintroduced later without touching this component (the data already
-// lives in player-bios.ts).
-function StoryBlock({ card }: { card: PlayerCard }) {
-  const entry = getPlayerBio(card.player.id)
-  if (!entry) return null
-  return (
-    <div className="bg-background rounded-xl p-4">
-      <p className="mono text-[10px] text-muted tracking-widest uppercase mb-2">Story</p>
-      <p className="text-foreground/90 text-[13px] leading-relaxed">{entry.bio}</p>
-    </div>
-  )
-}
-
-// Editorial price block — big italic serif numeral with a small "$",
-// optional trend chip, and a muted caption line. Used for floor + top
-// offer on the Details slide.
-function EditorialPrice({
-  label, value, caption, trend, tone = "foreground",
-}: {
-  label: string
-  value: number | null
-  caption?: string | null
-  trend?: { delta: number } | null
-  tone?: "foreground" | "primary"
-}) {
-  const toneClass = tone === "primary" ? "text-primary" : "text-foreground"
-  return (
-    <div>
-      <p className="mono text-[10px] text-muted tracking-widest uppercase">{label}</p>
-      {value != null ? (
-        <div className="flex items-baseline gap-1 mt-0.5">
-          <span className="serif text-lg text-muted">$</span>
-          <span className={cn("serif tab text-4xl leading-none font-normal", toneClass)}>
-            {value.toFixed(2)}
-          </span>
-          {trend && (
-            <span
-              className={cn(
-                "mono text-[11px] font-semibold ml-2",
-                trend.delta >= 0 ? "text-emerald-400" : "text-rose-400",
-              )}
-            >
-              {trend.delta >= 0 ? "↑" : "↓"} {Math.abs(trend.delta).toFixed(1)}%
-            </span>
-          )}
-        </div>
-      ) : (
-        <p className="serif tab text-3xl text-muted/60 italic mt-0.5">—</p>
-      )}
-      {caption && (
-        <p className="mono text-[10px] text-muted/80 tracking-wider mt-1.5">{caption}</p>
-      )}
-    </div>
-  )
-}
 
 // Trade equation — YOURS card on the left, two-way swap arrow in the
 // middle, offered cards stacked on the right, balance meter below. The
@@ -705,7 +648,7 @@ function FaceSlide({ card }: { card: PlayerCard }) {
   const { player } = card
   const rank = RANK_COLORS[player.rank]
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {/* The card itself — keeps the existing PlayerCard surface with
           its placeholder silhouette + attribute bars. `md` sizing keeps
           it prominent without dominating the fixed modal height. */}
@@ -719,12 +662,9 @@ function FaceSlide({ card }: { card: PlayerCard }) {
         </div>
       </div>
 
-      {/* Age / Height / Foot / Kit — before the bio, per spec. */}
+      {/* Age / Height / Foot / Kit. Bio/story pulled for now — will
+          reintroduce once the card design is settled. */}
       <FaceMetaStrip card={card} />
-
-      {/* Bio + fun fact — only renders for seeded players; absent
-          otherwise so the slide collapses cleanly. */}
-      <StoryBlock card={card} />
     </div>
   )
 }
@@ -810,7 +750,6 @@ function MarketSlide({
   card, isOwned, floorPrice, listingCount, topOffer, offers, myOffer, myListing,
   listPrice, setListPrice, listDuration, setListDuration,
   offerAmount, setOfferAmount, offerDuration, setOfferDuration,
-  offerEditMode, setOfferEditMode,
   processing, loadingData,
   onList, onUpdatePrice, onCancelListing, onBuyFloor,
   onMakeOrUpdate, onCancelMine, onAcceptOffer,
@@ -831,8 +770,6 @@ function MarketSlide({
   setOfferAmount: (s: string) => void
   offerDuration: number | null
   setOfferDuration: (d: number | null) => void
-  offerEditMode: boolean
-  setOfferEditMode: (b: boolean) => void
   processing: boolean
   loadingData: boolean
   onList: () => void
@@ -844,207 +781,242 @@ function MarketSlide({
   onAcceptOffer: (oo: OpenOffer) => void
 }) {
   const sortedOffers = [...offers].sort((a, b) => Number(b.price_per_card) - Number(a.price_per_card))
-  const rankVar = rankVarName(card.player.rank)
+  const topOfferObj = sortedOffers[0]
+
+  // Primary action form is collapsed by default. Tapping the action
+  // button expands it inline; the slide body scrolls to reveal the
+  // input + duration picker + submit row.
+  const [expanded, setExpanded] = useState<null | "list" | "offer">(null)
+
   return (
     <div className="space-y-3">
       <HeaderBand card={card} />
 
-      {/* Editorial price block — floor + spark divider + top offer. */}
-      <div className="bg-background rounded-xl p-4 space-y-4">
-        <p className="mono text-[10px] text-muted tracking-widest uppercase">Market · live</p>
-
-        <EditorialPrice
+      {/* Compact price summary — two rows, Floor / Top Offer.
+          Top-offer row surfaces an inline Accept for owners so they
+          can accept the best bid without expanding anything else. */}
+      <div className="bg-background rounded-xl divide-y divide-card-border/60">
+        <PriceRow
           label="Floor price"
           value={loadingData ? null : floorPrice}
-          caption={floorPrice != null ? `${listingCount} active listing${listingCount === 1 ? "" : "s"}` : null}
+          caption={floorPrice != null ? `${listingCount} active` : null}
         />
-
-        {/* Spark-divider — gives the two prices a broadcast feel. */}
-        <div className="flex items-center gap-2 -my-1">
-          <div className="flex-1 h-px" style={{ background: `var(${rankVar})`, opacity: 0.22 }} />
-          <svg width="54" height="18" viewBox="0 0 54 18" aria-hidden style={{ color: `var(${rankVar})`, opacity: 0.8 }}>
-            <polyline points="0,13 9,9 18,11 27,6 36,8 45,3 54,5"
-              fill="none" stroke="currentColor" strokeWidth="1.2"
-              strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          <div className="flex-1 h-px" style={{ background: `var(${rankVar})`, opacity: 0.22 }} />
-        </div>
-
-        <EditorialPrice
+        <PriceRow
           label="Top offer"
           value={loadingData ? null : topOffer}
           tone="primary"
           caption={topOffer != null ? `${sortedOffers.length} standing` : null}
+          action={
+            isOwned && topOfferObj ? (
+              <Button
+                size="sm"
+                onClick={() => onAcceptOffer(topOfferObj)}
+                disabled={processing}
+              >
+                Accept
+              </Button>
+            ) : null
+          }
         />
       </div>
 
-      {/* Offer list — compact, visible when any exist. */}
-      {sortedOffers.length > 0 && (
-        <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-          {sortedOffers.map((oo) => {
-            const mine = oo.buyer_id === myOffer?.buyer_id
-            const price = Number(oo.price_per_card)
-            const sellerNet = price * (1 - MARKETPLACE_FEE_RATE)
-            return (
-              <div
-                key={oo.id}
-                className={cn(
-                  "bg-background rounded-lg px-3 py-2 flex items-center justify-between",
-                  mine && "ring-1 ring-primary/40",
-                )}
-              >
-                <div>
-                  <p className="tab text-foreground font-semibold text-sm">${price.toFixed(2)}</p>
-                  <p className="mono text-[10px] text-muted tracking-wide">
-                    {mine ? "YOU" : oo.buyerName}
-                    {isOwned && !mine && <> · NET ${sellerNet.toFixed(2)}</>}
-                  </p>
-                </div>
-                {isOwned && !mine && (
-                  <Button size="sm" onClick={() => onAcceptOffer(oo)} disabled={processing}>
-                    Accept
-                  </Button>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      {/* Owner action block — list / update / cancel. */}
-      {isOwned && (
-        <div className="space-y-3">
-          {myListing && (
-            <div className="bg-primary/10 border border-primary/20 rounded-xl p-4 text-center">
-              <p className="mono text-[10px] text-primary tracking-widest uppercase">Currently listed</p>
-              <div className="flex items-baseline justify-center gap-1 mt-1">
-                <span className="serif text-lg text-primary/70">$</span>
-                <span className="serif tab text-4xl leading-none text-foreground font-normal">
-                  {myListing.price.toFixed(2)}
-                </span>
-              </div>
-              {myListing.listExpiresAt && (
-                <p className="mono text-[10px] text-muted tracking-wide mt-2">{formatRelativeExpiry(myListing.listExpiresAt)}</p>
-              )}
-            </div>
-          )}
+      {/* Owner: current listing chip (only when listed). */}
+      {isOwned && myListing && (
+        <div className="bg-primary/10 border border-primary/20 rounded-xl p-3 flex items-center justify-between">
           <div>
-            <label htmlFor="composite-list-price" className="text-muted text-sm block mb-1">
-              {card.isListed ? "New price (USD)" : "List for sale (USD)"}
-            </label>
-            <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted">$</span>
-              <input
-                id="composite-list-price"
-                type="number"
-                step="0.01"
-                min="0.01"
-                value={listPrice}
-                onChange={(e) => setListPrice(e.target.value)}
-                placeholder="0.00"
-                className="w-full bg-background border border-card-border rounded-xl pl-8 pr-4 py-2.5 text-foreground text-base font-bold focus:outline-none focus:border-primary"
-              />
+            <p className="mono text-[10px] text-primary tracking-widest uppercase">Currently listed</p>
+            <div className="flex items-baseline gap-1 mt-0.5">
+              <span className="serif text-base text-primary/70">$</span>
+              <span className="serif tab text-2xl leading-none text-foreground font-normal">
+                {myListing.price.toFixed(2)}
+              </span>
             </div>
-            <p className="text-muted text-xs mt-1.5">
-              You receive: ${listPrice && isFinite(parseFloat(listPrice)) ? (parseFloat(listPrice) * 0.95).toFixed(2) : "0.00"} (5% fee)
-            </p>
+            {myListing.listExpiresAt && (
+              <p className="mono text-[9px] text-muted tracking-wide mt-1">{formatRelativeExpiry(myListing.listExpiresAt)}</p>
+            )}
           </div>
-          <div>
-            <p className="text-muted text-xs mb-1.5">{card.isListed ? "Extend listing" : "Expires in"}</p>
-            <DurationPicker value={listDuration} onChange={setListDuration} allowKeep={card.isListed} />
-          </div>
-          {card.isListed ? (
-            <div className="flex gap-2">
-              <Button className="flex-1" onClick={onUpdatePrice} disabled={processing || !listPrice}>
-                {processing ? "…" : "Update"}
-              </Button>
-              <Button variant="outline" className="flex-1" onClick={onCancelListing} disabled={processing}>
-                Cancel Listing
-              </Button>
-            </div>
-          ) : (
-            <Button className="w-full" onClick={onList} disabled={processing || !listPrice}>
-              {processing ? "Listing…" : "List for Sale"}
-            </Button>
-          )}
         </div>
       )}
 
-      {/* Non-owner action block — buy at floor + make/edit offer. */}
-      {!isOwned && (
-        <div className="space-y-3">
-          {floorPrice != null ? (
-            <Button className="w-full" onClick={onBuyFloor} disabled={processing}>
-              {processing ? "Processing…" : `Buy now · $${floorPrice.toFixed(2)}`}
-            </Button>
-          ) : (
-            <p className="text-muted text-xs text-center py-2">No active listings for this player.</p>
-          )}
-
-          {myOffer && !offerEditMode && (
-            <>
-              <div className="bg-primary/10 border border-primary/20 rounded-xl p-4 text-center">
-                <p className="mono text-[10px] text-primary tracking-widest uppercase">Your current offer</p>
-                <div className="flex items-baseline justify-center gap-1 mt-1">
-                  <span className="serif text-lg text-primary/70">$</span>
-                  <span className="serif tab text-4xl leading-none text-foreground font-normal">
-                    {Number(myOffer.price_per_card).toFixed(2)}
-                  </span>
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <Button className="flex-1" onClick={() => setOfferEditMode(true)}>
-                  Edit Offer
-                </Button>
-                <Button variant="outline" className="flex-1" onClick={onCancelMine} disabled={processing}>
-                  Cancel Offer
-                </Button>
-              </div>
-            </>
-          )}
-
-          {(offerEditMode || !myOffer) && (
-            <>
-              <div>
-                <label htmlFor="composite-offer-amount" className="text-muted text-sm block mb-1">
-                  {myOffer ? "New amount (USD)" : "Your offer (USD)"}
-                </label>
-                <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted">$</span>
-                  <input
-                    id="composite-offer-amount"
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    value={offerAmount}
-                    onChange={(e) => setOfferAmount(e.target.value)}
-                    placeholder="0.00"
-                    className="w-full bg-background border border-card-border rounded-xl pl-8 pr-4 py-2.5 text-foreground text-base font-bold focus:outline-none focus:border-primary"
-                  />
-                </div>
-              </div>
-              <div>
-                <p className="text-muted text-xs mb-1.5">{myOffer ? "Extend offer" : "Expires in"}</p>
-                <DurationPicker value={offerDuration} onChange={setOfferDuration} allowKeep={!!myOffer} />
-              </div>
-              {myOffer ? (
-                <div className="flex gap-2">
-                  <Button className="flex-1" onClick={onMakeOrUpdate} disabled={processing || !offerAmount}>
-                    {processing ? "…" : "Update Offer"}
-                  </Button>
-                  <Button variant="outline" className="flex-1" onClick={() => setOfferEditMode(false)} disabled={processing}>
-                    Back
-                  </Button>
-                </div>
-              ) : (
-                <Button variant="outline" className="w-full" onClick={onMakeOrUpdate} disabled={processing || !offerAmount}>
-                  {processing ? "Sending…" : "Make Offer"}
-                </Button>
-              )}
-            </>
-          )}
-        </div>
+      {/* Primary action — single collapsible button. Non-owners with
+          an available floor also get a Buy-now primary above. */}
+      {!isOwned && floorPrice != null && (
+        <Button className="w-full" onClick={onBuyFloor} disabled={processing}>
+          {processing ? "Processing…" : `Buy now · $${floorPrice.toFixed(2)}`}
+        </Button>
       )}
+
+      {/* Collapsible action button. Label + ▾ indicator. */}
+      {isOwned ? (
+        <CollapsibleAction
+          label={card.isListed ? "Edit listing" : "List for sale"}
+          open={expanded === "list"}
+          onToggle={() => setExpanded(expanded === "list" ? null : "list")}
+          secondary={
+            card.isListed ? (
+              <Button variant="outline" size="sm" onClick={onCancelListing} disabled={processing}>
+                Cancel
+              </Button>
+            ) : null
+          }
+        >
+          <div className="space-y-3 pt-3">
+            <div>
+              <label htmlFor="composite-list-price" className="text-muted text-xs block mb-1">
+                {card.isListed ? "New price (USD)" : "Price (USD)"}
+              </label>
+              <div className="relative">
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted">$</span>
+                <input
+                  id="composite-list-price"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  value={listPrice}
+                  onChange={(e) => setListPrice(e.target.value)}
+                  placeholder="0.00"
+                  className="w-full bg-background border border-card-border rounded-xl pl-8 pr-4 py-2.5 text-foreground text-base font-bold focus:outline-none focus:border-primary"
+                />
+              </div>
+              <p className="text-muted text-xs mt-1.5">
+                You receive: ${listPrice && isFinite(parseFloat(listPrice)) ? (parseFloat(listPrice) * 0.95).toFixed(2) : "0.00"} (5% fee)
+              </p>
+            </div>
+            <div>
+              <p className="text-muted text-xs mb-1.5">{card.isListed ? "Extend listing" : "Expires in"}</p>
+              <DurationPicker value={listDuration} onChange={setListDuration} allowKeep={card.isListed} />
+            </div>
+            <Button
+              className="w-full"
+              onClick={card.isListed ? onUpdatePrice : onList}
+              disabled={processing || !listPrice}
+            >
+              {processing ? "…" : card.isListed ? "Update listing" : "List for sale"}
+            </Button>
+          </div>
+        </CollapsibleAction>
+      ) : (
+        <CollapsibleAction
+          label={myOffer ? `Your offer: $${Number(myOffer.price_per_card).toFixed(2)} · Edit` : "Make offer"}
+          open={expanded === "offer"}
+          onToggle={() => setExpanded(expanded === "offer" ? null : "offer")}
+          secondary={
+            myOffer ? (
+              <Button variant="outline" size="sm" onClick={onCancelMine} disabled={processing}>
+                Cancel
+              </Button>
+            ) : null
+          }
+        >
+          <div className="space-y-3 pt-3">
+            <div>
+              <label htmlFor="composite-offer-amount" className="text-muted text-xs block mb-1">
+                {myOffer ? "New amount (USD)" : "Your offer (USD)"}
+              </label>
+              <div className="relative">
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted">$</span>
+                <input
+                  id="composite-offer-amount"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  value={offerAmount}
+                  onChange={(e) => setOfferAmount(e.target.value)}
+                  placeholder="0.00"
+                  className="w-full bg-background border border-card-border rounded-xl pl-8 pr-4 py-2.5 text-foreground text-base font-bold focus:outline-none focus:border-primary"
+                />
+              </div>
+            </div>
+            <div>
+              <p className="text-muted text-xs mb-1.5">{myOffer ? "Extend offer" : "Expires in"}</p>
+              <DurationPicker value={offerDuration} onChange={setOfferDuration} allowKeep={!!myOffer} />
+            </div>
+            <Button className="w-full" onClick={onMakeOrUpdate} disabled={processing || !offerAmount}>
+              {processing ? "Sending…" : myOffer ? "Update offer" : "Make offer"}
+            </Button>
+          </div>
+        </CollapsibleAction>
+      )}
+    </div>
+  )
+}
+
+// Compact Floor / Top Offer row — the market slide's centrepiece. The
+// `action` slot lets the owner accept the top offer inline (the v2
+// sketch — accept sits next to the top-offer value, not in a sheet). */
+function PriceRow({
+  label, value, caption, action, tone = "foreground",
+}: {
+  label: string
+  value: number | null
+  caption?: string | null
+  action?: React.ReactNode
+  tone?: "foreground" | "primary"
+}) {
+  const toneClass = tone === "primary" ? "text-primary" : "text-foreground"
+  return (
+    <div className="flex items-center justify-between gap-3 px-4 py-3">
+      <div className="min-w-0">
+        <p className="mono text-[10px] text-muted tracking-widest uppercase">{label}</p>
+        {value != null ? (
+          <div className="flex items-baseline gap-1 mt-0.5">
+            <span className="serif text-base text-muted">$</span>
+            <span className={cn("serif tab text-3xl leading-none", toneClass)}>
+              {value.toFixed(2)}
+            </span>
+          </div>
+        ) : (
+          <p className="serif tab text-2xl text-muted/50 italic mt-0.5">—</p>
+        )}
+        {caption && (
+          <p className="mono text-[9px] text-muted/80 tracking-wider mt-1">{caption}</p>
+        )}
+      </div>
+      {action}
+    </div>
+  )
+}
+
+// Collapsed action row — label + ▾ indicator on the primary, optional
+// secondary button (Cancel/Cancel Listing) pinned to the right. When
+// open the children render directly below at the same indent.
+function CollapsibleAction({
+  label, open, onToggle, secondary, children,
+}: {
+  label: string
+  open: boolean
+  onToggle: () => void
+  secondary?: React.ReactNode
+  children: React.ReactNode
+}) {
+  return (
+    <div>
+      <div className="flex items-stretch gap-2">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          className={cn(
+            "flex-1 flex items-center justify-between gap-2 px-4 py-3 rounded-xl border text-left transition-colors",
+            open
+              ? "bg-primary/10 border-primary/40 text-foreground"
+              : "bg-background border-card-border text-foreground hover:border-primary/50",
+          )}
+        >
+          <span className="text-sm font-semibold">{label}</span>
+          <span
+            className={cn(
+              "text-muted transition-transform",
+              open ? "rotate-180" : "rotate-0",
+            )}
+            aria-hidden
+          >
+            ▾
+          </span>
+        </button>
+        {secondary}
+      </div>
+      {open && children}
     </div>
   )
 }
@@ -1081,13 +1053,20 @@ function BarterSlide({
   }
 
   if (barterOffers.length === 0) {
+    // Empty panel fills the whole slide below the HeaderBand. Message
+    // stays centred; for non-owners the propose CTA sits at the bottom
+    // of the panel so the gesture target is predictable.
     return (
-      <div className="space-y-3" ref={containerRef}>
+      <div className="flex flex-col h-full space-y-3" ref={containerRef}>
         <HeaderBand card={card} />
-        <div className="bg-background rounded-xl p-5 text-center space-y-3">
-          <p className="text-muted text-sm">
-            {isOwned ? "No barter offers on this player yet." : `No barter proposals for ${card.player.shortName}.`}
-          </p>
+        <div className="flex-1 bg-background rounded-xl p-5 flex flex-col">
+          <div className="flex-1 flex items-center justify-center text-center">
+            <p className="text-muted text-sm max-w-[22ch]">
+              {isOwned
+                ? "No barter offers on this player yet."
+                : `No barter proposals for ${card.player.shortName}.`}
+            </p>
+          </div>
           {!isOwned && (
             <Button variant="outline" className="w-full" onClick={onMakeOrNegotiate}>
               Propose a Barter

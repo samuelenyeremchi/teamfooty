@@ -26,7 +26,7 @@ export function PageHeader({ breadcrumb, title, subtitle, actions, className }: 
     >
       <div className="min-w-0">
         {breadcrumb && <div className="eyebrow mb-2">{breadcrumb}</div>}
-        <h1 className="serif font-normal leading-none tracking-tight text-text-primary text-3xl md:text-[44px]">
+        <h1 className="font-display leading-none text-text-primary text-3xl md:text-[44px]">
           {title}
         </h1>
         {subtitle && (

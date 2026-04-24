@@ -50,8 +50,8 @@ export function Navbar() {
       >
         <div className="h-full flex items-center justify-between px-4">
           <GuardedLink href="/" className="flex items-baseline gap-0.5 min-w-0">
-            <span className="serif text-[22px] leading-none text-text-primary">Team</span>
-            <span className="serif text-[22px] leading-none text-primary">Footy</span>
+            <span className="font-display text-[22px] leading-none text-text-primary">Team</span>
+            <span className="font-display text-[22px] leading-none text-primary">Footy</span>
           </GuardedLink>
 
           <div className="flex items-center gap-1">

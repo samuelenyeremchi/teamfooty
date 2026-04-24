@@ -302,10 +302,20 @@ a:focus-visible,
   outline-offset: 2px;
 }
 
-/* Display face is opt-in via .font-display / .serif — ratings, scorelines,
-   hero headlines only. Body / UI stays on the text face. v2 direction is
-   italic serif for the editorial/broadcast feel. */
-.font-display,
+/* Two display faces, two intents. The v2 design splits "page/section
+   titles" from "hero numerals":
+   - `.font-display` → Inter semibold sans, tight tracking. Page titles,
+     section headings, wordmark, display copy. Non-italic.
+   - `.serif`        → italic Instrument Serif. Reserved for hero
+     numerals (ratings, prices, points), the "$" prefix on prices,
+     and rare editorial marks (e.g. the "E" avatar monogram).
+   Body / UI stays on the text face. */
+.font-display {
+  font-family: var(--font-text), system-ui, -apple-system, sans-serif;
+  font-weight: 600;
+  font-style: normal;
+  letter-spacing: -0.02em;
+}
 .serif {
   font-family: var(--font-display), "Instrument Serif", "Times New Roman", serif;
   font-style: italic;

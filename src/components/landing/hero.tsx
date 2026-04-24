@@ -29,13 +29,13 @@ export function Hero() {
         {/* Headline — display face. Tighter tracking + slightly compressed
             leading so the two-line hero reads as one block. */}
         <h1 className="font-display text-4xl sm:text-6xl lg:text-7xl font-bold text-foreground mb-4 leading-[1.05] tracking-tight">
-          Fantasy football with{" "}
-          <span className="gradient-text">tradeable players</span>
+          Play fantasy.{" "}
+          <span className="gradient-text">Own your players.</span>
         </h1>
 
         <p className="text-lg sm:text-xl text-muted max-w-2xl mx-auto mb-8 leading-relaxed">
-          Claim your pack of player cards. Build your dream squad.
-          Trade for unnoticed gems on the marketplace. Compete for exclusive cards.
+          Claim your pack. Build your squad.
+          Trade for unnoticed gems. Compete for exclusive cards.
         </p>
 
         {/* CTA buttons — sentence case across the board, primary CTA
@@ -79,13 +79,10 @@ export function Hero() {
         </div>
 
         {/* Social proof — display face on the numerics so they read as
-            headlines, not ad copy. Tabular for alignment. */}
+            headlines, not ad copy. Tabular for alignment. "Free to play"
+            dropped — made redundant by the "Claim your free pack" CTA
+            above and the step 1 copy in How it works. */}
         <div className="mt-16 flex flex-col sm:flex-row items-center justify-center gap-8 text-muted">
-          <div className="flex items-center gap-2">
-            <span className="font-display text-2xl font-semibold text-foreground tabular">Free</span>
-            <span className="text-sm">to play</span>
-          </div>
-          <div className="hidden sm:block w-px h-8 bg-card-border" />
           <div className="flex items-center gap-2">
             <span className="font-display text-2xl font-semibold text-foreground tabular">11</span>
             <span className="text-sm">cards per pack</span>

@@ -7,7 +7,7 @@ export function Footer() {
             <span className="font-display text-xl font-bold text-foreground tracking-tight">
               Team<span className="text-primary">Footy</span>
             </span>
-            <p className="text-muted text-sm mt-1">Fantasy football with tradeable players.</p>
+            <p className="text-muted text-sm mt-1">Play fantasy. Own your players.</p>
           </div>
 
           <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-muted">

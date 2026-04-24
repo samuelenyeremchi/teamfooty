@@ -17,7 +17,7 @@ const steps: Step[] = [
     number: "01",
     title: "Claim your free pack",
     description:
-      "Sign up and get 11 random player cards instantly — enough to field a full team. No purchase needed.",
+      "Sign up and get 11 random player cards instantly — plus $100 in trading credit. No purchase needed.",
     Icon: Package,
   },
   {
@@ -31,7 +31,7 @@ const steps: Step[] = [
     number: "03",
     title: "Trade to improve",
     description:
-      "Buy and sell cards on the marketplace, or barter card-for-card with zero fees. 5% fee on cash trades fuels Season Zero rewards.",
+      "Buy and sell on the marketplace, or barter card-for-card with zero fees. 5% fee on cash trades builds the Season Pool — cards now, cash from S26/27.",
     Icon: Repeat,
   },
   {

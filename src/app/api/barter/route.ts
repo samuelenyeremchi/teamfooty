@@ -176,15 +176,20 @@ function calculateOfferValue(cardPlayerIds: string[]): number {
 const PUBLIC_ACTIONS = new Set(["get-open-barters"])
 
 export async function POST(req: NextRequest) {
-  const rl = await enforceRateLimit(req, "trade")
-  if (rl) return rl
-
   const db = getServiceClient()
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
 
   try {
     const body = await req.json()
     const { action, userId } = body
+
+    // Read-only actions (get-open-barters) are fired on every card
+    // modal open — putting them in the "trade" bucket (20/min) drags
+    // normal browsing into rate-limit jail. Apply the more generous
+    // "mutation" bucket (60/min) for public reads; the heavier write
+    // actions keep the strict trade limit below.
+    const rl = await enforceRateLimit(req, PUBLIC_ACTIONS.has(action) ? "mutation" : "trade")
+    if (rl) return rl
 
     // Only require auth for non-public actions
     if (!PUBLIC_ACTIONS.has(action)) {

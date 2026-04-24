@@ -104,6 +104,22 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
     if (ttl > 0) setTimeout(() => setStatus(null), ttl)
   }, [])
 
+  // --- confirm dialog (accept offer, cancel listing, accept barter, etc.) ---
+  // We wrap destructive / high-intent actions with a confirmation step so
+  // users can't double-tap into a sale or a cancel by mistake. The dialog
+  // is overlaid on the slide, not a separate modal.
+  const [confirm, setConfirm] = useState<{
+    title: string
+    message: string
+    confirmLabel: string
+    destructive?: boolean
+    onConfirm: () => void | Promise<void>
+  } | null>(null)
+  const askConfirm = useCallback(
+    (opts: NonNullable<typeof confirm>) => setConfirm(opts),
+    [],
+  )
+
   // --- shared data fetch ---
   const [floorPrice, setFloorPrice] = useState<number | null>(null)
   const [playerListings, setPlayerListings] = useState<ListingData[]>([])
@@ -122,7 +138,6 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
     }).then(async (r) => {
       const data = await r.json().catch(() => ({}))
       if (!r.ok) {
-        // eslint-disable-next-line no-console
         console.warn("[CompositeCardModal] barter fetch failed", { status: r.status, data, playerId: card.playerId })
         return { offers: [], _error: data?.error || `HTTP ${r.status}` }
       }
@@ -213,13 +228,21 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
     else showStatus(r.error || "Failed to update")
   }
 
-  const handleCancelListing = async () => {
+  const handleCancelListing = () => {
     if (!userId) return
-    setProcessing(true)
-    const r = await cancelListing(authFetch, card.id, userId)
-    setProcessing(false)
-    if (r.success) { showStatus("Listing cancelled"); afterAction() }
-    else showStatus(r.error || "Failed to cancel")
+    askConfirm({
+      title: "Cancel listing?",
+      message: `This removes ${player.shortName} from the marketplace. You can list again anytime.`,
+      confirmLabel: "Cancel listing",
+      destructive: true,
+      onConfirm: async () => {
+        setProcessing(true)
+        const r = await cancelListing(authFetch, card.id, userId)
+        setProcessing(false)
+        if (r.success) { showStatus("Listing cancelled"); afterAction() }
+        else showStatus(r.error || "Failed to cancel")
+      },
+    })
   }
 
   // ---------------- Handlers: buying (non-owner) ----------------
@@ -260,37 +283,61 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
     } else showStatus(r.error || "Failed to send offer")
   }
 
-  const handleCancelMyOffer = async () => {
+  const handleCancelMyOffer = () => {
     if (!userId || !myOffer) return
-    setProcessing(true)
-    const r = await cancelOpenOffer(authFetch, myOffer.id, userId)
-    setProcessing(false)
-    if (r.success) { showStatus("Offer cancelled"); afterAction() }
-    else showStatus(r.error || "Failed to cancel offer")
+    askConfirm({
+      title: "Cancel offer?",
+      message: `Withdraw your $${Number(myOffer.price_per_card).toFixed(2)} offer on ${player.shortName}.`,
+      confirmLabel: "Cancel offer",
+      destructive: true,
+      onConfirm: async () => {
+        setProcessing(true)
+        const r = await cancelOpenOffer(authFetch, myOffer.id, userId)
+        setProcessing(false)
+        if (r.success) { showStatus("Offer cancelled"); afterAction() }
+        else showStatus(r.error || "Failed to cancel offer")
+      },
+    })
   }
 
-  const handleAcceptOffer = async (oo: OpenOffer) => {
+  const handleAcceptOffer = (oo: OpenOffer) => {
     if (!userId) return
-    setProcessing(true)
-    const r = await fillOpenOffer(authFetch, oo.id, card.id, userId)
-    setProcessing(false)
-    if (r.success) { showStatus(`Sold ${player.shortName} for $${Number(oo.price_per_card).toFixed(2)}!`); afterAction() }
-    else showStatus(r.error || "Failed to accept offer")
+    const price = Number(oo.price_per_card)
+    askConfirm({
+      title: "Accept offer?",
+      message: `Sell ${player.shortName} to ${oo.buyerName || "buyer"} for $${price.toFixed(2)}. You receive $${(price * 0.95).toFixed(2)} after the 5% fee.`,
+      confirmLabel: `Accept $${price.toFixed(2)}`,
+      onConfirm: async () => {
+        setProcessing(true)
+        const r = await fillOpenOffer(authFetch, oo.id, card.id, userId)
+        setProcessing(false)
+        if (r.success) { showStatus(`Sold ${player.shortName} for $${price.toFixed(2)}!`); afterAction() }
+        else showStatus(r.error || "Failed to accept offer")
+      },
+    })
   }
 
   // ---------------- Handlers: barter ----------------
 
-  const handleAcceptBarter = async (bo: BarterOffer) => {
+  const handleAcceptBarter = (bo: BarterOffer) => {
     if (!userId) return
-    setProcessing(true)
-    const res = await authFetch("/api/barter", {
-      method: "POST",
-      body: JSON.stringify({ action: "accept-open-barter", userId, offerId: bo.id, cardId: card.id }),
+    const offeredCount = bo.offeredCount ?? bo.offered_card_ids.length
+    askConfirm({
+      title: "Accept barter?",
+      message: `Trade ${player.shortName} for ${offeredCount} card${offeredCount === 1 ? "" : "s"} from ${bo.proposerName || "proposer"}. This swap is immediate and can't be undone.`,
+      confirmLabel: "Accept barter",
+      onConfirm: async () => {
+        setProcessing(true)
+        const res = await authFetch("/api/barter", {
+          method: "POST",
+          body: JSON.stringify({ action: "accept-open-barter", userId, offerId: bo.id, cardId: card.id }),
+        })
+        const data = await res.json().catch(() => ({}))
+        setProcessing(false)
+        if (data?.success) { showStatus("Trade complete!"); afterAction() }
+        else showStatus(data?.error || "Swap failed")
+      },
     })
-    const data = await res.json().catch(() => ({}))
-    setProcessing(false)
-    if (data?.success) { showStatus("Trade complete!"); afterAction() }
-    else showStatus(data?.error || "Swap failed")
   }
 
   const handleOpenCreateBarter = () => {
@@ -316,12 +363,12 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
         // on desktop. Individual slides scroll vertically when they
         // overflow this fixed canvas.
         style={{
-          // Canvas sized to slide 1 (card + meta strip + chrome ≈ 560).
-          // Slides 2-4 use the same canvas; if their content overflows
-          // (expanded market form, 3+ card barter) they scroll vertically
-          // inside the modal.
+          // Canvas sized to slide 1 (lg card + meta strip + chrome).
+          // Slides 2-4 share the exact same canvas; if their content
+          // overflows (expanded market form, multi-card barter) the
+          // body scrolls vertically inside.
           width: "min(420px, calc(100vw - 24px))",
-          height: "min(580px, calc(100vh - 48px))",
+          height: "min(520px, calc(100vh - 48px))",
         }}
         className="bg-card border border-card-border rounded-2xl overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
@@ -437,6 +484,47 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
             </motion.div>
           </AnimatePresence>
         </div>
+
+        {/* Confirmation overlay — sits above the slide body when a
+            destructive action is requested. Tap outside cancels. */}
+        {confirm && (
+          <div
+            className="absolute inset-0 z-30 flex items-center justify-center bg-black/65 p-6"
+            onClick={() => !processing && setConfirm(null)}
+          >
+            <div
+              className="bg-card border border-card-border rounded-xl p-5 w-full max-w-[300px] space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="text-center space-y-2">
+                <h4 className="text-foreground font-semibold text-base">{confirm.title}</h4>
+                <p className="text-muted text-xs leading-relaxed">{confirm.message}</p>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => setConfirm(null)}
+                  disabled={processing}
+                >
+                  Back
+                </Button>
+                <Button
+                  variant={confirm.destructive ? "destructive" : "primary"}
+                  className="flex-1"
+                  disabled={processing}
+                  onClick={async () => {
+                    const run = confirm.onConfirm
+                    setConfirm(null)
+                    await run()
+                  }}
+                >
+                  {confirm.confirmLabel}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -670,13 +758,13 @@ function FaceSlide({ card }: { card: PlayerCard }) {
   const rank = RANK_COLORS[player.rank]
   return (
     <div className="space-y-4">
-      {/* The card itself — keeps the existing PlayerCard surface with
-          its placeholder silhouette + attribute bars. `md` sizing keeps
-          it prominent without dominating the fixed modal height. */}
-      <div className="flex flex-col items-center gap-3">
-        <PlayerCardComponent player={player} card={card} size="md" />
+      {/* The card itself — existing PlayerCard surface (placeholder
+          silhouette + attribute bars). `lg` size fills the canvas so
+          slide 1's natural height drives the modal height. */}
+      <div className="flex flex-col items-center gap-2">
+        <PlayerCardComponent player={player} card={card} size="lg" />
         <div className="text-center">
-          <h3 className="text-foreground font-semibold text-lg leading-tight">{player.name}</h3>
+          <h3 className="text-foreground font-semibold text-base leading-tight">{player.name}</h3>
           <p className="mono text-[10px] text-muted tracking-widest uppercase mt-1">
             {player.position} · {player.nationality} · <span className={rank.text}>{RANK_LABELS[player.rank]}</span>
           </p>
@@ -867,19 +955,14 @@ function MarketSlide({
         </Button>
       )}
 
-      {/* Collapsible action button. Label + ▾ indicator. */}
+      {/* Collapsible action button. Label + ▾ indicator. Cancel (listing
+          or offer) lives INSIDE the expanded form next to the submit,
+          not as a separate chip — keeps the collapsed state clean. */}
       {isOwned ? (
         <CollapsibleAction
           label={card.isListed ? "Edit listing" : "List for sale"}
           open={expanded === "list"}
           onToggle={() => setExpanded(expanded === "list" ? null : "list")}
-          secondary={
-            card.isListed ? (
-              <Button variant="outline" size="sm" onClick={onCancelListing} disabled={processing}>
-                Cancel
-              </Button>
-            ) : null
-          }
         >
           <div className="space-y-3 pt-3">
             <div>
@@ -907,13 +990,33 @@ function MarketSlide({
               <p className="text-muted text-xs mb-1.5">{card.isListed ? "Extend listing" : "Expires in"}</p>
               <DurationPicker value={listDuration} onChange={setListDuration} allowKeep={card.isListed} />
             </div>
-            <Button
-              className="w-full"
-              onClick={card.isListed ? onUpdatePrice : onList}
-              disabled={processing || !listPrice}
-            >
-              {processing ? "…" : card.isListed ? "Update listing" : "List for sale"}
-            </Button>
+            {card.isListed ? (
+              <div className="flex gap-2">
+                <Button
+                  className="flex-1"
+                  onClick={onUpdatePrice}
+                  disabled={processing || !listPrice}
+                >
+                  {processing ? "…" : "Update listing"}
+                </Button>
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  onClick={onCancelListing}
+                  disabled={processing}
+                >
+                  Cancel listing
+                </Button>
+              </div>
+            ) : (
+              <Button
+                className="w-full"
+                onClick={onList}
+                disabled={processing || !listPrice}
+              >
+                {processing ? "…" : "List for sale"}
+              </Button>
+            )}
           </div>
         </CollapsibleAction>
       ) : (
@@ -921,13 +1024,6 @@ function MarketSlide({
           label={myOffer ? `Your offer: $${Number(myOffer.price_per_card).toFixed(2)} · Edit` : "Make offer"}
           open={expanded === "offer"}
           onToggle={() => setExpanded(expanded === "offer" ? null : "offer")}
-          secondary={
-            myOffer ? (
-              <Button variant="outline" size="sm" onClick={onCancelMine} disabled={processing}>
-                Cancel
-              </Button>
-            ) : null
-          }
         >
           <div className="space-y-3 pt-3">
             <div>
@@ -952,9 +1048,33 @@ function MarketSlide({
               <p className="text-muted text-xs mb-1.5">{myOffer ? "Extend offer" : "Expires in"}</p>
               <DurationPicker value={offerDuration} onChange={setOfferDuration} allowKeep={!!myOffer} />
             </div>
-            <Button className="w-full" onClick={onMakeOrUpdate} disabled={processing || !offerAmount}>
-              {processing ? "Sending…" : myOffer ? "Update offer" : "Make offer"}
-            </Button>
+            {myOffer ? (
+              <div className="flex gap-2">
+                <Button
+                  className="flex-1"
+                  onClick={onMakeOrUpdate}
+                  disabled={processing || !offerAmount}
+                >
+                  {processing ? "…" : "Update offer"}
+                </Button>
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  onClick={onCancelMine}
+                  disabled={processing}
+                >
+                  Cancel offer
+                </Button>
+              </div>
+            ) : (
+              <Button
+                className="w-full"
+                onClick={onMakeOrUpdate}
+                disabled={processing || !offerAmount}
+              >
+                {processing ? "Sending…" : "Make offer"}
+              </Button>
+            )}
           </div>
         </CollapsibleAction>
       )}
@@ -998,45 +1118,41 @@ function PriceRow({
   )
 }
 
-// Collapsed action row — label + ▾ indicator on the primary, optional
-// secondary button (Cancel/Cancel Listing) pinned to the right. When
-// open the children render directly below at the same indent.
+// Collapsed action row — full-width pressable with a ▾ indicator that
+// flips on expand. Children (the form) render directly below at the
+// same indent when open.
 function CollapsibleAction({
-  label, open, onToggle, secondary, children,
+  label, open, onToggle, children,
 }: {
   label: string
   open: boolean
   onToggle: () => void
-  secondary?: React.ReactNode
   children: React.ReactNode
 }) {
   return (
     <div>
-      <div className="flex items-stretch gap-2">
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-expanded={open}
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className={cn(
+          "w-full flex items-center justify-between gap-2 px-4 py-3 rounded-xl border text-left transition-colors",
+          open
+            ? "bg-primary/10 border-primary/40 text-foreground"
+            : "bg-background border-card-border text-foreground hover:border-primary/50",
+        )}
+      >
+        <span className="text-sm font-semibold">{label}</span>
+        <span
           className={cn(
-            "flex-1 flex items-center justify-between gap-2 px-4 py-3 rounded-xl border text-left transition-colors",
-            open
-              ? "bg-primary/10 border-primary/40 text-foreground"
-              : "bg-background border-card-border text-foreground hover:border-primary/50",
+            "text-muted transition-transform",
+            open ? "rotate-180" : "rotate-0",
           )}
+          aria-hidden
         >
-          <span className="text-sm font-semibold">{label}</span>
-          <span
-            className={cn(
-              "text-muted transition-transform",
-              open ? "rotate-180" : "rotate-0",
-            )}
-            aria-hidden
-          >
-            ▾
-          </span>
-        </button>
-        {secondary}
-      </div>
+          ▾
+        </span>
+      </button>
       {open && children}
     </div>
   )

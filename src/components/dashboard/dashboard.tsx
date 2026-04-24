@@ -244,7 +244,7 @@ export function Dashboard() {
         <div className="pitch-stripes absolute inset-0 opacity-55" aria-hidden />
         <div className="relative">
           <div className="eyebrow mb-1.5">{dateLabel}</div>
-          <h1 className="serif font-normal text-[28px] leading-[1.05] tracking-tight text-text-primary">
+          <h1 className="font-display text-[28px] leading-[1.05] tracking-tight text-text-primary">
             {isAuthenticated ? (
               <>
                 Welcome back, <span className="text-primary">{displayName}</span>

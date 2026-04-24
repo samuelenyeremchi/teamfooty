@@ -287,8 +287,10 @@ function RevealScene({
           {rankLabel(rank)} pull
         </p>
 
-        {/* Card N of 11 — heading */}
-        <h1 className="font-display text-white text-3xl sm:text-4xl font-normal mt-2 leading-tight tracking-tight italic">
+        {/* Card N of 11 — heading. font-display resolves to Inter
+            semibold sans (non-italic) per globals.css — matches the
+            v2 templates reference exactly. */}
+        <h1 className="font-display text-white text-[26px] sm:text-[30px] mt-2 leading-[1.1]">
           Card {currentIndex + 1} of {total}
         </h1>
 

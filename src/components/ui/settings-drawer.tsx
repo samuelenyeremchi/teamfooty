@@ -50,7 +50,7 @@ export function SettingsDrawer({ open, onClose }: SettingsDrawerProps) {
             className="fixed top-0 right-0 bottom-0 z-50 w-80 max-w-[85vw] bg-card border-l border-card-border shadow-2xl flex flex-col animate-in slide-in-from-right duration-200"
           >
             <div className="flex items-center justify-between px-5 py-4 border-b border-border-subtle">
-              <h2 className="serif text-xl font-normal text-text-primary">Settings</h2>
+              <h2 className="font-display text-xl text-text-primary">Settings</h2>
               <button
                 onClick={onClose}
                 className="text-muted hover:text-text-primary transition-colors"

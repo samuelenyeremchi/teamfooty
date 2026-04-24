@@ -113,7 +113,7 @@ export function BarterBuilder({
         </div>
         <div className="text-right">
           <p className="mono text-[9px] text-muted tracking-widest">WEIGHT</p>
-          <p className={cn("serif tab text-xl leading-none", targetRank.text)}>
+          <p className={cn("tab text-lg leading-none font-semibold", targetRank.text)}>
             {Math.round(targetWeight)}
           </p>
         </div>

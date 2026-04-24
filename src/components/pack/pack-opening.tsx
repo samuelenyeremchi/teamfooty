@@ -2,7 +2,8 @@
 
 import { useState } from "react"
 import { motion, AnimatePresence } from "framer-motion"
-import type { Pack, Player } from "@/types"
+import { ArrowRight, TrendingUp, X } from "lucide-react"
+import type { Pack, Player, PlayerRank } from "@/types"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Button } from "@/components/ui/button"
 import { calculatePackValue } from "@/lib/pack-generator"
@@ -21,8 +22,9 @@ type Phase = "sealed" | "opening" | "revealing" | "complete"
  * Phases:
  *   sealed    — pack art, user taps to open
  *   opening   — brief dramatic animation
- *   revealing — each card is revealed one-at-a-time; user advances manually
- *               so rare pulls get their moment. Skip-to-squad escape hatch.
+ *   revealing — each card revealed one-at-a-time; rank-tinted backdrop
+ *               (radial glow + ray burst) so a rare pull actually feels
+ *               rare. User advances manually via sticky-bottom CTA.
  *   complete  — grid summary of all cards + "Build your team" CTA
  */
 export function PackOpening({ pack, onComplete }: PackOpeningProps) {
@@ -36,11 +38,8 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
   }
 
   const handleNext = () => {
-    if (currentIndex < pack.cards.length - 1) {
-      setCurrentIndex((i) => i + 1)
-    } else {
-      setPhase("complete")
-    }
+    if (currentIndex < pack.cards.length - 1) setCurrentIndex((i) => i + 1)
+    else setPhase("complete")
   }
 
   const handleSkip = () => {
@@ -52,217 +51,359 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
   const isLast = currentIndex === pack.cards.length - 1
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/90 overflow-y-auto">
-      <div className="min-h-full flex items-center justify-center p-4 py-8">
-        <div className="max-w-md w-full">
-          <AnimatePresence mode="wait">
-            {/* SEALED PACK */}
-            {phase === "sealed" && (
+    <div className="fixed inset-0 z-50 bg-black overflow-hidden">
+      <AnimatePresence mode="wait">
+        {/* SEALED PACK */}
+        {phase === "sealed" && (
+          <motion.div
+            key="sealed"
+            initial={{ scale: 0.8, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 1.2, opacity: 0 }}
+            className="absolute inset-0 flex items-center justify-center p-4"
+          >
+            <div className="text-center">
               <motion.div
-                key="sealed"
-                initial={{ scale: 0.8, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 1.2, opacity: 0 }}
-                className="text-center"
+                className="relative w-56 aspect-[63/88] mx-auto mb-8 cursor-pointer"
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.97 }}
+                onClick={handleOpen}
               >
-                <motion.div
-                  className="relative w-56 aspect-[63/88] mx-auto mb-8 cursor-pointer"
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={handleOpen}
-                >
-                  <div className="absolute inset-0 bg-gradient-to-b from-brand-emphasis to-primary rounded-lg border border-primary shadow-2xl shadow-primary/30 overflow-hidden">
-                    <div className="absolute inset-0 card-shimmer" aria-hidden />
-                    <div className="absolute inset-0 flex flex-col items-center justify-center p-6">
-                      <p className="text-white/85 text-[10px] font-semibold uppercase tracking-[0.18em] mb-2">Season Zero</p>
-                      <h3 className="font-display text-white font-bold text-3xl tracking-tight">TeamFooty</h3>
-                      <p className="text-white/70 text-sm mt-1">World Cup 2026</p>
-                      <div className="mt-6 bg-white/15 border border-white/20 rounded-full px-3 py-1">
-                        <span className="font-display text-white text-xs font-semibold tabular tracking-wide">11 cards</span>
-                      </div>
-                    </div>
-                    <div className="absolute top-0 left-0 right-0 h-0.5 bg-rank-worldclass" aria-hidden />
-                  </div>
-                </motion.div>
-
-                <h2 className="font-display text-2xl font-bold text-white mb-2 tracking-tight">Your starter pack</h2>
-                <p className="text-white/70 mb-6 text-sm">Tap to open.</p>
-                <Button onClick={handleOpen} size="lg">Open pack</Button>
-              </motion.div>
-            )}
-
-            {/* OPENING ANIMATION */}
-            {phase === "opening" && (
-              <motion.div
-                key="opening"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="text-center"
-              >
-                <motion.div
-                  className="w-56 aspect-[63/88] mx-auto relative"
-                  animate={{
-                    rotateY: [0, 10, -10, 15, -15, 0],
-                    scale: [1, 1.05, 1.05, 1.1, 1.1, 1.2],
-                  }}
-                  transition={{ duration: 1.5 }}
-                >
-                  <div className="absolute inset-0 bg-gradient-to-b from-primary to-brand-emphasis rounded-lg border-2 border-rank-worldclass shadow-2xl shadow-rank-worldclass/50 overflow-hidden">
-                    <div className="absolute inset-0 bg-white/20" aria-hidden />
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <motion.div
-                        animate={{ scale: [1, 1.6, 2.2], opacity: [1, 0.5, 0] }}
-                        transition={{ duration: 1.5 }}
-                        className="font-display text-white font-black text-6xl tracking-tight"
-                        aria-hidden
-                      >
-                        TF
-                      </motion.div>
+                <div className="absolute inset-0 bg-gradient-to-b from-brand-emphasis to-primary rounded-lg border border-primary shadow-2xl shadow-primary/30 overflow-hidden">
+                  <div className="absolute inset-0 card-shimmer" aria-hidden />
+                  <div className="absolute inset-0 flex flex-col items-center justify-center p-6">
+                    <p className="text-white/85 text-[10px] font-semibold uppercase tracking-[0.18em] mb-2">Season Zero</p>
+                    <h3 className="font-display text-white font-bold text-3xl tracking-tight">TeamFooty</h3>
+                    <p className="text-white/70 text-sm mt-1">World Cup 2026</p>
+                    <div className="mt-6 bg-white/15 border border-white/20 rounded-full px-3 py-1">
+                      <span className="font-display text-white text-xs font-semibold tabular tracking-wide">11 cards</span>
                     </div>
                   </div>
-                </motion.div>
-              </motion.div>
-            )}
-
-            {/* REVEAL — ONE CARD AT A TIME */}
-            {phase === "revealing" && currentCard && (
-              <motion.div
-                key="revealing"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="text-center"
-              >
-                {/* Progress header */}
-                <div className="mb-6">
-                  <p className="mono text-[10px] text-white/70 tracking-[0.24em] uppercase mb-3">
-                    Card {currentIndex + 1} of {pack.cards.length}
-                  </p>
-                  {/* Progress dots */}
-                  <div className="flex justify-center gap-1">
-                    {pack.cards.map((_, i) => (
-                      <div
-                        key={i}
-                        className={cn(
-                          "h-1 rounded-full transition-all",
-                          i < currentIndex
-                            ? "w-4 bg-rank-worldclass/80"
-                            : i === currentIndex
-                              ? "w-6 bg-rank-worldclass"
-                              : "w-1.5 bg-white/20",
-                        )}
-                      />
-                    ))}
-                  </div>
+                  <div className="absolute top-0 left-0 right-0 h-0.5 bg-rank-worldclass" aria-hidden />
                 </div>
+              </motion.div>
+              <h2 className="font-display text-2xl font-bold text-white mb-2 tracking-tight">Your starter pack</h2>
+              <p className="text-white/70 mb-6 text-sm">Tap to open.</p>
+              <Button onClick={handleOpen} size="lg">Open pack</Button>
+            </div>
+          </motion.div>
+        )}
 
-                {/* Current card + commentary — keyed on index so each
-                    reveal gets its own enter/exit animation. */}
-                <AnimatePresence mode="wait">
+        {/* OPENING ANIMATION */}
+        {phase === "opening" && (
+          <motion.div
+            key="opening"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="absolute inset-0 flex items-center justify-center p-4"
+          >
+            <motion.div
+              className="w-56 aspect-[63/88] mx-auto relative"
+              animate={{
+                rotateY: [0, 10, -10, 15, -15, 0],
+                scale: [1, 1.05, 1.05, 1.1, 1.1, 1.2],
+              }}
+              transition={{ duration: 1.5 }}
+            >
+              <div className="absolute inset-0 bg-gradient-to-b from-primary to-brand-emphasis rounded-lg border-2 border-rank-worldclass shadow-2xl shadow-rank-worldclass/50 overflow-hidden">
+                <div className="absolute inset-0 bg-white/20" aria-hidden />
+                <div className="absolute inset-0 flex items-center justify-center">
                   <motion.div
-                    key={currentCard.id}
-                    initial={{ rotateY: 180, scale: 0.8, opacity: 0 }}
-                    animate={{ rotateY: 0, scale: 1, opacity: 1 }}
-                    exit={{ scale: 0.9, opacity: 0 }}
-                    transition={{ duration: 0.55, ease: "easeOut" }}
-                    className="flex justify-center mb-5"
+                    animate={{ scale: [1, 1.6, 2.2], opacity: [1, 0.5, 0] }}
+                    transition={{ duration: 1.5 }}
+                    className="font-display text-white font-black text-6xl tracking-tight"
+                    aria-hidden
                   >
-                    <PlayerCardComponent player={currentCard.player} card={currentCard} size="lg" />
+                    TF
                   </motion.div>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
 
+        {/* REVEAL — one card at a time, rank-tinted ray-burst backdrop. */}
+        {phase === "revealing" && currentCard && (
+          <RevealScene
+            key="revealing"
+            currentIndex={currentIndex}
+            total={pack.cards.length}
+            card={currentCard}
+            isLast={isLast}
+            onNext={handleNext}
+            onSkip={handleSkip}
+            onClose={onComplete}
+          />
+        )}
+
+        {/* COMPLETE — grid summary */}
+        {phase === "complete" && (
+          <motion.div
+            key="complete"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="absolute inset-0 overflow-y-auto flex items-center justify-center p-4 py-8"
+          >
+            <div className="max-w-md w-full text-center">
+              <h2 className="font-display text-2xl font-bold text-white mb-2 tracking-tight">Your cards</h2>
+              <p className="text-white/70 mb-6 text-sm tabular">
+                {worldClassCount > 0 && <span className="text-rank-worldclass font-semibold">{worldClassCount} World Class</span>}
+                {worldClassCount > 0 && eliteCount > 0 && " · "}
+                {eliteCount > 0 && <span className="text-rank-elite font-semibold">{eliteCount} Elite</span>}
+                {(worldClassCount > 0 || eliteCount > 0) && " · "}
+                <span className="text-rank-squad">{pack.cards.length - worldClassCount - eliteCount} Others</span>
+              </p>
+              <div className="flex flex-wrap justify-center gap-3 mb-8">
+                {pack.cards.map((card, i) => (
                   <motion.div
-                    key={`commentary-${currentCard.id}`}
-                    initial={{ y: 10, opacity: 0 }}
-                    animate={{ y: 0, opacity: 1 }}
-                    exit={{ y: -10, opacity: 0 }}
-                    transition={{ duration: 0.3, delay: 0.35 }}
-                    className="max-w-sm mx-auto mb-8"
+                    key={card.id}
+                    initial={{ scale: 0.5, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ duration: 0.3, delay: i * 0.03 }}
                   >
-                    {(() => {
-                      const chip = getPullChip(currentCard.player)
-                      return chip ? (
-                        <div className="inline-flex items-center gap-1.5 bg-rank-worldclass/10 border border-rank-worldclass/30 rounded-full px-3 py-1 mb-3">
-                          <span aria-hidden>↗</span>
-                          <span className="mono text-[10px] text-rank-worldclass tracking-widest font-semibold">
-                            {chip}
-                          </span>
-                        </div>
-                      ) : null
-                    })()}
-                    <p className="text-white/85 text-sm leading-relaxed">
-                      {getCommentary(currentCard.player)}
-                    </p>
+                    <PlayerCardComponent player={card.player} card={card} size="sm" />
                   </motion.div>
-                </AnimatePresence>
-
-                {/* Actions */}
-                <div className="flex flex-col items-center gap-3">
-                  <Button onClick={handleNext} size="lg" className="w-full max-w-xs">
-                    {isLast ? "See your squad" : "Reveal next card"}
-                  </Button>
-                  {!isLast && (
-                    <button
-                      onClick={handleSkip}
-                      className="text-white/60 text-sm hover:text-white transition-colors"
-                    >
-                      Skip to squad
-                    </button>
-                  )}
-                </div>
-              </motion.div>
-            )}
-
-            {/* COMPLETE — grid summary */}
-            {phase === "complete" && (
-              <motion.div
-                key="complete"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="text-center"
-              >
-                <h2 className="font-display text-2xl font-bold text-white mb-2 tracking-tight">Your cards</h2>
-                <p className="text-white/70 mb-6 text-sm tabular">
-                  {worldClassCount > 0 && <span className="text-rank-worldclass font-semibold">{worldClassCount} World Class</span>}
-                  {worldClassCount > 0 && eliteCount > 0 && " · "}
-                  {eliteCount > 0 && <span className="text-rank-elite font-semibold">{eliteCount} Elite</span>}
-                  {(worldClassCount > 0 || eliteCount > 0) && " · "}
-                  <span className="text-rank-squad">{pack.cards.length - worldClassCount - eliteCount} Others</span>
-                </p>
-
-                <div className="flex flex-wrap justify-center gap-3 mb-8">
-                  {pack.cards.map((card, i) => (
-                    <motion.div
-                      key={card.id}
-                      initial={{ scale: 0.5, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      transition={{ duration: 0.3, delay: i * 0.03 }}
-                    >
-                      <PlayerCardComponent player={card.player} card={card} size="sm" />
-                    </motion.div>
-                  ))}
-                </div>
-
-                <Button onClick={onComplete} size="lg">Build your team</Button>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      </div>
+                ))}
+              </div>
+              <Button onClick={onComplete} size="lg">Build your team</Button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }
 
+// Rank accent as a CSS-var name (matches the composite-modal helper).
+function rankVarName(rank: PlayerRank): string {
+  return ({
+    "world-class": "--rank-worldclass",
+    "elite": "--rank-elite",
+    "first-team": "--rank-firstteam",
+    "squad-player": "--rank-squad",
+  } as const)[rank]
+}
+function rankTextClass(rank: PlayerRank): string {
+  return ({
+    "world-class": "text-rank-worldclass",
+    "elite": "text-rank-elite",
+    "first-team": "text-rank-firstteam",
+    "squad-player": "text-rank-squad",
+  } as const)[rank]
+}
+
+// ---------- RevealScene ----------
+// Own sub-component so the ray burst only re-renders when the card
+// changes (the rank color is keyed on the card). Structure: rank-tinted
+// radial backdrop → ray-burst SVG → eyebrow + heading + progress dots →
+// tilted card with heavy drop shadow → pull chip → commentary →
+// sticky-bottom CTA bar.
+
+function RevealScene({
+  currentIndex, total, card, isLast, onNext, onSkip, onClose,
+}: {
+  currentIndex: number
+  total: number
+  card: Pack["cards"][number]
+  isLast: boolean
+  onNext: () => void
+  onSkip: () => void
+  onClose: () => void
+}) {
+  const rank = card.player.rank
+  const rankVar = rankVarName(rank)
+  const rankText = rankTextClass(rank)
+  const pullChip = getPullChip(card.player)
+  const commentary = getCommentary(card.player)
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="absolute inset-0"
+    >
+      {/* Rank-tinted radial glow. Layered with a soft top-wash to
+          avoid looking flat. */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background: `
+            radial-gradient(70% 45% at 50% 38%, color-mix(in srgb, var(${rankVar}) 20%, transparent) 0%, transparent 70%),
+            radial-gradient(110% 70% at 50% 8%, rgba(255,255,255,0.04) 0%, transparent 60%),
+            #070809
+          `,
+        }}
+        aria-hidden
+      />
+
+      {/* Ray burst — 14 lines radiating from the card. Screen-blend
+          keeps them as glowing strokes over the backdrop, not flat lines. */}
+      <svg
+        viewBox="0 0 402 874"
+        preserveAspectRatio="none"
+        className="absolute inset-0 w-full h-full pointer-events-none"
+        style={{ opacity: 0.22, mixBlendMode: "screen" }}
+        aria-hidden
+      >
+        {Array.from({ length: 14 }).map((_, i) => {
+          const angle = i * (360 / 14)
+          const x2 = 201 + Math.cos((angle * Math.PI) / 180) * 600
+          const y2 = 360 + Math.sin((angle * Math.PI) / 180) * 600
+          return (
+            <line
+              key={i}
+              x1="201"
+              y1="360"
+              x2={x2}
+              y2={y2}
+              stroke={`var(${rankVar})`}
+              strokeWidth="1"
+            />
+          )
+        })}
+      </svg>
+
+      {/* Close X — top right. Closes the whole pack-opening flow. */}
+      <button
+        onClick={onClose}
+        aria-label="Close"
+        className="absolute top-3 right-4 z-30 w-10 h-10 rounded-full flex items-center justify-center text-white/75 hover:text-white border border-white/10"
+        style={{
+          background: "rgba(10,12,15,0.55)",
+          backdropFilter: "blur(16px)",
+          WebkitBackdropFilter: "blur(16px)",
+        }}
+      >
+        <X size={20} strokeWidth={1.75} />
+      </button>
+
+      {/* Content — anchored from the top with padding that matches the
+          reference's 72/20 layout. */}
+      <div className="relative h-full overflow-y-auto pt-16 pb-[calc(140px+env(safe-area-inset-bottom))] px-5 text-center">
+        {/* Rank eyebrow */}
+        <p className={cn("mono text-[10px] tracking-[0.22em] uppercase font-semibold", rankText)}>
+          {rankLabel(rank)} pull
+        </p>
+
+        {/* Card N of 11 — heading */}
+        <h1 className="font-display text-white text-3xl sm:text-4xl font-normal mt-2 leading-tight tracking-tight italic">
+          Card {currentIndex + 1} of {total}
+        </h1>
+
+        {/* Progress dots */}
+        <div className="flex justify-center gap-1 mt-3.5">
+          {Array.from({ length: total }).map((_, i) => (
+            <div
+              key={i}
+              className="h-1 rounded-sm transition-all duration-300"
+              style={{
+                width: i < currentIndex ? 8 : i === currentIndex ? 24 : 8,
+                background:
+                  i <= currentIndex
+                    ? `var(${rankVar})`
+                    : "rgba(255,255,255,0.18)",
+                opacity: i < currentIndex ? 0.8 : 1,
+              }}
+            />
+          ))}
+        </div>
+
+        {/* Card — tilted, heavy rank-tinted drop shadow. Keyed on
+            card id so each new reveal re-animates. */}
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={card.id}
+            initial={{ rotateY: 180, scale: 0.85, opacity: 0 }}
+            animate={{ rotateY: 0, scale: 1, opacity: 1 }}
+            exit={{ scale: 0.9, opacity: 0 }}
+            transition={{ duration: 0.55, ease: "easeOut" }}
+            className="mt-9 flex justify-center"
+          >
+            <div
+              style={{
+                transform: "rotateZ(-2deg)",
+                filter: `drop-shadow(0 24px 48px color-mix(in srgb, var(${rankVar}) 40%, transparent))`,
+              }}
+            >
+              <PlayerCardComponent player={card.player} card={card} size="lg" />
+            </div>
+          </motion.div>
+
+          {/* Pull chip — tinted pill with trending icon. Hidden for
+              First Team / Squad (too common to celebrate). */}
+          {pullChip && (
+            <motion.div
+              key={`chip-${card.id}`}
+              initial={{ y: 10, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: -10, opacity: 0 }}
+              transition={{ duration: 0.3, delay: 0.35 }}
+              className="inline-flex items-center gap-2 mt-7 px-4 py-2.5 rounded-full border"
+              style={{
+                background: `color-mix(in srgb, var(${rankVar}) 10%, transparent)`,
+                borderColor: `color-mix(in srgb, var(${rankVar}) 30%, transparent)`,
+              }}
+            >
+              <TrendingUp size={14} className={rankText} strokeWidth={2} />
+              <span className={cn("mono text-[11px] tracking-[0.1em] uppercase font-semibold", rankText)}>
+                {pullChip}
+              </span>
+            </motion.div>
+          )}
+
+          {/* Commentary */}
+          <motion.p
+            key={`commentary-${card.id}`}
+            initial={{ y: 10, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: -10, opacity: 0 }}
+            transition={{ duration: 0.3, delay: 0.35 }}
+            className="text-white/70 text-sm leading-relaxed max-w-[22rem] mx-auto mt-5"
+          >
+            {commentary}
+          </motion.p>
+        </AnimatePresence>
+      </div>
+
+      {/* Sticky bottom CTA bar — primary reveal + secondary skip. */}
+      <div
+        className="absolute bottom-0 left-0 right-0 z-20 px-4 pb-[calc(24px+env(safe-area-inset-bottom))] pt-5 flex flex-col gap-2.5"
+        style={{
+          background:
+            "linear-gradient(180deg, transparent 0%, rgba(7,8,9,0.85) 35%, #070809 65%)",
+        }}
+      >
+        <Button onClick={onNext} size="lg" className="w-full" rightIcon={<ArrowRight size={16} />}>
+          {isLast ? "See your squad" : "Reveal next card"}
+        </Button>
+        {!isLast && (
+          <button
+            onClick={onSkip}
+            className="text-white/55 text-sm hover:text-white transition-colors py-1"
+          >
+            Skip to squad
+          </button>
+        )}
+      </div>
+    </motion.div>
+  )
+}
+
 // ---------- Commentary + pull-chip generators ----------
-// Copy is per rank + position so a World Class forward and a
-// First Team defender don't read the same. Keep them short — the
-// card is the hero, the text is a one-line nudge toward a game
-// action the pull unlocks.
+
+function rankLabel(rank: PlayerRank): string {
+  return ({
+    "world-class": "World Class",
+    "elite": "Elite",
+    "first-team": "First Team",
+    "squad-player": "Squad",
+  } as const)[rank]
+}
 
 function getPullChip(player: Player): string | null {
   if (player.rank === "world-class") {
-    // A 92+ WC inside the 2% WC bucket is roughly the top 0.4% of
-    // all pulls — worth a louder chip. Others get the rank baseline.
     return player.rating >= 92 ? "Top 0.4% pull" : "Top 2% pull"
   }
   if (player.rank === "elite") return "Top 8% pull"

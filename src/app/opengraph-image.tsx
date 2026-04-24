@@ -8,7 +8,7 @@ import { ImageResponse } from "next/og"
 // Node runtime (default). No DB access on this one, but keeping the
 // runtime consistent with /u/[userId]/opengraph-image.tsx avoids two
 // different cold-start profiles for the same feature.
-export const alt = "TeamFooty — fantasy football with tradeable players · World Cup 2026"
+export const alt = "TeamFooty — play fantasy, own your players · World Cup 2026"
 export const size = { width: 1200, height: 630 }
 export const contentType = "image/png"
 
@@ -58,7 +58,7 @@ export default async function RootOG() {
               lineHeight: 1.02,
             }}
           >
-            Fantasy football
+            Play fantasy.
           </span>
           <span
             style={{
@@ -74,17 +74,13 @@ export default async function RootOG() {
               "-webkit-text-fill-color": "transparent",
             }}
           >
-            with tradeable players
+            Own your players.
           </span>
         </div>
 
-        {/* Three pill stats */}
+        {/* Two pill stats — "Free to play" dropped, implied by
+            "Claim free pack" CTA elsewhere. */}
         <div style={{ display: "flex", gap: 32, fontSize: 24 }}>
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            <span style={{ fontSize: 48, fontWeight: 800, color: "#22c55e" }}>Free</span>
-            <span style={{ fontSize: 18, color: "#8b94a8", marginTop: 2 }}>to play</span>
-          </div>
-          <div style={{ width: 1, background: "rgba(255,255,255,0.12)" }} />
           <div style={{ display: "flex", flexDirection: "column" }}>
             <span style={{ fontSize: 48, fontWeight: 800 }}>11</span>
             <span style={{ fontSize: 18, color: "#8b94a8", marginTop: 2 }}>cards per pack</span>

@@ -34,9 +34,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "TeamFooty | Fantasy Football with Tradeable Players",
+  title: "TeamFooty | Play Fantasy. Own Your Players.",
   description:
-    "Claim your free pack of player cards. Build your dream squad. Trade on the marketplace. Compete for exclusive cards. FIFA World Cup 2026.",
+    "Claim your pack. Build your squad. Trade for unnoticed gems. Compete for exclusive cards. Fantasy football for the FIFA World Cup 2026 — with cards you actually own.",
   keywords: [
     "fantasy football",
     "world cup 2026",
@@ -50,9 +50,9 @@ export const metadata: Metadata = {
     icon: "/icon.svg",
   },
   openGraph: {
-    title: "TeamFooty | Fantasy Football World Cup 2026",
+    title: "TeamFooty | Play Fantasy. Own Your Players.",
     description:
-      "Claim your free pack. Build your squad. Trade on the marketplace. Compete for exclusive Elite cards.",
+      "Claim your pack. Build your squad. Trade for unnoticed gems. Compete for exclusive Elite cards.",
     type: "website",
     siteName: "TeamFooty",
     url: "https://teamfooty.vercel.app",

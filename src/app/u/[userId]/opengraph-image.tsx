@@ -177,7 +177,7 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ use
         {/* Footer tag */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 32, fontSize: 16, color: "#8b94a8" }}>
           <span>teamfooty.vercel.app</span>
-          <span>Fantasy football with tradeable players</span>
+          <span>Play fantasy. Own your players.</span>
         </div>
       </div>
     ),

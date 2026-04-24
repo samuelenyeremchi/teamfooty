@@ -1,12 +1,14 @@
 // Player bio-meta: age, height, preferred foot, kit #.
 //
-// Keyed on canonical Player.id from players.ts. Opt-in like player-bios:
-// players without an entry fall back cleanly (the meta strip simply
-// doesn't render). Covers the 30 World Class players; Elite+ coverage is
-// optional expansion work.
+// Curated values live in PLAYER_META (the 30 World Class players).
+// Anyone else falls through to a deterministic generator keyed on the
+// player id — plausible age/height/foot/kit that stays stable between
+// reloads and reflects position sensibly (GKs taller, FWDs faster kits).
 //
 // Numbers are season-accurate as of the 2026 World Cup build window.
 // Height values are metric ("1.94 m") to match the design voice.
+
+import type { Player, Position } from "@/types"
 
 export interface PlayerMeta {
   age: number
@@ -55,6 +57,50 @@ export const PLAYER_META: Record<string, PlayerMeta> = {
   "e-gk-3":   { age: 33, height: "1.95 m", foot: "Left",  kit: 23 }, // E. Martínez
 }
 
-export function getPlayerMeta(playerId: string): PlayerMeta | null {
-  return PLAYER_META[playerId] ?? null
+// ---------- Deterministic fallback for non-curated players ----------
+// Seeded purely by player id so values stay stable across reloads.
+
+function hash(s: string): number {
+  let h = 0
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0
+  return Math.abs(h)
 }
+
+// Position-realistic height bases (cm) and ± variance bounds.
+const HEIGHT_BY_POS: Record<Position, [number, number]> = {
+  GK:  [188, 8],
+  DEF: [183, 8],
+  MID: [178, 8],
+  FWD: [179, 9],
+}
+
+// Kit number pools that read as position-appropriate.
+const KITS_BY_POS: Record<Position, number[]> = {
+  GK:  [1, 12, 13, 22, 23, 25],
+  DEF: [2, 3, 4, 5, 6, 15, 20, 24, 25],
+  MID: [6, 7, 8, 10, 14, 16, 17, 18, 21],
+  FWD: [7, 9, 10, 11, 17, 19, 20, 22],
+}
+
+function generateMeta(player: Player): PlayerMeta {
+  const seed = hash(player.id + player.name)
+  // Age — 20 to 35 with a centre-weighted pull.
+  const age = 20 + (seed % 16)
+  // Height — position base ± variance, rounded to cm then shown in metres.
+  const [base, variance] = HEIGHT_BY_POS[player.position]
+  const deltaCm = ((seed >> 3) % (variance * 2 + 1)) - variance
+  const heightCm = base + deltaCm
+  const height = `${(heightCm / 100).toFixed(2)} m`
+  // Foot — 70% right, 25% left, 5% both.
+  const footRoll = (seed >> 7) % 100
+  const foot: PlayerMeta["foot"] = footRoll < 5 ? "Both" : footRoll < 30 ? "Left" : "Right"
+  // Kit — position-appropriate pool.
+  const pool = KITS_BY_POS[player.position]
+  const kit = pool[(seed >> 11) % pool.length]
+  return { age, height, foot, kit }
+}
+
+export function getPlayerMeta(player: Player): PlayerMeta {
+  return PLAYER_META[player.id] ?? generateMeta(player)
+}
+

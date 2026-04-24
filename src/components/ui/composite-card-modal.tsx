@@ -7,7 +7,7 @@ import { PlayerCardComponent } from "./player-card"
 import { Button } from "./button"
 import { DurationPicker } from "./duration-picker"
 import { cn, formatRelativeExpiry, MARKETPLACE_FEE_RATE } from "@/lib/utils"
-import { getPlayerBio, pickFunFact } from "@/data/player-bios"
+import { getPlayerBio } from "@/data/player-bios"
 import { getPlayerMeta } from "@/data/player-meta"
 import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
@@ -285,23 +285,24 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-3"
       onClick={onClose}
     >
-      <motion.div
+      <div
         role="dialog"
         aria-modal="true"
         aria-label={`${player.shortName} card`}
-        className="bg-card border border-card-border rounded-xl max-w-lg w-full max-h-[92vh] overflow-hidden flex flex-col touch-pan-y"
-        onClick={(e) => e.stopPropagation()}
-        // Pan gesture on the whole dialog — so swipes work anywhere on
-        // the card, including over the PlayerCard art on slide 1. Inner
-        // motion.div handles animation only (no drag).
-        onPanEnd={(_e, info: PanInfo) => {
-          if (Math.abs(info.offset.x) <= Math.abs(info.offset.y)) return
-          if (info.offset.x < -60 && slideIdx < SLIDES.length - 1) paginate(1)
-          else if (info.offset.x > 60 && slideIdx > 0) paginate(-1)
+        // Fixed phone-ish dimensions — same width/height across every
+        // slide so content changes don't reflow the dialog. Caps so the
+        // modal never covers the full screen on mobile or looks oversized
+        // on desktop. Individual slides scroll vertically when they
+        // overflow this fixed canvas.
+        style={{
+          width: "min(420px, calc(100vw - 24px))",
+          height: "min(720px, calc(100vh - 48px))",
         }}
+        className="bg-card border border-card-border rounded-2xl overflow-hidden flex flex-col"
+        onClick={(e) => e.stopPropagation()}
       >
         {/* Slide pager — 1 / 4 · SECTION in mono, matches the v2 design top strip. */}
         <div className="flex items-center justify-between px-5 pt-4 pb-3 shrink-0">
@@ -341,8 +342,12 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
           </div>
         )}
 
-        {/* Slide container — AnimatePresence only; pan gesture lives on
-            the outer dialog so the whole card area is swipeable. */}
+        {/* Slide container — each slide is a draggable motion.div.
+            `drag="x"` captures horizontal gestures reliably on touch
+            (more robust than onPanEnd on iOS Safari); the child wrapper
+            handles vertical scroll when content overflows the fixed
+            modal height. Pointer capture means swipes anywhere — over
+            the PlayerCard, stats, buttons — flip the slide. */}
         <div className="flex-1 overflow-hidden relative">
           <AnimatePresence mode="wait" initial={false} custom={direction}>
             <motion.div
@@ -352,8 +357,17 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
               animate={{ x: 0, opacity: 1 }}
               exit={{ x: -direction * 40, opacity: 0 }}
               transition={{ duration: 0.18 }}
-              className="h-full overflow-y-auto px-6 pb-4"
+              drag="x"
+              dragSnapToOrigin
+              dragElastic={0.2}
+              dragConstraints={{ left: 0, right: 0 }}
+              onDragEnd={(_e, info: PanInfo) => {
+                if (info.offset.x < -60 && slideIdx < SLIDES.length - 1) paginate(1)
+                else if (info.offset.x > 60 && slideIdx > 0) paginate(-1)
+              }}
+              className="h-full"
             >
+              <div className="h-full overflow-y-auto px-6 pb-5 overscroll-contain">
               {SLIDES[slideIdx] === "face" && <FaceSlide card={card} />}
               {SLIDES[slideIdx] === "stats" && <StatsSlide card={card} />}
               {SLIDES[slideIdx] === "market" && (
@@ -399,11 +413,11 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
                   onMakeOrNegotiate={handleOpenCreateBarter}
                 />
               )}
+              </div>
             </motion.div>
           </AnimatePresence>
         </div>
-
-      </motion.div>
+      </div>
     </div>
   )
 }
@@ -491,8 +505,7 @@ function HeaderBand({ card }: { card: PlayerCard }) {
 // Age / Height / Foot (+ kit if known) editorial meta strip. Opt-in on
 // player meta — absent entries render nothing.
 function FaceMetaStrip({ card }: { card: PlayerCard }) {
-  const meta = getPlayerMeta(card.player.id)
-  if (!meta) return null
+  const meta = getPlayerMeta(card.player)
   const items = [
     { l: "AGE",    v: String(meta.age) },
     { l: "HEIGHT", v: meta.height },
@@ -511,21 +524,16 @@ function FaceMetaStrip({ card }: { card: PlayerCard }) {
   )
 }
 
-// Story block — short bio + one fun fact. Opt-in on player-bios.
+// Story block — short bio only. Fun facts removed for launch; can be
+// reintroduced later without touching this component (the data already
+// lives in player-bios.ts).
 function StoryBlock({ card }: { card: PlayerCard }) {
   const entry = getPlayerBio(card.player.id)
   if (!entry) return null
-  const fact = pickFunFact(card.player.id, card.id)
   return (
     <div className="bg-background rounded-xl p-4">
       <p className="mono text-[10px] text-muted tracking-widest uppercase mb-2">Story</p>
       <p className="text-foreground/90 text-[13px] leading-relaxed">{entry.bio}</p>
-      {fact && (
-        <div className="mt-3 pt-3 border-t border-dashed border-card-border/60 flex items-start gap-2">
-          <span className="text-primary text-sm leading-none mt-0.5">✦</span>
-          <p className="text-primary/85 text-[12px] leading-relaxed italic">{fact}</p>
-        </div>
-      )}
     </div>
   )
 }
@@ -632,19 +640,25 @@ function BarterTradeEquation({
           </svg>
         </div>
 
-        {/* Offered cards — stacked vertically when 2+, single when 1 */}
+        {/* Offered cards — cap the visible stack at 2 so a 3+ card
+            trade doesn't push the balance meter + action CTAs off the
+            visible slide area. Overflow renders as a "+N more" chip. */}
         <div className="flex flex-col gap-1.5 items-center">
           {offered.length > 0 ? (
-            offered.slice(0, 3).map((c, i) => {
-              const p = getPlayerById(c.playerId)
-              return p ? <PlayerCardComponent key={i} player={p} size="sm" /> : null
-            })
+            <>
+              {offered.slice(0, 2).map((c, i) => {
+                const p = getPlayerById(c.playerId)
+                return p ? <PlayerCardComponent key={i} player={p} size="sm" /> : null
+              })}
+              {offered.length > 2 && (
+                <span className="mono text-[10px] text-muted tracking-widest bg-background/60 border border-card-border rounded-full px-2 py-0.5">
+                  +{offered.length - 2} more
+                </span>
+              )}
+            </>
           ) : offeredCount > 0 ? (
             <p className="text-muted text-sm">{offeredCount} card{offeredCount === 1 ? "" : "s"}</p>
           ) : null}
-          {offered.length > 3 && (
-            <p className="mono text-[9px] text-muted tracking-wider">+{offered.length - 3} more</p>
-          )}
         </div>
       </div>
 
@@ -693,9 +707,10 @@ function FaceSlide({ card }: { card: PlayerCard }) {
   return (
     <div className="space-y-3">
       {/* The card itself — keeps the existing PlayerCard surface with
-          its placeholder silhouette + attribute bars. */}
+          its placeholder silhouette + attribute bars. `md` sizing keeps
+          it prominent without dominating the fixed modal height. */}
       <div className="flex flex-col items-center gap-3">
-        <PlayerCardComponent player={player} card={card} size="lg" />
+        <PlayerCardComponent player={player} card={card} size="md" />
         <div className="text-center">
           <h3 className="text-foreground font-semibold text-lg leading-tight">{player.name}</h3>
           <p className="mono text-[10px] text-muted tracking-widest uppercase mt-1">

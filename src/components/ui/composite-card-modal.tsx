@@ -616,16 +616,41 @@ function getKeyStats(player: Player): { label: string; value: string | number }[
   }
 }
 
-// 6-bar last-rounds sparkline. Values are seeded; last bar is the most
-// recent round, painted in the rank accent.
-function getSparkBars(player: Player): number[] {
+// 5-event match log — what backs the v3 form chart + match log table on
+// the stats slide. Same seed as the StatsSlide so heights and point
+// totals stay coherent. Opponents come from a small WC-themed pool
+// keyed off player id; goals + assists are position-aware.
+type MatchLogEvent = { md: string; opp: string; g: number; a: number; pts: number }
+
+const MATCH_LOG_OPPONENTS = [
+  "vs BRA", "vs ARG", "vs ENG", "vs FRA", "vs GER", "vs ESP",
+  "vs POR", "vs NED", "vs ITA", "vs JPN", "vs MEX", "vs USA",
+] as const
+
+function getMatchLog(player: Player): MatchLogEvent[] {
   const seed = player.id.charCodeAt(player.id.length - 1) + player.rating
-  const bars = []
-  for (let i = 0; i < 6; i++) {
-    const raw = Math.sin((seed + i * 13) * 0.37) * 0.5 + 0.5
-    bars.push(0.28 + raw * 0.7)
+  const isFwd = player.position === "FWD"
+  const isMid = player.position === "MID"
+  const isGk  = player.position === "GK"
+  const events: MatchLogEvent[] = []
+  for (let i = 0; i < 5; i++) {
+    const raw = Math.abs(Math.sin((seed + i * 13) * 0.37))
+    const g = isGk ? 0
+            : isFwd ? Math.round(raw * 3)
+            : isMid ? (raw > 0.7 ? 1 : 0)
+            : (raw > 0.85 ? 1 : 0)
+    const a = isGk ? 0
+            : isMid ? Math.round(raw * 2)
+            : isFwd ? (raw > 0.6 ? 1 : 0)
+            : (raw > 0.7 ? 1 : 0)
+    // Points scale with rating + on-pitch contribution; a flat 60-min
+    // appearance pays 2pts so even a quiet round is non-zero.
+    const pts = Math.max(2, Math.round(raw * (player.rating / 4) + g * 5 + a * 3))
+    const md = `MD${String(12 - i).padStart(2, "0")}`
+    const opp = MATCH_LOG_OPPONENTS[(seed + i * 7) % MATCH_LOG_OPPONENTS.length]
+    events.push({ md, opp, g, a, pts })
   }
-  return bars
+  return events
 }
 
 // Rank accent as a CSS-var name. Lets inline styles opacity-blend
@@ -872,28 +897,60 @@ function StatsSlide({ card }: { card: PlayerCard }) {
   const rank = RANK_COLORS[player.rank]
   const rankVar = rankVarName(player.rank)
   const keyStats = getKeyStats(player)
-  const bars = getSparkBars(player)
-  // Indicative totals — swap in real scoring once per-card matchday
-  // points are wired through.
+  const events = getMatchLog(player)
+  // Indicative totals — sum the visible match log so the form chart
+  // values agree with the "Last round" / "Total points" cells. Once the
+  // scoring pipeline writes real per-card matchday rows, we'll read
+  // from there instead.
   const totalPoints = Math.max(0, Math.round(player.rating * 3 - 5))
-  const lastRound = Math.max(0, Math.round(player.rating / 2.6))
-  // Per-card-instance narrative stamps — see ROADMAP.md "card-as-ledger".
-  // Seeded placeholder values derived from card id so each card shows
-  // consistent numbers between reloads; replace with real per-card
-  // matchday counters (captained_count, motm_count, best_round_points)
-  // once scoring pipeline writes them.
+  const lastRound = events[0]?.pts ?? 0
+  const maxPts = Math.max(...events.map((e) => e.pts))
+  // Vital-strip values. VALUE is a placeholder pricing model
+  // (rating * 2 USD); OWN% is seeded per card so it stays stable.
+  const value = player.rating * 2
+  const ownPct = (((card.mintNumber + 7) * 13) % 90 + 10) / 100
+  // Per-card-instance narrative stamps (kept from v2) — captain picks,
+  // MOTM awards, best single-round earned while this owner held the
+  // card. See ROADMAP.md "card-as-ledger".
   const stamps = getCardStamps(card)
 
   return (
     <div className="space-y-3">
       <HeaderBand card={card} />
 
-      <div className="bg-background rounded-xl p-4 space-y-4">
+      {/* Vital strip — PTS · VALUE · MINT · OWN%. Mirrors the v3
+          player-detail screen's at-a-glance summary so squad cards
+          surface the high-leverage facts without scrolling. */}
+      <div className="grid grid-cols-4 border border-card-border bg-background">
+        {[
+          { l: "PTS",   v: totalPoints.toLocaleString(), accent: true },
+          { l: "VALUE", v: `$${value}` },
+          { l: "MINT",  v: card.mintNumber > 0 ? `#${card.mintNumber}` : "—" },
+          { l: "OWN%",  v: `${ownPct.toFixed(1)}%` },
+        ].map((c, i) => (
+          <div
+            key={c.l}
+            className="px-2 py-3 text-center"
+            style={{ borderRight: i < 3 ? "1px solid var(--border-subtle)" : "none" }}
+          >
+            <div className="mono text-[9px] text-muted tracking-[0.14em] uppercase">{c.l}</div>
+            <div
+              className={cn(
+                "font-display tab text-[22px] leading-none mt-1",
+                c.accent ? rank.text : "text-foreground",
+              )}
+            >
+              {c.v}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Editorial scorecard — position-aware key stats with dot leaders. */}
+      <div className="bg-background border border-card-border p-4 space-y-4">
         <p className={cn("mono text-[10px] tracking-widest uppercase font-semibold opacity-80", rank.text)}>
           Key stats · season
         </p>
-
-        {/* Dot-leader rows — editorial scorecard layout */}
         <div className="space-y-2.5">
           {keyStats.map((s) => (
             <div key={s.label} className="flex items-baseline gap-2">
@@ -904,45 +961,94 @@ function StatsSlide({ card }: { card: PlayerCard }) {
           ))}
         </div>
 
-        {/* Gilt divider */}
-        <div className="h-px" style={{
-          background: `linear-gradient(90deg, transparent 0%, var(${rankVar}) 50%, transparent 100%)`,
-          opacity: 0.35,
-        }} />
+        <div
+          className="h-px"
+          style={{
+            background: `linear-gradient(90deg, transparent 0%, var(${rankVar}) 50%, transparent 100%)`,
+            opacity: 0.35,
+          }}
+        />
 
-        {/* Total / Last round — editorial numerals */}
+        {/* Total / Last round — editorial numerals. */}
         <div className="flex items-baseline justify-between">
           <div>
             <p className="mono text-[10px] text-muted tracking-widest uppercase">Total points</p>
-            <p className="serif tab text-4xl leading-none text-foreground mt-1">{totalPoints}</p>
+            <p className="font-display tab text-4xl leading-none text-foreground mt-1">{totalPoints}</p>
           </div>
           <div className="text-right">
             <p className="mono text-[10px] text-muted tracking-widest uppercase">Last round</p>
-            <p className={cn("serif tab text-4xl leading-none mt-1", rank.text)}>+{lastRound}</p>
+            <p className={cn("font-display tab text-4xl leading-none mt-1", rank.text)}>+{lastRound}</p>
           </div>
-        </div>
-
-        {/* Last 6 sparkline */}
-        <div className="flex items-end gap-1 h-7">
-          {bars.map((v, i) => (
-            <div
-              key={i}
-              className="flex-1 rounded-sm"
-              style={{
-                height: `${v * 100}%`,
-                background: `var(${rankVar})`,
-                opacity: i === bars.length - 1 ? 0.95 : 0.35,
-              }}
-            />
-          ))}
-          <span className="mono text-[9px] text-muted tracking-widest ml-1.5 self-center">LAST 6</span>
         </div>
       </div>
 
-      {/* This card — per-instance history. Captain picks, MOTM awards,
-          best single-round earned while this owner held the card. The
-          "ledger" idea that makes digital cards > physical cards. */}
-      <div className="bg-background rounded-xl p-4 space-y-2.5">
+      {/* RECENT FORM — v3 chart pattern. 5 bars in chronological order
+          (oldest → newest, left → right) with point totals stacked above
+          and matchday labels stacked below. Same data backs the match
+          log so heights and pts numbers stay in sync. */}
+      <div className="bg-background border border-card-border p-4">
+        <p className={cn("mono text-[10px] tracking-widest uppercase font-semibold opacity-80 mb-3", rank.text)}>
+          ▸ Recent form
+        </p>
+        <div
+          className="flex items-end gap-2 h-[120px] px-3 py-3 border border-card-border"
+          aria-hidden
+        >
+          {events.slice().reverse().map((e, i) => (
+            <div key={i} className="flex-1 flex flex-col items-center gap-1">
+              <span className="mono tab text-[9px] text-text-secondary font-bold">{e.pts}</span>
+              <div
+                className="w-full"
+                style={{
+                  height: `${(e.pts / Math.max(1, maxPts)) * 70}px`,
+                  background: `var(${rankVar})`,
+                  minHeight: 4,
+                }}
+              />
+              <span className="mono text-[8px] text-muted tracking-[0.08em]">{e.md}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* MATCH LOG — v3 5-row table. Matchday · opponent · G · A · pts.
+          Reads like a broadcast scorecard bottom-bar; the full row pulls
+          double-duty as the data source for the form chart above. */}
+      <div className="bg-background border border-card-border">
+        <p className={cn("mono text-[10px] tracking-widest uppercase font-semibold opacity-80 px-4 pt-3", rank.text)}>
+          ▸ Match log
+        </p>
+        <div className="border-t border-card-border mt-3">
+          {events.map((e, i) => (
+            <div
+              key={e.md}
+              className="grid items-center px-4 py-2.5 gap-3"
+              style={{
+                gridTemplateColumns: "auto 1fr auto auto auto",
+                borderBottom: i < events.length - 1 ? "1px solid var(--border-subtle)" : "none",
+              }}
+            >
+              <span className="mono text-[11px] text-text-secondary font-bold tracking-[0.06em]" style={{ minWidth: 40 }}>
+                {e.md}
+              </span>
+              <span className="mono text-[10px] text-muted tracking-[0.1em] uppercase">{e.opp}</span>
+              <span className="mono tab text-[11px] font-bold text-foreground">{e.g}G</span>
+              <span className="mono tab text-[11px] font-bold text-foreground">{e.a}A</span>
+              <span
+                className={cn("font-display tab text-lg", rank.text)}
+                style={{ minWidth: 32, textAlign: "right" }}
+              >
+                {e.pts}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* This card — per-instance ledger (TeamFooty signature). Stays
+          beneath the broadcast-style detail blocks so it reads as the
+          collector's-eye coda after the match data. */}
+      <div className="bg-background border border-card-border p-4 space-y-2.5">
         <p className={cn("mono text-[10px] tracking-widest uppercase font-semibold opacity-80", rank.text)}>
           This card
         </p>

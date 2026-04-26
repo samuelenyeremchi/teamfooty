@@ -12,7 +12,6 @@ import { HelpButton } from "@/components/ui/help-button"
 import { cn } from "@/lib/utils"
 import { FORMATIONS, type FormationConfig } from "@/lib/formations"
 import { getNationGradient } from "@/lib/nation-colors"
-import { getPositionColor } from "@/lib/scoring"
 import { useAppStore } from "@/lib/store"
 
 interface TeamBuilderProps {
@@ -902,10 +901,18 @@ function Summary({ label, value, tone }: { label: string; value: string; tone?: 
 }
 
 // --------------------------------------------------------------------------
-// MobilePitchSlot — portrait-pitch avatar dot (62px circle with rating +
-// position chip + optional captain badge + name label). Absolute-positioned
-// by percentage so the layout scales with device width. Empty slot is a
-// dashed circle with a plus icon and the role label.
+// MobilePitchSlot — portrait-pitch jersey-shaped slot. SVG kit silhouette
+// (sleeves + V-neck body) filled with the player's nation gradient and
+// stroked in the rank color. Empty slots render the same outline dashed
+// with a plus + role label inside. Absolute-positioned by percentage so
+// the layout scales with device width.
+
+// Jersey path drawn into a 64×64 viewBox. Two sleeves angled outward,
+// a small V-neck, body widening from shoulders down. Kept as one
+// continuous path so fill/stroke render consistently across browsers
+// and a single drop-shadow filter can wrap the whole shape.
+const JERSEY_PATH =
+  "M 0 18 L 12 8 L 24 8 L 30 16 L 36 8 L 48 8 L 60 18 L 50 22 L 48 22 L 48 60 L 12 60 L 12 22 L 10 22 Z"
 
 function MobilePitchSlot({
   slot,
@@ -927,14 +934,12 @@ function MobilePitchSlot({
   isSelected: boolean
   /** Called for empty slot taps. */
   onSlotClick: () => void
-  /** Called when the user taps a filled avatar-dot. Routes through
+  /** Called when the user taps a filled jersey. Routes through
    *  `handleCardSelect` so bench → lineup swaps work in one tap. */
   onCardTap: (card: PlayerCard) => void
   onSetCaptain: () => void
   onRemove: () => void
 }) {
-  const posClass = getPositionColor(slot.position)
-  // Extract hex from Tailwind class fallback by reading from --position-* tokens.
   const positionVar = `var(--position-${slot.position.toLowerCase()})`
 
   if (!card) {
@@ -943,20 +948,30 @@ function MobilePitchSlot({
         onClick={onSlotClick}
         aria-label={`Empty ${slot.label} slot`}
         className={cn(
-          "absolute flex flex-col items-center justify-center gap-1 w-16 h-16 rounded-full -translate-x-1/2 -translate-y-1/2",
-          "transition-colors",
-          isSelected ? "ring-2 ring-primary" : "",
+          "absolute -translate-x-1/2 -translate-y-1/2 group",
+          "transition-transform",
+          isSelected && "scale-[1.06]",
         )}
-        style={{
-          left: `${x}%`,
-          top: `${y}%`,
-          background: "rgba(10,12,15,0.55)",
-          border: `1.5px dashed ${positionVar}55`,
-          color: positionVar,
-        }}
+        style={{ left: `${x}%`, top: `${y}%`, width: 64, height: 64 }}
       >
-        <Plus className="w-[18px] h-[18px]" strokeWidth={1.75} />
-        <span className="mono text-[9px] font-bold tracking-[0.08em]">{slot.label}</span>
+        <svg viewBox="0 0 60 60" className="absolute inset-0 w-full h-full" aria-hidden>
+          <path
+            d={JERSEY_PATH}
+            fill="rgba(11,11,12,0.55)"
+            stroke={positionVar}
+            strokeWidth="1.5"
+            strokeDasharray="3 2"
+            strokeLinejoin="round"
+            opacity={isSelected ? 1 : 0.55}
+          />
+        </svg>
+        <div
+          className="absolute inset-0 flex flex-col items-center justify-center pt-2"
+          style={{ color: positionVar }}
+        >
+          <Plus className="w-[16px] h-[16px]" strokeWidth={2} />
+          <span className="mono text-[8.5px] font-bold tracking-[0.08em] mt-0.5">{slot.label}</span>
+        </div>
       </button>
     )
   }
@@ -967,9 +982,9 @@ function MobilePitchSlot({
     card.player.rank === "elite"        ? "var(--rank-elite)" :
     card.player.rank === "first-team"   ? "var(--rank-firstteam)" :
                                           "var(--rank-squad)"
-  // Show captain/remove tray only when this slot is selected; otherwise
-  // tapping the dot simply selects it (subsequent tap on a card in the
-  // Available panel fills or swaps).
+  // Per-jersey gradient id keyed off the card so two jerseys with the
+  // same nation tint side-by-side don't collide on SVG `url(#)` lookups.
+  const gradId = `jersey-${card.id}`
   return (
     <div
       className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1.5 w-[88px]"
@@ -979,34 +994,53 @@ function MobilePitchSlot({
         onClick={() => onCardTap(card)}
         aria-label={`${card.player.shortName}, ${slot.label}`}
         className={cn(
-          "relative w-[62px] h-[62px] rounded-full flex flex-col items-center justify-center",
+          "relative w-[64px] h-[64px] flex items-center justify-center",
           "transition-transform",
           isSelected && "scale-[1.06]",
         )}
-        style={{
-          background: `radial-gradient(circle at 50% 30%, ${nation.from}88 0%, ${nation.to} 100%)`,
-          border: `2px solid ${rankColor}`,
-          boxShadow: `0 8px 20px -8px ${rankColor}`,
-        }}
+        style={{ filter: `drop-shadow(0 6px 12px ${rankColor}55)` }}
       >
-        <span
-          className="serif tab text-[22px] leading-[0.9] text-white"
-          style={{ textShadow: "0 1px 2px rgba(0,0,0,0.5)" }}
-        >
-          {card.player.rating}
-        </span>
-        <span
-          className={cn("mono text-[8px] font-bold mt-0.5", posClass)}
-          style={{
-            color: "#0a0c0f",
-            background: positionVar,
-            padding: "1px 5px",
-            borderRadius: 2,
-            letterSpacing: "0.04em",
-          }}
-        >
-          {card.player.position}
-        </span>
+        <svg viewBox="0 0 60 60" className="absolute inset-0 w-full h-full" aria-hidden>
+          <defs>
+            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={nation.from} />
+              <stop offset="100%" stopColor={nation.to} />
+            </linearGradient>
+          </defs>
+          <path
+            d={JERSEY_PATH}
+            fill={`url(#${gradId})`}
+            stroke={rankColor}
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+        </svg>
+        {/* Rating + position chip stacked over the jersey body. The
+            font-display (Anton) keeps the kit-number broadcast feel
+            without dragging a serif into the pitch view. */}
+        <div className="relative flex flex-col items-center pt-3.5 pointer-events-none">
+          <span
+            className="font-display tab text-white"
+            style={{ fontSize: 20, lineHeight: 0.9, textShadow: "0 1px 2px rgba(0,0,0,0.55)" }}
+          >
+            {card.player.rating}
+          </span>
+          <span
+            className="mono"
+            style={{
+              color: "#0a0c0f",
+              background: positionVar,
+              padding: "1px 4px",
+              borderRadius: 2,
+              letterSpacing: "0.04em",
+              fontSize: 7.5,
+              fontWeight: 800,
+              marginTop: 2,
+            }}
+          >
+            {card.player.position}
+          </span>
+        </div>
         {isCaptain && (
           <span
             className="absolute -top-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center font-mono text-[11px] font-black"

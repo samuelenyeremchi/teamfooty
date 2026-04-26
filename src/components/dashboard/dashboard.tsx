@@ -394,35 +394,36 @@ export function Dashboard() {
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-6">
           {/* Left column */}
           <div className="flex flex-col gap-6">
-            {/* ---- Featured cards carousel ---- */}
+            {/* ---- Featured cards carousel — horizontal scroll, points-
+                only meta strip. Cards render player-only (no card prop)
+                so the top strip falls back to "№ POS" instead of a mint
+                number these aren't owned instances. */}
             <Section
               title="In form this week"
-              subtitle="Top-rated World Class players · live gains arrive on matchday"
+              subtitle="Highest point winners last week"
               linkHref="/marketplace?rank=world-class"
               linkText="View all"
             >
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+              <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">
                 {FEATURED_PLAYERS.map((p) => (
                   <button
                     key={p.id}
                     type="button"
                     onClick={() => openPlayerFloor(p.id, p.shortName)}
                     disabled={openingCard === p.id}
-                    className="flex flex-col items-center gap-2 disabled:opacity-50"
+                    className="flex flex-col items-center gap-2 flex-shrink-0 disabled:opacity-50"
                   >
                     <PlayerCardComponent player={p} size="sm" />
-                    <div className="flex items-baseline justify-between w-full px-0.5">
-                      <span className="mono tab text-[11px] text-primary">+{Math.round(p.rating / 9)}pts</span>
-                      <span className="mono tab text-[11px] text-muted">${(p.rating * 1.2).toFixed(0)}</span>
-                    </div>
+                    <span className="mono tab text-[11px] text-primary font-bold">
+                      +{Math.round(p.rating / 9)} pts
+                    </span>
                   </button>
                 ))}
               </div>
             </Section>
 
-            {/* ---- Recent trades + next fixture -------------------------- */}
-            <div className="grid grid-cols-1 md:grid-cols-[1.4fr_1fr] gap-6">
-              <Section title="Recent trades" linkHref="/marketplace" linkText="Marketplace" eyebrow="Last 24h">
+            {/* ---- Recent trades --------------------------------------- */}
+            <Section title="Recent trades" linkHref="/marketplace" linkText="Marketplace" eyebrow="Last 24h">
                 <div>
                   {dashLoading ? (
                     Array.from({ length: 4 }).map((_, i) => (
@@ -478,38 +479,6 @@ export function Dashboard() {
                 </div>
               </Section>
 
-              {/* Next fixture / Season Pool teaser — real fixture feed lands
-                  in a later phase; for now it showcases the Season Pool so
-                  new users see the economics at a glance. */}
-              <section
-                className="rounded-lg border border-border-subtle p-5 flex flex-col"
-                style={{ background: "linear-gradient(180deg, var(--surface-raised) 0%, var(--surface-elevated) 100%)" }}
-              >
-                <div className="eyebrow">Season Pool</div>
-                <div className="serif tab text-[44px] leading-none mt-2 text-text-primary">
-                  {formatCurrency(Number(prizePool) || 0)}
-                </div>
-                <p className="text-[13px] text-muted mt-2.5 leading-snug">
-                  5% of marketplace fees flow here. S0 pays out in packs + Elite
-                  cards; cash payouts begin with the 2026/27 club season.
-                </p>
-                <div className="mt-auto pt-5 border-t border-border-subtle">
-                  <div className="flex justify-between items-baseline">
-                    <span className="text-[12px] text-muted">Your contribution</span>
-                    <span className="mono tab text-[13px] text-text-primary">$0.00</span>
-                  </div>
-                  <div className="flex justify-between items-baseline mt-2.5">
-                    <span className="text-[12px] text-muted">Top 1,000 tier</span>
-                    <span className="mono tab text-[13px] text-primary">5 Elite cards</span>
-                  </div>
-                  <div className="flex justify-between items-baseline mt-2.5">
-                    <span className="text-[12px] text-muted">Winner tier</span>
-                    <span className="text-[13px] text-text-primary">1-of-1 Elite card</span>
-                  </div>
-                </div>
-              </section>
-            </div>
-
             {/* ---- Top rated by position (tabbed) ------------------------ */}
             <Section
               title={`Top rated · ${POSITION_GROUPS.find((g) => g.position === positionTab)?.label}`}
@@ -532,35 +501,28 @@ export function Dashboard() {
                   </button>
                 ))}
               </div>
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-                {currentPositionTop.map((p, i) => {
-                  const tone = rankTone(p.rank)
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => openPlayerFloor(p.id, p.shortName)}
-                      disabled={openingCard === p.id}
-                      className="tf-card-inner hover-lift p-3.5 text-left disabled:opacity-50"
-                    >
-                      <div className="flex items-baseline justify-between">
-                        <span className={cn("serif tab text-sm", i === 0 ? "text-rank-worldclass" : i === 1 ? "text-rank-squad" : "text-muted")}>
-                          #{i + 1}
-                        </span>
-                        <span className="mono text-[10px]" style={{ color: rankFgVar[tone] }}>
-                          {RANK_LABELS[p.rank]}
-                        </span>
-                      </div>
-                      <div className="flex items-baseline gap-2.5 mt-3.5">
-                        <div className="serif tab text-[34px] leading-none text-text-primary">{p.rating}</div>
-                        <div className="min-w-0">
-                          <div className="text-[13px] font-medium truncate text-text-primary">{p.shortName}</div>
-                          <div className="mono text-[10px] text-muted uppercase tracking-[0.08em] truncate">{p.nationality}</div>
-                        </div>
-                      </div>
-                    </button>
-                  )
-                })}
+              {/* Same horizontal-scroll pattern as Your Collection — full
+                  player cards (size sm), rendered without a card prop so
+                  the top strip shows "№ POS" rather than a mint number,
+                  with a tiny rank-tinted ordinal under each. */}
+              <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">
+                {currentPositionTop.map((p, i) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => openPlayerFloor(p.id, p.shortName)}
+                    disabled={openingCard === p.id}
+                    className="flex flex-col items-center gap-2 flex-shrink-0 disabled:opacity-50"
+                  >
+                    <PlayerCardComponent player={p} size="sm" />
+                    <span className={cn(
+                      "mono tab text-[11px] font-bold",
+                      i === 0 ? "text-rank-worldclass" : "text-muted",
+                    )}>
+                      #{i + 1}
+                    </span>
+                  </button>
+                ))}
               </div>
             </Section>
 
@@ -705,6 +667,38 @@ export function Dashboard() {
                   label="Review barters"
                   sub="Fee-free swaps"
                 />
+              </div>
+            </section>
+
+            {/* Season Pool — moved here from the left column. Sits right
+                below Quick actions so the contribution disclosure is
+                adjacent to the actions that produce it (browse / barter
+                / forge). S0 disclosure stays explicit. */}
+            <section
+              className="rounded-lg border border-border-subtle p-5 flex flex-col"
+              style={{ background: "linear-gradient(180deg, var(--surface-raised) 0%, var(--surface-elevated) 100%)" }}
+            >
+              <div className="eyebrow eyebrow-acid">Season Pool</div>
+              <div className="serif tab text-[44px] leading-none mt-2 text-text-primary">
+                {formatCurrency(Number(prizePool) || 0)}
+              </div>
+              <p className="text-[13px] text-muted mt-2.5 leading-snug">
+                5% of marketplace fees flow here. S0 pays out in packs + Elite
+                cards; cash payouts begin with the 2026/27 club season.
+              </p>
+              <div className="mt-4 pt-4 border-t border-border-subtle">
+                <div className="flex justify-between items-baseline">
+                  <span className="text-[12px] text-muted">Your contribution</span>
+                  <span className="mono tab text-[13px] text-text-primary">$0.00</span>
+                </div>
+                <div className="flex justify-between items-baseline mt-2.5">
+                  <span className="text-[12px] text-muted">Top 1,000 tier</span>
+                  <span className="mono tab text-[13px] text-primary">5 Elite cards</span>
+                </div>
+                <div className="flex justify-between items-baseline mt-2.5">
+                  <span className="text-[12px] text-muted">Winner tier</span>
+                  <span className="text-[13px] text-text-primary">1-of-1 Elite card</span>
+                </div>
               </div>
             </section>
 

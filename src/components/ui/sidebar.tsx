@@ -52,7 +52,9 @@ export function Sidebar() {
             eyebrow WC · 2026 hairline underneath. Guarded so a dirty
             team builder can intercept. */}
         <GuardedLink href="/" className="px-2.5 block">
-          <div className="flex items-baseline gap-1.5">
+          {/* v3 Stadium wordmark — Anton ALL-CAPS, two-tone (white "TEAM",
+              acid "FOOTY"). Gap kept tight so it reads as one mark. */}
+          <div className="flex items-baseline gap-1">
             <span className="font-display text-3xl leading-none text-text-primary">Team</span>
             <span className="font-display text-3xl leading-none text-primary">Footy</span>
           </div>
@@ -106,16 +108,16 @@ export function Sidebar() {
         </div>
 
         {/* Season Pool widget — brand-tinted gradient, serif value, the
-            ground-truth disclosure that S0 pays in cards. Values are
-            placeholder until the /api/prize-pool hook is wired through. */}
+            ground-truth disclosure that S0 pays in cards. Uses brand
+            tokens so the acid-lime palette picks up automatically. */}
         <div
           className="mt-auto p-3.5 rounded-md border"
           style={{
-            background: "linear-gradient(180deg, rgba(34,197,94,0.12) 0%, rgba(34,197,94,0.02) 100%)",
-            borderColor: "rgba(34,197,94,0.18)",
+            background: "linear-gradient(180deg, var(--brand-soft) 0%, transparent 100%)",
+            borderColor: "var(--brand-soft)",
           }}
         >
-          <div className="eyebrow" style={{ color: "var(--brand)" }}>Season Pool</div>
+          <div className="eyebrow eyebrow-acid">Season Pool</div>
           <div className="serif tab text-3xl leading-none mt-1 text-text-primary">
             $24,890
           </div>
@@ -129,7 +131,7 @@ export function Sidebar() {
         {isAuthenticated ? (
           <div className="flex items-center gap-2.5 p-2.5 rounded-md border border-border-subtle">
             <div className="w-8 h-8 rounded-full flex items-center justify-center text-brand-foreground font-bold text-xs"
-              style={{ background: "linear-gradient(135deg, #22c55e, #0ea66b)" }}
+              style={{ background: "linear-gradient(135deg, var(--brand), var(--brand-emphasis))" }}
             >
               {(displayName || "U")[0].toUpperCase()}
             </div>

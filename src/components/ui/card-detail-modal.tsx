@@ -595,7 +595,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                       )}
                     </div>
                   )}
-                  <p className="text-muted text-[11px] italic -mt-1">
+                  <p className="text-muted text-[11px] -mt-1">
                     Offers apply to any <span className="text-foreground">{player.shortName}</span> card — not just this listing.
                   </p>
 

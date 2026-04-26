@@ -226,6 +226,7 @@
   --color-primary: var(--brand);
   --color-primary-foreground: var(--brand-foreground);
   --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
   --color-brand-emphasis: var(--brand-emphasis);
   --color-brand-soft: var(--brand-soft);
   --color-accent: var(--rank-worldclass);
@@ -262,11 +263,10 @@
 
   /* Fonts — populated from next/font CSS variables set in layout.tsx.
      v3 Stadium: display is Anton (condensed sans) for ALL-CAPS page
-     titles + wordmark; the italic Instrument Serif is demoted to a
-     secondary face used by `.serif` for stat numerals only. */
+     titles, wordmark, and (via `.serif`) hero numerals. No italic
+     face — the editorial Instrument Serif was retired with v3. */
   --font-sans: var(--font-text), system-ui, -apple-system, sans-serif;
   --font-display: var(--font-display), "Oswald", "Helvetica Neue Condensed", "Arial Narrow", sans-serif;
-  --font-display-italic: var(--font-display-italic), "Instrument Serif", "Times New Roman", serif;
   --font-mono: var(--font-mono-text), ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
 
   /* v3 Stadium signal as a Tailwind color so `bg-signal`, `text-ink`,
@@ -338,9 +338,10 @@ a:focus-visible,
 /* v3 Stadium type system — three faces, three intents:
    - `.font-display` → Anton condensed sans, ALL-CAPS, slight track.
      Wordmark, page titles, section heads, scoreboard headlines.
-   - `.serif`        → italic Instrument Serif. Demoted to hero
-     numerals only (player-card rating, prices, point totals). Never
-     a heading.
+   - `.serif`        → Anton tabular, no caps, no italic. Used by every
+     hero numeral in the app (ratings, prices, point totals, "$"). Name
+     kept for backwards-compat with existing markup; the look is
+     scoreboard-condensed-sans, not editorial serif.
    - `.mono`         → JetBrains Mono for eyebrows, prices, labels. */
 .font-display {
   font-family: var(--font-display), "Anton", "Oswald", "Helvetica Neue Condensed", "Arial Narrow", sans-serif;
@@ -350,9 +351,12 @@ a:focus-visible,
   text-transform: uppercase;
 }
 .serif {
-  font-family: var(--font-display-italic), "Instrument Serif", "Times New Roman", serif;
-  font-style: italic;
-  letter-spacing: -0.01em;
+  font-family: var(--font-display), "Anton", "Oswald", "Helvetica Neue Condensed", "Arial Narrow", sans-serif;
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: 0.005em;
+  font-variant-numeric: tabular-nums;
+  text-transform: none;
 }
 
 /* Mono — JetBrains at zero-slashed glyphs. For numeric labels, prices,

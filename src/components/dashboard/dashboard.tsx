@@ -230,48 +230,54 @@ export function Dashboard() {
   return (
     <>
       {/* ---- Mobile hero band (md-down) ----------------------------------
-          Replaces the desktop PageHeader. Pitch-stripes backdrop for the
-          broadcast feel, compact italic-serif welcome that highlights
-          the display name in brand green, and a kickoff pill with the
-          full d/h/m countdown inline. */}
+          v3 Stadium hero: acid-stripe wash + Anton welcome (the wordmark-
+          style headline), then a giant tabular countdown where the
+          d/h/m unit letters are acid-tinted to match the prototype's
+          "47D 12H 34M" treatment. */}
       <div
         className="md:hidden relative overflow-hidden border-b border-border-subtle"
         style={{
-          padding: "18px 16px 22px",
-          background: "linear-gradient(180deg, var(--surface-raised) 0%, var(--surface-base) 100%)",
+          padding: "20px 16px 22px",
+          background: "var(--surface-base)",
         }}
       >
-        <div className="pitch-stripes absolute inset-0 opacity-55" aria-hidden />
+        <div className="tex-stripes absolute inset-0" aria-hidden />
         <div className="relative">
-          <div className="eyebrow mb-1.5">{dateLabel}</div>
-          <h1 className="font-display text-[28px] leading-[1.05] text-text-primary">
+          <div className="eyebrow mb-2">
+            <span className="eyebrow-acid">▸</span> {dateLabel}
+          </div>
+          <h1
+            className="font-display text-text-primary"
+            style={{ fontSize: 32, lineHeight: 0.95, letterSpacing: "0.005em" }}
+          >
             {isAuthenticated ? (
               <>
-                Welcome back, <span className="text-primary">{displayName}</span>
+                Welcome back, <span className="text-primary">{displayName}.</span>
               </>
             ) : (
               "Welcome to TeamFooty"
             )}
           </h1>
 
-          {/* Kickoff pill — warn-tinted, three `NN[d|h|m]` pairs inline. */}
-          <div
-            className="mt-3.5 flex items-center gap-2.5 px-3 py-2 rounded-[10px]"
-            style={{
-              background: "rgba(245,182,66,0.08)",
-              border: "1px solid rgba(245,182,66,0.22)",
-            }}
-          >
-            <span className="eyebrow" style={{ color: "var(--rank-worldclass)" }}>
-              Kickoff
-            </span>
-            <div className="ml-auto flex items-baseline gap-1">
-              <span className="serif tab text-[22px] leading-none text-text-primary">{countdown.days}</span>
-              <span className="mono text-[10px] text-muted">d</span>
-              <span className="serif tab text-[22px] leading-none text-text-primary ml-1">{countdown.hours}</span>
-              <span className="mono text-[10px] text-muted">h</span>
-              <span className="serif tab text-[22px] leading-none text-text-primary ml-1">{countdown.minutes}</span>
-              <span className="mono text-[10px] text-muted">m</span>
+          {/* Big-numerals countdown — Anton tabular, acid-tinted unit
+              suffixes. Reads as a scoreboard, not a pill. */}
+          <div className="mt-4">
+            <div className="mono uppercase eyebrow-acid" style={{ fontSize: 9, letterSpacing: "0.22em" }}>
+              ▸ Kickoff · Los Angeles
+            </div>
+            <div
+              className="font-display tab text-text-primary mt-1"
+              style={{ fontSize: 56, lineHeight: 0.9, letterSpacing: "-0.01em" }}
+            >
+              {countdown.days}
+              <span className="text-primary">D</span>{" "}
+              {countdown.hours}
+              <span className="text-primary">H</span>{" "}
+              {countdown.minutes}
+              <span className="text-primary">M</span>
+            </div>
+            <div className="mono uppercase text-muted mt-1.5" style={{ fontSize: 10, letterSpacing: "0.14em" }}>
+              Jun 11 · 2026 · World Cup opens
             </div>
           </div>
         </div>

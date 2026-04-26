@@ -1040,64 +1040,92 @@ export function Marketplace() {
             </div>
           </div>
 
-          {/* Filters — Stadium DNA. Search bar (ink-raised + hairline +
-              mono-uppercase placeholder + search glyph), then a flat
-              wrapping pill row for position + rarity in mono-uppercase
-              with paper-on-ink active state. Sort pulls right as the
-              same pill family. The rainbow-colored rarity buttons are
-              gone — flatness reads cleaner and lets the row of cards
-              below carry the rank colour. */}
-          <div className="mb-5 space-y-3">
-            <div className="flex items-center gap-2.5 px-3 h-10 border border-border-soft bg-surface-raised">
-              <Search className="w-4 h-4 text-muted flex-shrink-0" strokeWidth={1.75} />
-              <input
-                type="text"
-                placeholder="Search players, teams..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="flex-1 bg-transparent text-foreground text-sm placeholder:font-mono placeholder:uppercase placeholder:text-[11px] placeholder:tracking-[0.14em] placeholder:text-muted focus:outline-none"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(["ALL", "GK", "DEF", "MID", "FWD"] as const).map((pos) => (
-                <button
-                  key={pos}
-                  onClick={() => setPosFilter(pos)}
-                  className={cn(
-                    "mono uppercase text-[10px] tracking-[0.12em] font-bold px-3 py-1.5 border transition-colors",
-                    posFilter === pos
-                      ? "bg-paper text-ink border-paper"
-                      : "border-border-soft text-muted hover:text-foreground",
-                  )}
-                >
-                  {pos}
-                </button>
-              ))}
-              <span className="w-px h-4 bg-border-soft mx-1" aria-hidden />
-              {(["ALL", "world-class", "elite", "first-team", "squad-player"] as const).map((r) => (
-                <button
-                  key={r}
-                  onClick={() => setRarityFilter(r)}
-                  className={cn(
-                    "mono uppercase text-[10px] tracking-[0.12em] font-bold px-3 py-1.5 border transition-colors",
-                    rarityFilter === r
-                      ? "bg-paper text-ink border-paper"
-                      : "border-border-soft text-muted hover:text-foreground",
-                  )}
-                >
-                  {r === "ALL" ? "All" : RANK_LABELS[r] || r}
-                </button>
-              ))}
+          {/* Filters — Stadium DNA in three stacked rows.
+              1. Search row: ink-raised input with mono-uppercase
+                 placeholder + leading Search glyph, sort select
+                 pulled to the right as the same chip family.
+              2. Position row: 5-col grid (ALL/GK/DEF/MID/FWD).
+              3. Player-category row: 5-col grid (ALL/WC/Elite/1st/
+                 Squad).
+              Both pill rows share the same grid template so every
+              chip is uniform in width. Active state forces ink-black
+              via inline style so it can't be overridden by the
+              global text-foreground inheritance. */}
+          <div className="mb-5 space-y-2.5">
+            {/* Search row */}
+            <div className="flex gap-2">
+              <div className="flex-1 flex items-center gap-2.5 px-3 h-10 border border-border-soft bg-surface-raised">
+                <Search className="w-4 h-4 text-muted flex-shrink-0" strokeWidth={1.75} />
+                <input
+                  type="text"
+                  placeholder={`Search ${totalListings.toLocaleString()} listings...`}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="flex-1 min-w-0 bg-transparent text-foreground text-sm placeholder:font-mono placeholder:uppercase placeholder:text-[11px] placeholder:tracking-[0.14em] placeholder:text-muted focus:outline-none"
+                />
+              </div>
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortBy)}
-                className="ml-auto mono uppercase text-[10px] tracking-[0.12em] font-bold px-2.5 py-1.5 border border-border-soft bg-surface-raised text-foreground focus:outline-none focus:border-primary"
+                className="mono uppercase text-[10px] tracking-[0.12em] font-bold px-3 h-10 border border-border-soft bg-surface-raised text-foreground focus:outline-none focus:border-primary"
               >
                 <option value="price-high">Price · High</option>
                 <option value="price-low">Price · Low</option>
                 <option value="rating">Rating</option>
               </select>
+            </div>
+
+            {/* Position grid — uniform widths via 5-col grid. */}
+            <div className="grid grid-cols-5 gap-1.5">
+              {(["ALL", "GK", "DEF", "MID", "FWD"] as const).map((pos) => {
+                const active = posFilter === pos
+                return (
+                  <button
+                    key={pos}
+                    onClick={() => setPosFilter(pos)}
+                    className={cn(
+                      "mono uppercase text-[10px] tracking-[0.12em] font-bold px-2 py-2 border transition-colors text-center",
+                      active
+                        ? "bg-paper border-paper"
+                        : "border-border-soft text-muted hover:text-foreground",
+                    )}
+                    style={active ? { color: "var(--ink)" } : undefined}
+                  >
+                    {pos}
+                  </button>
+                )
+              })}
+            </div>
+
+            {/* Player-category grid — same template as position so the
+                pill widths line up exactly. Short labels avoid the
+                truncation that "World Class" / "Squad Player" would
+                otherwise cause inside narrow cells. */}
+            <div className="grid grid-cols-5 gap-1.5">
+              {([
+                { key: "ALL" as const,           label: "ALL" },
+                { key: "world-class" as const,   label: "WC" },
+                { key: "elite" as const,         label: "Elite" },
+                { key: "first-team" as const,    label: "1st" },
+                { key: "squad-player" as const,  label: "Squad" },
+              ]).map(({ key, label }) => {
+                const active = rarityFilter === key
+                return (
+                  <button
+                    key={key}
+                    onClick={() => setRarityFilter(key)}
+                    className={cn(
+                      "mono uppercase text-[10px] tracking-[0.12em] font-bold px-2 py-2 border transition-colors text-center",
+                      active
+                        ? "bg-paper border-paper"
+                        : "border-border-soft text-muted hover:text-foreground",
+                    )}
+                    style={active ? { color: "var(--ink)" } : undefined}
+                  >
+                    {label}
+                  </button>
+                )
+              })}
             </div>
           </div>
 

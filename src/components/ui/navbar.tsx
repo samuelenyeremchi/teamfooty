@@ -74,44 +74,41 @@ export function Navbar() {
         </div>
       </nav>
 
-      {/* Mobile bottom tab bar — 90px total (56px interactive + 34px iOS
-          safe-area strip at the bottom so the home indicator has room).
-          Active tab shows a green dot above the icon, not a text colour
-          change alone — matches the v2 iOS spec. `md:hidden` — Sidebar
-          replaces this on desktop. */}
+      {/* Mobile bottom tab bar — v3 Stadium pattern. Active tab is a
+          full-fill acid-on-ink cell, inactive tabs are quiet ink with
+          muted icon + mono uppercase label. Hairline dividers between
+          tabs match the broadcast scoreboard chrome. */}
       <nav
         aria-label="Mobile"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-border-subtle backdrop-blur-xl"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-border-subtle"
         style={{
-          background: "rgba(11,11,12,0.88)",
+          background: "var(--surface-base)",
           height: 90,
           paddingBottom: 34,
-          paddingTop: 8,
+          paddingTop: 0,
         }}
       >
-        <div className="flex items-start justify-around h-full">
+        <div className="flex h-[56px]">
           {navItems.map(({ href, label, Icon }) => {
             const active = pathname === href
             return (
               <GuardedLink
                 key={href}
                 href={href}
+                aria-label={`${label}${active ? " · current" : ""}`}
                 className={cn(
-                  "relative flex flex-col items-center gap-[3px] flex-1 pt-1 transition-colors",
-                  active ? "text-text-primary" : "text-text-quaternary",
+                  "flex-1 flex flex-col items-center justify-center gap-1 transition-colors",
+                  "border-r border-border-subtle last:border-r-0",
+                  active
+                    ? "bg-primary text-brand-foreground"
+                    : "text-text-quaternary hover:text-text-secondary",
                 )}
               >
-                {/* Indicator dot above the icon — the iOS 26 pattern.
-                    Only renders on the active tab so inactive tabs stay
-                    quiet. */}
-                {active && (
-                  <span className="absolute top-1 w-1 h-1 rounded-full bg-primary" />
-                )}
-                <Icon
-                  className="w-[22px] h-[22px]"
-                  strokeWidth={active ? 2 : 1.75}
-                />
-                <span className="text-[10px] font-semibold tracking-[0.04em]">
+                <Icon className="w-[20px] h-[20px]" strokeWidth={active ? 2.25 : 1.75} />
+                <span
+                  className="mono uppercase tracking-[0.14em]"
+                  style={{ fontSize: 9.5, fontWeight: 800 }}
+                >
                   {label}
                 </span>
               </GuardedLink>

@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils"
 import { FORMATIONS, type FormationConfig } from "@/lib/formations"
 import { getNationGradient } from "@/lib/nation-colors"
 import { useAppStore } from "@/lib/store"
+import { calculateSquadStrength } from "@/lib/scoring"
 
 interface TeamBuilderProps {
   cards: PlayerCard[]
@@ -362,8 +363,13 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
   const avgRating = startersArr.length > 0
     ? (startersArr.reduce((sum, c) => sum + c.player.rating, 0) / startersArr.length).toFixed(1)
     : "—"
-  const squadValue = startersArr.reduce((sum, c) => sum + c.player.rating * 1.2, 0) +
-    bench.filter(Boolean).reduce((sum, c) => sum + (c as PlayerCard).player.rating * 0.6, 0)
+  // Squad Strength replaces the old $-value figure. 0–1000 score.
+  // See calculateSquadStrength in src/lib/scoring.ts for the algo.
+  const squadStrength = calculateSquadStrength(
+    startersArr,
+    bench.filter((c): c is PlayerCard => c !== null),
+    captainId,
+  )
   const projectedPoints = Math.round(
     startersArr.reduce((sum, c) => sum + c.player.rating * 1.8, 0) +
     (captainId ? (startersArr.find((c) => c.id === captainId)?.player.rating ?? 0) * 0.9 : 0),
@@ -578,7 +584,7 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
             </div>
             <div className="grid grid-cols-2 gap-3.5 mt-5 pt-4.5 border-t border-border-subtle">
               <Summary label="Avg rating" value={avgRating} />
-              <Summary label="Squad value" value={`$${squadValue.toFixed(0)}`} />
+              <Summary label="Squad strength" value={String(squadStrength)} />
               <Summary
                 label="Captain"
                 value={captainCard ? captainCard.player.shortName : "—"}

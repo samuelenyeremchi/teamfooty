@@ -110,6 +110,33 @@ export function calculateWeightedScore(
   return Math.round((groupStagePoints * SCORING_WEIGHT_GROUP + knockoutPoints * SCORING_WEIGHT_KNOCKOUT) * 10) / 10
 }
 
+// Squad Strength — a single 0–1000 quality score for a managed squad.
+// Replaces the old "Squad Value" $-figure on the home + team views.
+//
+// Composition:
+//   starters[i].rating         — full weight per starter (only starters earn points)
+//   captain (if any) bonus     — +50% of the captain's rating (captain = 1.5× points)
+//   bench[i].rating × 0.30     — bench depth contributes meaningfully but discounted
+//
+// The raw total is then scaled by ~1.075 so a hypothetical max squad
+// (8 starters × 99 + captain bonus + 3 bench × 99) lands at ~1000.
+// Result is clamped to [0, 1000] and rounded — the UI shows the bare
+// number ("550"), no denominator.
+export function calculateSquadStrength(
+  starters: { id: string; player: { rating: number } }[],
+  bench: { id: string; player: { rating: number } }[] = [],
+  captainCardId: string | null = null,
+): number {
+  if (starters.length === 0) return 0
+  const starterSum = starters.reduce((sum, c) => sum + c.player.rating, 0)
+  const captain = captainCardId ? starters.find((c) => c.id === captainCardId) : null
+  const captainBonus = captain ? captain.player.rating * 0.5 : 0
+  const benchSum = bench.reduce((sum, c) => sum + c.player.rating * 0.3, 0)
+  const raw = starterSum + captainBonus + benchSum
+  const scaled = Math.round(raw * 1.075)
+  return Math.max(0, Math.min(1000, scaled))
+}
+
 // Canonical tournament stage derived from a matchday integer.
 // Group stage matchdays are 1–3; knockout matchdays 4–8 (R32 → Final).
 // Anything outside that range is rejected rather than silently bucketed.

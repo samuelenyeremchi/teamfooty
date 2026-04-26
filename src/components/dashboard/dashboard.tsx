@@ -14,6 +14,7 @@ import {
   ChevronRight,
 } from "lucide-react"
 import { useAppStore } from "@/lib/store"
+import { calculateSquadStrength } from "@/lib/scoring"
 import { useAuth } from "@/lib/auth"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { CompositeCardModal } from "@/components/ui/composite-card-modal"
@@ -186,14 +187,24 @@ export function Dashboard() {
   const startersAssigned = starterSlots.filter((s) => squadRec[s] != null).length
   const countdown = getCountdown(WORLD_CUP_START)
 
-  // Rough squad value — sum of rating × $1.2 across the user's cards.
-  // Until the marketplace ships a real per-card price feed this is the
-  // best proxy; it tracks with portfolio quality the way the v2 mock
-  // intended.
-  const squadValue = useMemo(
-    () => cards.reduce((sum, c) => sum + c.player.rating * 1.2, 0),
-    [cards],
-  )
+  // Squad Strength — 0–1000 quality score for the lineup. Resolves
+  // starter-slot card ids out of the saved squad → cards, then defers
+  // to calculateSquadStrength (src/lib/scoring.ts) for the formula.
+  // Surfaced bare ("550") on the hero stat strip — no denominator.
+  const squadStrength = useMemo(() => {
+    const cardById = new Map(cards.map((c) => [c.id, c]))
+    const starters = starterSlots
+      .map((s) => squadRec[s])
+      .filter((id): id is string => typeof id === "string")
+      .map((id) => cardById.get(id))
+      .filter((c): c is PlayerCard => Boolean(c))
+    const benchIds = (squad.bench ?? []) as (string | null)[]
+    const benchCards = benchIds
+      .filter((id): id is string => typeof id === "string")
+      .map((id) => cardById.get(id))
+      .filter((c): c is PlayerCard => Boolean(c))
+    return calculateSquadStrength(starters, benchCards, squad.captainCardId ?? null)
+  }, [cards, squad, starterSlots, squadRec])
 
   useEffect(() => {
     let cancelled = false
@@ -322,8 +333,8 @@ export function Dashboard() {
           compact
         />
         <HeroStat
-          label="Squad Val"
-          value={formatCurrency(squadValue)}
+          label="Squad Strength"
+          value={String(squadStrength)}
           sub={`${cards.length} card${cards.length === 1 ? "" : "s"}`}
           compact
         />
@@ -376,7 +387,7 @@ export function Dashboard() {
         {/* ---- Desktop 4-up stat strip (md-up) -------------------------- */}
         <div className="hidden md:grid grid-cols-4 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden mb-7">
           <HeroStat label="Your Points" value={userPoints.weighted ? userPoints.weighted.toLocaleString() : "0"} sub={userPoints.weighted ? "Weighted score" : "Earn in matches"} tone="brand" />
-          <HeroStat label="Squad Value" value={formatCurrency(squadValue)} sub={`${cards.length} cards · ${startersAssigned}/8 starters`} />
+          <HeroStat label="Squad Strength" value={String(squadStrength)} sub={`${cards.length} cards · ${startersAssigned}/8 starters`} />
           <HeroStat label="Global Rank" value={rankDisplay} sub={rankSub} />
           <HeroStat label="Days to Kickoff" value={String(countdown.days)} sub="June 11, 2026" tone="wc" />
         </div>
@@ -390,10 +401,12 @@ export function Dashboard() {
           </div>
         )}
 
-        {/* ---- Two-column body -------------------------------------------- */}
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-6">
-          {/* Left column */}
-          <div className="flex flex-col gap-6">
+        {/* ---- Single-column flow ---------------------------------------
+            User-specified ordering (top → bottom): In form · Best
+            Managers · Top rated · Your collection · Recent sales ·
+            Quick actions · Prize Pool · (Signed-out CTA). Bounded to
+            max-w-3xl on desktop so the rails don't sprawl. */}
+        <div className="flex flex-col gap-6 max-w-3xl mx-auto">
             {/* ---- Featured cards carousel — horizontal scroll, points-
                 only meta strip. Cards render player-only (no card prop)
                 so the top strip falls back to "№ POS" instead of a mint
@@ -422,62 +435,66 @@ export function Dashboard() {
               </div>
             </Section>
 
-            {/* ---- Recent trades --------------------------------------- */}
-            <Section title="Recent trades" linkHref="/marketplace" linkText="Marketplace" eyebrow="Last 24h">
-                <div>
-                  {dashLoading ? (
-                    Array.from({ length: 4 }).map((_, i) => (
-                      <div key={i} className="grid grid-cols-[32px_1fr_auto] gap-3.5 py-2.5 items-center">
-                        <Skeleton className="w-8 h-8 rounded-md" />
-                        <div className="space-y-1">
-                          <Skeleton className="h-3 w-24" />
-                          <Skeleton className="h-2 w-16" />
-                        </div>
-                        <Skeleton className="h-4 w-12" />
-                      </div>
-                    ))
-                  ) : data.recentSales.length > 0 ? (
-                    data.recentSales.slice(0, 5).map((sale, i) => {
-                      const tone = rankTone(sale.rank as PlayerRank)
-                      const handle = () => {
-                        if (sale.cardId) openCardById(sale.cardId, sale.playerName, sale.playerId)
-                        else if (sale.playerId) openPlayerFloor(sale.playerId, sale.playerName)
-                        else router.push(`/marketplace?q=${encodeURIComponent(sale.playerName)}`)
-                      }
-                      return (
-                        <button
-                          key={sale.cardId || `${sale.playerName}-${i}`}
-                          onClick={handle}
-                          disabled={openingCard === sale.cardId}
-                          className={cn(
-                            "hover-lift w-full grid grid-cols-[32px_1fr_auto] gap-3.5 px-2.5 py-2.5 items-center rounded-md text-left disabled:opacity-50",
-                            i < data.recentSales.length - 1 && i < 4 && "border-b border-border-subtle",
-                          )}
-                        >
-                          <div
-                            className="w-8 h-8 mono tab rounded-md flex items-center justify-center text-[11px] font-bold"
-                            style={{ background: rankBgVar[tone], color: rankFgVar[tone] }}
-                          >
-                            {sale.rating}
-                          </div>
-                          <div>
-                            <div className="text-[13px] text-text-primary font-medium">{sale.playerName}</div>
-                            <div className="text-[11px] text-muted">→ {sale.buyer} · {sale.timeAgo}</div>
-                          </div>
-                          <div className="serif tab text-lg text-text-primary">${sale.price.toFixed(2)}</div>
-                        </button>
-                      )
-                    })
-                  ) : (
-                    <EmptyState
-                      icon={<ShoppingCart />}
-                      title="No trades yet"
-                      description="Be the first to buy or sell. Your listings power the Season Pool."
-                      size="sm"
-                    />
+            {/* ---- Best Managers — top scorers from last week --------- */}
+            <section className="tf-card p-5">
+              <div className="flex items-baseline justify-between mb-3.5">
+                <h3 className="font-display text-lg">Best Managers</h3>
+                <span className="eyebrow">Last week</span>
+              </div>
+              {dashLoading ? (
+                Array.from({ length: 5 }).map((_, i) => (
+                  <div key={i} className="flex items-center justify-between px-1 py-2">
+                    <div className="flex items-center gap-3">
+                      <Skeleton className="h-4 w-4" />
+                      <Skeleton className="h-3 w-20" />
+                    </div>
+                    <Skeleton className="h-3 w-8" />
+                  </div>
+                ))
+              ) : data.top10.length > 0 ? (
+                <>
+                  {data.top10.slice(0, 5).map((entry, i, arr) => (
+                    <div
+                      key={entry.rank}
+                      className={cn(
+                        "flex items-center gap-3 px-1 py-2.5",
+                        i < arr.length - 1 && "border-b border-border-subtle",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "serif tab text-base w-5.5",
+                          entry.rank === 1 && "text-rank-worldclass",
+                          entry.rank === 2 && "text-rank-squad",
+                          entry.rank === 3 && "text-[#c68456]",
+                          entry.rank > 3 && "text-muted",
+                        )}
+                      >
+                        {entry.rank}
+                      </span>
+                      <span className="flex-1 text-[13px] text-text-primary truncate">{entry.name}</span>
+                      <span className="mono tab text-[12px] text-text-secondary">{entry.points.toLocaleString()}</span>
+                    </div>
+                  ))}
+                  {data.userRank && data.userRank > 5 && (
+                    <div className="mt-3 pt-2.5 border-t border-dashed border-border-subtle flex items-center gap-3 px-1">
+                      <span className="serif tab text-sm text-primary w-8">
+                        {data.userRank > 9999 ? `${(data.userRank / 1000).toFixed(1)}k` : data.userRank.toLocaleString()}
+                      </span>
+                      <span className="flex-1 text-[13px] text-primary">you</span>
+                      <span className="mono tab text-[12px] text-primary">{userPoints.weighted.toLocaleString()}</span>
+                    </div>
                   )}
-                </div>
-              </Section>
+                </>
+              ) : (
+                <EmptyState
+                  icon={<Trophy />}
+                  title="Opens at kickoff"
+                  description="Last week's best managers appear here once matchdays start."
+                  size="sm"
+                />
+              )}
+            </section>
 
             {/* ---- Top rated by position (tabbed) ------------------------ */}
             <Section
@@ -549,95 +566,63 @@ export function Dashboard() {
                 </div>
               </Section>
             )}
-          </div>
 
-          {/* Right rail */}
-          <div className="flex flex-col gap-4">
-            {/* Top 10 leaderboard */}
-            <section className="tf-card p-5">
-              <div className="flex items-baseline justify-between mb-3.5">
-                <h3 className="font-display text-lg">Top 10</h3>
-                <span className="eyebrow">Live</span>
-              </div>
-              {dashLoading ? (
-                Array.from({ length: 5 }).map((_, i) => (
-                  <div key={i} className="flex items-center justify-between px-1 py-2">
-                    <div className="flex items-center gap-3">
-                      <Skeleton className="h-4 w-4" />
-                      <Skeleton className="h-3 w-20" />
+            {/* ---- Recent sales ---------------------------------------- */}
+            <Section title="Recent sales" linkHref="/marketplace" linkText="Marketplace" eyebrow="Last 24h">
+              <div>
+                {dashLoading ? (
+                  Array.from({ length: 4 }).map((_, i) => (
+                    <div key={i} className="grid grid-cols-[32px_1fr_auto] gap-3.5 py-2.5 items-center">
+                      <Skeleton className="w-8 h-8 rounded-md" />
+                      <div className="space-y-1">
+                        <Skeleton className="h-3 w-24" />
+                        <Skeleton className="h-2 w-16" />
+                      </div>
+                      <Skeleton className="h-4 w-12" />
                     </div>
-                    <Skeleton className="h-3 w-8" />
-                  </div>
-                ))
-              ) : data.top10.length > 0 ? (
-                <>
-                  {data.top10.slice(0, 5).map((entry, i, arr) => (
-                    <div
-                      key={entry.rank}
-                      className={cn(
-                        "flex items-center gap-3 px-1 py-2.5",
-                        i < arr.length - 1 && "border-b border-border-subtle",
-                      )}
-                    >
-                      <span
+                  ))
+                ) : data.recentSales.length > 0 ? (
+                  data.recentSales.slice(0, 5).map((sale, i) => {
+                    const tone = rankTone(sale.rank as PlayerRank)
+                    const handle = () => {
+                      if (sale.cardId) openCardById(sale.cardId, sale.playerName, sale.playerId)
+                      else if (sale.playerId) openPlayerFloor(sale.playerId, sale.playerName)
+                      else router.push(`/marketplace?q=${encodeURIComponent(sale.playerName)}`)
+                    }
+                    return (
+                      <button
+                        key={sale.cardId || `${sale.playerName}-${i}`}
+                        onClick={handle}
+                        disabled={openingCard === sale.cardId}
                         className={cn(
-                          "serif tab text-base w-5.5",
-                          entry.rank === 1 && "text-rank-worldclass",
-                          entry.rank === 2 && "text-rank-squad",
-                          entry.rank === 3 && "text-[#c68456]",
-                          entry.rank > 3 && "text-muted",
+                          "hover-lift w-full grid grid-cols-[32px_1fr_auto] gap-3.5 px-2.5 py-2.5 items-center rounded-md text-left disabled:opacity-50",
+                          i < data.recentSales.length - 1 && i < 4 && "border-b border-border-subtle",
                         )}
                       >
-                        {entry.rank}
-                      </span>
-                      <span className="flex-1 text-[13px] text-text-primary truncate">{entry.name}</span>
-                      <span className="mono tab text-[12px] text-text-secondary">{entry.points.toLocaleString()}</span>
-                    </div>
-                  ))}
-                  {data.userRank && data.userRank > 5 && (
-                    <div className="mt-3 pt-2.5 border-t border-dashed border-border-subtle flex items-center gap-3 px-1">
-                      <span className="serif tab text-sm text-primary w-8">
-                        {data.userRank > 9999 ? `${(data.userRank / 1000).toFixed(1)}k` : data.userRank.toLocaleString()}
-                      </span>
-                      <span className="flex-1 text-[13px] text-primary">you</span>
-                      <span className="mono tab text-[12px] text-primary">{userPoints.weighted.toLocaleString()}</span>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <EmptyState
-                  icon={<Trophy />}
-                  title="Opens at kickoff"
-                  description="The top 10 appears here on day 1 of the tournament."
-                  size="sm"
-                />
-              )}
-            </section>
-
-            {/* Countdown */}
-            <section
-              className="rounded-lg border border-border-subtle p-5"
-              style={{
-                background: "radial-gradient(120% 100% at 50% 0%, rgba(245,182,66,0.12) 0%, transparent 60%), var(--surface-raised)",
-              }}
-            >
-              <div className="eyebrow" style={{ color: "var(--rank-worldclass)" }}>Kickoff in</div>
-              <div className="flex gap-4 mt-2.5">
-                {[
-                  { v: countdown.days, l: "d" },
-                  { v: countdown.hours, l: "h" },
-                  { v: countdown.minutes, l: "m" },
-                ].map(({ v, l }) => (
-                  <div key={l}>
-                    <div className="serif tab text-[40px] leading-none text-text-primary">{v}</div>
-                    <div className="mono text-[10px] text-muted uppercase tracking-[0.1em] mt-1">{l}</div>
-                  </div>
-                ))}
+                        <div
+                          className="w-8 h-8 mono tab rounded-md flex items-center justify-center text-[11px] font-bold"
+                          style={{ background: rankBgVar[tone], color: rankFgVar[tone] }}
+                        >
+                          {sale.rating}
+                        </div>
+                        <div>
+                          <div className="text-[13px] text-text-primary font-medium">{sale.playerName}</div>
+                          <div className="text-[11px] text-muted">{sale.buyer} · {sale.timeAgo}</div>
+                        </div>
+                        <div className="serif tab text-lg text-text-primary">${sale.price.toFixed(2)}</div>
+                      </button>
+                    )
+                  })
+                ) : (
+                  <EmptyState
+                    icon={<ShoppingCart />}
+                    title="No trades yet"
+                    description="Be the first to buy or sell. Your listings power the Prize Pool."
+                    size="sm"
+                  />
+                )}
               </div>
-              <p className="mt-4 pt-3.5 border-t border-border-subtle text-[12px] text-muted leading-snug">
-                Group stage opens Jun 11 in <span className="text-text-secondary">Los Angeles</span>. Lock in your starters and captain before kickoff.
-              </p>
-            </section>
+            </Section>
 
             {/* Quick actions */}
             <section className="tf-card p-5">
@@ -670,15 +655,14 @@ export function Dashboard() {
               </div>
             </section>
 
-            {/* Season Pool — moved here from the left column. Sits right
-                below Quick actions so the contribution disclosure is
-                adjacent to the actions that produce it (browse / barter
-                / forge). S0 disclosure stays explicit. */}
+            {/* Prize Pool — sits below Quick actions so the contribution
+                disclosure is adjacent to the actions that fund it
+                (browse / barter / forge). S0 disclosure stays explicit. */}
             <section
               className="rounded-lg border border-border-subtle p-5 flex flex-col"
               style={{ background: "linear-gradient(180deg, var(--surface-raised) 0%, var(--surface-elevated) 100%)" }}
             >
-              <div className="eyebrow eyebrow-acid">Season Pool</div>
+              <div className="eyebrow eyebrow-acid">Prize Pool</div>
               <div className="serif tab text-[44px] leading-none mt-2 text-text-primary">
                 {formatCurrency(Number(prizePool) || 0)}
               </div>
@@ -710,7 +694,6 @@ export function Dashboard() {
                 <Button onClick={login} className="w-full">Sign in</Button>
               </section>
             )}
-          </div>
         </div>
       </div>
 

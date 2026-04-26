@@ -419,7 +419,7 @@ function ProfilePageInner() {
       {/* Tab switcher */}
       {cards.length > 0 && (
         <div className="flex gap-1 bg-card border border-card-border rounded-md p-1 mb-6">
-          <button onClick={() => setProfileTab("collection")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", profileTab === "collection" ? "bg-primary text-foreground" : "text-muted hover:text-foreground")}>
+          <button onClick={() => setProfileTab("collection")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", profileTab === "collection" ? "bg-primary text-brand-foreground" : "text-muted hover:text-foreground")}>
             Collection
           </button>
           <button onClick={() => setProfileTab("forge")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", profileTab === "forge" ? "bg-red-600 text-foreground" : "text-muted hover:text-foreground")}>

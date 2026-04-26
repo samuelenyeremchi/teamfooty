@@ -402,10 +402,10 @@ export function Dashboard() {
         )}
 
         {/* ---- Single-column flow ---------------------------------------
-            User-specified ordering (top → bottom): In form · Best
-            Managers · Top rated · Your collection · Recent sales ·
-            Quick actions · Prize Pool · (Signed-out CTA). Bounded to
-            max-w-3xl on desktop so the rails don't sprawl. */}
+            User-specified ordering (top → bottom): In form · Wunderkinds
+            · Top rated · Your collection · Recent sales · Quick actions
+            · Prize Pool · (Signed-out CTA). Bounded to max-w-3xl on
+            desktop so the rails don't sprawl. */}
         <div className="flex flex-col gap-6 max-w-3xl mx-auto">
             {/* ---- Featured cards carousel — horizontal scroll, points-
                 only meta strip. Cards render player-only (no card prop)
@@ -435,11 +435,13 @@ export function Dashboard() {
               </div>
             </Section>
 
-            {/* ---- Best Managers — top scorers from last week --------- */}
+            {/* ---- Wunderkinds — top scorers from last week ----------- */}
             <section className="tf-card p-5">
-              <div className="flex items-baseline justify-between mb-3.5">
-                <h3 className="font-display text-lg">Best Managers</h3>
-                <span className="eyebrow">Last week</span>
+              <div className="mb-3.5">
+                <h3 className="font-display text-lg">Wunderkinds</h3>
+                <p className="mono text-[10px] text-muted tracking-[0.14em] uppercase mt-1">
+                  Best managers last week
+                </p>
               </div>
               {dashLoading ? (
                 Array.from({ length: 5 }).map((_, i) => (

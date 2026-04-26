@@ -913,12 +913,16 @@ function Summary({ label, value, tone }: { label: string; value: string; tone?: 
 // with a plus + role label inside. Absolute-positioned by percentage so
 // the layout scales with device width.
 
-// Jersey path drawn into a 64×64 viewBox. Two sleeves angled outward,
-// a small V-neck, body widening from shoulders down. Kept as one
-// continuous path so fill/stroke render consistently across browsers
-// and a single drop-shadow filter can wrap the whole shape.
+// Jersey path drawn into a 60×60 viewBox. Short raglan-cut sleeves with
+// a gentle cap angle and a round (crew) neck — football kits are crew
+// or collared, never V-neck. Kept as one continuous path so fill/stroke
+// render consistently and a single drop-shadow filter wraps the whole
+// shape. Trace, clockwise from the left-shoulder seam:
+//   shoulder → sleeve cap → sleeve hem → armpit → body L → body bottom
+//   → body R → armpit → sleeve hem → sleeve cap → shoulder → neck-base
+//   → quadratic crew-neck arc back to start.
 const JERSEY_PATH =
-  "M 0 18 L 12 8 L 24 8 L 30 16 L 36 8 L 48 8 L 60 18 L 50 22 L 48 22 L 48 60 L 12 60 L 12 22 L 10 22 Z"
+  "M 12 8 L 4 13 L 2 22 L 12 20 L 12 56 L 48 56 L 48 20 L 58 22 L 56 13 L 48 8 L 36 8 Q 30 13 24 8 Z"
 
 function MobilePitchSlot({
   slot,

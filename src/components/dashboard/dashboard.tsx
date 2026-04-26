@@ -760,7 +760,11 @@ function Section({ title, subtitle, linkHref, linkText, eyebrow, children }: {
       <div className="flex items-baseline justify-between mb-4">
         <div>
           <h2 className="font-display text-xl md:text-[26px] leading-tight">{title}</h2>
-          {subtitle && <p className="text-muted text-[13px] mt-1">{subtitle}</p>}
+          {subtitle && (
+            <p className="mono text-[10px] text-muted tracking-[0.14em] uppercase mt-1">
+              {subtitle}
+            </p>
+          )}
         </div>
         {eyebrow && <span className="eyebrow">{eyebrow}</span>}
         {linkHref && linkText && (

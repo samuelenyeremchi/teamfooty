@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Instrument_Serif, JetBrains_Mono } from "next/font/google";
+import { Anton, Inter, Instrument_Serif, JetBrains_Mono } from "next/font/google";
 import { PrivyProvider } from "@/components/providers/privy-provider";
 import { ThemeProvider, THEME_BOOT_SCRIPT } from "@/components/providers/theme-provider";
 import "./globals.css";
@@ -13,14 +13,24 @@ const inter = Inter({
   display: "swap",
 });
 
-// Display face — used for ratings, scorelines, hero headlines. Italic
-// serif gives the editorial/broadcast-sports feel that a geometric sans
-// can't. Opt-in via `.font-display` / `.serif` so body type stays Inter.
+// Display face (v3 Stadium) — Anton condensed sans for ALL-CAPS page
+// titles, wordmark, scoreboard headlines. Replaces the editorial italic
+// serif as the primary display voice. Opt-in via `.font-display`.
+const anton = Anton({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-display",
+  display: "swap",
+});
+
+// Italic serif kept around as a secondary editorial accent for stat
+// numerals (player-card rating, prices, point totals). Opt-in via the
+// `.serif` utility — never the default for headings.
 const instrumentSerif = Instrument_Serif({
   subsets: ["latin"],
   weight: "400",
   style: ["normal", "italic"],
-  variable: "--font-display",
+  variable: "--font-display-italic",
   display: "swap",
 });
 
@@ -73,7 +83,7 @@ export default function RootLayout({
   return (
     // No hard-coded `dark` class; the boot script flips data-theme
     // based on the stored choice / prefers-color-scheme before paint.
-    <html lang="en" className={`h-full antialiased ${inter.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en" className={`h-full antialiased ${inter.variable} ${anton.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable}`}>
       <head>
         {/* Runs synchronously before React hydrates — eliminates the
             flash of the wrong theme. Content is a tiny IIFE defined in

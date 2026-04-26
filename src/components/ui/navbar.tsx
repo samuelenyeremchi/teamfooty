@@ -46,10 +46,11 @@ export function Navbar() {
       <nav
         aria-label="Primary"
         className="md:hidden fixed top-0 left-0 right-0 z-40 border-b border-border-subtle backdrop-blur-xl"
-        style={{ background: "rgba(10,12,15,0.72)", height: 52 }}
+        style={{ background: "rgba(11,11,12,0.72)", height: 52 }}
       >
         <div className="h-full flex items-center justify-between px-4">
-          <GuardedLink href="/" className="flex items-baseline gap-0.5 min-w-0">
+          <GuardedLink href="/" className="flex items-baseline gap-px min-w-0">
+            {/* Anton wordmark — keep two-tone (white "TEAM", acid "FOOTY"). */}
             <span className="font-display text-[22px] leading-none text-text-primary">Team</span>
             <span className="font-display text-[22px] leading-none text-primary">Footy</span>
           </GuardedLink>
@@ -82,7 +83,7 @@ export function Navbar() {
         aria-label="Mobile"
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-border-subtle backdrop-blur-xl"
         style={{
-          background: "rgba(10,12,15,0.88)",
+          background: "rgba(11,11,12,0.88)",
           height: 90,
           paddingBottom: 34,
           paddingTop: 8,

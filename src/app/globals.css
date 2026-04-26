@@ -8,12 +8,15 @@
    =========================================================*/
 
 :root {
-  /* ---- Radius scale ---- */
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
-  --radius-xl: 24px;
+  /* ---- Radius scale (v3 Stadium — sharper, brutalist) ----
+     Pulled in across the board: chips/buttons used to be 10–16px
+     rounded, now ~4px. Pills (--radius-full) kept for tag/dot
+     usage. Anything that wants square corners can use 0 directly. */
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 10px;
   --radius-full: 9999px;
 
   /* ---- Type ramp (fluid-ish, but fixed for predictability) ---- */
@@ -61,6 +64,17 @@
   /* ---- Pitch (kit surface, saturated regardless of theme) ---- */
   --pitch-green: #16a34a;
   --pitch-dark: #15803d;
+
+  /* ---- v3 Stadium signal palette (theme-independent) ----
+     `--signal` and `--ink` are intentionally fixed across themes so
+     scoreboard surfaces (player card, pack reveal) read identically
+     in dark + light. Component-level overrides remain possible. */
+  --signal: #d6ff32;       /* acid lime — flag color */
+  --signal-emphasis: #b6db20;
+  --signal-soft: rgba(214, 255, 50, 0.12);
+  --ink: #0b0b0c;          /* card-stock ink black */
+  --paper: #f6f6ee;        /* cream paper */
+  --siren: #ff3b30;        /* sell / injured / alert */
 }
 
 /* =========================================================
@@ -72,14 +86,14 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  /* Warmer charcoals — v2 editorial palette. The four surface steps give
-     enough separation that we can lean on surface alone for hierarchy
-     and keep borders hairline-thin. */
-  --surface-base: #0a0c0f;
-  --surface-raised: #12151a;
-  --surface-elevated: #1a1e25;
-  --surface-elevated-2: #232831;
-  --surface-inverse: #f5f5f4;
+  /* v3 Stadium ink-black ramp. Slightly cooler/blacker than v2's
+     warm charcoal — pairs better with the acid-lime signal. Four
+     surface steps + inverse for occasional cream-paper inversions. */
+  --surface-base: #0b0b0c;
+  --surface-raised: #131315;
+  --surface-elevated: #1c1c1f;
+  --surface-elevated-2: #25252a;
+  --surface-inverse: #f6f6ee;
 
   /* Hairline borders via rgba — blend with whatever surface they land on
      so we don't need per-surface border tokens. Three strengths:
@@ -96,10 +110,15 @@
   --text-quaternary: #5a5f6a;
   --text-inverse: #0a0c0f;
 
-  --brand: #22c55e;
-  --brand-emphasis: #16a34a;
-  --brand-soft: rgba(34, 197, 94, 0.14);
-  --brand-foreground: #04110a;
+  /* Signal flag — acid lime against ink black (v3 Stadium). The
+     brand is no longer pitch-green; pitch-green still lives on the
+     team tactics surface (`--pitch-green`) and the FWD position chip,
+     so jerseys/pitch art stay correct. Foreground pairs against acid
+     bg as ink-black. */
+  --brand: #d6ff32;
+  --brand-emphasis: #b6db20;
+  --brand-soft: rgba(214, 255, 50, 0.12);
+  --brand-foreground: #0b0b0c;
 
   --state-success: #22c55e;
   --state-success-soft: rgba(34, 197, 94, 0.15);
@@ -138,9 +157,13 @@
   --text-quaternary: #94a3b8;
   --text-inverse: #fafafa;
 
-  --brand: #16a34a;
-  --brand-emphasis: #15803d;
-  --brand-soft: rgba(22, 163, 74, 0.1);
+  /* Acid lime is unreadable on a white surface — light theme uses a
+     darker olive-lime that keeps the acid family but passes WCAG on
+     paper. Inverse surfaces (e.g. CTA buttons) still get the full
+     acid via the `--signal` token, paired with ink-black. */
+  --brand: #84a214;
+  --brand-emphasis: #6b8410;
+  --brand-soft: rgba(132, 162, 20, 0.1);
   --brand-foreground: #ffffff;
 
   --state-success: #16a34a;
@@ -238,11 +261,21 @@
   --radius-full: var(--radius-full);
 
   /* Fonts — populated from next/font CSS variables set in layout.tsx.
-     Display is the v2 italic serif; mono is JetBrains Mono for the
-     editorial numeric/label treatment. */
+     v3 Stadium: display is Anton (condensed sans) for ALL-CAPS page
+     titles + wordmark; the italic Instrument Serif is demoted to a
+     secondary face used by `.serif` for stat numerals only. */
   --font-sans: var(--font-text), system-ui, -apple-system, sans-serif;
-  --font-display: var(--font-display), "Instrument Serif", "Times New Roman", serif;
+  --font-display: var(--font-display), "Oswald", "Helvetica Neue Condensed", "Arial Narrow", sans-serif;
+  --font-display-italic: var(--font-display-italic), "Instrument Serif", "Times New Roman", serif;
   --font-mono: var(--font-mono-text), ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+
+  /* v3 Stadium signal as a Tailwind color so `bg-signal`, `text-ink`,
+     `border-siren` etc. work without inline style. */
+  --color-signal: var(--signal);
+  --color-signal-soft: var(--signal-soft);
+  --color-ink: var(--ink);
+  --color-paper: var(--paper);
+  --color-siren: var(--siren);
 }
 
 * {
@@ -302,22 +335,22 @@ a:focus-visible,
   outline-offset: 2px;
 }
 
-/* Two display faces, two intents. The v2 design splits "page/section
-   titles" from "hero numerals":
-   - `.font-display` → Inter semibold sans, tight tracking. Page titles,
-     section headings, wordmark, display copy. Non-italic.
-   - `.serif`        → italic Instrument Serif. Reserved for hero
-     numerals (ratings, prices, points), the "$" prefix on prices,
-     and rare editorial marks (e.g. the "E" avatar monogram).
-   Body / UI stays on the text face. */
+/* v3 Stadium type system — three faces, three intents:
+   - `.font-display` → Anton condensed sans, ALL-CAPS, slight track.
+     Wordmark, page titles, section heads, scoreboard headlines.
+   - `.serif`        → italic Instrument Serif. Demoted to hero
+     numerals only (player-card rating, prices, point totals). Never
+     a heading.
+   - `.mono`         → JetBrains Mono for eyebrows, prices, labels. */
 .font-display {
-  font-family: var(--font-text), system-ui, -apple-system, sans-serif;
-  font-weight: 600;
+  font-family: var(--font-display), "Anton", "Oswald", "Helvetica Neue Condensed", "Arial Narrow", sans-serif;
+  font-weight: 400;
   font-style: normal;
-  letter-spacing: -0.02em;
+  letter-spacing: 0.005em;
+  text-transform: uppercase;
 }
 .serif {
-  font-family: var(--font-display), "Instrument Serif", "Times New Roman", serif;
+  font-family: var(--font-display-italic), "Instrument Serif", "Times New Roman", serif;
   font-style: italic;
   letter-spacing: -0.01em;
 }
@@ -604,6 +637,46 @@ a:focus-visible,
       rgba(34, 197, 94, 0.05) 64px 128px
     );
 }
+
+/* =========================================================
+   v3 Stadium textures + brutalist surface utilities
+   Use as decorative overlays inside an `inset:0` absolutely-
+   positioned div, or on a card surface directly. All cheap
+   gradient-based — no images, no animation.
+   =========================================================*/
+
+/* Halftone — fine dot-grid overlay on dark surfaces. The pack-
+   reveal hero, the player card chrome. */
+.tex-halftone {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.06) 0.6px, transparent 0.7px);
+  background-size: 4px 4px;
+}
+
+/* Acid pitch stripes — the subtle electric-green wash behind the
+   home countdown / kickoff hero. Replaces the soft pitch-stripes
+   above for v3 surfaces; pitch-stripes is kept for the team
+   tactics board only. */
+.tex-stripes {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(0, 245, 160, 0.04) 0 60px,
+      rgba(0, 245, 160, 0.01) 60px 120px
+    );
+}
+
+/* Hard offset shadow — the "diecut sticker" / scoreboard chrome
+   look. Three sizes match the v3 prototype's drop conventions
+   (small chips, mid buttons, large card stamps). Always uses ink
+   black so it reads cleanly on dark and light. */
+.hard-shadow-sm { box-shadow: 2px 2px 0 var(--ink); }
+.hard-shadow-md { box-shadow: 4px 4px 0 var(--ink); }
+.hard-shadow-lg { box-shadow: 6px 6px 0 var(--ink); }
+
+/* Acid eyebrow variant — the `▸ MATCHDAY 12 · LIVE IN 2H 14M`
+   pattern. Stack on `.eyebrow` to keep the mono+tracked+upper
+   typography and just retint. */
+.eyebrow-acid { color: var(--signal); font-weight: 700; }
 
 .gradient-text {
   background: linear-gradient(135deg, var(--brand), var(--brand-emphasis), var(--rank-worldclass));

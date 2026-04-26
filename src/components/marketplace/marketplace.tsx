@@ -1064,15 +1064,30 @@ export function Marketplace() {
                   className="flex-1 min-w-0 bg-transparent text-foreground text-sm placeholder:font-mono placeholder:uppercase placeholder:text-[11px] placeholder:tracking-[0.14em] placeholder:text-muted focus:outline-none"
                 />
               </div>
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as SortBy)}
-                className="mono uppercase text-[10px] tracking-[0.12em] font-bold px-3 h-10 border border-border-soft bg-surface-raised text-foreground focus:outline-none focus:border-primary"
-              >
-                <option value="price-high">Price · High</option>
-                <option value="price-low">Price · Low</option>
-                <option value="rating">Rating</option>
-              </select>
+              <div className="relative w-10 h-10 flex-shrink-0">
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortBy)}
+                  aria-label="Sort listings"
+                  className="absolute inset-0 w-full h-full appearance-none cursor-pointer bg-primary text-transparent border-0 focus:outline-none"
+                >
+                  <option value="price-high" style={{ color: "var(--text-primary)", background: "var(--surface-raised)" }}>Price · High</option>
+                  <option value="price-low"  style={{ color: "var(--text-primary)", background: "var(--surface-raised)" }}>Price · Low</option>
+                  <option value="rating"     style={{ color: "var(--text-primary)", background: "var(--surface-raised)" }}>Rating</option>
+                </select>
+                {/* Acid filter glyph — matches the v3 prototype's
+                    3-line "decreasing filter" icon. Pointer-events
+                    none so the click reaches the select underneath. */}
+                <div
+                  className="absolute inset-0 flex items-center justify-center pointer-events-none"
+                  style={{ color: "var(--brand-foreground)" }}
+                  aria-hidden
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                    <path d="M3 6h18M6 12h12M9 18h6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+                  </svg>
+                </div>
+              </div>
             </div>
 
             {/* Position grid — uniform widths via 5-col grid. */}

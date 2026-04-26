@@ -1040,24 +1040,62 @@ export function Marketplace() {
             </div>
           </div>
 
-          {/* Filters */}
-          <div className="bg-card border border-card-border rounded-lg p-4 mb-6 overflow-x-auto">
-            <div className="flex flex-col sm:flex-row gap-3 min-w-0">
-              <input type="text" placeholder="Search players, teams..." value={search} onChange={(e) => setSearch(e.target.value)}
-                className="flex-1 bg-background border border-card-border rounded-md px-4 py-2.5 text-foreground text-sm placeholder:text-muted focus:outline-none focus:border-primary" />
-              <div className="flex gap-1">
-                {(["ALL", "GK", "DEF", "MID", "FWD"] as const).map((pos) => (
-                  <button key={pos} onClick={() => setPosFilter(pos)} className={cn("px-3 py-2 rounded-lg text-xs font-bold transition-colors", posFilter === pos ? "bg-primary text-foreground" : "bg-foreground/5 text-muted hover:bg-foreground/10")}>{pos}</button>
-                ))}
-              </div>
-              <div className="flex gap-1">
-                {(["ALL", "world-class", "elite", "first-team", "squad-player"] as const).map((r) => (
-                  <button key={r} onClick={() => setRarityFilter(r)} className={cn("px-3 py-2 rounded-lg text-xs font-bold capitalize transition-colors", rarityFilter === r ? r === "world-class" ? "bg-yellow-500 text-black" : r === "elite" ? "bg-purple-500 text-foreground" : r === "first-team" ? "bg-blue-500 text-foreground" : r === "squad-player" ? "bg-slate-500 text-foreground" : "bg-primary text-foreground" : "bg-foreground/5 text-muted hover:bg-foreground/10")}>{r === "ALL" ? "All" : RANK_LABELS[r] || r}</button>
-                ))}
-              </div>
-              <select value={sortBy} onChange={(e) => setSortBy(e.target.value as SortBy)} className="bg-background border border-card-border rounded-md px-3 py-2 text-foreground text-sm focus:outline-none focus:border-primary">
-                <option value="price-high">Price: High to Low</option>
-                <option value="price-low">Price: Low to High</option>
+          {/* Filters — Stadium DNA. Search bar (ink-raised + hairline +
+              mono-uppercase placeholder + search glyph), then a flat
+              wrapping pill row for position + rarity in mono-uppercase
+              with paper-on-ink active state. Sort pulls right as the
+              same pill family. The rainbow-colored rarity buttons are
+              gone — flatness reads cleaner and lets the row of cards
+              below carry the rank colour. */}
+          <div className="mb-5 space-y-3">
+            <div className="flex items-center gap-2.5 px-3 h-10 border border-border-soft bg-surface-raised">
+              <Search className="w-4 h-4 text-muted flex-shrink-0" strokeWidth={1.75} />
+              <input
+                type="text"
+                placeholder="Search players, teams..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="flex-1 bg-transparent text-foreground text-sm placeholder:font-mono placeholder:uppercase placeholder:text-[11px] placeholder:tracking-[0.14em] placeholder:text-muted focus:outline-none"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(["ALL", "GK", "DEF", "MID", "FWD"] as const).map((pos) => (
+                <button
+                  key={pos}
+                  onClick={() => setPosFilter(pos)}
+                  className={cn(
+                    "mono uppercase text-[10px] tracking-[0.12em] font-bold px-3 py-1.5 border transition-colors",
+                    posFilter === pos
+                      ? "bg-paper text-ink border-paper"
+                      : "border-border-soft text-muted hover:text-foreground",
+                  )}
+                >
+                  {pos}
+                </button>
+              ))}
+              <span className="w-px h-4 bg-border-soft mx-1" aria-hidden />
+              {(["ALL", "world-class", "elite", "first-team", "squad-player"] as const).map((r) => (
+                <button
+                  key={r}
+                  onClick={() => setRarityFilter(r)}
+                  className={cn(
+                    "mono uppercase text-[10px] tracking-[0.12em] font-bold px-3 py-1.5 border transition-colors",
+                    rarityFilter === r
+                      ? "bg-paper text-ink border-paper"
+                      : "border-border-soft text-muted hover:text-foreground",
+                  )}
+                >
+                  {r === "ALL" ? "All" : RANK_LABELS[r] || r}
+                </button>
+              ))}
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortBy)}
+                className="ml-auto mono uppercase text-[10px] tracking-[0.12em] font-bold px-2.5 py-1.5 border border-border-soft bg-surface-raised text-foreground focus:outline-none focus:border-primary"
+              >
+                <option value="price-high">Price · High</option>
+                <option value="price-low">Price · Low</option>
                 <option value="rating">Rating</option>
               </select>
             </div>
@@ -1078,7 +1116,7 @@ export function Marketplace() {
             </>
           ) : (
             <>
-              <p className="text-muted text-sm mb-4">
+              <p className="mono uppercase text-[10px] text-muted tracking-[0.14em] mb-4">
                 {groupedListings.length} player{groupedListings.length !== 1 ? "s" : ""} · {filtered.length} listing{filtered.length !== 1 ? "s" : ""}
               </p>
 

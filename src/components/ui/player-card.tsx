@@ -51,6 +51,18 @@ function getFlagEmoji(countryCode: string): string {
   return String.fromCodePoint(base + code.charCodeAt(0) - a, base + code.charCodeAt(1) - a)
 }
 
+// Deterministic pseudo-mint for showcase / catalogue renders where no
+// owned card instance is in scope (In Form rail, Top Rated by position,
+// Featured cards, etc.). Hashed off `player.id` so the same player
+// always reads the same cert number across reloads + screens. Range
+// 1–999 gives a 3-digit readout ("№ 249") that visually parallels the
+// 4-digit mint on real owned cards ("№ 0249").
+function pseudoMint(playerId: string): number {
+  let h = 0
+  for (let i = 0; i < playerId.length; i++) h = (h * 31 + playerId.charCodeAt(i)) | 0
+  return (Math.abs(h) % 999) + 1
+}
+
 interface PlayerCardProps {
   player: Player
   card?: PlayerCardType
@@ -111,11 +123,13 @@ export function PlayerCardComponent({
     ? { type: "button" as const, "aria-label": `${player.shortName}, ${player.nationality}, rated ${player.rating}` }
     : {}
 
-  // Mint number, padded for cert-style readout. Falls back to "—" when
-  // no instance is provided (catalogue/silhouette rendering).
+  // Mint number, padded for cert-style readout. When no owned card
+  // instance is provided (catalogue / showcase renders), fall back to a
+  // deterministic pseudo-mint derived from player.id so the cert string
+  // still reads as a number ("№ 249") rather than a position label.
   const mintLabel = card?.mintNumber
     ? `№ ${String(card.mintNumber).padStart(4, "0")}`
-    : `№ ${player.position}`
+    : `№ ${String(pseudoMint(player.id)).padStart(3, "0")}`
 
   return (
     <Tag

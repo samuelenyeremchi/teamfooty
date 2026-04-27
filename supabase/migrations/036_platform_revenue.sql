@@ -30,21 +30,26 @@ SELECT 0
 WHERE NOT EXISTS (SELECT 1 FROM platform_revenue);
 
 -- Backfill from existing trades. The platform share is what's left of
--- platform_fee after prize_pool_contribution is subtracted.
+-- platform_fee after prize_pool_contribution is subtracted. WHERE
+-- clause is required by Supabase's safe-updates guard.
 UPDATE platform_revenue
 SET total_amount = COALESCE((
-  SELECT SUM(t.platform_fee - t.prize_pool_contribution)
-  FROM trades t
-), 0),
-updated_at = NOW();
+      SELECT SUM(t.platform_fee - t.prize_pool_contribution)
+      FROM trades t
+    ), 0),
+    updated_at = NOW()
+WHERE id = (SELECT id FROM platform_revenue LIMIT 1);
 
--- Auto-update on every new trade. Mirrors update_prize_pool exactly.
+-- Auto-update on every new trade. Mirrors update_prize_pool exactly,
+-- including the WHERE clause that satisfies Supabase's safe-updates
+-- guard (see migration 007 — this exact bug bit prize_pool first).
 CREATE OR REPLACE FUNCTION update_platform_revenue()
 RETURNS TRIGGER AS $$
 BEGIN
   UPDATE platform_revenue
   SET total_amount = total_amount + (NEW.platform_fee - NEW.prize_pool_contribution),
-      updated_at = NOW();
+      updated_at = NOW()
+  WHERE id = (SELECT id FROM platform_revenue LIMIT 1);
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;

@@ -28,7 +28,7 @@ export function DurationPicker({
           className={cn(
             "px-2 py-1 rounded-md text-[11px] font-semibold border transition-colors",
             value === null
-              ? "bg-primary text-foreground border-primary"
+              ? "bg-primary text-brand-foreground border-primary"
               : "bg-background text-muted border-card-border hover:text-foreground",
           )}
         >
@@ -43,7 +43,7 @@ export function DurationPicker({
           className={cn(
             "px-2 py-1 rounded-md text-[11px] font-semibold border transition-colors",
             value === opt.days
-              ? "bg-primary text-foreground border-primary"
+              ? "bg-primary text-brand-foreground border-primary"
               : "bg-background text-muted border-card-border hover:text-foreground",
           )}
         >

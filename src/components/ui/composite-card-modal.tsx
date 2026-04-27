@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import { motion, AnimatePresence, type PanInfo } from "framer-motion"
+import { ChevronLeft, ChevronRight } from "lucide-react"
 import { type Player, type PlayerCard, RANK_LABELS, RANK_COLORS } from "@/types"
 import { PlayerCardComponent } from "./player-card"
 import { Button } from "./button"
@@ -461,8 +462,41 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
             (more robust than onPanEnd on iOS Safari); the child wrapper
             handles vertical scroll when content overflows the fixed
             modal height. Pointer capture means swipes anywhere — over
-            the PlayerCard, stats, buttons — flip the slide. */}
+            the PlayerCard, stats, buttons — flip the slide. Side-edge
+            tap arrows sit above the swipe layer as a fallback for
+            devices where horizontal drag doesn't register reliably
+            (some Android browsers, accessibility tools). */}
         <div className="flex-1 overflow-hidden relative">
+          {/* Prev / Next tap arrows. Disabled at slide bounds (faded
+              + non-interactive); otherwise they're a quiet but
+              discoverable affordance at the vertical midpoint of each
+              edge. z-20 puts them above the dragging slide so the
+              gesture can't eat the tap. */}
+          <button
+            type="button"
+            onClick={() => paginate(-1)}
+            disabled={slideIdx === 0}
+            aria-label="Previous slide"
+            className={cn(
+              "absolute top-1/2 left-2 -translate-y-1/2 z-20 w-9 h-9 flex items-center justify-center rounded-full border border-border-soft bg-surface-base/80 backdrop-blur-sm transition-opacity",
+              slideIdx === 0 ? "opacity-25 pointer-events-none" : "opacity-90 hover:opacity-100",
+            )}
+          >
+            <ChevronLeft className="w-4 h-4 text-foreground" strokeWidth={2} />
+          </button>
+          <button
+            type="button"
+            onClick={() => paginate(1)}
+            disabled={slideIdx === SLIDES.length - 1}
+            aria-label="Next slide"
+            className={cn(
+              "absolute top-1/2 right-2 -translate-y-1/2 z-20 w-9 h-9 flex items-center justify-center rounded-full border border-border-soft bg-surface-base/80 backdrop-blur-sm transition-opacity",
+              slideIdx === SLIDES.length - 1 ? "opacity-25 pointer-events-none" : "opacity-90 hover:opacity-100",
+            )}
+          >
+            <ChevronRight className="w-4 h-4 text-foreground" strokeWidth={2} />
+          </button>
+
           <AnimatePresence mode="wait" initial={false} custom={direction}>
             <motion.div
               key={slideIdx}

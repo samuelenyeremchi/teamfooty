@@ -262,7 +262,7 @@ export function Dashboard() {
           </div>
           <h1
             className="font-display text-text-primary"
-            style={{ fontSize: 32, lineHeight: 0.95, letterSpacing: "0.005em" }}
+            style={{ fontSize: 26, lineHeight: 0.95, letterSpacing: "0.005em" }}
           >
             {isAuthenticated ? (
               <>
@@ -281,7 +281,7 @@ export function Dashboard() {
             </div>
             <div
               className="font-display tab text-text-primary mt-1"
-              style={{ fontSize: 56, lineHeight: 0.9, letterSpacing: "-0.01em" }}
+              style={{ fontSize: 44, lineHeight: 0.9, letterSpacing: "-0.01em" }}
             >
               {countdown.days}
               <span className="text-primary">D</span>{" "}
@@ -441,7 +441,7 @@ export function Dashboard() {
             {/* ---- Wunderkinds — top scorers from last week ----------- */}
             <section className="tf-card p-5">
               <div className="mb-3.5">
-                <h3 className="font-display text-lg">Wunderkinds</h3>
+                <h3 className="font-display text-[22px]">Wunderkinds</h3>
                 <p className="mono text-[10px] text-muted tracking-[0.14em] uppercase mt-1">
                   Best managers last week
                 </p>
@@ -477,7 +477,7 @@ export function Dashboard() {
                       >
                         {entry.rank}
                       </span>
-                      <span className="flex-1 text-[13px] text-text-primary truncate">{entry.name}</span>
+                      <span className="flex-1 text-[14px] text-text-primary truncate">{entry.name}</span>
                       <span className="mono tab text-[12px] text-text-secondary">{entry.points.toLocaleString()}</span>
                     </div>
                   ))}
@@ -486,7 +486,7 @@ export function Dashboard() {
                       <span className="serif tab text-sm text-primary w-8">
                         {data.userRank > 9999 ? `${(data.userRank / 1000).toFixed(1)}k` : data.userRank.toLocaleString()}
                       </span>
-                      <span className="flex-1 text-[13px] text-primary">you</span>
+                      <span className="flex-1 text-[14px] text-primary">you</span>
                       <span className="mono tab text-[12px] text-primary">{userPoints.weighted.toLocaleString()}</span>
                     </div>
                   )}
@@ -612,7 +612,7 @@ export function Dashboard() {
                           {sale.rating}
                         </div>
                         <div>
-                          <div className="text-[13px] text-text-primary font-medium">{sale.playerName}</div>
+                          <div className="text-[14px] text-text-primary font-medium">{sale.playerName}</div>
                           <div className="text-[11px] text-muted">{sale.buyer} · {sale.timeAgo}</div>
                         </div>
                         <div className="serif tab text-lg text-text-primary">${sale.price.toFixed(2)}</div>
@@ -632,7 +632,7 @@ export function Dashboard() {
 
             {/* Quick actions */}
             <section className="tf-card p-5">
-              <h3 className="font-display text-lg mb-3.5">Quick actions</h3>
+              <h3 className="font-display text-[22px] mb-3.5">Quick actions</h3>
               <div className="flex flex-col gap-1.5">
                 <QuickAction
                   href="/team"
@@ -672,22 +672,22 @@ export function Dashboard() {
               <div className="serif tab text-[44px] leading-none mt-2 text-text-primary">
                 {formatCurrency(Number(prizePool) || 0)}
               </div>
-              <p className="text-[13px] text-muted mt-2.5 leading-snug">
+              <p className="text-[14px] text-muted mt-2.5 leading-snug">
                 5% of marketplace fees flow here. S0 pays out in packs + Elite
                 cards; cash payouts begin with the 2026/27 club season.
               </p>
               <div className="mt-4 pt-4 border-t border-border-subtle">
                 <div className="flex justify-between items-baseline">
                   <span className="text-[12px] text-muted">Your contribution</span>
-                  <span className="mono tab text-[13px] text-text-primary">$0.00</span>
+                  <span className="mono tab text-[14px] text-text-primary">$0.00</span>
                 </div>
                 <div className="flex justify-between items-baseline mt-2.5">
                   <span className="text-[12px] text-muted">Top 1,000 tier</span>
-                  <span className="mono tab text-[13px] text-primary">5 Elite cards</span>
+                  <span className="mono tab text-[14px] text-primary">5 Elite cards</span>
                 </div>
                 <div className="flex justify-between items-baseline mt-2.5">
                   <span className="text-[12px] text-muted">Winner tier</span>
-                  <span className="text-[13px] text-text-primary">1-of-1 Elite card</span>
+                  <span className="text-[14px] text-text-primary">1-of-1 Elite card</span>
                 </div>
               </div>
             </section>
@@ -695,8 +695,8 @@ export function Dashboard() {
             {/* Signed-out CTA */}
             {!isAuthenticated && (
               <section className="tf-card p-5">
-                <h3 className="font-display text-lg mb-1">Join the game</h3>
-                <p className="text-muted text-[13px] mb-3.5">Free during Season Zero. Claim your pack.</p>
+                <h3 className="font-display text-[22px] mb-1">Join the game</h3>
+                <p className="text-muted text-[14px] mb-3.5">Free during Season Zero. Claim your pack.</p>
                 <Button onClick={login} className="w-full">Sign in</Button>
               </section>
             )}
@@ -763,7 +763,7 @@ function Section({ title, subtitle, linkHref, linkText, eyebrow, children }: {
     <section className="tf-card p-5 md:p-6">
       <div className="flex items-baseline justify-between mb-4">
         <div>
-          <h2 className="font-display text-xl md:text-[26px] leading-tight">{title}</h2>
+          <h2 className="font-display text-[22px] md:text-[26px] leading-tight">{title}</h2>
           {subtitle && (
             <p className="mono text-[10px] text-muted tracking-[0.14em] uppercase mt-1">
               {subtitle}
@@ -792,7 +792,7 @@ function QuickAction({ href, icon, label, sub }: { href: string; icon: React.Rea
         {icon}
       </div>
       <div className="flex-1 min-w-0">
-        <div className="text-[13px] font-medium text-text-primary truncate">{label}</div>
+        <div className="text-[14px] font-medium text-text-primary truncate">{label}</div>
         <div className="text-[11px] text-muted truncate">{sub}</div>
       </div>
       <ChevronRight className="w-3.5 h-3.5 text-muted flex-shrink-0" />

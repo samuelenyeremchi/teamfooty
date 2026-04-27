@@ -244,6 +244,88 @@ Recovery window: cleanup is O(N) over the offer rows; takes seconds.
 
 ---
 
+## 9. Prize pool — distribution at season end
+
+The prize pool is an on-chain merkle-claim escrow (`TeamFootyPrizePool.sol`).
+USDC accumulates in it from the 2.5% pool-share of every trade. At season
+end, the platform multi-sig publishes a merkle root of `(address, cumulative)`
+leaves and recipients pull-claim. This section covers the operational steps.
+
+### Pre-conditions
+
+- `TeamFootyPrizePool` is deployed; address in `NEXT_PUBLIC_PRIZE_POOL_CONTRACT`.
+- `owner()` of the pool is the Safe multi-sig (NOT an EOA).
+- `seasonEndTimestamp()` is in the past — claims are blocked before this.
+- The trades table reflects the final settled state (all trades on-chain, no
+  pending settlements).
+
+### Roles + sign-off
+
+- **Distribution prep** (engineer): pulls scoring data from Supabase, computes
+  the per-address payout, generates the merkle tree, hands the root + the full
+  leaf list to the multi-sig signers for review.
+- **Multi-sig signers** (M-of-N): independently spot-check leaves against the
+  leaderboard, sign + execute `setMerkleRoot(root)` via the Safe UI.
+- **Users**: claim individually with their proof from the Distribution UI.
+
+### Distribution checklist
+
+```bash
+# 1. Snapshot the final leaderboard. Stop accepting new trades first.
+psql $SUPABASE_DB <<SQL
+SELECT user_id, weighted_score
+FROM users_with_weighted_score   -- or whatever the season-final view is
+ORDER BY weighted_score DESC;
+SQL
+
+# 2. Compute payouts off-chain. Each row -> (wallet_address, amount_in_usdc_units).
+#    Confirm sum(amount) <= prize_pool.balance() on-chain.
+
+# 3. Build the merkle tree. Each leaf = keccak256(abi.encodePacked(addr, cumulativeAmount)).
+#    Use OpenZeppelin's StandardMerkleTree builder for matching verify semantics.
+
+# 4. Hand the root + the full leaf list to multi-sig signers in a shared doc.
+#    Signers spot-check 5-10 leaves before signing.
+
+# 5. Multi-sig executes setMerkleRoot(root) via Safe UI:
+#    Safe -> New Transaction -> Contract Interaction
+#    Contract: <PRIZE_POOL_ADDRESS>
+#    Method:   setMerkleRoot
+#    Args:     <root>
+
+# 6. Publish the per-user proofs to the claim UI. Users self-serve.
+```
+
+### Amending a published distribution
+
+Wrong leaf? Off-by-one in payouts? Publish a NEW root with corrected
+*cumulative* amounts. The contract uses cumulative-claim semantics: a user
+who already withdrew $X under the old root can withdraw the *difference*
+under the new one. No double-payments, no resets.
+
+### Emergency rescue
+
+Used only if the contract becomes permanently unusable (corrupt scoring
+data, protocol shutdown, found bug). Rescue is gated by a 30-day timelock
+to give users time to react.
+
+```
+1. Multi-sig: proposeRescue()      # starts the 30-day clock
+2. Wait 30 days. Anyone can verify rescueProposedAt() on-chain.
+3. Multi-sig: executeRescue(to)    # sweeps all USDC to `to`
+   OR
+   Multi-sig: cancelRescue()       # if the issue was resolved
+```
+
+### Recovery window
+
+Distribution prep + sign-off is hours-to-days. Once `setMerkleRoot` lands,
+claims are immediate per user. If a user's wallet changes between accrual
+and claim time, treat as a one-off — a new merkle root with the corrected
+address gets published.
+
+---
+
 ## General response pattern
 
 1. **Verify the blast radius** — is this one user, one feature, or everyone? SQL counts tell you fast.

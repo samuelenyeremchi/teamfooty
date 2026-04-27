@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
     "compile": "hardhat compile",
-    "deploy:cards": "tsx scripts/deploy-cards.ts"
+    "deploy:cards": "tsx scripts/deploy-cards.ts",
+    "deploy:prize-pool": "tsx scripts/deploy-prize-pool.ts"
   },
   "dependencies": {
     "@privy-io/react-auth": "^3.18.0",

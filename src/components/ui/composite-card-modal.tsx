@@ -25,20 +25,22 @@ import {
  * Swipable 4-slide composite modal for card interactions outside the
  * marketplace (Profile collection, Dashboard, Home/Trending, notifications).
  *
- * Slides (mirrors the v2 composite design):
+ * Slides:
  *   0 Face   — the full card, bio meta (age/height/foot/kit), story + fun fact
- *   1 Stats  — compact header band, position-aware dot-leader stats, last-6 sparkline
- *   2 Market — compact header band, editorial floor + top offer, offer list, list/buy/offer actions
- *   3 Barter — compact header band, YOURS↔offered trade equation, balance meter, accept/propose
+ *   1 Stats  — header band, position-aware key-stats summary, total / last round, "this card" stamps
+ *   2 Market — header band, editorial floor + top offer, offer list, list/buy/offer actions
+ *   3 Barter — header band, YOURS↔offered trade equation, balance meter, accept/propose
+ *   4 Log    — drill-down per-match table (MD · opp · G · A · rating · pts) — last because
+ *              it's the deepest detail and Stats already gives the at-a-glance summary
  *
- * The full PlayerCard renders only on slide 0; slides 1-3 use a compact
+ * The full PlayerCard renders only on slide 0; slides 1-4 use a compact
  * HeaderBand (rating · name · pos/rank) so the identity stays visible
  * without repeating the full artwork.
  *
  * Marketplace keeps its focused tab-specific modals — this component is the
  * "do-everything-inline" entry point for any card click elsewhere in the app.
  */
-const SLIDES = ["face", "stats", "log", "market", "barter"] as const
+const SLIDES = ["face", "stats", "market", "barter", "log"] as const
 
 // Barter weight formula. Each card's contribution scales with both its
 // rating AND its rank — a 92 World Class is categorically heavier than
@@ -834,7 +836,7 @@ function BarterTradeEquation({
   )
 }
 
-// ---------------- Slide 1: Face ----------------
+// ---------------- Slide: Face ----------------
 // Full card + Age/Height/Foot/Kit meta strip + Story/fun-fact.
 // Nothing else — stats, market, barter all live on later slides.
 
@@ -893,7 +895,7 @@ function FaceSlide({ card }: { card: PlayerCard }) {
   )
 }
 
-// ---------------- Slide 2: Stats ----------------
+// ---------------- Slide: Stats ----------------
 // Compact header band + position-aware dot-leader stats + Total
 // Points / Last Round + LAST 6 sparkline. No full card here.
 
@@ -989,7 +991,7 @@ function getCardStamps(card: PlayerCard): { captained: number; motm: number; bes
   }
 }
 
-// ---------------- Slide 3: Match Log ----------------
+// ---------------- Slide: Match Log (last — drill-down detail) ----------------
 // HeaderBand → 3-cell season summary (matches / total pts / avg rating)
 // → per-match table (matchday · opponent · G · A · rating · pts).
 // All seven WC matches in one place; the per-event rating is what
@@ -1068,7 +1070,7 @@ function MatchLogSlide({ card }: { card: PlayerCard }) {
   )
 }
 
-// ---------------- Slide 4: Market ----------------
+// ---------------- Slide: Market ----------------
 // Compact header band + editorial floor + top offer + offer list +
 // list/buy/offer actions. Merges the old Details + Offers into one.
 

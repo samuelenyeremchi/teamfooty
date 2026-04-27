@@ -38,7 +38,7 @@ import {
  * Marketplace keeps its focused tab-specific modals — this component is the
  * "do-everything-inline" entry point for any card click elsewhere in the app.
  */
-const SLIDES = ["face", "stats", "market", "barter"] as const
+const SLIDES = ["face", "stats", "log", "market", "barter"] as const
 
 // Barter weight formula. Each card's contribution scales with both its
 // rating AND its rank — a 92 World Class is categorically heavier than
@@ -488,6 +488,7 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
               <div className="h-full overflow-y-auto px-6 pb-5 overscroll-contain">
               {SLIDES[slideIdx] === "face" && <FaceSlide card={card} />}
               {SLIDES[slideIdx] === "stats" && <StatsSlide card={card} />}
+              {SLIDES[slideIdx] === "log" && <MatchLogSlide card={card} />}
               {SLIDES[slideIdx] === "market" && (
                 <MarketSlide
                   card={card}
@@ -614,6 +615,47 @@ function getKeyStats(player: Player): { label: string; value: string | number }[
         { label: "Goals conceded", value: 8 + (seed % 7) },
       ]
   }
+}
+
+// Per-match log — what backs the dedicated Log slide. Up to 7 events
+// (WC 2026 max: 3 group + R16 + QF + SF + F). Goals + assists are
+// position-aware (FWDs score more, MIDs assist more, GKs zeroed).
+// Per-match rating is a 6.0–9.5 score derived per-event from the
+// same hash-noise so individual matches vary while the season trend
+// still skews with the player's base rating. Until a real provider
+// (Opta / api-football) lands, this is the deterministic stand-in.
+type MatchLogEvent = { md: string; opp: string; g: number; a: number; pts: number; rating: number }
+
+const MATCH_LOG_OPPONENTS = [
+  "vs BRA", "vs ARG", "vs ENG", "vs FRA", "vs GER", "vs ESP",
+  "vs POR", "vs NED", "vs ITA", "vs JPN", "vs MEX", "vs USA",
+] as const
+
+function getMatchLog(player: Player): MatchLogEvent[] {
+  const seed = player.id.charCodeAt(player.id.length - 1) + player.rating
+  const isFwd = player.position === "FWD"
+  const isMid = player.position === "MID"
+  const isGk  = player.position === "GK"
+  const events: MatchLogEvent[] = []
+  for (let i = 0; i < 7; i++) {
+    const raw = Math.abs(Math.sin((seed + i * 13) * 0.37))
+    const g = isGk ? 0
+            : isFwd ? Math.round(raw * 3)
+            : isMid ? (raw > 0.7 ? 1 : 0)
+            :         (raw > 0.85 ? 1 : 0)
+    const a = isGk ? 0
+            : isMid ? Math.round(raw * 2)
+            : isFwd ? (raw > 0.6 ? 1 : 0)
+            :         (raw > 0.7 ? 1 : 0)
+    const pts = Math.max(2, Math.round(raw * (player.rating / 4) + g * 5 + a * 3))
+    const ratingNoise = (raw - 0.5) * 1.6 // -0.8 … +0.8
+    const baseRating = 6.5 + (player.rating - 60) * 0.04
+    const rating = Math.max(6.0, Math.min(9.5, Math.round((baseRating + ratingNoise) * 10) / 10))
+    const md = `MD${String(7 - i).padStart(2, "0")}`
+    const opp = MATCH_LOG_OPPONENTS[(seed + i * 7) % MATCH_LOG_OPPONENTS.length]
+    events.push({ md, opp, g, a, pts, rating })
+  }
+  return events
 }
 
 // Rank accent as a CSS-var name. Lets inline styles opacity-blend
@@ -947,7 +989,86 @@ function getCardStamps(card: PlayerCard): { captained: number; motm: number; bes
   }
 }
 
-// ---------------- Slide 3: Market ----------------
+// ---------------- Slide 3: Match Log ----------------
+// HeaderBand → 3-cell season summary (matches / total pts / avg rating)
+// → per-match table (matchday · opponent · G · A · rating · pts).
+// All seven WC matches in one place; the per-event rating is what
+// distinguishes a points-leader from a true performer.
+
+function MatchLogSlide({ card }: { card: PlayerCard }) {
+  const { player } = card
+  const rank = RANK_COLORS[player.rank]
+  const events = getMatchLog(player)
+  const totalPts = events.reduce((s, e) => s + e.pts, 0)
+  const avgRating = events.reduce((s, e) => s + e.rating, 0) / events.length
+  return (
+    <div className="space-y-3">
+      <HeaderBand card={card} />
+
+      {/* Season summary trio. */}
+      <div className="grid grid-cols-3 border border-card-border bg-background">
+        {[
+          { l: "Matches",   v: String(events.length),      accent: false },
+          { l: "Total pts", v: totalPts.toLocaleString(),  accent: true  },
+          { l: "Avg rtg",   v: avgRating.toFixed(1),       accent: false },
+        ].map((c, i) => (
+          <div
+            key={c.l}
+            className="px-2 py-3 text-center"
+            style={{ borderRight: i < 2 ? "1px solid var(--border-subtle)" : "none" }}
+          >
+            <div className="mono uppercase text-[9px] text-muted tracking-[0.14em]">{c.l}</div>
+            <div className={cn("serif tab text-[22px] leading-none mt-1", c.accent ? rank.text : "text-foreground")}>
+              {c.v}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Match log table. Newest matchday first. Header row sits on a
+          slightly raised surface so the body rows read as data, not
+          like a 7-row stack of equals. Rating column tints the top tier
+          of performances (≥ 8.0) with the rank colour so the
+          "performer" matches stand out from the average ones. */}
+      <div className="bg-background border border-card-border">
+        <div
+          className="grid items-center px-3 py-2 gap-2 bg-surface-elevated border-b border-card-border"
+          style={{ gridTemplateColumns: "44px 1fr 24px 24px 36px 36px" }}
+        >
+          {["MD", "Opp", "G", "A", "Rtg", "Pts"].map((h, i) => (
+            <span
+              key={h}
+              className={cn("mono uppercase text-[9px] text-muted tracking-[0.14em] font-bold", i >= 2 && "text-right")}
+            >
+              {h}
+            </span>
+          ))}
+        </div>
+        {events.map((e, i) => (
+          <div
+            key={e.md}
+            className="grid items-center px-3 py-2.5 gap-2"
+            style={{
+              gridTemplateColumns: "44px 1fr 24px 24px 36px 36px",
+              borderBottom: i < events.length - 1 ? "1px solid var(--border-subtle)" : "none",
+            }}
+          >
+            <span className="mono text-[11px] text-text-secondary font-bold tracking-[0.06em]">{e.md}</span>
+            <span className="mono uppercase text-[10px] text-muted tracking-[0.1em] truncate">{e.opp}</span>
+            <span className="mono tab text-[11px] font-bold text-foreground text-right">{e.g}</span>
+            <span className="mono tab text-[11px] font-bold text-foreground text-right">{e.a}</span>
+            <span className={cn("serif tab text-[14px] text-right", e.rating >= 8 ? rank.text : "text-foreground")}>
+              {e.rating.toFixed(1)}
+            </span>
+            <span className={cn("serif tab text-[14px] text-right", rank.text)}>{e.pts}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// ---------------- Slide 4: Market ----------------
 // Compact header band + editorial floor + top offer + offer list +
 // list/buy/offer actions. Merges the old Details + Offers into one.
 

@@ -521,7 +521,7 @@ export function Marketplace() {
                                 </div>
                                 <div className="text-right">
                                   <p className="text-primary font-bold text-sm">Top: ${top.amount.toFixed(2)}</p>
-                                  <p className="text-muted text-[10px]">{top.buyerName}</p>
+                                  <p className="text-muted text-[11px]">{top.buyerName}</p>
                                 </div>
                               </button>
                             )
@@ -556,7 +556,7 @@ export function Marketplace() {
                                 </div>
                                 <div className="text-right">
                                   <p className="text-primary font-bold text-sm">Top: ${top.pricePerCard.toFixed(2)}</p>
-                                  <p className="text-muted text-[10px]">
+                                  <p className="text-muted text-[11px]">
                                     {top.expiresAt ? formatRelativeExpiry(top.expiresAt) : "per card"}
                                   </p>
                                 </div>
@@ -777,7 +777,7 @@ export function Marketplace() {
                         </div>
                         <div className="text-right">
                           <p className="text-primary font-bold text-sm">Top: ${Number(topOffer.price_per_card).toFixed(2)}</p>
-                          <p className="text-muted text-[10px]">per card</p>
+                          <p className="text-muted text-[11px]">per card</p>
                         </div>
                       </button>
                     )
@@ -1102,7 +1102,7 @@ export function Marketplace() {
                     key={pos}
                     onClick={() => setPosFilter(pos)}
                     className={cn(
-                      "mono uppercase text-[10px] tracking-[0.12em] font-bold px-2 py-2 border transition-colors text-center",
+                      "mono uppercase text-[11px] tracking-[0.12em] font-bold px-2 py-2 border transition-colors text-center",
                       active
                         ? "bg-paper border-paper"
                         : "border-border-soft text-muted hover:text-foreground",
@@ -1133,7 +1133,7 @@ export function Marketplace() {
                     key={key}
                     onClick={() => setRarityFilter(key)}
                     className={cn(
-                      "mono uppercase text-[10px] tracking-[0.12em] font-bold px-2 py-2 border transition-colors text-center",
+                      "mono uppercase text-[11px] tracking-[0.12em] font-bold px-2 py-2 border transition-colors text-center",
                       active
                         ? "bg-paper border-paper"
                         : "border-border-soft text-muted hover:text-foreground",
@@ -1162,7 +1162,7 @@ export function Marketplace() {
             </>
           ) : (
             <>
-              <p className="mono uppercase text-[10px] text-muted tracking-[0.14em] mb-4">
+              <p className="mono uppercase text-[11px] text-muted tracking-[0.14em] mb-4">
                 {groupedListings.length} player{groupedListings.length !== 1 ? "s" : ""} · {filtered.length} listing{filtered.length !== 1 ? "s" : ""}
               </p>
 
@@ -1341,7 +1341,7 @@ export function Marketplace() {
                   </div>
                 )}
                 {sortedOthers.length > 4 && (
-                  <p className="text-muted text-[10px] text-center mt-2">Scroll to see all {sortedOthers.length} other listings</p>
+                  <p className="text-muted text-[11px] text-center mt-2">Scroll to see all {sortedOthers.length} other listings</p>
                 )}
 
                 {/* The viewer's own listings, visually split off so they
@@ -1349,7 +1349,7 @@ export function Marketplace() {
                     owner modal on the List tab for quick update/cancel. */}
                 {sortedMine.length > 0 && (
                   <div className={cn(sortedOthers.length > 0 && "mt-4 pt-4 border-t border-card-border/60")}>
-                    <p className="text-muted text-[10px] uppercase tracking-wide mb-2">Your listing{sortedMine.length === 1 ? "" : "s"}</p>
+                    <p className="text-muted text-[11px] uppercase tracking-wide mb-2">Your listing{sortedMine.length === 1 ? "" : "s"}</p>
                     <div className="space-y-2">
                       {sortedMine.map((l) => (
                         <button
@@ -1655,7 +1655,7 @@ function BarterCarousel({ offers, iOwnThisCard, userId, cards, detailPlayer, bar
 
       {/* Offer counter */}
       {offers.length > 1 && (
-        <p className="text-center text-muted text-[10px] mt-3">Offer {idx + 1} of {offers.length} (sorted by value)</p>
+        <p className="text-center text-muted text-[11px] mt-3">Offer {idx + 1} of {offers.length} (sorted by value)</p>
       )}
     </div>
   )
@@ -1745,12 +1745,12 @@ function OfferRowsCarousel({ offers, iOwnThisCard, userId, cards, myOffer, onAcc
           <p className="text-foreground text-sm font-bold mb-2">Edit Your Offer</p>
           <div className="flex gap-2 items-end">
             <div className="flex-1">
-              <label htmlFor="edit-offer-price" className="text-muted text-[10px]">Price ($)</label>
+              <label htmlFor="edit-offer-price" className="text-muted text-[11px]">Price ($)</label>
               <input id="edit-offer-price" type="number" step="0.01" min="0.01" value={editPrice} onChange={(e) => setEditPrice(e.target.value)}
                 className="w-full bg-card border border-card-border rounded-md px-3 py-1.5 text-foreground text-sm focus:outline-none focus:border-primary" />
             </div>
             <div className="w-16">
-              <label htmlFor="edit-offer-qty" className="text-muted text-[10px]">Qty</label>
+              <label htmlFor="edit-offer-qty" className="text-muted text-[11px]">Qty</label>
               <input id="edit-offer-qty" type="number" min="1" value={editQty} onChange={(e) => setEditQty(e.target.value)}
                 className="w-full bg-card border border-card-border rounded-md px-3 py-1.5 text-foreground text-sm focus:outline-none focus:border-primary" />
             </div>
@@ -1774,12 +1774,12 @@ function OfferRowsCarousel({ offers, iOwnThisCard, userId, cards, myOffer, onAcc
           <p className="text-foreground text-sm font-bold mb-2">Make an Offer</p>
           <div className="flex gap-2 items-end">
             <div className="flex-1">
-              <label htmlFor="make-offer-price" className="text-muted text-[10px]">Price per card ($)</label>
+              <label htmlFor="make-offer-price" className="text-muted text-[11px]">Price per card ($)</label>
               <input id="make-offer-price" type="number" step="0.01" min="0.01" value={editPrice} onChange={(e) => setEditPrice(e.target.value)} placeholder="5.00"
                 className="w-full bg-card border border-card-border rounded-md px-3 py-1.5 text-foreground text-sm focus:outline-none focus:border-primary" />
             </div>
             <div className="w-16">
-              <label htmlFor="make-offer-qty" className="text-muted text-[10px]">Qty</label>
+              <label htmlFor="make-offer-qty" className="text-muted text-[11px]">Qty</label>
               <input id="make-offer-qty" type="number" min="1" value={editQty} onChange={(e) => setEditQty(e.target.value)}
                 className="w-full bg-card border border-card-border rounded-md px-3 py-1.5 text-foreground text-sm focus:outline-none focus:border-primary" />
             </div>
@@ -1810,7 +1810,7 @@ function OfferRowsCarousel({ offers, iOwnThisCard, userId, cards, myOffer, onAcc
       )}
 
       {offers.length > pageSize && (
-        <p className="text-center text-muted text-[10px] mt-2">Page {page + 1} of {totalPages} ({offers.length} total offers)</p>
+        <p className="text-center text-muted text-[11px] mt-2">Page {page + 1} of {totalPages} ({offers.length} total offers)</p>
       )}
     </div>
   )
@@ -2009,7 +2009,7 @@ function ActivityFeed() {
               key={s}
               onClick={() => setScope(s)}
               className={cn(
-                "mono uppercase text-[10px] tracking-[0.12em] font-bold px-3 py-1.5 border transition-colors",
+                "mono uppercase text-[11px] tracking-[0.12em] font-bold px-3 py-1.5 border transition-colors",
                 active ? "bg-paper border-paper" : "border-border-soft text-muted hover:text-foreground",
               )}
               style={active ? { color: "var(--ink)" } : undefined}
@@ -2026,7 +2026,7 @@ function ActivityFeed() {
               key={s}
               onClick={() => setSince(s)}
               className={cn(
-                "mono uppercase text-[10px] tracking-[0.12em] font-bold px-3 py-1.5 border transition-colors",
+                "mono uppercase text-[11px] tracking-[0.12em] font-bold px-3 py-1.5 border transition-colors",
                 active ? "bg-paper border-paper" : "border-border-soft text-muted hover:text-foreground",
               )}
               style={active ? { color: "var(--ink)" } : undefined}
@@ -2038,7 +2038,7 @@ function ActivityFeed() {
       </div>
 
       {/* Status line — count or loading state. */}
-      <p className="mono uppercase text-[10px] text-muted tracking-[0.14em] mb-3">
+      <p className="mono uppercase text-[11px] text-muted tracking-[0.14em] mb-3">
         {loading ? "Loading…" : trades ? `${trades.length} trade${trades.length === 1 ? "" : "s"}` : ""}
       </p>
 
@@ -2097,7 +2097,7 @@ function ActivityFeed() {
                       </span>
                     )}
                   </div>
-                  <div className="mono uppercase text-[10px] text-muted tracking-[0.08em] mt-0.5 truncate">
+                  <div className="mono uppercase text-[11px] text-muted tracking-[0.08em] mt-0.5 truncate">
                     {t.sellerName} → {t.buyerName} · {relTime(t.tradedAt)}
                   </div>
                 </div>

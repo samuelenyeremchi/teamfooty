@@ -34,7 +34,10 @@ export interface MarketplaceStats {
   totalListings: number
   totalVolume: number
   totalTrades: number
+  /** 2.5% of each trade — accumulated in the prize-pool contract. */
   prizePool: number
+  /** Other 2.5% of each trade — accumulated in the platform treasury Safe. */
+  platformRevenue: number
 }
 
 type AuthFetch = (url: string, options?: RequestInit) => Promise<Response>
@@ -69,10 +72,10 @@ export async function fetchListings(): Promise<{ listings: ListingData[]; stats:
 
     return {
       listings,
-      stats: data.stats || { totalListings: 0, totalVolume: 0, totalTrades: 0, prizePool: 0 },
+      stats: data.stats || { totalListings: 0, totalVolume: 0, totalTrades: 0, prizePool: 0, platformRevenue: 0 },
     }
   } catch {
-    return { listings: [], stats: { totalListings: 0, totalVolume: 0, totalTrades: 0, prizePool: 0 } }
+    return { listings: [], stats: { totalListings: 0, totalVolume: 0, totalTrades: 0, prizePool: 0, platformRevenue: 0 } }
   }
 }
 

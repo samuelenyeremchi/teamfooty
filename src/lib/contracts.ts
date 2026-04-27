@@ -164,50 +164,104 @@ export const CONTRACTS = {
     ] as const,
   },
   prizePool: {
-    address: (process.env.NEXT_PUBLIC_PRIZE_POOL_CONTRACT || "0xE89c36da373aA52f185158036A0c8A69dd2aEa3e") as `0x${string}`,
+    // The deployed prize-pool contract (Base Sepolia). Holds the 2.5% pool
+    // share of every trade and pays out at season end via merkle claims.
+    // owner() must be the platform multi-sig, NOT the admin EOA.
+    address: (process.env.NEXT_PUBLIC_PRIZE_POOL_CONTRACT || "0x0000000000000000000000000000000000000000") as `0x${string}`,
     abi: [
+      // ───── Views ─────
       {
-        name: "totalPool",
+        name: "balance",
         type: "function",
         stateMutability: "view",
         inputs: [],
         outputs: [{ name: "", type: "uint256" }],
       },
       {
-        name: "poolBalance",
+        name: "totalDeposited",
         type: "function",
         stateMutability: "view",
         inputs: [],
         outputs: [{ name: "", type: "uint256" }],
       },
       {
-        name: "groupStagePaidOut",
+        name: "totalClaimed",
         type: "function",
         stateMutability: "view",
         inputs: [],
-        outputs: [{ name: "", type: "bool" }],
+        outputs: [{ name: "", type: "uint256" }],
       },
       {
-        name: "finalPaidOut",
+        name: "merkleRoot",
         type: "function",
         stateMutability: "view",
         inputs: [],
-        outputs: [{ name: "", type: "bool" }],
+        outputs: [{ name: "", type: "bytes32" }],
       },
+      {
+        name: "seasonEndTimestamp",
+        type: "function",
+        stateMutability: "view",
+        inputs: [],
+        outputs: [{ name: "", type: "uint256" }],
+      },
+      {
+        name: "claimedByAddress",
+        type: "function",
+        stateMutability: "view",
+        inputs: [{ name: "", type: "address" }],
+        outputs: [{ name: "", type: "uint256" }],
+      },
+      // ───── Writes ─────
       {
         name: "deposit",
         type: "function",
-        stateMutability: "payable",
-        inputs: [],
+        stateMutability: "nonpayable",
+        inputs: [{ name: "amount", type: "uint256" }],
         outputs: [],
       },
-      // Events for tracking
       {
-        name: "FeeReceived",
+        name: "claim",
+        type: "function",
+        stateMutability: "nonpayable",
+        inputs: [
+          { name: "cumulative", type: "uint256" },
+          { name: "proof", type: "bytes32[]" },
+        ],
+        outputs: [],
+      },
+      // ───── Owner-only (via Safe) ─────
+      {
+        name: "setMerkleRoot",
+        type: "function",
+        stateMutability: "nonpayable",
+        inputs: [{ name: "_root", type: "bytes32" }],
+        outputs: [],
+      },
+      // ───── Events ─────
+      {
+        name: "Deposited",
         type: "event",
         inputs: [
+          { name: "from", type: "address", indexed: true },
           { name: "amount", type: "uint256", indexed: false },
-          { name: "newTotal", type: "uint256", indexed: false },
+          { name: "newTotalDeposited", type: "uint256", indexed: false },
+        ],
+      },
+      {
+        name: "MerkleRootSet",
+        type: "event",
+        inputs: [
+          { name: "root", type: "bytes32", indexed: true },
+        ],
+      },
+      {
+        name: "Claimed",
+        type: "event",
+        inputs: [
+          { name: "claimant", type: "address", indexed: true },
+          { name: "amount", type: "uint256", indexed: false },
+          { name: "cumulative", type: "uint256", indexed: false },
         ],
       },
     ] as const,

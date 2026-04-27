@@ -160,9 +160,9 @@ contract TeamFootyPrizePool is Ownable, ReentrancyGuard {
         require(to != address(0), "Recipient cannot be zero");
 
         rescueProposedAt = 0;
-        uint256 balance = token.balanceOf(address(this));
-        token.safeTransfer(to, balance);
-        emit Rescued(to, balance);
+        uint256 sweepAmount = token.balanceOf(address(this));
+        token.safeTransfer(to, sweepAmount);
+        emit Rescued(to, sweepAmount);
     }
 
     // ───── Views ─────

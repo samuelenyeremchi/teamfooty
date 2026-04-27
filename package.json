@@ -10,7 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
-    "compile": "hardhat compile",
+    "compile": "npx hardhat compile",
     "deploy:cards": "tsx scripts/deploy-cards.ts",
     "deploy:prize-pool": "tsx scripts/deploy-prize-pool.ts"
   },

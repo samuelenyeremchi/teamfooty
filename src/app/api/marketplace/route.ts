@@ -171,11 +171,19 @@ async function settleTrade(db: SupabaseClient, buyerId: string, sellerId: string
     return { success: false, txHashes, errors }
   }
 
+  // ── Legs 2 + 3 are fire-and-forget (noWait: true). Each receipt-
+  //    wait costs ~5s on Sepolia; with the seller leg + the NFT leg
+  //    already waiting, three more waits would push past Vercel's
+  //    maxDuration and surface as a non-JSON timeout page on the
+  //    client. The seller leg is the one that materially affects the
+  //    user; fee-leg failures are recoverable via an admin sweep
+  //    against the trades table.
+
   // ── Leg 2: prize-pool share. Skipped (warn-only) if the pool
   //          contract isn't deployed on this environment. ──
   const prizePoolAddress = CONTRACTS.prizePool.address
   if (prizePoolAddress && prizePoolAddress !== "0x0000000000000000000000000000000000000000" && prizeShare > 0) {
-    const poolLeg = await transferMockUsdc(buyerWallet, prizePoolAddress, prizeShare)
+    const poolLeg = await transferMockUsdc(buyerWallet, prizePoolAddress, prizeShare, { noWait: true })
     if (poolLeg.txHash) txHashes.push(poolLeg.txHash)
     if (!poolLeg.success) {
       errors.push(`pool: ${poolLeg.error ?? "failed"}`)
@@ -188,7 +196,7 @@ async function settleTrade(db: SupabaseClient, buyerId: string, sellerId: string
   //          if PLATFORM_TREASURY_ADDRESS isn't configured. ──
   const treasuryAddress = process.env.PLATFORM_TREASURY_ADDRESS
   if (treasuryAddress && treasuryAddress.startsWith("0x") && platformShare > 0) {
-    const treasuryLeg = await transferMockUsdc(buyerWallet, treasuryAddress, platformShare)
+    const treasuryLeg = await transferMockUsdc(buyerWallet, treasuryAddress, platformShare, { noWait: true })
     if (treasuryLeg.txHash) txHashes.push(treasuryLeg.txHash)
     if (!treasuryLeg.success) {
       errors.push(`treasury: ${treasuryLeg.error ?? "failed"}`)

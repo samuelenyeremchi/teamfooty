@@ -380,9 +380,9 @@ export function Marketplace() {
           {[
             { id: "browse" as const, label: "Browse" },
             { id: "my-cards" as const, label: "My cards", count: cards.length || null },
-            { id: "activity" as const, label: "Activity" },
             { id: "open-offers" as const, label: "Offers", onClick: () => { loadOpenOffers(); loadMyIncomingOffers(); loadMyOutgoingOffers() } },
             { id: "barter" as const, label: "Barter", onClick: () => loadBarterOffers() },
+            { id: "activity" as const, label: "Activity" },
           ].map((t) => (
             <button
               key={t.id}

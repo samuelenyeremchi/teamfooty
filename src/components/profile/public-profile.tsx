@@ -147,7 +147,7 @@ export function PublicProfile({ userId }: { userId: string }) {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="font-display text-foreground font-bold text-xl leading-none tabular">{value}</p>
+      <p className="font-display text-foreground font-bold text-[22px] leading-none tabular">{value}</p>
       <p className="text-muted text-[11px] uppercase tracking-[0.14em] mt-1.5">{label}</p>
     </div>
   )

@@ -53,7 +53,13 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
   return (
     <div className="fixed inset-0 z-50 bg-black overflow-hidden">
       <AnimatePresence mode="wait">
-        {/* SEALED PACK */}
+        {/* SEALED PACK — silver foil pack. Multi-stop metallic gradient
+            for the brushed-silver base, diagonal foil sweep for the
+            sheen catch, brushed-metal vertical hairlines for texture, a
+            soft holographic conic shimmer borrowed from the World-Class
+            card finish, gold rules top + bottom and corner reg-marks
+            for the diecut/printed feel. Text sits ink-on-silver so it
+            actually reads against the bright surface. */}
         {phase === "sealed" && (
           <motion.div
             key="sealed"
@@ -69,20 +75,110 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
                 whileTap={{ scale: 0.97 }}
                 onClick={handleOpen}
               >
-                <div className="absolute inset-0 bg-gradient-to-b from-brand-emphasis to-primary rounded-lg border border-primary shadow-2xl shadow-primary/30 overflow-hidden">
-                  <div className="absolute inset-0 card-shimmer" aria-hidden />
-                  <div className="absolute inset-0 flex flex-col items-center justify-center p-6">
-                    <p className="text-white/85 text-[10px] font-semibold uppercase tracking-[0.18em] mb-2">Season Zero</p>
-                    <h3 className="font-display text-white font-bold text-3xl tracking-tight">TeamFooty</h3>
-                    <p className="text-white/70 text-sm mt-1">World Cup 2026</p>
-                    <div className="mt-6 bg-white/15 border border-white/20 rounded-full px-3 py-1">
-                      <span className="font-display text-white text-xs font-semibold tabular tracking-wide">11 cards</span>
+                <div
+                  className="absolute inset-0 overflow-hidden"
+                  style={{
+                    background:
+                      "linear-gradient(135deg, #ececec 0%, #b6b6bd 30%, #f5f5f6 52%, #8e8e96 76%, #cfcfd4 100%)",
+                    border: "1px solid #71717a",
+                    boxShadow:
+                      "0 28px 56px -18px rgba(0,0,0,0.65), 0 12px 22px -8px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.45)",
+                  }}
+                >
+                  {/* Diagonal foil sweep — the highlight catch you see
+                      on a real foil pack. */}
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background:
+                        "linear-gradient(115deg, transparent 28%, rgba(255,255,255,0.55) 47%, rgba(255,255,255,0.18) 50%, rgba(255,255,255,0.55) 53%, transparent 72%)",
+                      mixBlendMode: "overlay",
+                    }}
+                    aria-hidden
+                  />
+                  {/* Brushed-metal vertical hairlines. */}
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background:
+                        "repeating-linear-gradient(90deg, rgba(255,255,255,0.05) 0 2px, rgba(0,0,0,0.05) 2px 4px)",
+                    }}
+                    aria-hidden
+                  />
+                  {/* Subtle holographic shimmer. */}
+                  <div className="absolute inset-0 card-foil-worldclass" style={{ opacity: 0.18 }} aria-hidden />
+
+                  {/* Top + bottom gold rules. */}
+                  <div
+                    className="absolute top-0 left-0 right-0 h-[3px]"
+                    style={{
+                      background:
+                        "linear-gradient(90deg, transparent, var(--rank-worldclass), transparent)",
+                    }}
+                    aria-hidden
+                  />
+                  <div
+                    className="absolute bottom-0 left-0 right-0 h-[3px]"
+                    style={{
+                      background:
+                        "linear-gradient(90deg, transparent, var(--rank-worldclass), transparent)",
+                    }}
+                    aria-hidden
+                  />
+
+                  {/* Corner registration marks — sportswear/print
+                      signature, same motif as the player card. */}
+                  {([
+                    ["tl", { top: 10, left: 10 }],
+                    ["tr", { top: 10, right: 10 }],
+                    ["bl", { bottom: 10, left: 10 }],
+                    ["br", { bottom: 10, right: 10 }],
+                  ] as const).map(([k, pos]) => (
+                    <svg
+                      key={k}
+                      aria-hidden
+                      className="absolute z-10 pointer-events-none"
+                      style={{ ...pos, width: 12, height: 12 }}
+                      viewBox="0 0 14 14"
+                    >
+                      <path d="M0 7 H14 M7 0 V14" stroke="#52525b" strokeWidth="0.7" />
+                      <circle cx="7" cy="7" r="2.5" fill="none" stroke="#52525b" strokeWidth="0.7" />
+                    </svg>
+                  ))}
+
+                  {/* Content — ink on silver. */}
+                  <div className="relative h-full flex flex-col items-center justify-center p-6 z-[2]">
+                    <p
+                      className="mono uppercase font-bold"
+                      style={{ color: "rgba(11,11,12,0.65)", fontSize: 9.5, letterSpacing: "0.22em" }}
+                    >
+                      Season Zero
+                    </p>
+                    <h3
+                      className="font-display"
+                      style={{ color: "#0b0b0c", fontSize: 30, lineHeight: 1, letterSpacing: "0.005em", marginTop: 8 }}
+                    >
+                      TeamFooty
+                    </h3>
+                    <div className="mt-2 h-px w-14" style={{ background: "rgba(11,11,12,0.35)" }} aria-hidden />
+                    <p
+                      className="mono uppercase font-bold mt-2"
+                      style={{ color: "rgba(11,11,12,0.55)", fontSize: 8.5, letterSpacing: "0.18em" }}
+                    >
+                      World Cup 2026
+                    </p>
+                    <div
+                      className="mt-6 px-3 py-1"
+                      style={{ background: "rgba(11,11,12,0.88)", color: "var(--paper)" }}
+                    >
+                      <span className="font-display tabular" style={{ fontSize: 11, letterSpacing: "0.06em" }}>
+                        11 CARDS
+                      </span>
                     </div>
                   </div>
-                  <div className="absolute top-0 left-0 right-0 h-0.5 bg-rank-worldclass" aria-hidden />
                 </div>
               </motion.div>
-              <h2 className="font-display text-2xl font-bold text-white mb-2 tracking-tight">Your starter pack</h2>
+              <h2 className="font-display text-2xl text-white mb-2">Your starter pack</h2>
               <p className="text-white/70 mb-6 text-sm">Tap to open.</p>
               <Button onClick={handleOpen} size="lg">Open pack</Button>
             </div>
@@ -106,13 +202,34 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
               }}
               transition={{ duration: 1.5 }}
             >
-              <div className="absolute inset-0 bg-gradient-to-b from-primary to-brand-emphasis rounded-lg border-2 border-rank-worldclass shadow-2xl shadow-rank-worldclass/50 overflow-hidden">
-                <div className="absolute inset-0 bg-white/20" aria-hidden />
+              {/* Opening animation — same silver finish as the sealed
+                  pack so the transition reads as the same object
+                  cracking open, not switching to a different prop. */}
+              <div
+                className="absolute inset-0 overflow-hidden"
+                style={{
+                  background:
+                    "linear-gradient(135deg, #ececec 0%, #b6b6bd 30%, #f5f5f6 52%, #8e8e96 76%, #cfcfd4 100%)",
+                  border: "2px solid var(--rank-worldclass)",
+                  boxShadow:
+                    "0 0 60px rgba(245,182,66,0.45), 0 28px 56px -18px rgba(0,0,0,0.65)",
+                }}
+              >
+                <div
+                  className="absolute inset-0"
+                  style={{
+                    background:
+                      "linear-gradient(115deg, transparent 28%, rgba(255,255,255,0.7) 50%, transparent 72%)",
+                    mixBlendMode: "overlay",
+                  }}
+                  aria-hidden
+                />
                 <div className="absolute inset-0 flex items-center justify-center">
                   <motion.div
                     animate={{ scale: [1, 1.6, 2.2], opacity: [1, 0.5, 0] }}
                     transition={{ duration: 1.5 }}
-                    className="font-display text-white font-black text-6xl tracking-tight"
+                    className="font-display"
+                    style={{ color: "#0b0b0c", fontSize: 64, letterSpacing: "0.005em" }}
                     aria-hidden
                   >
                     TF

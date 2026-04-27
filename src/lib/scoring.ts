@@ -110,6 +110,25 @@ export function calculateWeightedScore(
   return Math.round((groupStagePoints * SCORING_WEIGHT_GROUP + knockoutPoints * SCORING_WEIGHT_KNOCKOUT) * 10) / 10
 }
 
+// Season rating — a per-player average performance score on the
+// 6.0–9.5 Opta-style scale ("8.5", "7.3"). Used by the Top Rated rail
+// on Home so it ranks by who has actually performed best across the
+// tournament so far, rather than by static base rating.
+//
+// Until live match data lands (Opta / StatsBomb / api-football post-WC)
+// this is seeded deterministically off player.id so every screen shows
+// the same number for the same player. The base is anchored to the
+// player's listed rating (so a 99 is more likely to perform than a 70)
+// but a hashed ±0.8 noise term makes the leaderboard *not* simply the
+// rating order — that's the whole point of "top rated by performance".
+export function getSeasonRating(player: { id: string; rating: number }): number {
+  let h = 0
+  for (let i = 0; i < player.id.length; i++) h = (h * 31 + player.id.charCodeAt(i)) | 0
+  const noise = (Math.abs(h) % 161 - 80) / 100  // -0.80 … +0.80
+  const base = 6.5 + (player.rating - 60) * 0.04
+  return Math.max(6.0, Math.min(9.5, Math.round((base + noise) * 10) / 10))
+}
+
 // Squad Strength — a single 0–1000 quality score for a managed squad.
 // Replaces the old "Squad Value" $-figure on the home + team views.
 //

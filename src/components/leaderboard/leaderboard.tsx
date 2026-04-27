@@ -153,7 +153,7 @@ export function Leaderboard() {
                 </div>
                 <div className="min-w-0">
                   <div className="eyebrow" style={{ color: "var(--brand)" }}>Your position</div>
-                  <div className="text-[13px] text-muted mt-1 mono">
+                  <div className="text-[14px] text-muted mt-1 mono">
                     Top {Math.round(((yourRank) / Math.max(1, leaderboard.length)) * 100)}% · {leaderboard.length.toLocaleString()} players
                   </div>
                 </div>
@@ -195,7 +195,7 @@ export function Leaderboard() {
               key={key}
               onClick={() => setTab(key)}
               className={cn(
-                "px-4 py-2.5 text-[13px] font-medium transition-colors whitespace-nowrap -mb-px border-b-2",
+                "px-4 py-2.5 text-[14px] font-medium transition-colors whitespace-nowrap -mb-px border-b-2",
                 tab === key
                   ? "text-text-primary border-primary"
                   : "text-muted border-transparent hover:text-text-primary",
@@ -321,10 +321,10 @@ export function Leaderboard() {
                         {isYou && <span className="mono text-[10px] ml-2 text-primary">YOU</span>}
                       </span>
                     </div>
-                    <span className="mono tab text-[13px] text-text-secondary text-right">
+                    <span className="mono tab text-[14px] text-text-secondary text-right">
                       {entry.groupStagePoints.toLocaleString()}
                     </span>
-                    <span className="mono tab text-[13px] text-text-secondary text-right">
+                    <span className="mono tab text-[14px] text-text-secondary text-right">
                       {entry.knockoutPoints.toLocaleString()}
                     </span>
                     <span className={cn(

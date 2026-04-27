@@ -85,11 +85,28 @@ export async function mintMockUsdc(
   }
 }
 
-/** Transfer MockUSDC between users (marketplace trade settlement) */
+/** Transfer MockUSDC between users (marketplace trade settlement).
+ *
+ *  By default this waits for the transaction to be mined so subsequent
+ *  calls in the same request don't race the admin wallet's nonce. Pass
+ *  `noWait: true` for fire-and-forget legs (e.g. marketplace fee legs)
+ *  where the request handler can't afford another ~5s on Sepolia per
+ *  receipt. Three sequential receipt-waits push the marketplace POST
+ *  past Vercel's maxDuration window — Vercel responds with a non-JSON
+ *  error page, the client `res.json()` throws, and the user sees a
+ *  cryptic SyntaxError. Skipping the receipt wait on the fee legs
+ *  trades trade settlement strictness for predictable response times.
+ *
+ *  Best practice: noWait is ONLY safe when the next legs of the same
+ *  request don't depend on this leg's outcome. Fee legs are
+ *  independent — failure means the buyer keeps the fee USDC and an
+ *  admin reconciles later from the trades table.
+ */
 export async function transferMockUsdc(
   fromAddress: string,
   toAddress: string,
-  amount: number
+  amount: number,
+  options: { noWait?: boolean } = {},
 ): Promise<{ success: boolean; txHash?: string; error?: string }> {
   if (!isMockUsdcDeployed()) return { success: false, error: "MockUSDC contract not deployed" }
   const client = getAdminWalletClient()
@@ -105,6 +122,13 @@ export async function transferMockUsdc(
       functionName: "adminTransfer",
       args: [fromAddress as `0x${string}`, toAddress as `0x${string}`, tokenAmount],
     })
+
+    if (options.noWait) {
+      // Submitted to mempool, return immediately. Caller is responsible
+      // for any reconciliation if the tx never lands.
+      return { success: true, txHash }
+    }
+
     // Wait for tx to be mined to avoid nonce collisions on subsequent calls
     const publicClient = getPublicClient()
     const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash })

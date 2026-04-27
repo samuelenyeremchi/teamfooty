@@ -27,11 +27,14 @@ export async function GET(req: NextRequest) {
       points: Math.round((Number(u.weighted_score) || 0) * 10) / 10,
     }))
 
-    // Recent trades (last 10)
+    // Recent trades (last 10). Column is `traded_at` per migration 001;
+    // an earlier rev pointed at `created_at` (which doesn't exist on
+    // this table) and silently returned nothing — that's why the home
+    // "Recent sales" rail was always empty even after real trades.
     const { data: tradesRaw } = await db
       .from("trades")
-      .select("id, card_id, buyer_id, price, created_at")
-      .order("created_at", { ascending: false })
+      .select("id, card_id, buyer_id, price, traded_at")
+      .order("traded_at", { ascending: false })
       .limit(10)
 
     let recentSales: { cardId: string; playerId: string; playerName: string; rating: number; rank: string; price: number; buyer: string; timeAgo: string }[] = []
@@ -58,7 +61,7 @@ export async function GET(req: NextRequest) {
       recentSales = tradesRaw.map((t) => {
         const playerId = cardMap.get(t.card_id)
         const player = playerId ? getPlayerById(playerId) : null
-        const hoursAgo = Math.floor((Date.now() - new Date(t.created_at).getTime()) / (1000 * 60 * 60))
+        const hoursAgo = Math.floor((Date.now() - new Date(t.traded_at).getTime()) / (1000 * 60 * 60))
         return {
           cardId: t.card_id,
           playerId: playerId || "",

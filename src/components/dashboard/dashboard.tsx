@@ -14,7 +14,7 @@ import {
   ChevronRight,
 } from "lucide-react"
 import { useAppStore } from "@/lib/store"
-import { calculateSquadStrength } from "@/lib/scoring"
+import { calculateSquadStrength, getSeasonRating } from "@/lib/scoring"
 import { useAuth } from "@/lib/auth"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { CompositeCardModal } from "@/components/ui/composite-card-modal"
@@ -48,9 +48,12 @@ const POSITION_GROUPS: { position: Position; label: string; short: string }[] = 
   { position: "FWD", label: "Forwards",    short: "FWD" },
 ]
 
+// Top Rated ranks by *performance* (per-player season rating, 6.0–9.5
+// Opta-style scale), not by the static base rating. Means a fan-favorite
+// 99 who's underperformed can drop below an 84 who's been on fire.
 function topByPosition(position: Position) {
   return ALL_PLAYERS.filter((p) => p.position === position)
-    .sort((a, b) => b.rating - a.rating)
+    .sort((a, b) => getSeasonRating(b) - getSeasonRating(a))
     .slice(0, 4)
 }
 
@@ -333,7 +336,7 @@ export function Dashboard() {
           compact
         />
         <HeroStat
-          label="Squad Strength"
+          label="Squad Str"
           value={String(squadStrength)}
           sub={`${cards.length} card${cards.length === 1 ? "" : "s"}`}
           compact
@@ -387,7 +390,7 @@ export function Dashboard() {
         {/* ---- Desktop 4-up stat strip (md-up) -------------------------- */}
         <div className="hidden md:grid grid-cols-4 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden mb-7">
           <HeroStat label="Your Points" value={userPoints.weighted ? userPoints.weighted.toLocaleString() : "0"} sub={userPoints.weighted ? "Weighted score" : "Earn in matches"} tone="brand" />
-          <HeroStat label="Squad Strength" value={String(squadStrength)} sub={`${cards.length} cards · ${startersAssigned}/8 starters`} />
+          <HeroStat label="Squad Str" value={String(squadStrength)} sub={`${cards.length} cards · ${startersAssigned}/8 starters`} />
           <HeroStat label="Global Rank" value={rankDisplay} sub={rankSub} />
           <HeroStat label="Days to Kickoff" value={String(countdown.days)} sub="June 11, 2026" tone="wc" />
         </div>
@@ -520,10 +523,11 @@ export function Dashboard() {
                   </button>
                 ))}
               </div>
-              {/* Same horizontal-scroll pattern as Your Collection — full
-                  player cards (size sm), rendered without a card prop so
-                  the top strip shows "№ POS" rather than a mint number,
-                  with a tiny rank-tinted ordinal under each. */}
+              {/* Same horizontal-scroll pattern as Your Collection. Each
+                  card is followed by the player's season match-rating
+                  (6.0–9.5 Opta-style scale) — performance, not base
+                  rating, drives this rail. The leader is tinted with
+                  the World Class rank colour, the rest stay muted. */}
               <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">
                 {currentPositionTop.map((p, i) => (
                   <button
@@ -535,10 +539,10 @@ export function Dashboard() {
                   >
                     <PlayerCardComponent player={p} size="sm" />
                     <span className={cn(
-                      "mono tab text-[11px] font-bold",
-                      i === 0 ? "text-rank-worldclass" : "text-muted",
+                      "serif tab text-[15px] leading-none",
+                      i === 0 ? "text-rank-worldclass" : "text-foreground",
                     )}>
-                      #{i + 1}
+                      {getSeasonRating(p).toFixed(1)}
                     </span>
                   </button>
                 ))}
@@ -646,7 +650,7 @@ export function Dashboard() {
                   href="/profile?tab=forge"
                   icon={<Flame className="w-4 h-4" />}
                   label="Forge cards"
-                  sub="Upgrade 3 → 1"
+                  sub="Upgrade N → 1"
                 />
                 <QuickAction
                   href="/marketplace?tab=barter"

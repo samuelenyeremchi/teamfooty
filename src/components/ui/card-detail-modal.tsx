@@ -359,7 +359,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                 onClick={() => { setActiveTab(tab); if (tab === "offers" && isOwned) loadOffers() }}
                 className={cn(
                   "flex-1 py-2 rounded-md text-sm font-semibold capitalize transition-all",
-                  activeTab === tab ? "bg-primary text-foreground" : "text-muted hover:text-foreground"
+                  activeTab === tab ? "bg-primary text-brand-foreground" : "text-muted hover:text-foreground"
                 )}
               >
                 {tab}

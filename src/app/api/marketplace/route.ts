@@ -124,15 +124,35 @@ async function mintDirectToBuyer(
   return { status: "error", detail: `${reason}; mint-to-buyer also failed: ${r.error}`, txHash: r.txHash, success: false }
 }
 
-// On-chain trade settlement: transfer MockUSDC from buyer to seller (minus fee)
-// Fee is tracked in DB (not transferred on-chain to save time within Vercel's 10s limit)
+// On-chain trade settlement: split the buyer's USDC three ways —
+//   (1) seller       gets price * 0.95
+//   (2) prize pool    gets price * MARKETPLACE_FEE_RATE * PRIZE_POOL_FEE_SHARE   (2.5%)
+//   (3) platform      gets price * MARKETPLACE_FEE_RATE * (1 - PRIZE_POOL_FEE_SHARE) (2.5%)
+// All three legs use MockUSDC's `adminTransfer` (which is what
+// `transferMockUsdc` wraps) so we don't need the buyer to pre-approve
+// any contract — the testnet shortcut. In S26/27 with real USDC, the
+// buyer would approve the pool + treasury once and we'd switch to
+// pull-style transfers.
+//
+// Legs are sequential to avoid admin-wallet nonce races. If a fee
+// leg fails after the seller leg succeeded we DON'T reverse the
+// trade — DB still records the trade as settled (matching legacy
+// behaviour) and the failed leg is captured in the on-chain error
+// log so it can be reconciled or sweeped later by an admin.
 async function settleTrade(db: SupabaseClient, buyerId: string, sellerId: string, price: number): Promise<{
   success: boolean
-  txHash?: string
-  error?: string
+  txHashes: string[]
+  errors: string[]
 }> {
-  const fee = price * MARKETPLACE_FEE_RATE
-  const sellerAmount = price - fee
+  const txHashes: string[] = []
+  const errors: string[] = []
+
+  // Match the RPC's rounding so the on-chain numbers reconcile with
+  // trades.platform_fee / trades.prize_pool_contribution exactly.
+  const platformFee   = Math.round(price * MARKETPLACE_FEE_RATE * 100) / 100
+  const prizeShare    = Math.round(platformFee * PRIZE_POOL_FEE_SHARE * 100) / 100
+  const platformShare = Math.round((platformFee - prizeShare) * 100) / 100
+  const sellerAmount  = Math.round((price - platformFee) * 100) / 100
 
   const { data: users } = await db.from("users").select("id, wallet_address").in("id", [buyerId, sellerId])
   const buyerWallet = users?.find((u) => u.id === buyerId)?.wallet_address
@@ -140,15 +160,49 @@ async function settleTrade(db: SupabaseClient, buyerId: string, sellerId: string
 
   if (!buyerWallet || !sellerWallet) {
     logger.warn("settleTrade: missing wallets", { buyerWallet: !!buyerWallet, sellerWallet: !!sellerWallet })
-    return { success: false, error: `missing wallet: buyer=${!!buyerWallet} seller=${!!sellerWallet}` }
+    return { success: false, txHashes, errors: [`missing wallet: buyer=${!!buyerWallet} seller=${!!sellerWallet}`] }
   }
 
-  const r = await transferMockUsdc(buyerWallet, sellerWallet, sellerAmount)
-  if (!r.success) {
-    logger.warn("USDC transfer failed", { error: r.error })
-    return { success: false, txHash: r.txHash, error: r.error }
+  // ── Leg 1: seller share (the only mandatory leg). ──
+  const sellerLeg = await transferMockUsdc(buyerWallet, sellerWallet, sellerAmount)
+  if (sellerLeg.txHash) txHashes.push(sellerLeg.txHash)
+  if (!sellerLeg.success) {
+    errors.push(`seller: ${sellerLeg.error ?? "failed"}`)
+    return { success: false, txHashes, errors }
   }
-  return { success: true, txHash: r.txHash }
+
+  // ── Leg 2: prize-pool share. Skipped (warn-only) if the pool
+  //          contract isn't deployed on this environment. ──
+  const prizePoolAddress = CONTRACTS.prizePool.address
+  if (prizePoolAddress && prizePoolAddress !== "0x0000000000000000000000000000000000000000" && prizeShare > 0) {
+    const poolLeg = await transferMockUsdc(buyerWallet, prizePoolAddress, prizeShare)
+    if (poolLeg.txHash) txHashes.push(poolLeg.txHash)
+    if (!poolLeg.success) {
+      errors.push(`pool: ${poolLeg.error ?? "failed"}`)
+    }
+  } else {
+    logger.warn("settleTrade: prize-pool address unset, skipping pool fee leg", { prizeShare })
+  }
+
+  // ── Leg 3: platform-treasury share. Same pattern: graceful skip
+  //          if PLATFORM_TREASURY_ADDRESS isn't configured. ──
+  const treasuryAddress = process.env.PLATFORM_TREASURY_ADDRESS
+  if (treasuryAddress && treasuryAddress.startsWith("0x") && platformShare > 0) {
+    const treasuryLeg = await transferMockUsdc(buyerWallet, treasuryAddress, platformShare)
+    if (treasuryLeg.txHash) txHashes.push(treasuryLeg.txHash)
+    if (!treasuryLeg.success) {
+      errors.push(`treasury: ${treasuryLeg.error ?? "failed"}`)
+    }
+  } else {
+    logger.warn("settleTrade: PLATFORM_TREASURY_ADDRESS unset, skipping treasury fee leg", { platformShare })
+  }
+
+  // The trade is "successful" if the seller leg landed. Fee-leg
+  // failures are non-blocking — the DB already credited
+  // platform_fee + prize_pool_contribution to the trade row, so
+  // any orphaned USDC sitting in buyer wallets can be reconciled
+  // later by an admin sweep.
+  return { success: errors.length === 0, txHashes, errors }
 }
 
 /** Run both legs of a trade's on-chain settlement and aggregate the result.
@@ -177,13 +231,15 @@ async function settleTradeOnChain(
     out.errors.push(`nft threw: ${String(e)}`)
   }
 
-  // USDC leg. Sequential after NFT to avoid admin-wallet nonce races.
+  // USDC legs (3 of them: seller / pool / treasury). Sequential after
+  // NFT to avoid admin-wallet nonce races. settleTrade returns its own
+  // arrays of tx hashes + errors so we just merge into `out`.
   try {
     const trade = await settleTrade(db, buyerId, sellerId, price)
-    if (trade.txHash) out.txHashes.push(trade.txHash)
+    out.txHashes.push(...trade.txHashes)
     if (!trade.success) {
       out.success = false
-      out.errors.push(`usdc: ${trade.error ?? "failed"}`)
+      for (const err of trade.errors) out.errors.push(`usdc: ${err}`)
     }
   } catch (e) {
     out.success = false
@@ -231,7 +287,7 @@ export async function GET(req: NextRequest) {
       .limit(100)
 
     if (!cards || cards.length === 0) {
-      return NextResponse.json({ listings: [], stats: { totalListings: 0, totalVolume: 0, totalTrades: 0, prizePool: 0 } })
+      return NextResponse.json({ listings: [], stats: { totalListings: 0, totalVolume: 0, totalTrades: 0, prizePool: 0, platformRevenue: 0 } })
     }
 
     const ownerIds = [...new Set(cards.map((c) => c.owner_id))]
@@ -271,13 +327,27 @@ export async function GET(req: NextRequest) {
       }
     }).filter(Boolean)
 
-    const { data: tradeData } = await db.from("trades").select("price, prize_pool_contribution")
+    // Sum trade volume + the two halves of the 5% fee (prize-pool share +
+    // platform-revenue share = platform_fee). Computing both here keeps
+    // the GET handler self-contained even if the platform_revenue running-
+    // total table hasn't been migrated in yet.
+    const { data: tradeData } = await db.from("trades").select("price, platform_fee, prize_pool_contribution")
     const totalVolume = tradeData?.reduce((s, t) => s + Number(t.price), 0) || 0
     const prizePool = tradeData?.reduce((s, t) => s + Number(t.prize_pool_contribution), 0) || 0
+    const platformRevenue = tradeData?.reduce(
+      (s, t) => s + (Number(t.platform_fee) - Number(t.prize_pool_contribution)),
+      0,
+    ) || 0
 
     return NextResponse.json({
       listings,
-      stats: { totalListings: listings.length, totalVolume: Math.round(totalVolume * 100) / 100, totalTrades: tradeData?.length || 0, prizePool: Math.round(prizePool * 100) / 100 },
+      stats: {
+        totalListings: listings.length,
+        totalVolume: Math.round(totalVolume * 100) / 100,
+        totalTrades: tradeData?.length || 0,
+        prizePool: Math.round(prizePool * 100) / 100,
+        platformRevenue: Math.round(platformRevenue * 100) / 100,
+      },
     })
   } catch (err) {
     // Don't surface internal details to the public GET — clients just need

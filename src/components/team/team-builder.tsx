@@ -597,7 +597,7 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
           {/* Bench */}
           <section className="tf-card p-5">
             <div className="flex items-baseline justify-between mb-3.5">
-              <h3 className="font-display text-lg">Bench</h3>
+              <h3 className="font-display text-[22px]">Bench</h3>
               <span className="eyebrow">No points earned</span>
             </div>
             <div className="flex gap-2.5">
@@ -643,7 +643,7 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
 
           {/* Coverage */}
           <section className="tf-card p-5">
-            <h3 className="font-display text-lg mb-3.5">Coverage</h3>
+            <h3 className="font-display text-[22px] mb-3.5">Coverage</h3>
             {coverage.map((g) => (
               <div
                 key={g.pos}
@@ -669,7 +669,7 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
           {/* Available — filtered by selectedSlot position. */}
           <section className="tf-card p-5">
             <div className="flex items-baseline justify-between mb-2">
-              <h3 className="font-display text-lg">
+              <h3 className="font-display text-[22px]">
                 {selectedSlot
                   ? `Pick a ${positionFilter || "card"}`
                   : "Available"}

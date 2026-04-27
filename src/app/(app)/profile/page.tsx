@@ -496,7 +496,7 @@ function ProfilePageInner() {
               <button key={key} onClick={() => { setBurnMode(key); setBurnSelected(new Set()); setBurnResult(null); setBurnError(null) }}
                 className={cn("flex-1 px-3 py-2.5 rounded-lg text-center transition-all", burnMode === key ? activeClass : "text-muted hover:text-foreground")}>
                 <span className="block text-sm font-bold">{label}</span>
-                <span className={cn("text-[9px] block", burnMode === key ? "text-foreground/70" : "text-muted")}>{desc}</span>
+                <span className={cn("text-[10px] block", burnMode === key ? "text-foreground/70" : "text-muted")}>{desc}</span>
               </button>
             ))}
           </div>
@@ -800,7 +800,7 @@ function Stat({ label, value, color }: { label: string; value: number | string; 
   return (
     <div className="bg-background rounded-xl p-2.5 sm:p-4 text-center">
       <p className={`text-lg sm:text-2xl font-black ${color}`}>{value}</p>
-      <p className="text-muted text-[10px] sm:text-xs">{label}</p>
+      <p className="text-muted text-[11px] sm:text-xs">{label}</p>
     </div>
   )
 }

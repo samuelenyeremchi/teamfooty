@@ -374,12 +374,14 @@ a:focus-visible,
   font-variant-numeric: tabular-nums;
 }
 
-/* Eyebrow — the section label above every card/section title. 10px,
-   mono, tracked, uppercase, muted. Used everywhere in v2. */
+/* Eyebrow — the section label above every card/section title.
+   11px (bumped from 10px in the calibration pass — 9-10px tracked-
+   uppercase mono was right at the legibility edge on dim phones and
+   for older eyes). Mono, tracked, uppercase, muted. */
 .eyebrow {
   font-family: var(--font-mono-text), ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
   font-feature-settings: "zero", "cv11";
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.2;
   letter-spacing: 0.14em;
   text-transform: uppercase;

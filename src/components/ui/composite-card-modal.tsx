@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react"
 import { motion, AnimatePresence, type PanInfo } from "framer-motion"
 import { ChevronLeft, ChevronRight } from "lucide-react"
-import { type Player, type PlayerCard, RANK_LABELS, RANK_COLORS } from "@/types"
+import { type Player, type PlayerCard, RANK_LABELS, RANK_COLORS, getStatDisplay } from "@/types"
 import { PlayerCardComponent } from "./player-card"
 import { Button } from "./button"
 import { DurationPicker } from "./duration-picker"
@@ -1054,6 +1054,12 @@ function StatsSlide({
     <div className="space-y-3">
       <HeaderBand card={card} />
 
+      {/* Attribute radar — visual companion to the FIFA-card bottom band,
+          renders the 6 PAC/SHO/PAS/DRI/DEF/PHY values (or DIV/HAN/etc
+          for GKs) as a hexagonal polygon so player profiles read as
+          shapes at a glance. */}
+      <AttributeRadar player={player} />
+
       <div className="bg-background rounded-md p-4 space-y-4">
         <p className={cn("mono text-[10px] tracking-widest uppercase font-semibold opacity-80", rank.text)}>
           Key stats · season
@@ -1158,6 +1164,123 @@ function StatsSlide({
             <span className="serif tab text-xl leading-none text-muted/50">—</span>
           )}
         </div>
+      </div>
+    </div>
+  )
+}
+
+// Hexagonal radar for the 6 player attributes (PAC/SHO/PAS/DRI/DEF/PHY
+// for outfield, DIV/HAN/KIC/REF/SPD/POS for GK). Hand-rolled SVG, no
+// new dependency. Sits on the Stats slide so the FIFA-card bottom band
+// gets a more visual companion.
+//
+// Concentric reference hexagons at 25/50/75/100 give a visual grid
+// without needing axis labels for the value range. The filled
+// polygon takes the rank tint at low alpha so it reads as "this
+// player's shape" against the muted reference grid.
+function AttributeRadar({ player }: { player: Player }) {
+  const stats = getStatDisplay(player)
+  const rank = RANK_COLORS[player.rank]
+  const rankVar = rankVarName(player.rank)
+  const cx = 90
+  const cy = 86
+  const maxR = 70
+  const reference = [0.25, 0.5, 0.75, 1]
+
+  // Vertex angles. Start at the top (12 o'clock) then go clockwise so
+  // the order PAC, SHO, PAS, DRI, DEF, PHY reads naturally.
+  function vertex(i: number, r: number): [number, number] {
+    const angle = -Math.PI / 2 + (Math.PI * 2 * i) / 6
+    return [cx + Math.cos(angle) * r, cy + Math.sin(angle) * r]
+  }
+
+  function hexPoints(scale: number): string {
+    return Array.from({ length: 6 }, (_, i) => vertex(i, maxR * scale).join(",")).join(" ")
+  }
+
+  const valuePoints = stats
+    .map((s, i) => vertex(i, maxR * (s.value / 99)).join(","))
+    .join(" ")
+
+  return (
+    <div className="bg-background rounded-md p-4">
+      <p className={cn("mono text-[10px] tracking-widest uppercase font-semibold opacity-80 mb-3", rank.text)}>
+        Attributes
+      </p>
+      <div className="flex justify-center">
+        <svg width="180" height="180" viewBox="0 0 180 180" aria-hidden>
+          {/* Reference hexagons. Outermost is the strongest stroke;
+              inner ones fade so the grid recedes behind the value
+              polygon. */}
+          {reference.map((s, i) => (
+            <polygon
+              key={i}
+              points={hexPoints(s)}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={i === reference.length - 1 ? 1 : 0.5}
+              className="text-muted/30"
+            />
+          ))}
+          {/* Spokes — light radial lines from center to each vertex. */}
+          {Array.from({ length: 6 }, (_, i) => {
+            const [x, y] = vertex(i, maxR)
+            return (
+              <line
+                key={i}
+                x1={cx} y1={cy} x2={x} y2={y}
+                stroke="currentColor" strokeWidth={0.4}
+                className="text-muted/25"
+              />
+            )
+          })}
+          {/* Value polygon — rank-tinted fill + stroke. */}
+          <polygon
+            points={valuePoints}
+            fill={`color-mix(in srgb, var(${rankVar}) 35%, transparent)`}
+            stroke={`var(${rankVar})`}
+            strokeWidth={1.5}
+            strokeLinejoin="round"
+          />
+          {/* Value dots at each vertex — anchor the polygon corners
+              and make the per-stat value visible at a glance. */}
+          {stats.map((s, i) => {
+            const [x, y] = vertex(i, maxR * (s.value / 99))
+            return (
+              <circle
+                key={i}
+                cx={x} cy={y} r={2}
+                fill={`var(${rankVar})`}
+              />
+            )
+          })}
+          {/* Axis labels — positioned just outside the outer hexagon. */}
+          {stats.map((s, i) => {
+            const [x, y] = vertex(i, maxR + 14)
+            return (
+              <text
+                key={i}
+                x={x} y={y}
+                textAnchor="middle"
+                dominantBaseline="middle"
+                className="font-mono fill-muted"
+                style={{ fontSize: 9, letterSpacing: "0.06em" }}
+              >
+                {s.label}
+              </text>
+            )
+          })}
+        </svg>
+      </div>
+      {/* Numeric readout under the chart — the radar gives shape, the
+          numbers give precision. */}
+      <div className="grid grid-cols-6 gap-1 mt-2">
+        {stats.map((s) => (
+          <div key={s.label} className="text-center" title={s.fullName}>
+            <p className="mono text-[8px] text-muted/70 tracking-widest">{s.label}</p>
+            <p className={cn("serif tab text-base leading-none mt-0.5", rank.text)}>{s.value}</p>
+          </div>
+        ))}
       </div>
     </div>
   )

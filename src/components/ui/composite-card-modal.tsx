@@ -635,35 +635,53 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
 
 // ---------------- Editorial primitives (ported from design v2) ----------------
 
-// Position-aware season stats. Values are seeded pseudo-random for
-// Season Zero; the API is the same once football-data.org feeds land,
-// so the call-site doesn't change.
-function getKeyStats(player: Player): { label: string; value: string | number }[] {
-  const seed = (player.rating + player.name.length * 7) % 20
+// Position-aware season stats, aggregated from real per-fixture rows
+// returned by /api/match-log. Pre-tournament (no events) we render a
+// dash for each row rather than fabricating numbers — honest about
+// the gap. Once a single fixture has been scored, the totals start
+// counting up automatically.
+//
+// Key passes are folded into "chances created" totals (key_passes is a
+// strict subset of chances_created in our scoring model — the API
+// returns both for parity with future provider data, but only one
+// number reads cleanly in the UI).
+function getKeyStats(player: Player, events: MatchLogEvent[]): { label: string; value: string | number }[] {
+  const played = events.filter((e) => e.minutesPlayed > 0)
+  const hasData = played.length > 0
+  const dash = "—" as const
+  const sum = (pick: (e: MatchLogEvent) => number) => played.reduce((s, e) => s + pick(e), 0)
+  const avg = (pick: (e: MatchLogEvent) => number | null) => {
+    const vals = played.map(pick).filter((v): v is number => v != null)
+    if (vals.length === 0) return null
+    return vals.reduce((s, v) => s + v, 0) / vals.length
+  }
+
   switch (player.position) {
     case "FWD":
       return [
-        { label: "Goals",           value: 10 + (seed % 9) },
-        { label: "Assists",         value: 4 + (seed % 6) },
-        { label: "Chances created", value: 22 + (seed % 14) },
+        { label: "Goals",           value: hasData ? sum((e) => e.goals)           : dash },
+        { label: "Assists",         value: hasData ? sum((e) => e.assists)         : dash },
+        { label: "Chances created", value: hasData ? sum((e) => e.chancesCreated)  : dash },
       ]
-    case "MID":
+    case "MID": {
+      const passPct = avg((e) => e.passCompletionPct)
       return [
-        { label: "Assists",         value: 7 + (seed % 7) },
-        { label: "Chances created", value: 26 + (seed % 18) },
-        { label: "Pass completion", value: `${80 + (seed % 14)}%` },
+        { label: "Assists",         value: hasData ? sum((e) => e.assists)         : dash },
+        { label: "Chances created", value: hasData ? sum((e) => e.chancesCreated)  : dash },
+        { label: "Pass completion", value: passPct == null ? dash : `${Math.round(passPct)}%` },
       ]
+    }
     case "DEF":
       return [
-        { label: "Clean sheets",      value: 6 + (seed % 5) },
-        { label: "Defensive actions", value: 42 + (seed % 20) },
-        { label: "Goals + Assists",   value: 1 + (seed % 4) },
+        { label: "Clean sheets",      value: hasData ? played.filter((e) => e.cleanSheet).length : dash },
+        { label: "Defensive actions", value: hasData ? sum((e) => e.tacklesWon + e.interceptions + e.blocks + e.clearances) : dash },
+        { label: "Goals + Assists",   value: hasData ? sum((e) => e.goals + e.assists) : dash },
       ]
     case "GK":
       return [
-        { label: "Clean sheets",   value: 7 + (seed % 6) },
-        { label: "Saves",          value: 48 + (seed % 18) },
-        { label: "Goals conceded", value: 8 + (seed % 7) },
+        { label: "Clean sheets",   value: hasData ? played.filter((e) => e.cleanSheet).length : dash },
+        { label: "Saves",          value: hasData ? sum((e) => e.saves)         : dash },
+        { label: "Goals conceded", value: hasData ? sum((e) => e.goalsConceded) : dash },
       ]
   }
 }
@@ -688,6 +706,15 @@ interface MatchLogEvent {
   yellowCards: number
   redCards: number
   totalPoints: number
+  chancesCreated: number
+  keyPasses: number
+  passCompletionPct: number | null
+  saves: number
+  goalsConceded: number
+  tacklesWon: number
+  interceptions: number
+  blocks: number
+  clearances: number
   rating: number
 }
 
@@ -906,10 +933,6 @@ function FaceSlide({ card }: { card: PlayerCard }) {
   // rank-tinted border, low-opacity surface, no heavy chrome. Sets up
   // a future "PSA-style" treatment if collectors respond well; can be
   // dialed up by raising border opacity / contrast.
-  const certNumber = card.mintNumber > 0
-    ? `№ ${String(card.mintNumber).padStart(4, "0")}`
-    : null
-
   return (
     <div className="space-y-3">
       <div
@@ -920,26 +943,23 @@ function FaceSlide({ card }: { card: PlayerCard }) {
           boxShadow: `0 12px 32px -12px color-mix(in srgb, var(${rankVar}) 60%, transparent)`,
         }}
       >
-        {/* Slab header — TEAMFOOTY CERTIFIED + cert number. Sits above
-            the card like the top label on a PSA/BGS slab. */}
+        {/* Slab header — TEAMFOOTY · CERTIFIED brand mark only. The
+            mint cert lives on the card chrome top strip (every card
+            renders it); the slab footer carries Series + Rank. We were
+            getting three identical numbers showing up before this.   */}
         <div
-          className="flex items-center justify-between px-4 py-2"
+          className="flex items-center justify-center px-4 py-2"
           style={{
             borderBottom: `1px solid color-mix(in srgb, var(${rankVar}) 22%, transparent)`,
             background: `color-mix(in srgb, var(${rankVar}) 7%, transparent)`,
           }}
         >
           <span
-            className={cn("mono text-[9px] tracking-[0.18em] uppercase font-bold", rank.text)}
-            title="Issued and registered by TeamFooty. The slab cert number matches the card's mint."
+            className={cn("mono text-[9px] tracking-[0.22em] uppercase font-bold", rank.text)}
+            title="Issued and registered by TeamFooty."
           >
             TeamFooty · Certified
           </span>
-          {certNumber && (
-            <span className="mono tab text-[9px] tracking-[0.14em] text-muted/80">
-              {certNumber}
-            </span>
-          )}
         </div>
 
         {/* Card itself + identity line. xl size dominates the slab
@@ -1033,7 +1053,7 @@ function StatsSlide({
   const { player } = card
   const rank = RANK_COLORS[player.rank]
   const rankVar = rankVarName(player.rank)
-  const keyStats = getKeyStats(player)
+  const keyStats = getKeyStats(player, events)
   // Real totals from the match log (filtered to fixtures the player
   // actually played). Pre-tournament: both render as 0.
   const played = events.filter((e) => e.minutesPlayed > 0)

@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   try {
     const { data: rows } = await db
       .from("match_scores")
-      .select("match_id, matchday, opponent_tla, opponent_name, goals, assists, minutes_played, clean_sheet, yellow_cards, red_cards, man_of_the_match, total_points")
+      .select("match_id, matchday, opponent_tla, opponent_name, goals, assists, minutes_played, clean_sheet, yellow_cards, red_cards, man_of_the_match, total_points, chances_created, key_passes, pass_completion_pct, saves, goals_conceded, tackles_won, interceptions, blocks, clearances")
       .eq("player_id", playerId)
       .order("matchday", { ascending: false })
 
@@ -49,6 +49,18 @@ export async function GET(req: NextRequest) {
         yellowCards: yellow,
         redCards: red,
         totalPoints: points,
+        // Aggregable per-position stats. Surfaced for the Stats slide's
+        // season "Key stats" block (chances created, pass completion %,
+        // saves, etc). Match Log slide doesn't render these directly.
+        chancesCreated: Number(r.chances_created ?? 0),
+        keyPasses: Number(r.key_passes ?? 0),
+        passCompletionPct: r.pass_completion_pct == null ? null : Number(r.pass_completion_pct),
+        saves: Number(r.saves ?? 0),
+        goalsConceded: Number(r.goals_conceded ?? 0),
+        tacklesWon: Number(r.tackles_won ?? 0),
+        interceptions: Number(r.interceptions ?? 0),
+        blocks: Number(r.blocks ?? 0),
+        clearances: Number(r.clearances ?? 0),
         // Derived: estimate-rating until a paid provider supplies a real one.
         // Same field name later when real ratings land — UI doesn't change.
         rating: deriveMatchRating({ goals, assists, cleanSheet, motm, yellow, red, minutes }),

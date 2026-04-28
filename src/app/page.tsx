@@ -7,6 +7,7 @@ import { Footer } from "@/components/landing/footer"
 import { Dashboard } from "@/components/dashboard/dashboard"
 import { Navbar } from "@/components/ui/navbar"
 import { Sidebar } from "@/components/ui/sidebar"
+import { HelpButton } from "@/components/ui/help-button"
 import { OnboardingGate } from "@/components/onboarding/onboarding-gate"
 import { isPrivyConfigured } from "@/lib/env"
 import { AuthSyncProvider } from "@/lib/auth-sync"
@@ -45,8 +46,9 @@ function HomeContent() {
         <nav aria-label="Main" className="fixed top-0 left-0 right-0 z-40 bg-background/60 backdrop-blur-xl border-b border-card-border/50">
           <div className="max-w-7xl mx-auto px-4 sm:px-6">
             <div className="flex items-center justify-between h-16">
-              <span className="text-xl font-black text-foreground">
+              <span className="flex items-center text-xl font-black text-foreground">
                 Team<span className="text-primary">Footy</span>
+                <HelpButton name="landing" size="sm" className="ml-1.5" />
               </span>
               <div className="hidden sm:flex items-center gap-6 text-sm text-muted">
                 <a href="#how-it-works" className="hover:text-foreground transition-colors">How it works</a>

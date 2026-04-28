@@ -136,6 +136,10 @@ export interface PlayerCard {
   bestRoundPoints?: number | null
   bestRoundOpponent?: string | null
   qualifiedToKnockoutsAt?: string | null
+  /** What the current owner paid (cash trades only). NULL for pack-claimed
+   *  and barter-acquired cards. Surfaced on the Market slide as the
+   *  unrealized P&L line. See migration 039. */
+  acquisitionPrice?: number | null
 }
 
 export interface Pack {

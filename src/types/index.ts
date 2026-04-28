@@ -140,6 +140,10 @@ export interface PlayerCard {
    *  and barter-acquired cards. Surfaced on the Market slide as the
    *  unrealized P&L line. See migration 039. */
   acquisitionPrice?: number | null
+  /** Platform-wide ordinal of the pack-claim that minted this card.
+   *  Travels with the card across trades. UI shows an early-adopter
+   *  chip ("OPENED PACK #N") for ordinals <= 100. See migration 040. */
+  packOrdinal?: number | null
 }
 
 export interface Pack {

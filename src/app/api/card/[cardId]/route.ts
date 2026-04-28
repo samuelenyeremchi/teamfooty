@@ -20,7 +20,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ cardId: str
   try {
     const { data: row } = await db
       .from("player_cards")
-      .select("id, player_id, mint_number, owner_id, is_listed, list_price, list_expires_at, acquired_at, captained_count, captain_bonus_points, motm_count, best_round_points, best_round_opponent, qualified_to_knockouts_at, acquisition_price")
+      .select("id, player_id, mint_number, owner_id, is_listed, list_price, list_expires_at, acquired_at, captained_count, captain_bonus_points, motm_count, best_round_points, best_round_opponent, qualified_to_knockouts_at, acquisition_price, pack_ordinal")
       .eq("id", cardId)
       .single()
 
@@ -49,6 +49,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ cardId: str
         bestRoundOpponent: row.best_round_opponent ?? null,
         qualifiedToKnockoutsAt: row.qualified_to_knockouts_at ?? null,
         acquisitionPrice: row.acquisition_price == null ? null : Number(row.acquisition_price),
+        packOrdinal: row.pack_ordinal == null ? null : Number(row.pack_ordinal),
       },
     })
   } catch (err) {

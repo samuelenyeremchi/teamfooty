@@ -943,6 +943,24 @@ function FaceSlide({ card }: { card: PlayerCard }) {
         )}
       </div>
 
+      {/* Pack-provenance chip — early-adopter flex for the first 100
+          packs claimed platform-wide. Cosmetic only; doesn't gate any
+          mechanic. Travels with the card across trades. */}
+      {card.packOrdinal != null && card.packOrdinal <= 100 && (
+        <div className="flex justify-center">
+          <span
+            className={cn(
+              "mono text-[9px] tracking-widest uppercase font-semibold px-2 py-1 rounded",
+              rank.text,
+            )}
+            style={{ background: "color-mix(in srgb, currentColor 10%, transparent)" }}
+            title={`This card came from one of the first 100 packs ever opened on TeamFooty.`}
+          >
+            Opened pack #{card.packOrdinal}
+          </span>
+        </div>
+      )}
+
       {/* Story — bio paragraph. Curated entries read editorial; the
           deterministic fallback for uncurated players is muted slightly
           so the visual signal of "human-written vs machine-generated"

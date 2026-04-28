@@ -534,7 +534,9 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
             >
               <div className="h-full overflow-y-auto px-6 pb-5 overscroll-contain">
               {SLIDES[slideIdx] === "face" && <FaceSlide card={card} />}
-              {SLIDES[slideIdx] === "stats" && <StatsSlide card={card} />}
+              {SLIDES[slideIdx] === "stats" && (
+                <StatsSlide card={card} events={matchLog} />
+              )}
               {SLIDES[slideIdx] === "log" && (
                 <MatchLogSlide card={card} events={matchLog} loading={loadingData} />
               )}
@@ -981,15 +983,27 @@ function FaceSlide({ card }: { card: PlayerCard }) {
 // Compact header band + position-aware dot-leader stats + Total
 // Points / Last Round + LAST 6 sparkline. No full card here.
 
-function StatsSlide({ card }: { card: PlayerCard }) {
+function StatsSlide({
+  card, events,
+}: {
+  card: PlayerCard
+  events: MatchLogEvent[]
+}) {
   const { player } = card
   const rank = RANK_COLORS[player.rank]
   const rankVar = rankVarName(player.rank)
   const keyStats = getKeyStats(player)
-  // Indicative totals — swap in real scoring once per-card matchday
-  // points are wired through.
-  const totalPoints = Math.max(0, Math.round(player.rating * 3 - 5))
-  const lastRound = Math.max(0, Math.round(player.rating / 2.6))
+  // Real totals from the match log (filtered to fixtures the player
+  // actually played). Pre-tournament: both render as 0.
+  const played = events.filter((e) => e.minutesPlayed > 0)
+  const totalPoints = played.reduce((s, e) => s + e.totalPoints, 0)
+  // Newest matchday first (API ordering); fall back to 0 if empty.
+  const lastRound = played[0]?.totalPoints ?? 0
+  // Captain projection — what the user would have earned by captaining
+  // this card last round. Bonus is points * 0.5 (since the captain
+  // multiplier is 1.5x = base + 50%). Hidden when there's no last
+  // round to project from.
+  const captainProjection = lastRound > 0 ? lastRound * 0.5 : null
   // Per-card-instance narrative stamps (TeamFooty signature) — captain
   // picks, MOTM awards, best single-round earned while this owner held
   // the card. See ROADMAP.md "card-as-ledger".
@@ -1032,6 +1046,20 @@ function StatsSlide({ card }: { card: PlayerCard }) {
             <p className={cn("serif tab text-4xl leading-none mt-1", rank.text)}>+{lastRound}</p>
           </div>
         </div>
+
+        {/* Captain projection — what would have been earned by captaining
+            this card last round. Fantasy players obsess over this
+            decision; making it explicit pre-empts the "what if" question.
+            Hidden until there's a last round to project from. */}
+        {captainProjection != null && (
+          <p className="mono text-[10px] text-muted/80 tracking-widest uppercase text-center pt-1">
+            If captained last round:
+            <span className={cn("ml-1.5 tab text-foreground/90 font-semibold", rank.text)}>
+              +{captainProjection.toFixed(1)} pts
+            </span>
+            <span className="text-muted/60 ml-1.5">(×1.5)</span>
+          </p>
+        )}
       </div>
 
       {/* This card — per-instance ledger (TeamFooty signature).

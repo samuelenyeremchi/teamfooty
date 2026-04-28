@@ -165,7 +165,7 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
                       className="mono uppercase font-bold mt-2"
                       style={{ color: "rgba(11,11,12,0.55)", fontSize: 8.5, letterSpacing: "0.18em" }}
                     >
-                      World Cup 2026
+                      Series 1 · WC26
                     </p>
                     <div
                       className="mt-6 px-3 py-1"

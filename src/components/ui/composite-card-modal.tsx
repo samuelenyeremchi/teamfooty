@@ -909,12 +909,13 @@ function FaceSlide({ card }: { card: PlayerCard }) {
           card face from getting busy. */}
       <FaceMetaStrip card={card} />
 
-      {/* Cert strip — tournament + rank. Reads like the slab footer on
-          a graded card. Rank is dynamic (shifts as earlier mints burn);
-          a title tooltip explains it on hover. */}
+      {/* Cert strip — series + rank. Reads like the slab footer on a
+          graded card. Series branding sets up the post-WC continuation
+          (SERIES 2 · EURO 28 etc.). Rank is dynamic (shifts as earlier
+          mints burn); a title tooltip explains it on hover. */}
       <div className="flex items-center justify-between px-3">
         <span className="mono text-[10px] text-muted/80 tracking-widest uppercase">
-          World Cup 2026
+          TeamFooty · Series 1 · WC26
         </span>
         {rank_ != null && (
           <span

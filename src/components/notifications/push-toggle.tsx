@@ -5,11 +5,12 @@ import { useAuthFetch } from "@/lib/auth-fetch"
 import {
   currentPermission,
   isPushSupported,
+  needsIOSPwaInstall,
   subscribeToPush,
   unsubscribeFromPush,
 } from "@/lib/push-client"
 
-type UiState = "loading" | "unsupported" | "idle" | "granted" | "denied" | "pending"
+type UiState = "loading" | "unsupported" | "ios-needs-install" | "idle" | "granted" | "denied" | "pending"
 
 interface PushToggleProps {
   userId: string | null
@@ -31,28 +32,57 @@ export function PushToggle({ userId, hideBeforeClaim = false, hasClaimed = true 
   // → done. Documented per-line rather than rewrapped in useReducer.
   useEffect(() => {
     if (!isPushSupported()) {
+      // On iOS Safari (non-PWA), push isn't supported until the user
+      // installs to Home Screen and opens the standalone PWA. Surface
+      // an "install" prompt instead of silently disappearing.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setState("unsupported")
+      setState(needsIOSPwaInstall() ? "ios-needs-install" : "unsupported")
       return
     }
     const perm = currentPermission()
     if (perm === "granted") {
-       
+
       setState("granted")
     } else if (perm === "denied") {
-       
+
       setState("denied")
     } else {
-       
+
       setState("idle")
     }
   }, [])
 
   if (state === "unsupported") {
-    return null  // Silently hide on devices that don't support web push.
+    return null  // Silently hide on non-iOS devices that don't support web push.
   }
   if (hideBeforeClaim && !hasClaimed) return null
   if (!userId) return null
+
+  if (state === "ios-needs-install") {
+    return (
+      <div className="bg-card border border-card-border rounded-xl p-3">
+        <div className="flex items-start gap-2">
+          <span className="text-lg shrink-0 leading-none mt-0.5">🔔</span>
+          <div className="min-w-0">
+            <p className="text-foreground text-sm font-semibold">
+              Get match alerts on iPhone
+            </p>
+            <p className="text-muted text-[11px] leading-tight mt-0.5">
+              Web push on iPhone needs TeamFooty added to your Home Screen first.
+            </p>
+            <ol className="text-muted text-[11px] leading-snug mt-2 space-y-0.5 list-decimal list-inside">
+              <li>Tap the <span className="text-foreground/85 font-semibold">Share</span> icon at the bottom of Safari</li>
+              <li>Choose <span className="text-foreground/85 font-semibold">Add to Home Screen</span></li>
+              <li>Open TeamFooty from your Home Screen, then enable alerts here</li>
+            </ol>
+            <p className="mono text-[9px] text-muted/70 tracking-widest uppercase mt-2">
+              Requires iOS 16.4 or later
+            </p>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   async function handleEnable() {
     if (!userId) return

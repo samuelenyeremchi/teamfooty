@@ -486,6 +486,13 @@ function ProfilePageInner() {
       {/* Card Forge tab */}
       {profileTab === "forge" && cards.length > 0 && (
         <div className="mb-8">
+          {/* Tab heading + contextual help. The Forge has its own help
+              entry separate from the Collection help on the page header,
+              since the burn/combine/replace mechanic is its own concept. */}
+          <div className="flex items-center gap-2 mb-3">
+            <h2 className="font-display text-text-primary text-2xl leading-none">Card Forge</h2>
+            <HelpButton name="forge" size="sm" />
+          </div>
           {/* Forge mode selector */}
           <div className="flex gap-1 bg-card border border-card-border rounded-md p-1 mb-4">
             {([

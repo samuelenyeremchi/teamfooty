@@ -127,6 +127,23 @@ export interface PlayerCard {
   acquiredAt: Date
   listableAfter?: Date    // V2: 48-hour marketplace lockout
   rankHistory?: RankHistoryEntry[]
+  /** Card-as-ledger: per-instance narrative stamps. Surfaced on the
+   *  composite modal Stats slide as the "This card" block. Populated by
+   *  the scoring pipeline; null/0 pre-tournament. See migration 038. */
+  captainedCount?: number
+  captainBonusPoints?: number
+  motmCount?: number
+  bestRoundPoints?: number | null
+  bestRoundOpponent?: string | null
+  qualifiedToKnockoutsAt?: string | null
+  /** What the current owner paid (cash trades only). NULL for pack-claimed
+   *  and barter-acquired cards. Surfaced on the Market slide as the
+   *  unrealized P&L line. See migration 039. */
+  acquisitionPrice?: number | null
+  /** Platform-wide ordinal of the pack-claim that minted this card.
+   *  Travels with the card across trades. UI shows an early-adopter
+   *  chip ("OPENED PACK #N") for ordinals <= 100. See migration 040. */
+  packOrdinal?: number | null
 }
 
 export interface Pack {

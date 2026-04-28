@@ -92,7 +92,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Pack already claimed" }, { status: 400 })
     }
 
-    // Get total packs for rarity curve
+    // Get total packs for rarity curve. We just flipped this user's
+    // has_claimed_pack to true above, so this count includes them —
+    // i.e. it IS this user's platform-wide pack ordinal.
     const { count: totalPacks } = await db
       .from("users")
       .select("id", { count: "exact", head: true })
@@ -105,6 +107,10 @@ export async function POST(req: NextRequest) {
     // Marketplace lockout on new cards (disabled for testing — set to 0)
     const lockoutUntil = null
 
+    // pack_ordinal travels with the card across trades — set once at
+    // insertion. Powers the "OPENED PACK #N" chip for early packs.
+    const packOrdinal = totalPacks || null
+
     const cardRows = pack.cards.map((card: { playerId: string; mintNumber: number }) => ({
       player_id: card.playerId,
       owner_id: userId,
@@ -113,6 +119,7 @@ export async function POST(req: NextRequest) {
       list_price: null,
       token_id: null,
       listable_after: lockoutUntil,
+      pack_ordinal: packOrdinal,
     }))
 
     const { data: insertedCards, error: insertErr } = await db
@@ -203,7 +210,7 @@ export async function GET(req: NextRequest) {
   try {
     const { data: cards } = await db
       .from("player_cards")
-      .select("id, player_id, mint_number, is_listed, list_price, list_expires_at, token_id, acquired_at")
+      .select("id, player_id, mint_number, is_listed, list_price, list_expires_at, token_id, acquired_at, captained_count, captain_bonus_points, motm_count, best_round_points, best_round_opponent, qualified_to_knockouts_at, acquisition_price, pack_ordinal")
       .eq("owner_id", userId)
       .order("acquired_at", { ascending: false })
 

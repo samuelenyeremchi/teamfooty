@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils"
 import { WORLD_CUP_START, getCountdown, formatCurrency } from "@/lib/utils"
 import { Skeleton } from "@/components/ui/skeleton"
 import { HelpButton } from "@/components/ui/help-button"
+import { TodoBar } from "@/components/dashboard/todo-bar"
 import { fetchCardById, fetchListings } from "@/lib/marketplace"
 import { getStarterSlotKeys } from "@/lib/formations"
 import type { PlayerCard, Position, PlayerRank } from "@/types"
@@ -342,6 +343,14 @@ export function Dashboard() {
           compact
         />
       </div>
+
+      {/* Lightweight to-do strip. Auto-hides chips as their underlying
+          state resolves; dismissable per-chip via localStorage. The
+          screaming primary-CTA pill below still carries the claim →
+          build flow for first-load weight; the TodoBar's value is
+          covering secondary actions (captain pick, future offers /
+          notifications) without adding more banners. */}
+      <TodoBar />
 
       <div className="px-5 md:px-10 pt-4 md:pt-6 pb-16">
         {/* ---- Onboarding pill ---------------------------------------------

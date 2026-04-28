@@ -1295,6 +1295,18 @@ function MarketSlide({
         />
       </div>
 
+      {/* Owner: unrealized P&L line. Sits above the listing chip so the
+          owner sees their position before they decide to (re)list.
+          Pack-sourced and barter-sourced cards have no acquisition
+          price recorded, so we fall back to a neutral "sourced" tag.
+          Cash purchases display delta vs current floor when available. */}
+      {isOwned && (
+        <PnLRow
+          acquisitionPrice={card.acquisitionPrice ?? null}
+          floorPrice={floorPrice}
+        />
+      )}
+
       {/* Owner: current listing chip (only when listed). */}
       {isOwned && myListing && (
         <div className="bg-primary/10 border border-primary/20 rounded-xl p-3 flex items-center justify-between">
@@ -1479,6 +1491,58 @@ function PriceRow({
         )}
       </div>
       {action}
+    </div>
+  )
+}
+
+// Unrealized-P&L line, owner-only. Pack-sourced and barter-sourced
+// cards have no recorded buy price, so we render a neutral "sourced"
+// tag rather than fabricating a delta. Cash purchases compute against
+// the current player floor when one exists; absent a floor we hold
+// back the comparison until liquidity shows up.
+function PnLRow({
+  acquisitionPrice, floorPrice,
+}: {
+  acquisitionPrice: number | null
+  floorPrice: number | null
+}) {
+  const hasBuy = acquisitionPrice != null && acquisitionPrice > 0
+
+  if (!hasBuy) {
+    return (
+      <div className="flex items-center justify-between bg-background rounded-lg px-4 py-2.5">
+        <span className="mono text-[10px] text-muted tracking-widest uppercase">Sourced</span>
+        <span className="mono text-[10px] text-muted/70 tracking-wider">
+          {floorPrice != null ? `Floor $${floorPrice.toFixed(2)}` : "No floor yet"}
+        </span>
+      </div>
+    )
+  }
+
+  const buy = acquisitionPrice as number
+  if (floorPrice == null) {
+    return (
+      <div className="flex items-center justify-between bg-background rounded-lg px-4 py-2.5">
+        <span className="mono text-[10px] text-muted tracking-widest uppercase">Bought</span>
+        <span className="mono tab text-[12px] text-foreground">
+          ${buy.toFixed(2)} <span className="text-muted/60 ml-1">· no floor yet</span>
+        </span>
+      </div>
+    )
+  }
+
+  const delta = floorPrice - buy
+  const pct = (delta / buy) * 100
+  const positive = delta >= 0
+  return (
+    <div className="flex items-center justify-between bg-background rounded-lg px-4 py-2.5">
+      <span className="mono text-[10px] text-muted tracking-widest uppercase">Bought · floor</span>
+      <span className="mono tab text-[12px] text-foreground">
+        ${buy.toFixed(2)} · ${floorPrice.toFixed(2)}
+        <span className={cn("ml-2", positive ? "text-emerald-400" : "text-rose-400")}>
+          {positive ? "+" : ""}${Math.abs(delta).toFixed(2)} ({positive ? "+" : ""}{pct.toFixed(0)}%)
+        </span>
+      </span>
     </div>
   )
 }

@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect, useRef, useState } from "react"
 import { Player, PlayerCard as PlayerCardType, PlayerRank, RANK_LABELS, getStatDisplay } from "@/types"
 import { cn } from "@/lib/utils"
 import { getNationGradient } from "@/lib/nation-colors"
@@ -74,6 +75,72 @@ interface PlayerCardProps {
   price?: number
   className?: string
   animationDelay?: number
+  /** Enable mouse-tilt + foil parallax on pointer move (desktop only).
+   *  Default false so existing catalogue-style call sites stay static
+   *  and cheap. Tilt intensity scales with rank — World Class shimmers
+   *  most, Squad barely. Respects prefers-reduced-motion. */
+  tiltable?: boolean
+}
+
+// Per-rank tilt + foil intensity. World Class is the only rank that
+// gets a noticeable foil sweep; lower ranks tilt subtly without the
+// shine to keep the rank-feel hierarchy intact.
+const TILT_INTENSITY: Record<PlayerRank, { maxDeg: number; foilOpacity: number }> = {
+  "world-class": { maxDeg: 12, foilOpacity: 0.55 },
+  "elite":       { maxDeg: 8,  foilOpacity: 0.30 },
+  "first-team":  { maxDeg: 5,  foilOpacity: 0.15 },
+  "squad-player":{ maxDeg: 2,  foilOpacity: 0    },
+}
+
+// Mouse-tilt + foil-sweep hook. Returns refs and computed style values
+// to apply to the card root. No-ops if disabled or if the user prefers
+// reduced motion. Mobile (DeviceOrientationEvent) is intentionally not
+// wired in v0 — iOS requires an explicit user-gesture permission prompt
+// which is too fiddly to ship without dedicated UX. Android has it
+// without permission but the asymmetry isn't worth the divergent
+// behaviour. Static cards on mobile, tilt on desktop.
+function useTilt(enabled: boolean, rank: PlayerRank): {
+  ref: React.RefObject<HTMLDivElement | HTMLButtonElement | null>
+  onMouseMove: (e: React.MouseEvent) => void
+  onMouseLeave: () => void
+  rx: number
+  ry: number
+  /** Cursor X% within bounds, used as foil-gradient origin. */
+  px: number
+  /** Cursor Y% within bounds. */
+  py: number
+} {
+  const ref = useRef<HTMLDivElement | HTMLButtonElement | null>(null)
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0, px: 50, py: 50 })
+  const [reduced, setReduced] = useState(false)
+
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)")
+    setReduced(mq.matches)
+    const onChange = () => setReduced(mq.matches)
+    mq.addEventListener?.("change", onChange)
+    return () => mq.removeEventListener?.("change", onChange)
+  }, [])
+
+  const active = enabled && !reduced
+  const onMouseMove = (e: React.MouseEvent) => {
+    if (!active || !ref.current) return
+    const rect = ref.current.getBoundingClientRect()
+    const x = (e.clientX - rect.left) / rect.width  // 0..1
+    const y = (e.clientY - rect.top) / rect.height  // 0..1
+    const max = TILT_INTENSITY[rank].maxDeg
+    // Invert Y so cursor-up = top of card tilts toward viewer.
+    const ry = (x - 0.5) * 2 * max          // -max..+max
+    const rx = -((y - 0.5) * 2 * max)
+    setTilt({ rx, ry, px: x * 100, py: y * 100 })
+  }
+  const onMouseLeave = () => {
+    if (!active) return
+    setTilt({ rx: 0, ry: 0, px: 50, py: 50 })
+  }
+
+  return { ref, onMouseMove, onMouseLeave, ...tilt }
 }
 
 const SIZE_WIDTH: Record<"sm" | "md" | "lg" | "xl", string> = {
@@ -104,6 +171,7 @@ export function PlayerCardComponent({
   price,
   className,
   animationDelay = 0,
+  tiltable = false,
 }: PlayerCardProps) {
   const nation = getNationGradient(player.nationalityCode)
   const rank = player.rank
@@ -112,6 +180,11 @@ export function PlayerCardComponent({
   const scale = SIZE_SCALE[size]
   const showStats = size !== "sm"
   const isWC = rank === "world-class"
+  // Tilt + foil parallax. Returns identity values when disabled or when
+  // the user prefers reduced motion — handlers stay attached but the
+  // applied transform is rotateX(0) rotateY(0) so the card just sits.
+  const tilt = useTilt(tiltable, rank)
+  const foilOpacity = TILT_INTENSITY[rank].foilOpacity
 
   // Frame thickness scales with card size; thicker on lg/xl so the
   // sticker/diecut feel holds, thinner on sm so the rating still has
@@ -135,7 +208,22 @@ export function PlayerCardComponent({
     <Tag
       onClick={onClick}
       {...interactiveProps}
-      style={{ animationDelay: `${animationDelay}ms` }}
+      ref={tilt.ref as React.RefObject<HTMLButtonElement & HTMLDivElement>}
+      onMouseMove={tiltable ? tilt.onMouseMove : undefined}
+      onMouseLeave={tiltable ? tilt.onMouseLeave : undefined}
+      style={{
+        animationDelay: `${animationDelay}ms`,
+        // perspective + rotation only when tiltable; identity transform
+        // otherwise so we don't pay the GPU cost on catalogue cards.
+        ...(tiltable
+          ? {
+              transform: `perspective(900px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+              transition: "transform 200ms ease-out",
+              transformStyle: "preserve-3d",
+              willChange: "transform",
+            }
+          : {}),
+      }}
       className={cn(
         "relative overflow-hidden transition-transform duration-200 group",
         "aspect-[63/88]",
@@ -188,6 +276,23 @@ export function PlayerCardComponent({
             inset: frame,
             background: "linear-gradient(115deg, transparent 35%, rgba(241,196,15,0.18) 50%, transparent 65%)",
             mixBlendMode: "screen",
+          }}
+          aria-hidden
+        />
+      )}
+
+      {/* Mouse-tilt foil shine — radial highlight tracking the cursor.
+          Only renders when tiltable + the rank has any foil intensity.
+          Stacks on top of the static WC sweep so a World Class card
+          gets BOTH the diagonal gloss and a movable cursor highlight. */}
+      {tiltable && foilOpacity > 0 && (
+        <div
+          className="absolute pointer-events-none"
+          style={{
+            inset: frame,
+            background: `radial-gradient(circle at ${tilt.px}% ${tilt.py}%, rgba(255,255,255,${foilOpacity}) 0%, transparent 45%)`,
+            mixBlendMode: "screen",
+            transition: "background 80ms linear",
           }}
           aria-hidden
         />

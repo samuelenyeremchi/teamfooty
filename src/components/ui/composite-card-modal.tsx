@@ -944,9 +944,12 @@ function FaceSlide({ card }: { card: PlayerCard }) {
 
         {/* Card itself + identity line. xl size dominates the slab
             interior. The tighter slab frame replaces the standalone
-            box-shadow we used to render directly on the card div. */}
+            box-shadow we used to render directly on the card div.
+            tiltable enables the desktop mouse-tilt + foil-parallax
+            effect — opt-in only on the Face slide so the catalogue
+            cards (marketplace, dashboard, picker) stay static. */}
         <div className="flex flex-col items-center gap-2 px-3 pt-4 pb-3">
-          <PlayerCardComponent player={player} card={card} size="xl" />
+          <PlayerCardComponent player={player} card={card} size="xl" tiltable />
           <div className="text-center">
             <h3 className="text-foreground font-semibold text-base leading-tight">{player.name}</h3>
             <p className="mono text-[10px] text-muted tracking-widest uppercase mt-1">

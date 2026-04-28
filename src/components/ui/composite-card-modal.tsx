@@ -146,6 +146,7 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
   const [playerListings, setPlayerListings] = useState<ListingData[]>([])
   const [openOffers, setOpenOffers] = useState<OpenOffer[]>([])
   const [barterOffers, setBarterOffers] = useState<BarterOffer[]>([])
+  const [matchLog, setMatchLog] = useState<MatchLogEvent[]>([])
   const [loadingData, setLoadingData] = useState(true)
 
   const refreshData = useCallback(async () => {
@@ -168,16 +169,25 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
       return { offers: [], _error: "Network error" }
     })
 
-    const [listingsRes, offers, bartersRes] = await Promise.all([
+    // Match-log fetch — empty array pre-tournament, real fixtures once
+    // scoring runs. Cheap GET, public read-only.
+    const matchLogPromise = fetch(`/api/match-log?playerId=${encodeURIComponent(card.playerId)}`)
+      .then((r) => r.json())
+      .then((d: { matches?: MatchLogEvent[] }) => Array.isArray(d?.matches) ? d.matches : [])
+      .catch(() => [] as MatchLogEvent[])
+
+    const [listingsRes, offers, bartersRes, log] = await Promise.all([
       fetchListings(),
       getOpenOffers(authFetch, card.playerId, userId || undefined),
       bartersPromise,
+      matchLogPromise,
     ])
     const forPlayer = listingsRes.listings.filter((l) => l.playerId === card.playerId)
     setPlayerListings(forPlayer)
     setFloorPrice(forPlayer.length ? Math.min(...forPlayer.map((l) => l.price)) : null)
     setOpenOffers(offers)
     setBarterOffers(bartersRes.offers || [])
+    setMatchLog(log)
     if (bartersRes._error) {
       // Non-blocking — modal still shows other tabs.
       showStatus(`Barter: ${bartersRes._error}`, 4000)
@@ -524,7 +534,9 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
               <div className="h-full overflow-y-auto px-6 pb-5 overscroll-contain">
               {SLIDES[slideIdx] === "face" && <FaceSlide card={card} />}
               {SLIDES[slideIdx] === "stats" && <StatsSlide card={card} />}
-              {SLIDES[slideIdx] === "log" && <MatchLogSlide card={card} />}
+              {SLIDES[slideIdx] === "log" && (
+                <MatchLogSlide card={card} events={matchLog} loading={loadingData} />
+              )}
               {SLIDES[slideIdx] === "market" && (
                 <MarketSlide
                   card={card}
@@ -653,45 +665,41 @@ function getKeyStats(player: Player): { label: string; value: string | number }[
   }
 }
 
-// Per-match log — what backs the dedicated Log slide. Up to 7 events
-// (WC 2026 max: 3 group + R16 + QF + SF + F). Goals + assists are
-// position-aware (FWDs score more, MIDs assist more, GKs zeroed).
-// Per-match rating is a 6.0–9.5 score derived per-event from the
-// same hash-noise so individual matches vary while the season trend
-// still skews with the player's base rating. Until a real provider
-// (Opta / api-football) lands, this is the deterministic stand-in.
-type MatchLogEvent = { md: string; opp: string; g: number; a: number; pts: number; rating: number }
+// Per-match log — backs the dedicated Log slide. Sourced from the
+// /api/match-log endpoint (which reads the `match_scores` table the
+// scoring pipeline writes). Empty array pre-tournament; one row per
+// fixture the player's team played, ordered newest-matchday first.
+// `rating` is derived server-side from the real stat sheet
+// (goals/assists/clean_sheet/MOTM/cards) until a paid provider with a
+// real Opta/WhoScored rating lands.
+interface MatchLogEvent {
+  matchId: string
+  matchday: number
+  opponentTla: string | null
+  opponentName: string | null
+  goals: number
+  assists: number
+  minutesPlayed: number
+  cleanSheet: boolean
+  manOfTheMatch: boolean
+  yellowCards: number
+  redCards: number
+  totalPoints: number
+  rating: number
+}
 
-const MATCH_LOG_OPPONENTS = [
-  "vs BRA", "vs ARG", "vs ENG", "vs FRA", "vs GER", "vs ESP",
-  "vs POR", "vs NED", "vs ITA", "vs JPN", "vs MEX", "vs USA",
-] as const
-
-function getMatchLog(player: Player): MatchLogEvent[] {
-  const seed = player.id.charCodeAt(player.id.length - 1) + player.rating
-  const isFwd = player.position === "FWD"
-  const isMid = player.position === "MID"
-  const isGk  = player.position === "GK"
-  const events: MatchLogEvent[] = []
-  for (let i = 0; i < 7; i++) {
-    const raw = Math.abs(Math.sin((seed + i * 13) * 0.37))
-    const g = isGk ? 0
-            : isFwd ? Math.round(raw * 3)
-            : isMid ? (raw > 0.7 ? 1 : 0)
-            :         (raw > 0.85 ? 1 : 0)
-    const a = isGk ? 0
-            : isMid ? Math.round(raw * 2)
-            : isFwd ? (raw > 0.6 ? 1 : 0)
-            :         (raw > 0.7 ? 1 : 0)
-    const pts = Math.max(2, Math.round(raw * (player.rating / 4) + g * 5 + a * 3))
-    const ratingNoise = (raw - 0.5) * 1.6 // -0.8 … +0.8
-    const baseRating = 6.5 + (player.rating - 60) * 0.04
-    const rating = Math.max(6.0, Math.min(9.5, Math.round((baseRating + ratingNoise) * 10) / 10))
-    const md = `MD${String(7 - i).padStart(2, "0")}`
-    const opp = MATCH_LOG_OPPONENTS[(seed + i * 7) % MATCH_LOG_OPPONENTS.length]
-    events.push({ md, opp, g, a, pts, rating })
+// Stage label per matchday number. Group: MD1-3. Knockouts: 4=R32,
+// 5=R16, 6=QF, 7=SF, 8=F. Mirrors the scoring pipeline's mapping in
+// `classifyMatchday` so the visual label tracks the underlying stage.
+function matchdayLabel(md: number): string {
+  switch (md) {
+    case 4: return "R32"
+    case 5: return "R16"
+    case 6: return "QF"
+    case 7: return "SF"
+    case 8: return "F"
+    default: return `MD${md}`
   }
-  return events
 }
 
 // Rank accent as a CSS-var name. Lets inline styles opacity-blend
@@ -1078,22 +1086,37 @@ function getCardStamps(card: PlayerCard): CardStamps {
 // All seven WC matches in one place; the per-event rating is what
 // distinguishes a points-leader from a true performer.
 
-function MatchLogSlide({ card }: { card: PlayerCard }) {
+function MatchLogSlide({
+  card, events, loading,
+}: {
+  card: PlayerCard
+  events: MatchLogEvent[]
+  loading: boolean
+}) {
   const { player } = card
   const rank = RANK_COLORS[player.rank]
-  const events = getMatchLog(player)
-  const totalPts = events.reduce((s, e) => s + e.pts, 0)
-  const avgRating = events.reduce((s, e) => s + e.rating, 0) / events.length
+  // Filter out matches the player didn't appear in — `match_scores` rows
+  // are seeded for ~12 players per side, so backups have lots of
+  // 0-minute / 0-point rows that would clutter the log. Stage label still
+  // signals that knockout matches happened even if this player sat them
+  // out; for that we surface the kept events as the canonical list.
+  const played = events.filter((e) => e.minutesPlayed > 0)
+  const totalPts = played.reduce((s, e) => s + e.totalPoints, 0)
+  const avgRating = played.length > 0
+    ? played.reduce((s, e) => s + e.rating, 0) / played.length
+    : 0
+
   return (
     <div className="space-y-3">
       <HeaderBand card={card} />
 
-      {/* Season summary trio. */}
+      {/* Season summary trio. Total pts + avg rtg blank out at "—" until
+          the player has at least one appearance. */}
       <div className="grid grid-cols-3 border border-card-border bg-background">
         {[
-          { l: "Matches",   v: String(events.length),      accent: false },
-          { l: "Total pts", v: totalPts.toLocaleString(),  accent: true  },
-          { l: "Avg rtg",   v: avgRating.toFixed(1),       accent: false },
+          { l: "Matches",   v: String(played.length),                                         accent: false },
+          { l: "Total pts", v: played.length > 0 ? totalPts.toLocaleString() : "—",          accent: true  },
+          { l: "Avg rtg",   v: played.length > 0 ? avgRating.toFixed(1) : "—",               accent: false },
         ].map((c, i) => (
           <div
             key={c.l}
@@ -1108,45 +1131,65 @@ function MatchLogSlide({ card }: { card: PlayerCard }) {
         ))}
       </div>
 
-      {/* Match log table. Newest matchday first. Header row sits on a
-          slightly raised surface so the body rows read as data, not
-          like a 7-row stack of equals. Rating column tints the top tier
-          of performances (≥ 8.0) with the rank colour so the
-          "performer" matches stand out from the average ones. */}
-      <div className="bg-background border border-card-border">
-        <div
-          className="grid items-center px-3 py-2 gap-2 bg-surface-elevated border-b border-card-border"
-          style={{ gridTemplateColumns: "44px 1fr 24px 24px 36px 36px" }}
-        >
-          {["MD", "Opp", "G", "A", "Rtg", "Pts"].map((h, i) => (
-            <span
-              key={h}
-              className={cn("mono uppercase text-[9px] text-muted tracking-[0.14em] font-bold", i >= 2 && "text-right")}
+      {/* Empty state — pre-tournament or player hasn't played yet.
+          Honest about the gap rather than rendering a hash-seeded stand-in. */}
+      {played.length === 0 ? (
+        <div className="bg-background border border-card-border px-4 py-8 text-center">
+          <p className="text-muted text-sm">
+            {loading ? "Loading match log…" : "No matches played yet."}
+          </p>
+          <p className="mono text-[9px] text-muted/70 tracking-widest uppercase mt-2">
+            Updates after each fixture
+          </p>
+        </div>
+      ) : (
+        <div className="bg-background border border-card-border">
+          {/* Match log table. Newest matchday first. Header row sits on a
+              slightly raised surface so the body rows read as data, not
+              like a stack of equals. Rating column tints performances
+              ≥ 8.0 with the rank colour so the "performer" matches stand
+              out from the average ones. */}
+          <div
+            className="grid items-center px-3 py-2 gap-2 bg-surface-elevated border-b border-card-border"
+            style={{ gridTemplateColumns: "44px 1fr 24px 24px 36px 36px" }}
+          >
+            {["MD", "Opp", "G", "A", "Rtg", "Pts"].map((h, i) => (
+              <span
+                key={h}
+                className={cn("mono uppercase text-[9px] text-muted tracking-[0.14em] font-bold", i >= 2 && "text-right")}
+                title={h === "Rtg" ? "Estimated rating — derived from goals, assists, clean sheets, MOTM and cards. Real provider rating lands when paid match-data API is wired." : undefined}
+              >
+                {h}
+              </span>
+            ))}
+          </div>
+          {played.map((e, i) => (
+            <div
+              key={e.matchId}
+              className="grid items-center px-3 py-2.5 gap-2"
+              style={{
+                gridTemplateColumns: "44px 1fr 24px 24px 36px 36px",
+                borderBottom: i < played.length - 1 ? "1px solid var(--border-subtle)" : "none",
+              }}
             >
-              {h}
-            </span>
+              <span className="mono text-[11px] text-text-secondary font-bold tracking-[0.06em]">
+                {matchdayLabel(e.matchday)}
+              </span>
+              <span className="mono uppercase text-[10px] text-muted tracking-[0.1em] truncate">
+                {e.opponentTla ? `vs ${e.opponentTla}` : "—"}
+              </span>
+              <span className="mono tab text-[11px] font-bold text-foreground text-right">{e.goals}</span>
+              <span className="mono tab text-[11px] font-bold text-foreground text-right">{e.assists}</span>
+              <span className={cn("serif tab text-[14px] text-right", e.rating >= 8 ? rank.text : "text-foreground")}>
+                {e.rating.toFixed(1)}
+              </span>
+              <span className={cn("serif tab text-[14px] text-right", rank.text)}>
+                {e.totalPoints}
+              </span>
+            </div>
           ))}
         </div>
-        {events.map((e, i) => (
-          <div
-            key={e.md}
-            className="grid items-center px-3 py-2.5 gap-2"
-            style={{
-              gridTemplateColumns: "44px 1fr 24px 24px 36px 36px",
-              borderBottom: i < events.length - 1 ? "1px solid var(--border-subtle)" : "none",
-            }}
-          >
-            <span className="mono text-[11px] text-text-secondary font-bold tracking-[0.06em]">{e.md}</span>
-            <span className="mono uppercase text-[10px] text-muted tracking-[0.1em] truncate">{e.opp}</span>
-            <span className="mono tab text-[11px] font-bold text-foreground text-right">{e.g}</span>
-            <span className="mono tab text-[11px] font-bold text-foreground text-right">{e.a}</span>
-            <span className={cn("serif tab text-[14px] text-right", e.rating >= 8 ? rank.text : "text-foreground")}>
-              {e.rating.toFixed(1)}
-            </span>
-            <span className={cn("serif tab text-[14px] text-right", rank.text)}>{e.pts}</span>
-          </div>
-        ))}
-      </div>
+      )}
     </div>
   )
 }

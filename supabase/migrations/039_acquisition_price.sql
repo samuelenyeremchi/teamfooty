@@ -31,6 +31,15 @@ COMMENT ON COLUMN player_cards.acquisition_price IS
 -- ============================================================
 -- 1. EXECUTE_CARD_PURCHASE — buy a listed card
 -- ============================================================
+--
+-- Parameter order changed historically: 014/021 had
+-- (p_buyer_id, p_card_id, ...); 035 swapped to (p_card_id, p_buyer_id, ...).
+-- Postgres' CREATE OR REPLACE refuses to rename positional parameters,
+-- so DROP the existing function first regardless of which prior
+-- version is installed (DROP IF EXISTS is a no-op if absent). The
+-- type signature (text,text,numeric,int) is unchanged across versions.
+
+DROP FUNCTION IF EXISTS execute_card_purchase(text, text, numeric, int);
 
 CREATE OR REPLACE FUNCTION execute_card_purchase(
   p_card_id        text,
@@ -125,6 +134,11 @@ GRANT EXECUTE ON FUNCTION execute_card_purchase TO service_role;
 -- ============================================================
 -- 2. EXECUTE_OFFER_ACCEPT — seller accepts a buyer's offer
 -- ============================================================
+--
+-- Same DROP-first dance as execute_card_purchase — defensive in case
+-- a prior migration parked a different parameter naming.
+
+DROP FUNCTION IF EXISTS execute_offer_accept(text, text, text, numeric, text, int);
 
 CREATE OR REPLACE FUNCTION execute_offer_accept(
   p_seller_id      text,
@@ -220,6 +234,10 @@ GRANT EXECUTE ON FUNCTION execute_offer_accept TO service_role;
 -- ============================================================
 -- 3. FILL_OPEN_OFFER — seller fills a player-level open buy order
 -- ============================================================
+--
+-- Same DROP-first dance as the other two trade RPCs.
+
+DROP FUNCTION IF EXISTS fill_open_offer(text, text, text, numeric, numeric);
 
 CREATE OR REPLACE FUNCTION fill_open_offer(
   p_seller_id       text,
@@ -304,6 +322,8 @@ GRANT EXECUTE ON FUNCTION fill_open_offer TO service_role;
 -- acquisition_price to NULL on both sides so a card that was bought
 -- (with a real price) and then bartered doesn't carry stale P&L
 -- against its barter recipient.
+
+DROP FUNCTION IF EXISTS execute_barter_swap(text[], text[], text, text, text);
 
 CREATE OR REPLACE FUNCTION execute_barter_swap(
   p_give_card_ids   text[],

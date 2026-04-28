@@ -13,6 +13,7 @@ import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { getPlayerById } from "@/data/players"
+import { getBio, isBioCurated } from "@/data/player-bios"
 import { BarterBuilder } from "./barter-builder"
 import {
   listCard, cancelListing, updateListingPrice, buyCard,
@@ -879,8 +880,13 @@ function BarterTradeEquation({
 }
 
 // ---------------- Slide: Face ----------------
-// Full card + Age/Height/Foot/Kit meta strip + Story/fun-fact.
-// Nothing else — stats, market, barter all live on later slides.
+// Full card + Age/Height/Foot/Kit meta strip + cert strip + bio.
+// Stats, market, barter, log all live on later slides.
+//
+// Bio sits below the cert strip — the slide body scrolls when content
+// overflows the fixed-height modal canvas. Curated bios show as-is;
+// uncurated players get a deterministic fallback from the bios module
+// so every card has *something* to read (vs. blank space).
 
 function FaceSlide({ card }: { card: PlayerCard }) {
   const { player } = card
@@ -891,6 +897,8 @@ function FaceSlide({ card }: { card: PlayerCard }) {
   // server will compute a real dynamic rank. UI label stays "RANK"
   // either way so the word doesn't have to change later.
   const rank_ = card.mintNumber > 0 ? card.mintNumber : null
+  const bio = getBio(player)
+  const curated = isBioCurated(player.id)
   return (
     <div className="space-y-3">
       {/* Card itself — xl size for slide 1 so it dominates the canvas.
@@ -933,6 +941,19 @@ function FaceSlide({ card }: { card: PlayerCard }) {
             Rank #{rank_}
           </span>
         )}
+      </div>
+
+      {/* Story — bio paragraph. Curated entries read editorial; the
+          deterministic fallback for uncurated players is muted slightly
+          so the visual signal of "human-written vs machine-generated"
+          remains honest without dropping the block entirely. */}
+      <div className="bg-background rounded-md p-4">
+        <p className={cn("mono text-[10px] tracking-widest uppercase font-semibold opacity-80 mb-2", rank.text)}>
+          About
+        </p>
+        <p className={cn("text-sm leading-relaxed", curated ? "text-foreground/90" : "text-foreground/65")}>
+          {bio}
+        </p>
       </div>
     </div>
   )

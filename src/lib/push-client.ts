@@ -28,6 +28,34 @@ export function currentPermission(): NotificationPermission | "unsupported" {
   return Notification.permission
 }
 
+// iOS detection. iPadOS 13+ identifies as "MacIntel" with multi-touch,
+// so the userAgent + touch combo is the most reliable cross-device check
+// without dragging in a UA-parsing dependency.
+export function isIOS(): boolean {
+  if (typeof window === "undefined" || typeof navigator === "undefined") return false
+  const ua = navigator.userAgent
+  if (/iPad|iPhone|iPod/.test(ua)) return true
+  return navigator.maxTouchPoints > 1 && /MacIntel/.test(navigator.platform)
+}
+
+// True when the page is running as an installed PWA. iOS exposes this
+// via the legacy `navigator.standalone`; everywhere else uses the
+// standardised display-mode media query.
+export function isPwaInstalled(): boolean {
+  if (typeof window === "undefined") return false
+  if (window.matchMedia?.("(display-mode: standalone)").matches) return true
+  const nav = navigator as Navigator & { standalone?: boolean }
+  return nav.standalone === true
+}
+
+// Web Push on iOS Safari is gated behind "Add to Home Screen" + iOS
+// 16.4+. When `isPushSupported()` is false on iOS, the right answer
+// isn't to silently hide the UI — it's to surface an "install the
+// PWA" prompt so the user knows there's a path to alerts.
+export function needsIOSPwaInstall(): boolean {
+  return isIOS() && !isPwaInstalled() && !isPushSupported()
+}
+
 async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (!isPushSupported()) return null
   try {

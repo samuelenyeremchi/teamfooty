@@ -134,7 +134,8 @@ async function processLiveMatches(): Promise<{ matchesScored: number; playersSco
       )
       stats.ownGoals = tally.ownGoals
       const points = calculateMatchPoints(stats)
-      await insertMatchScore(matchId, player.id, matchday, stats, points)
+      await insertMatchScore(matchId, player.id, matchday, stats, points, awayTla, match.awayTeam.name)
+      await updateLedgerForMatch(player.id, matchId, points, stats.manOfTheMatch, stats.minutesPlayed, awayTla, matchday)
       playersScored++
     }
 
@@ -150,7 +151,8 @@ async function processLiveMatches(): Promise<{ matchesScored: number; playersSco
       )
       stats.ownGoals = tally.ownGoals
       const points = calculateMatchPoints(stats)
-      await insertMatchScore(matchId, player.id, matchday, stats, points)
+      await insertMatchScore(matchId, player.id, matchday, stats, points, homeTla, match.homeTeam.name)
+      await updateLedgerForMatch(player.id, matchId, points, stats.manOfTheMatch, stats.minutesPlayed, homeTla, matchday)
       playersScored++
     }
 
@@ -191,7 +193,18 @@ async function processMockTournament(): Promise<{ matchesScored: number; players
         playerStat.playerId,
         match.matchday,
         playerStat.stats,
-        playerStat.points
+        playerStat.points,
+        playerStat.opponentTla,
+        null,
+      )
+      await updateLedgerForMatch(
+        playerStat.playerId,
+        match.id,
+        playerStat.points,
+        playerStat.stats.manOfTheMatch,
+        playerStat.stats.minutesPlayed,
+        playerStat.opponentTla,
+        match.matchday,
       )
       playersScored++
     }
@@ -214,7 +227,9 @@ async function insertMatchScore(
   playerId: string,
   matchday: number,
   stats: { minutesPlayed: number; goals: number; assists: number; yellowCards: number; redCards: number; ownGoals: number; cleanSheet: boolean; saves: number; goalsConceded: number; penaltySaves: number; tacklesWon: number; interceptions: number; blocks: number; clearances: number; chancesCreated: number; keyPasses: number; throughBalls: number; dribblesCompleted: number; passCompletionPct: number; shotsOnTarget: number; bigChancesMissed: number; dribbledPast: number; errorsLeadingToGoal: number; manOfTheMatch: boolean },
-  totalPoints: number
+  totalPoints: number,
+  opponentTla: string | null,
+  opponentName: string | null,
 ) {
   if (!getDB()) return
 
@@ -248,7 +263,142 @@ async function insertMatchScore(
     errors_leading_to_goal: stats.errorsLeadingToGoal,
     man_of_the_match: stats.manOfTheMatch,
     total_points: totalPoints,
+    opponent_tla: opponentTla,
+    opponent_name: opponentName,
   }, { onConflict: "player_id,match_id" })
+}
+
+// ============================================
+// LEDGER: per-card-instance stamp updates
+// ============================================
+//
+// Called once per (player, match) right after a fresh match_score row is
+// written. Fans ledger updates out to every player_cards row of that
+// player. Idempotent: the `existing` check above ensures we only enter
+// this branch on the first time a match is scored, so increments are
+// counted exactly once.
+//
+// Updates issued:
+//   * motm_count        — +1 if MOTM
+//   * best_round_*      — overwritten if this fixture's points beat the
+//                         card-instance's prior best (read-modify-write
+//                         per instance)
+//   * qualified_to_knockouts_at — stamped once on knockout-stage matches
+//                                 if the card-instance hadn't qualified
+//                                 yet (only cards that existed at this
+//                                 moment get the stamp; cards minted
+//                                 later don't)
+//   * captained_count + captain_bonus_points — +1 + (points * 0.5) on
+//                         every squad whose current captain card belongs
+//                         to this player. Uses the SIMPLE captain-attr
+//                         route (current captain at scoring time, not a
+//                         per-match captain history).
+//
+// Captain attribution + best_round only count when the player actually
+// played (minutes_played > 0). MOTM and knockout-stamp don't gate on
+// minutes since a benched MOTM is impossible and the qualification
+// stamp is squad-team-level, not minutes-level.
+async function updateLedgerForMatch(
+  playerId: string,
+  matchId: string,
+  points: number,
+  isMotm: boolean,
+  minutesPlayed: number,
+  opponentTla: string | null,
+  matchday: number,
+): Promise<void> {
+  const db = getDB()
+  if (!db) return
+
+  const stage = classifyMatchday(matchday)
+  const isKnockout = stage === "knockout"
+  const playedMinutes = minutesPlayed > 0
+
+  // 1. MOTM increment on every instance of this player. Read-modify-write
+  //    is fine — the cardinality is small (a player has at most a few
+  //    hundred outstanding card-instances) and ledger writes only happen
+  //    once per match thanks to the `existing` check upstream.
+  if (isMotm) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: cards } = await (db.from("player_cards") as any)
+      .select("id, motm_count")
+      .eq("player_id", playerId)
+    for (const c of cards ?? []) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await (db.from("player_cards") as any)
+        .update({ motm_count: (c.motm_count ?? 0) + 1 })
+        .eq("id", c.id)
+    }
+  }
+
+  if (playedMinutes && Number.isFinite(points)) {
+    // best_round: read-modify-write per instance. We only flip when the
+    // new fixture beats the existing best (or the card has no best yet).
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: cards } = await (db.from("player_cards") as any)
+      .select("id, best_round_points")
+      .eq("player_id", playerId)
+    for (const c of cards ?? []) {
+      const prior = c.best_round_points == null ? null : Number(c.best_round_points)
+      if (prior == null || points > prior) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        await (db.from("player_cards") as any)
+          .update({
+            best_round_points: points,
+            best_round_opponent: opponentTla,
+          })
+          .eq("id", c.id)
+      }
+    }
+  }
+
+  if (isKnockout) {
+    // Stamp every existing card-instance that hasn't qualified yet.
+    // Cards minted AFTER this moment won't have the column set — this
+    // is the "held through qualification" semantic from the roadmap.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await (db.from("player_cards") as any)
+      .update({ qualified_to_knockouts_at: new Date().toISOString() })
+      .eq("player_id", playerId)
+      .is("qualified_to_knockouts_at", null)
+  }
+
+  // 2. Captain stamp — only if the player actually played and there were
+  //    points on the board. Two-step lookup keeps the query shape simple
+  //    without relying on Supabase embed naming.
+  if (playedMinutes && points !== 0) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: captainCards } = await (db.from("player_cards") as any)
+      .select("id, captained_count, captain_bonus_points")
+      .eq("player_id", playerId)
+    if (captainCards && Array.isArray(captainCards) && captainCards.length > 0) {
+      const captainCardIds = captainCards.map((c: { id: string }) => c.id)
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: squadsUsingThemAsCaptain } = await (db.from("squads") as any)
+        .select("captain_card_id")
+        .eq("competition_id", "wc2026")
+        .in("captain_card_id", captainCardIds)
+      const usedCaptainCardIds = new Set<string>(
+        (squadsUsingThemAsCaptain ?? []).map((s: { captain_card_id: string }) => s.captain_card_id),
+      )
+      for (const cap of captainCards as Array<{ id: string; captained_count: number | null; captain_bonus_points: string | number | null }>) {
+        if (!usedCaptainCardIds.has(cap.id)) continue
+        const priorCount = cap.captained_count ?? 0
+        const priorBonus = Number(cap.captain_bonus_points ?? 0)
+        const bonusGained = points * 0.5
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        await (db.from("player_cards") as any)
+          .update({
+            captained_count: priorCount + 1,
+            captain_bonus_points: Math.round((priorBonus + bonusGained) * 100) / 100,
+          })
+          .eq("id", cap.id)
+      }
+    }
+  }
+
+  // matchId is reserved for future captain-history / per-match audit.
+  void matchId
 }
 
 // Update ALL user scores based on their squad + match_scores.

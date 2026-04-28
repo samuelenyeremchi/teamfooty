@@ -59,7 +59,19 @@ export function AuthSyncProvider() {
       const data = await res.json()
 
       if (data.cards && data.cards.length > 0) {
-        const cards = data.cards.map((c: { id: string; player_id: string; mint_number: number; is_listed: boolean; list_price: number | null; acquired_at: string }) => {
+        const cards = data.cards.map((c: {
+          id: string; player_id: string; mint_number: number;
+          is_listed: boolean; list_price: number | null;
+          acquired_at: string;
+          captained_count?: number | null;
+          captain_bonus_points?: number | string | null;
+          motm_count?: number | null;
+          best_round_points?: number | string | null;
+          best_round_opponent?: string | null;
+          qualified_to_knockouts_at?: string | null;
+          acquisition_price?: number | string | null;
+          pack_ordinal?: number | null;
+        }) => {
           const player = getPlayerById(c.player_id)
           if (!player) return null
           return {
@@ -71,6 +83,14 @@ export function AuthSyncProvider() {
             isListed: c.is_listed,
             listPrice: c.list_price,
             acquiredAt: new Date(c.acquired_at),
+            captainedCount: c.captained_count ?? 0,
+            captainBonusPoints: c.captain_bonus_points == null ? 0 : Number(c.captain_bonus_points),
+            motmCount: c.motm_count ?? 0,
+            bestRoundPoints: c.best_round_points == null ? null : Number(c.best_round_points),
+            bestRoundOpponent: c.best_round_opponent ?? null,
+            qualifiedToKnockoutsAt: c.qualified_to_knockouts_at ?? null,
+            acquisitionPrice: c.acquisition_price == null ? null : Number(c.acquisition_price),
+            packOrdinal: c.pack_ordinal ?? null,
           }
         }).filter(Boolean)
 

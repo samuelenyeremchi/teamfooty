@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react"
 import { motion, AnimatePresence, type PanInfo } from "framer-motion"
 import { ChevronLeft, ChevronRight } from "lucide-react"
-import { type Player, type PlayerCard, RANK_LABELS, RANK_COLORS } from "@/types"
+import { type Player, type PlayerCard, RANK_LABELS, RANK_COLORS, getStatDisplay } from "@/types"
 import { PlayerCardComponent } from "./player-card"
 import { Button } from "./button"
 import { DurationPicker } from "./duration-picker"
@@ -13,6 +13,7 @@ import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { getPlayerById } from "@/data/players"
+import { getBio, isBioCurated } from "@/data/player-bios"
 import { BarterBuilder } from "./barter-builder"
 import {
   listCard, cancelListing, updateListingPrice, buyCard,
@@ -146,6 +147,7 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
   const [playerListings, setPlayerListings] = useState<ListingData[]>([])
   const [openOffers, setOpenOffers] = useState<OpenOffer[]>([])
   const [barterOffers, setBarterOffers] = useState<BarterOffer[]>([])
+  const [matchLog, setMatchLog] = useState<MatchLogEvent[]>([])
   const [loadingData, setLoadingData] = useState(true)
 
   const refreshData = useCallback(async () => {
@@ -168,16 +170,25 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
       return { offers: [], _error: "Network error" }
     })
 
-    const [listingsRes, offers, bartersRes] = await Promise.all([
+    // Match-log fetch — empty array pre-tournament, real fixtures once
+    // scoring runs. Cheap GET, public read-only.
+    const matchLogPromise = fetch(`/api/match-log?playerId=${encodeURIComponent(card.playerId)}`)
+      .then((r) => r.json())
+      .then((d: { matches?: MatchLogEvent[] }) => Array.isArray(d?.matches) ? d.matches : [])
+      .catch(() => [] as MatchLogEvent[])
+
+    const [listingsRes, offers, bartersRes, log] = await Promise.all([
       fetchListings(),
       getOpenOffers(authFetch, card.playerId, userId || undefined),
       bartersPromise,
+      matchLogPromise,
     ])
     const forPlayer = listingsRes.listings.filter((l) => l.playerId === card.playerId)
     setPlayerListings(forPlayer)
     setFloorPrice(forPlayer.length ? Math.min(...forPlayer.map((l) => l.price)) : null)
     setOpenOffers(offers)
     setBarterOffers(bartersRes.offers || [])
+    setMatchLog(log)
     if (bartersRes._error) {
       // Non-blocking — modal still shows other tabs.
       showStatus(`Barter: ${bartersRes._error}`, 4000)
@@ -523,8 +534,12 @@ export function CompositeCardModal({ card, onClose, onAction, initialSlide = "fa
             >
               <div className="h-full overflow-y-auto px-6 pb-5 overscroll-contain">
               {SLIDES[slideIdx] === "face" && <FaceSlide card={card} />}
-              {SLIDES[slideIdx] === "stats" && <StatsSlide card={card} />}
-              {SLIDES[slideIdx] === "log" && <MatchLogSlide card={card} />}
+              {SLIDES[slideIdx] === "stats" && (
+                <StatsSlide card={card} events={matchLog} />
+              )}
+              {SLIDES[slideIdx] === "log" && (
+                <MatchLogSlide card={card} events={matchLog} loading={loadingData} />
+              )}
               {SLIDES[slideIdx] === "market" && (
                 <MarketSlide
                   card={card}
@@ -653,45 +668,41 @@ function getKeyStats(player: Player): { label: string; value: string | number }[
   }
 }
 
-// Per-match log — what backs the dedicated Log slide. Up to 7 events
-// (WC 2026 max: 3 group + R16 + QF + SF + F). Goals + assists are
-// position-aware (FWDs score more, MIDs assist more, GKs zeroed).
-// Per-match rating is a 6.0–9.5 score derived per-event from the
-// same hash-noise so individual matches vary while the season trend
-// still skews with the player's base rating. Until a real provider
-// (Opta / api-football) lands, this is the deterministic stand-in.
-type MatchLogEvent = { md: string; opp: string; g: number; a: number; pts: number; rating: number }
+// Per-match log — backs the dedicated Log slide. Sourced from the
+// /api/match-log endpoint (which reads the `match_scores` table the
+// scoring pipeline writes). Empty array pre-tournament; one row per
+// fixture the player's team played, ordered newest-matchday first.
+// `rating` is derived server-side from the real stat sheet
+// (goals/assists/clean_sheet/MOTM/cards) until a paid provider with a
+// real Opta/WhoScored rating lands.
+interface MatchLogEvent {
+  matchId: string
+  matchday: number
+  opponentTla: string | null
+  opponentName: string | null
+  goals: number
+  assists: number
+  minutesPlayed: number
+  cleanSheet: boolean
+  manOfTheMatch: boolean
+  yellowCards: number
+  redCards: number
+  totalPoints: number
+  rating: number
+}
 
-const MATCH_LOG_OPPONENTS = [
-  "vs BRA", "vs ARG", "vs ENG", "vs FRA", "vs GER", "vs ESP",
-  "vs POR", "vs NED", "vs ITA", "vs JPN", "vs MEX", "vs USA",
-] as const
-
-function getMatchLog(player: Player): MatchLogEvent[] {
-  const seed = player.id.charCodeAt(player.id.length - 1) + player.rating
-  const isFwd = player.position === "FWD"
-  const isMid = player.position === "MID"
-  const isGk  = player.position === "GK"
-  const events: MatchLogEvent[] = []
-  for (let i = 0; i < 7; i++) {
-    const raw = Math.abs(Math.sin((seed + i * 13) * 0.37))
-    const g = isGk ? 0
-            : isFwd ? Math.round(raw * 3)
-            : isMid ? (raw > 0.7 ? 1 : 0)
-            :         (raw > 0.85 ? 1 : 0)
-    const a = isGk ? 0
-            : isMid ? Math.round(raw * 2)
-            : isFwd ? (raw > 0.6 ? 1 : 0)
-            :         (raw > 0.7 ? 1 : 0)
-    const pts = Math.max(2, Math.round(raw * (player.rating / 4) + g * 5 + a * 3))
-    const ratingNoise = (raw - 0.5) * 1.6 // -0.8 … +0.8
-    const baseRating = 6.5 + (player.rating - 60) * 0.04
-    const rating = Math.max(6.0, Math.min(9.5, Math.round((baseRating + ratingNoise) * 10) / 10))
-    const md = `MD${String(7 - i).padStart(2, "0")}`
-    const opp = MATCH_LOG_OPPONENTS[(seed + i * 7) % MATCH_LOG_OPPONENTS.length]
-    events.push({ md, opp, g, a, pts, rating })
+// Stage label per matchday number. Group: MD1-3. Knockouts: 4=R32,
+// 5=R16, 6=QF, 7=SF, 8=F. Mirrors the scoring pipeline's mapping in
+// `classifyMatchday` so the visual label tracks the underlying stage.
+function matchdayLabel(md: number): string {
+  switch (md) {
+    case 4: return "R32"
+    case 5: return "R16"
+    case 6: return "QF"
+    case 7: return "SF"
+    case 8: return "F"
+    default: return `MD${md}`
   }
-  return events
 }
 
 // Rank accent as a CSS-var name. Lets inline styles opacity-blend
@@ -871,8 +882,13 @@ function BarterTradeEquation({
 }
 
 // ---------------- Slide: Face ----------------
-// Full card + Age/Height/Foot/Kit meta strip + Story/fun-fact.
-// Nothing else — stats, market, barter all live on later slides.
+// Full card + Age/Height/Foot/Kit meta strip + cert strip + bio.
+// Stats, market, barter, log all live on later slides.
+//
+// Bio sits below the cert strip — the slide body scrolls when content
+// overflows the fixed-height modal canvas. Curated bios show as-is;
+// uncurated players get a deterministic fallback from the bios module
+// so every card has *something* to read (vs. blank space).
 
 function FaceSlide({ card }: { card: PlayerCard }) {
   const { player } = card
@@ -883,47 +899,122 @@ function FaceSlide({ card }: { card: PlayerCard }) {
   // server will compute a real dynamic rank. UI label stays "RANK"
   // either way so the word doesn't have to change later.
   const rank_ = card.mintNumber > 0 ? card.mintNumber : null
+  const bio = getBio(player)
+  const curated = isBioCurated(player.id)
+  // Slab cert label — graded-card-style outer frame around the card,
+  // identity line, and series/rank cert strip. Trial-subtle: thin
+  // rank-tinted border, low-opacity surface, no heavy chrome. Sets up
+  // a future "PSA-style" treatment if collectors respond well; can be
+  // dialed up by raising border opacity / contrast.
+  const certNumber = card.mintNumber > 0
+    ? `№ ${String(card.mintNumber).padStart(4, "0")}`
+    : null
+
   return (
     <div className="space-y-3">
-      {/* Card itself — xl size for slide 1 so it dominates the canvas.
-          Slab-tinted drop shadow (rank accent) gives the card a
-          "graded" presence without needing an outer frame element. */}
-      <div className="flex flex-col items-center gap-2">
+      <div
+        className="rounded-xl overflow-hidden"
+        style={{
+          border: `1px solid color-mix(in srgb, var(${rankVar}) 28%, transparent)`,
+          background: `color-mix(in srgb, var(${rankVar}) 4%, transparent)`,
+          boxShadow: `0 12px 32px -12px color-mix(in srgb, var(${rankVar}) 60%, transparent)`,
+        }}
+      >
+        {/* Slab header — TEAMFOOTY CERTIFIED + cert number. Sits above
+            the card like the top label on a PSA/BGS slab. */}
         <div
-          className="rounded-xl"
+          className="flex items-center justify-between px-4 py-2"
           style={{
-            boxShadow: `0 12px 32px -12px color-mix(in srgb, var(${rankVar}) 65%, transparent), 0 0 0 1px color-mix(in srgb, var(${rankVar}) 22%, transparent)`,
+            borderBottom: `1px solid color-mix(in srgb, var(${rankVar}) 22%, transparent)`,
+            background: `color-mix(in srgb, var(${rankVar}) 7%, transparent)`,
           }}
         >
-          <PlayerCardComponent player={player} card={card} size="xl" />
+          <span
+            className={cn("mono text-[9px] tracking-[0.18em] uppercase font-bold", rank.text)}
+            title="Issued and registered by TeamFooty. The slab cert number matches the card's mint."
+          >
+            TeamFooty · Certified
+          </span>
+          {certNumber && (
+            <span className="mono tab text-[9px] tracking-[0.14em] text-muted/80">
+              {certNumber}
+            </span>
+          )}
         </div>
-        <div className="text-center">
-          <h3 className="text-foreground font-semibold text-base leading-tight">{player.name}</h3>
-          <p className="mono text-[10px] text-muted tracking-widest uppercase mt-1">
-            {player.position} · {player.nationality} · <span className={rank.text}>{RANK_LABELS[player.rank]}</span>
-          </p>
+
+        {/* Card itself + identity line. xl size dominates the slab
+            interior. The tighter slab frame replaces the standalone
+            box-shadow we used to render directly on the card div.
+            tiltable enables the desktop mouse-tilt + foil-parallax
+            effect — opt-in only on the Face slide so the catalogue
+            cards (marketplace, dashboard, picker) stay static. */}
+        <div className="flex flex-col items-center gap-2 px-3 pt-4 pb-3">
+          <PlayerCardComponent player={player} card={card} size="xl" tiltable />
+          <div className="text-center">
+            <h3 className="text-foreground font-semibold text-base leading-tight">{player.name}</h3>
+            <p className="mono text-[10px] text-muted tracking-widest uppercase mt-1">
+              {player.position} · {player.nationality} · <span className={rank.text}>{RANK_LABELS[player.rank]}</span>
+            </p>
+          </div>
+        </div>
+
+        {/* Slab footer — Series + dynamic Rank. Mirrors the slab header
+            with reversed weighting: rank reads as the editorial accent
+            and series sits muted, since the rank is the live signal
+            (shifts as earlier mints burn) while series is fixed. */}
+        <div
+          className="flex items-center justify-between px-4 py-2"
+          style={{
+            borderTop: `1px solid color-mix(in srgb, var(${rankVar}) 22%, transparent)`,
+          }}
+        >
+          <span className="mono text-[10px] text-muted/80 tracking-widest uppercase">
+            Series 1 · WC26
+          </span>
+          {rank_ != null && (
+            <span
+              className={cn("mono tab text-[10px] tracking-widest uppercase font-semibold", rank.text)}
+              title="Your rank in the surviving population. Shifts as earlier cards are burned."
+            >
+              Rank #{rank_}
+            </span>
+          )}
         </div>
       </div>
 
-      {/* Age / Height / Foot / Kit. Kept outside the card to stop the
-          card face from getting busy. */}
+      {/* Age / Height / Foot / Kit. Outside the slab — auxiliary meta
+          rather than cert info. */}
       <FaceMetaStrip card={card} />
 
-      {/* Cert strip — tournament + rank. Reads like the slab footer on
-          a graded card. Rank is dynamic (shifts as earlier mints burn);
-          a title tooltip explains it on hover. */}
-      <div className="flex items-center justify-between px-3">
-        <span className="mono text-[10px] text-muted/80 tracking-widest uppercase">
-          World Cup 2026
-        </span>
-        {rank_ != null && (
+      {/* Pack-provenance chip — early-adopter flex for the first 100
+          packs claimed platform-wide. Cosmetic only; doesn't gate any
+          mechanic. Travels with the card across trades. */}
+      {card.packOrdinal != null && card.packOrdinal <= 100 && (
+        <div className="flex justify-center">
           <span
-            className={cn("mono tab text-[10px] tracking-widest uppercase font-semibold", rank.text)}
-            title="Your rank in the surviving population. Shifts as earlier cards are burned."
+            className={cn(
+              "mono text-[9px] tracking-widest uppercase font-semibold px-2 py-1 rounded",
+              rank.text,
+            )}
+            style={{ background: "color-mix(in srgb, currentColor 10%, transparent)" }}
+            title={`This card came from one of the first 100 packs ever opened on TeamFooty.`}
           >
-            Rank #{rank_}
+            Opened pack #{card.packOrdinal}
           </span>
-        )}
+        </div>
+      )}
+
+      {/* Story — bio paragraph. Curated entries read editorial; the
+          deterministic fallback for uncurated players is muted slightly
+          so the visual signal of "human-written vs machine-generated"
+          remains honest without dropping the block entirely. */}
+      <div className="bg-background rounded-md p-4">
+        <p className={cn("mono text-[10px] tracking-widest uppercase font-semibold opacity-80 mb-2", rank.text)}>
+          About
+        </p>
+        <p className={cn("text-sm leading-relaxed", curated ? "text-foreground/90" : "text-foreground/65")}>
+          {bio}
+        </p>
       </div>
     </div>
   )
@@ -933,15 +1024,27 @@ function FaceSlide({ card }: { card: PlayerCard }) {
 // Compact header band + position-aware dot-leader stats + Total
 // Points / Last Round + LAST 6 sparkline. No full card here.
 
-function StatsSlide({ card }: { card: PlayerCard }) {
+function StatsSlide({
+  card, events,
+}: {
+  card: PlayerCard
+  events: MatchLogEvent[]
+}) {
   const { player } = card
   const rank = RANK_COLORS[player.rank]
   const rankVar = rankVarName(player.rank)
   const keyStats = getKeyStats(player)
-  // Indicative totals — swap in real scoring once per-card matchday
-  // points are wired through.
-  const totalPoints = Math.max(0, Math.round(player.rating * 3 - 5))
-  const lastRound = Math.max(0, Math.round(player.rating / 2.6))
+  // Real totals from the match log (filtered to fixtures the player
+  // actually played). Pre-tournament: both render as 0.
+  const played = events.filter((e) => e.minutesPlayed > 0)
+  const totalPoints = played.reduce((s, e) => s + e.totalPoints, 0)
+  // Newest matchday first (API ordering); fall back to 0 if empty.
+  const lastRound = played[0]?.totalPoints ?? 0
+  // Captain projection — what the user would have earned by captaining
+  // this card last round. Bonus is points * 0.5 (since the captain
+  // multiplier is 1.5x = base + 50%). Hidden when there's no last
+  // round to project from.
+  const captainProjection = lastRound > 0 ? lastRound * 0.5 : null
   // Per-card-instance narrative stamps (TeamFooty signature) — captain
   // picks, MOTM awards, best single-round earned while this owner held
   // the card. See ROADMAP.md "card-as-ledger".
@@ -950,6 +1053,12 @@ function StatsSlide({ card }: { card: PlayerCard }) {
   return (
     <div className="space-y-3">
       <HeaderBand card={card} />
+
+      {/* Attribute radar — visual companion to the FIFA-card bottom band,
+          renders the 6 PAC/SHO/PAS/DRI/DEF/PHY values (or DIV/HAN/etc
+          for GKs) as a hexagonal polygon so player profiles read as
+          shapes at a glance. */}
+      <AttributeRadar player={player} />
 
       <div className="bg-background rounded-md p-4 space-y-4">
         <p className={cn("mono text-[10px] tracking-widest uppercase font-semibold opacity-80", rank.text)}>
@@ -984,44 +1093,221 @@ function StatsSlide({ card }: { card: PlayerCard }) {
             <p className={cn("serif tab text-4xl leading-none mt-1", rank.text)}>+{lastRound}</p>
           </div>
         </div>
+
+        {/* Captain projection — what would have been earned by captaining
+            this card last round. Fantasy players obsess over this
+            decision; making it explicit pre-empts the "what if" question.
+            Hidden until there's a last round to project from. */}
+        {captainProjection != null && (
+          <p className="mono text-[10px] text-muted/80 tracking-widest uppercase text-center pt-1">
+            If captained last round:
+            <span className={cn("ml-1.5 tab text-foreground/90 font-semibold", rank.text)}>
+              +{captainProjection.toFixed(1)} pts
+            </span>
+            <span className="text-muted/60 ml-1.5">(×1.5)</span>
+          </p>
+        )}
       </div>
 
       {/* This card — per-instance ledger (TeamFooty signature).
           Captain picks, MOTM awards, best single-round earned while
-          this owner held the card. */}
+          this owner held the card. Empty pre-tournament; the
+          scoring pipeline writes these columns starting Matchday 1
+          (see migration 038). */}
       <div className="bg-background rounded-md p-4 space-y-2.5">
-        <p className={cn("mono text-[10px] tracking-widest uppercase font-semibold opacity-80", rank.text)}>
-          This card
-        </p>
-        <div className="flex items-baseline justify-between">
-          <span className="text-foreground/85 text-sm">Captained</span>
-          <span className={cn("serif tab text-xl leading-none", rank.text)}>× {stamps.captained}</span>
+        <div className="flex items-center justify-between">
+          <p className={cn("mono text-[10px] tracking-widest uppercase font-semibold opacity-80", rank.text)}>
+            This card
+          </p>
+          {stamps.qualifiedToKnockouts && (
+            <span
+              className={cn("mono text-[9px] tracking-widest uppercase font-semibold px-1.5 py-0.5 rounded", rank.text)}
+              style={{ background: "color-mix(in srgb, currentColor 12%, transparent)" }}
+              title="This card was held when its team qualified for the knockouts."
+            >
+              Knockouts
+            </span>
+          )}
         </div>
         <div className="flex items-baseline justify-between">
+          <span className="text-foreground/85 text-sm">Captained</span>
+          <span className={cn("serif tab text-xl leading-none", stamps.captained > 0 ? rank.text : "text-muted/50")}>
+            × {stamps.captained}
+          </span>
+        </div>
+        {stamps.captainBonus > 0 && (
+          <div className="flex items-baseline justify-between">
+            <span className="text-foreground/65 text-xs">Captain bonus</span>
+            <span className={cn("mono tab text-[12px] leading-none", rank.text)}>
+              +{stamps.captainBonus.toFixed(1)} pts
+            </span>
+          </div>
+        )}
+        <div className="flex items-baseline justify-between">
           <span className="text-foreground/85 text-sm">Man of the Match</span>
-          <span className={cn("serif tab text-xl leading-none", rank.text)}>× {stamps.motm}</span>
+          <span className={cn("serif tab text-xl leading-none", stamps.motm > 0 ? rank.text : "text-muted/50")}>
+            × {stamps.motm}
+          </span>
         </div>
         <div className="flex items-baseline justify-between">
           <span className="text-foreground/85 text-sm">Best round</span>
-          <span className={cn("serif tab text-xl leading-none", rank.text)}>+{stamps.bestRound}</span>
+          {stamps.bestRound != null ? (
+            <span className={cn("serif tab text-xl leading-none", rank.text)}>
+              +{stamps.bestRound}
+              {stamps.bestRoundOpponent && (
+                <span className="mono text-[10px] text-muted/70 tracking-widest uppercase ml-1.5">
+                  vs {stamps.bestRoundOpponent}
+                </span>
+              )}
+            </span>
+          ) : (
+            <span className="serif tab text-xl leading-none text-muted/50">—</span>
+          )}
         </div>
       </div>
     </div>
   )
 }
 
-// Seeded per-card narrative stamps. Deterministic on card id so a given
-// card always shows the same counters between reloads; swap out for
-// real values from the scoring pipeline once matchday counters are
-// wired through (see ROADMAP.md).
-function getCardStamps(card: PlayerCard): { captained: number; motm: number; bestRound: number } {
-  let h = 0
-  for (let i = 0; i < card.id.length; i++) h = (h * 31 + card.id.charCodeAt(i)) | 0
-  const seed = Math.abs(h)
+// Hexagonal radar for the 6 player attributes (PAC/SHO/PAS/DRI/DEF/PHY
+// for outfield, DIV/HAN/KIC/REF/SPD/POS for GK). Hand-rolled SVG, no
+// new dependency. Sits on the Stats slide so the FIFA-card bottom band
+// gets a more visual companion.
+//
+// Concentric reference hexagons at 25/50/75/100 give a visual grid
+// without needing axis labels for the value range. The filled
+// polygon takes the rank tint at low alpha so it reads as "this
+// player's shape" against the muted reference grid.
+function AttributeRadar({ player }: { player: Player }) {
+  const stats = getStatDisplay(player)
+  const rank = RANK_COLORS[player.rank]
+  const rankVar = rankVarName(player.rank)
+  const cx = 90
+  const cy = 86
+  const maxR = 70
+  const reference = [0.25, 0.5, 0.75, 1]
+
+  // Vertex angles. Start at the top (12 o'clock) then go clockwise so
+  // the order PAC, SHO, PAS, DRI, DEF, PHY reads naturally.
+  function vertex(i: number, r: number): [number, number] {
+    const angle = -Math.PI / 2 + (Math.PI * 2 * i) / 6
+    return [cx + Math.cos(angle) * r, cy + Math.sin(angle) * r]
+  }
+
+  function hexPoints(scale: number): string {
+    return Array.from({ length: 6 }, (_, i) => vertex(i, maxR * scale).join(",")).join(" ")
+  }
+
+  const valuePoints = stats
+    .map((s, i) => vertex(i, maxR * (s.value / 99)).join(","))
+    .join(" ")
+
+  return (
+    <div className="bg-background rounded-md p-4">
+      <p className={cn("mono text-[10px] tracking-widest uppercase font-semibold opacity-80 mb-3", rank.text)}>
+        Attributes
+      </p>
+      <div className="flex justify-center">
+        <svg width="180" height="180" viewBox="0 0 180 180" aria-hidden>
+          {/* Reference hexagons. Outermost is the strongest stroke;
+              inner ones fade so the grid recedes behind the value
+              polygon. */}
+          {reference.map((s, i) => (
+            <polygon
+              key={i}
+              points={hexPoints(s)}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={i === reference.length - 1 ? 1 : 0.5}
+              className="text-muted/30"
+            />
+          ))}
+          {/* Spokes — light radial lines from center to each vertex. */}
+          {Array.from({ length: 6 }, (_, i) => {
+            const [x, y] = vertex(i, maxR)
+            return (
+              <line
+                key={i}
+                x1={cx} y1={cy} x2={x} y2={y}
+                stroke="currentColor" strokeWidth={0.4}
+                className="text-muted/25"
+              />
+            )
+          })}
+          {/* Value polygon — rank-tinted fill + stroke. */}
+          <polygon
+            points={valuePoints}
+            fill={`color-mix(in srgb, var(${rankVar}) 35%, transparent)`}
+            stroke={`var(${rankVar})`}
+            strokeWidth={1.5}
+            strokeLinejoin="round"
+          />
+          {/* Value dots at each vertex — anchor the polygon corners
+              and make the per-stat value visible at a glance. */}
+          {stats.map((s, i) => {
+            const [x, y] = vertex(i, maxR * (s.value / 99))
+            return (
+              <circle
+                key={i}
+                cx={x} cy={y} r={2}
+                fill={`var(${rankVar})`}
+              />
+            )
+          })}
+          {/* Axis labels — positioned just outside the outer hexagon. */}
+          {stats.map((s, i) => {
+            const [x, y] = vertex(i, maxR + 14)
+            return (
+              <text
+                key={i}
+                x={x} y={y}
+                textAnchor="middle"
+                dominantBaseline="middle"
+                className="font-mono fill-muted"
+                style={{ fontSize: 9, letterSpacing: "0.06em" }}
+              >
+                {s.label}
+              </text>
+            )
+          })}
+        </svg>
+      </div>
+      {/* Numeric readout under the chart — the radar gives shape, the
+          numbers give precision. */}
+      <div className="grid grid-cols-6 gap-1 mt-2">
+        {stats.map((s) => (
+          <div key={s.label} className="text-center" title={s.fullName}>
+            <p className="mono text-[8px] text-muted/70 tracking-widest">{s.label}</p>
+            <p className={cn("serif tab text-base leading-none mt-0.5", rank.text)}>{s.value}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// Per-card narrative stamps, sourced from the persistent ledger columns
+// on `player_cards` (migration 038). Empty pre-tournament; the scoring
+// pipeline writes them as matches finish. We pull off the card row
+// rather than recomputing — keeps the modal cheap to render and the
+// numbers consistent with what the rest of the app would display.
+interface CardStamps {
+  captained: number
+  captainBonus: number
+  motm: number
+  bestRound: number | null
+  bestRoundOpponent: string | null
+  qualifiedToKnockouts: boolean
+}
+
+function getCardStamps(card: PlayerCard): CardStamps {
   return {
-    captained: seed % 6,
-    motm: (seed >> 3) % 4,
-    bestRound: 12 + ((seed >> 7) % 36),
+    captained: card.captainedCount ?? 0,
+    captainBonus: card.captainBonusPoints == null ? 0 : Number(card.captainBonusPoints),
+    motm: card.motmCount ?? 0,
+    bestRound: card.bestRoundPoints == null ? null : Number(card.bestRoundPoints),
+    bestRoundOpponent: card.bestRoundOpponent ?? null,
+    qualifiedToKnockouts: !!card.qualifiedToKnockoutsAt,
   }
 }
 
@@ -1031,22 +1317,37 @@ function getCardStamps(card: PlayerCard): { captained: number; motm: number; bes
 // All seven WC matches in one place; the per-event rating is what
 // distinguishes a points-leader from a true performer.
 
-function MatchLogSlide({ card }: { card: PlayerCard }) {
+function MatchLogSlide({
+  card, events, loading,
+}: {
+  card: PlayerCard
+  events: MatchLogEvent[]
+  loading: boolean
+}) {
   const { player } = card
   const rank = RANK_COLORS[player.rank]
-  const events = getMatchLog(player)
-  const totalPts = events.reduce((s, e) => s + e.pts, 0)
-  const avgRating = events.reduce((s, e) => s + e.rating, 0) / events.length
+  // Filter out matches the player didn't appear in — `match_scores` rows
+  // are seeded for ~12 players per side, so backups have lots of
+  // 0-minute / 0-point rows that would clutter the log. Stage label still
+  // signals that knockout matches happened even if this player sat them
+  // out; for that we surface the kept events as the canonical list.
+  const played = events.filter((e) => e.minutesPlayed > 0)
+  const totalPts = played.reduce((s, e) => s + e.totalPoints, 0)
+  const avgRating = played.length > 0
+    ? played.reduce((s, e) => s + e.rating, 0) / played.length
+    : 0
+
   return (
     <div className="space-y-3">
       <HeaderBand card={card} />
 
-      {/* Season summary trio. */}
+      {/* Season summary trio. Total pts + avg rtg blank out at "—" until
+          the player has at least one appearance. */}
       <div className="grid grid-cols-3 border border-card-border bg-background">
         {[
-          { l: "Matches",   v: String(events.length),      accent: false },
-          { l: "Total pts", v: totalPts.toLocaleString(),  accent: true  },
-          { l: "Avg rtg",   v: avgRating.toFixed(1),       accent: false },
+          { l: "Matches",   v: String(played.length),                                         accent: false },
+          { l: "Total pts", v: played.length > 0 ? totalPts.toLocaleString() : "—",          accent: true  },
+          { l: "Avg rtg",   v: played.length > 0 ? avgRating.toFixed(1) : "—",               accent: false },
         ].map((c, i) => (
           <div
             key={c.l}
@@ -1061,45 +1362,65 @@ function MatchLogSlide({ card }: { card: PlayerCard }) {
         ))}
       </div>
 
-      {/* Match log table. Newest matchday first. Header row sits on a
-          slightly raised surface so the body rows read as data, not
-          like a 7-row stack of equals. Rating column tints the top tier
-          of performances (≥ 8.0) with the rank colour so the
-          "performer" matches stand out from the average ones. */}
-      <div className="bg-background border border-card-border">
-        <div
-          className="grid items-center px-3 py-2 gap-2 bg-surface-elevated border-b border-card-border"
-          style={{ gridTemplateColumns: "44px 1fr 24px 24px 36px 36px" }}
-        >
-          {["MD", "Opp", "G", "A", "Rtg", "Pts"].map((h, i) => (
-            <span
-              key={h}
-              className={cn("mono uppercase text-[9px] text-muted tracking-[0.14em] font-bold", i >= 2 && "text-right")}
+      {/* Empty state — pre-tournament or player hasn't played yet.
+          Honest about the gap rather than rendering a hash-seeded stand-in. */}
+      {played.length === 0 ? (
+        <div className="bg-background border border-card-border px-4 py-8 text-center">
+          <p className="text-muted text-sm">
+            {loading ? "Loading match log…" : "No matches played yet."}
+          </p>
+          <p className="mono text-[9px] text-muted/70 tracking-widest uppercase mt-2">
+            Updates after each fixture
+          </p>
+        </div>
+      ) : (
+        <div className="bg-background border border-card-border">
+          {/* Match log table. Newest matchday first. Header row sits on a
+              slightly raised surface so the body rows read as data, not
+              like a stack of equals. Rating column tints performances
+              ≥ 8.0 with the rank colour so the "performer" matches stand
+              out from the average ones. */}
+          <div
+            className="grid items-center px-3 py-2 gap-2 bg-surface-elevated border-b border-card-border"
+            style={{ gridTemplateColumns: "44px 1fr 24px 24px 36px 36px" }}
+          >
+            {["MD", "Opp", "G", "A", "Rtg", "Pts"].map((h, i) => (
+              <span
+                key={h}
+                className={cn("mono uppercase text-[9px] text-muted tracking-[0.14em] font-bold", i >= 2 && "text-right")}
+                title={h === "Rtg" ? "Estimated rating — derived from goals, assists, clean sheets, MOTM and cards. Real provider rating lands when paid match-data API is wired." : undefined}
+              >
+                {h}
+              </span>
+            ))}
+          </div>
+          {played.map((e, i) => (
+            <div
+              key={e.matchId}
+              className="grid items-center px-3 py-2.5 gap-2"
+              style={{
+                gridTemplateColumns: "44px 1fr 24px 24px 36px 36px",
+                borderBottom: i < played.length - 1 ? "1px solid var(--border-subtle)" : "none",
+              }}
             >
-              {h}
-            </span>
+              <span className="mono text-[11px] text-text-secondary font-bold tracking-[0.06em]">
+                {matchdayLabel(e.matchday)}
+              </span>
+              <span className="mono uppercase text-[10px] text-muted tracking-[0.1em] truncate">
+                {e.opponentTla ? `vs ${e.opponentTla}` : "—"}
+              </span>
+              <span className="mono tab text-[11px] font-bold text-foreground text-right">{e.goals}</span>
+              <span className="mono tab text-[11px] font-bold text-foreground text-right">{e.assists}</span>
+              <span className={cn("serif tab text-[14px] text-right", e.rating >= 8 ? rank.text : "text-foreground")}>
+                {e.rating.toFixed(1)}
+              </span>
+              <span className={cn("serif tab text-[14px] text-right", rank.text)}>
+                {e.totalPoints}
+              </span>
+            </div>
           ))}
         </div>
-        {events.map((e, i) => (
-          <div
-            key={e.md}
-            className="grid items-center px-3 py-2.5 gap-2"
-            style={{
-              gridTemplateColumns: "44px 1fr 24px 24px 36px 36px",
-              borderBottom: i < events.length - 1 ? "1px solid var(--border-subtle)" : "none",
-            }}
-          >
-            <span className="mono text-[11px] text-text-secondary font-bold tracking-[0.06em]">{e.md}</span>
-            <span className="mono uppercase text-[10px] text-muted tracking-[0.1em] truncate">{e.opp}</span>
-            <span className="mono tab text-[11px] font-bold text-foreground text-right">{e.g}</span>
-            <span className="mono tab text-[11px] font-bold text-foreground text-right">{e.a}</span>
-            <span className={cn("serif tab text-[14px] text-right", e.rating >= 8 ? rank.text : "text-foreground")}>
-              {e.rating.toFixed(1)}
-            </span>
-            <span className={cn("serif tab text-[14px] text-right", rank.text)}>{e.pts}</span>
-          </div>
-        ))}
-      </div>
+      )}
     </div>
   )
 }
@@ -1183,6 +1504,18 @@ function MarketSlide({
           }
         />
       </div>
+
+      {/* Owner: unrealized P&L line. Sits above the listing chip so the
+          owner sees their position before they decide to (re)list.
+          Pack-sourced and barter-sourced cards have no acquisition
+          price recorded, so we fall back to a neutral "sourced" tag.
+          Cash purchases display delta vs current floor when available. */}
+      {isOwned && (
+        <PnLRow
+          acquisitionPrice={card.acquisitionPrice ?? null}
+          floorPrice={floorPrice}
+        />
+      )}
 
       {/* Owner: current listing chip (only when listed). */}
       {isOwned && myListing && (
@@ -1368,6 +1701,58 @@ function PriceRow({
         )}
       </div>
       {action}
+    </div>
+  )
+}
+
+// Unrealized-P&L line, owner-only. Pack-sourced and barter-sourced
+// cards have no recorded buy price, so we render a neutral "sourced"
+// tag rather than fabricating a delta. Cash purchases compute against
+// the current player floor when one exists; absent a floor we hold
+// back the comparison until liquidity shows up.
+function PnLRow({
+  acquisitionPrice, floorPrice,
+}: {
+  acquisitionPrice: number | null
+  floorPrice: number | null
+}) {
+  const hasBuy = acquisitionPrice != null && acquisitionPrice > 0
+
+  if (!hasBuy) {
+    return (
+      <div className="flex items-center justify-between bg-background rounded-lg px-4 py-2.5">
+        <span className="mono text-[10px] text-muted tracking-widest uppercase">Sourced</span>
+        <span className="mono text-[10px] text-muted/70 tracking-wider">
+          {floorPrice != null ? `Floor $${floorPrice.toFixed(2)}` : "No floor yet"}
+        </span>
+      </div>
+    )
+  }
+
+  const buy = acquisitionPrice as number
+  if (floorPrice == null) {
+    return (
+      <div className="flex items-center justify-between bg-background rounded-lg px-4 py-2.5">
+        <span className="mono text-[10px] text-muted tracking-widest uppercase">Bought</span>
+        <span className="mono tab text-[12px] text-foreground">
+          ${buy.toFixed(2)} <span className="text-muted/60 ml-1">· no floor yet</span>
+        </span>
+      </div>
+    )
+  }
+
+  const delta = floorPrice - buy
+  const pct = (delta / buy) * 100
+  const positive = delta >= 0
+  return (
+    <div className="flex items-center justify-between bg-background rounded-lg px-4 py-2.5">
+      <span className="mono text-[10px] text-muted tracking-widest uppercase">Bought · floor</span>
+      <span className="mono tab text-[12px] text-foreground">
+        ${buy.toFixed(2)} · ${floorPrice.toFixed(2)}
+        <span className={cn("ml-2", positive ? "text-emerald-400" : "text-rose-400")}>
+          {positive ? "+" : ""}${Math.abs(delta).toFixed(2)} ({positive ? "+" : ""}{pct.toFixed(0)}%)
+        </span>
+      </span>
     </div>
   )
 }

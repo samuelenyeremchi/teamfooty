@@ -326,6 +326,106 @@ address gets published.
 
 ---
 
+## 10. Burn-phase trigger rehearsal (pre-launch)
+
+The burn mechanic unlocks when the tournament flips from group stage to
+knockouts. The flip is operator-triggered, not automatic — we want
+human eyes on the standings before users start permanently destroying
+cards. Rehearse the flip end-to-end on staging at least once before
+launch so the live trigger isn't a first run.
+
+### Pre-conditions
+
+- Migration 025 applied (creates `tournament_state` + `prize_distributions`).
+- Mock tournament generator (`/api/scoring` with `mock=true`) available
+  and seeded enough match data that group-stage standings exist.
+- A throwaway test account with a built squad on staging.
+- `ADMIN_API_SECRET` set in staging Vercel env.
+
+### Rehearsal steps
+
+1. **Verify default state.** `tournament_state.phase` should be `group`
+   on a fresh DB — the burn UI on staging shows the "Burn opens after
+   group stage" countdown.
+
+   ```sql
+   SELECT phase, eliminated_teams, advancing_teams, updated_at
+     FROM tournament_state WHERE id = 'wc2026';
+   ```
+
+2. **Score group-stage matches.** Hit `/api/scoring?mock=true` (or run
+   the mock tournament endpoint) to populate `match_scores` so the
+   standings have data to compute eliminated/advancing teams.
+
+3. **Trigger the phase flip.** Auto-compute mode reads standings:
+
+   ```sh
+   curl -X POST -H "Content-Type: application/json" \
+     -H "Authorization: Bearer $ADMIN_API_SECRET" \
+     -d '{"phase":"ro32","auto":true}' \
+     https://staging.teamfooty.vercel.app/api/admin/set-tournament-phase
+   ```
+
+   Or override with explicit lists for a controlled rehearsal:
+
+   ```sh
+   curl -X POST -H "Content-Type: application/json" \
+     -H "Authorization: Bearer $ADMIN_API_SECRET" \
+     -d '{
+       "phase":"ro32",
+       "advancingTeams":["FRA","BRA","ENG","ESP", ...],
+       "eliminatedTeams":["JPN","SAU","TUN", ...]
+     }' \
+     https://staging.teamfooty.vercel.app/api/admin/set-tournament-phase
+   ```
+
+4. **Verify the row updated.**
+
+   ```sql
+   SELECT phase, jsonb_array_length(advancing_teams), updated_at
+     FROM tournament_state WHERE id = 'wc2026';
+   ```
+   Phase should be `ro32`, `updated_at` should be within seconds.
+
+5. **Verify the burn UI unlocks.** Sign in as the test account, open
+   `/profile?tab=forge`. The Burn (downward) and Replace (retirement)
+   options should now be enabled. The "Burn opens after group stage"
+   countdown should be gone.
+
+6. **Run a test burn.** Combine three Squad Player cards via the
+   forge. Confirm:
+   - The action succeeds with a result card.
+   - Burnt cards are removed from `player_cards`.
+   - `burn_log` has a fresh row with `burn_type = 'upward'`.
+
+7. **Roll back state.** Reset to `group` so the staging environment is
+   back to its starting state for the next rehearsal:
+
+   ```sh
+   curl -X POST -H "Content-Type: application/json" \
+     -H "Authorization: Bearer $ADMIN_API_SECRET" \
+     -d '{"phase":"group","advancingTeams":[],"eliminatedTeams":[]}' \
+     https://staging.teamfooty.vercel.app/api/admin/set-tournament-phase
+   ```
+
+   Optionally clear the test burn:
+
+   ```sql
+   DELETE FROM burn_log WHERE created_at > NOW() - INTERVAL '1 hour';
+   ```
+
+### Live cutover (during the actual tournament)
+
+Same steps 1–5 against production. **Do not** roll back state in step 7;
+the live flip is one-way for the tournament duration. If you need to
+amend (e.g. wrong eliminated team list), call the same endpoint with
+the corrected lists — it overwrites in place.
+
+Recovery window: the flip is instant on the DB; UI picks up on the
+next page load (the burn page reads `tournament_state` server-side).
+
+---
+
 ## General response pattern
 
 1. **Verify the blast radius** — is this one user, one feature, or everyone? SQL counts tell you fast.

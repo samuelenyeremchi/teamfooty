@@ -989,40 +989,86 @@ function StatsSlide({ card }: { card: PlayerCard }) {
 
       {/* This card — per-instance ledger (TeamFooty signature).
           Captain picks, MOTM awards, best single-round earned while
-          this owner held the card. */}
+          this owner held the card. Empty pre-tournament; the
+          scoring pipeline writes these columns starting Matchday 1
+          (see migration 038). */}
       <div className="bg-background rounded-md p-4 space-y-2.5">
-        <p className={cn("mono text-[10px] tracking-widest uppercase font-semibold opacity-80", rank.text)}>
-          This card
-        </p>
-        <div className="flex items-baseline justify-between">
-          <span className="text-foreground/85 text-sm">Captained</span>
-          <span className={cn("serif tab text-xl leading-none", rank.text)}>× {stamps.captained}</span>
+        <div className="flex items-center justify-between">
+          <p className={cn("mono text-[10px] tracking-widest uppercase font-semibold opacity-80", rank.text)}>
+            This card
+          </p>
+          {stamps.qualifiedToKnockouts && (
+            <span
+              className={cn("mono text-[9px] tracking-widest uppercase font-semibold px-1.5 py-0.5 rounded", rank.text)}
+              style={{ background: "color-mix(in srgb, currentColor 12%, transparent)" }}
+              title="This card was held when its team qualified for the knockouts."
+            >
+              Knockouts
+            </span>
+          )}
         </div>
         <div className="flex items-baseline justify-between">
+          <span className="text-foreground/85 text-sm">Captained</span>
+          <span className={cn("serif tab text-xl leading-none", stamps.captained > 0 ? rank.text : "text-muted/50")}>
+            × {stamps.captained}
+          </span>
+        </div>
+        {stamps.captainBonus > 0 && (
+          <div className="flex items-baseline justify-between">
+            <span className="text-foreground/65 text-xs">Captain bonus</span>
+            <span className={cn("mono tab text-[12px] leading-none", rank.text)}>
+              +{stamps.captainBonus.toFixed(1)} pts
+            </span>
+          </div>
+        )}
+        <div className="flex items-baseline justify-between">
           <span className="text-foreground/85 text-sm">Man of the Match</span>
-          <span className={cn("serif tab text-xl leading-none", rank.text)}>× {stamps.motm}</span>
+          <span className={cn("serif tab text-xl leading-none", stamps.motm > 0 ? rank.text : "text-muted/50")}>
+            × {stamps.motm}
+          </span>
         </div>
         <div className="flex items-baseline justify-between">
           <span className="text-foreground/85 text-sm">Best round</span>
-          <span className={cn("serif tab text-xl leading-none", rank.text)}>+{stamps.bestRound}</span>
+          {stamps.bestRound != null ? (
+            <span className={cn("serif tab text-xl leading-none", rank.text)}>
+              +{stamps.bestRound}
+              {stamps.bestRoundOpponent && (
+                <span className="mono text-[10px] text-muted/70 tracking-widest uppercase ml-1.5">
+                  vs {stamps.bestRoundOpponent}
+                </span>
+              )}
+            </span>
+          ) : (
+            <span className="serif tab text-xl leading-none text-muted/50">—</span>
+          )}
         </div>
       </div>
     </div>
   )
 }
 
-// Seeded per-card narrative stamps. Deterministic on card id so a given
-// card always shows the same counters between reloads; swap out for
-// real values from the scoring pipeline once matchday counters are
-// wired through (see ROADMAP.md).
-function getCardStamps(card: PlayerCard): { captained: number; motm: number; bestRound: number } {
-  let h = 0
-  for (let i = 0; i < card.id.length; i++) h = (h * 31 + card.id.charCodeAt(i)) | 0
-  const seed = Math.abs(h)
+// Per-card narrative stamps, sourced from the persistent ledger columns
+// on `player_cards` (migration 038). Empty pre-tournament; the scoring
+// pipeline writes them as matches finish. We pull off the card row
+// rather than recomputing — keeps the modal cheap to render and the
+// numbers consistent with what the rest of the app would display.
+interface CardStamps {
+  captained: number
+  captainBonus: number
+  motm: number
+  bestRound: number | null
+  bestRoundOpponent: string | null
+  qualifiedToKnockouts: boolean
+}
+
+function getCardStamps(card: PlayerCard): CardStamps {
   return {
-    captained: seed % 6,
-    motm: (seed >> 3) % 4,
-    bestRound: 12 + ((seed >> 7) % 36),
+    captained: card.captainedCount ?? 0,
+    captainBonus: card.captainBonusPoints == null ? 0 : Number(card.captainBonusPoints),
+    motm: card.motmCount ?? 0,
+    bestRound: card.bestRoundPoints == null ? null : Number(card.bestRoundPoints),
+    bestRoundOpponent: card.bestRoundOpponent ?? null,
+    qualifiedToKnockouts: !!card.qualifiedToKnockoutsAt,
   }
 }
 

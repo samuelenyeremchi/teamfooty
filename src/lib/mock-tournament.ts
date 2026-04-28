@@ -28,6 +28,9 @@ interface MockPlayerMatchStats {
   position: Position
   stats: RawMatchStats
   points: number
+  /** Opposing nation TLA for this player in this match. Used for the
+   *  card-as-ledger best_round_opponent stamp + the Match Log slide. */
+  opponentTla: string
 }
 
 // Generate random match stats for a player based on position and match result
@@ -132,13 +135,13 @@ function generateMatch(
   for (const player of homePlayers) {
     const stats = generatePlayerStats(player.id, matchId, player.position, homeGoals, awayGoals, true)
     const points = calculateMatchPoints(stats)
-    playerStats.push({ playerId: player.id, position: player.position, stats, points })
+    playerStats.push({ playerId: player.id, position: player.position, stats, points, opponentTla: awayTeam })
   }
 
   for (const player of awayPlayers) {
     const stats = generatePlayerStats(player.id, matchId, player.position, awayGoals, homeGoals, true)
     const points = calculateMatchPoints(stats)
-    playerStats.push({ playerId: player.id, position: player.position, stats, points })
+    playerStats.push({ playerId: player.id, position: player.position, stats, points, opponentTla: homeTeam })
   }
 
   return { id: matchId, homeTeam, awayTeam, homeGoals, awayGoals, round, matchday, playerStats }

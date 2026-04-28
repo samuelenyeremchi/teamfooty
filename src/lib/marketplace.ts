@@ -332,7 +332,17 @@ export async function refreshUserCards(userId: string): Promise<PlayerCard[]> {
     const data = await res.json()
     if (!data.cards) return []
 
-    return data.cards.map((c: { id: string; player_id: string; mint_number: number; is_listed: boolean; list_price: number | null; list_expires_at?: string | null; acquired_at: string }) => {
+    return data.cards.map((c: {
+      id: string; player_id: string; mint_number: number;
+      is_listed: boolean; list_price: number | null;
+      list_expires_at?: string | null; acquired_at: string;
+      captained_count?: number | null;
+      captain_bonus_points?: number | string | null;
+      motm_count?: number | null;
+      best_round_points?: number | string | null;
+      best_round_opponent?: string | null;
+      qualified_to_knockouts_at?: string | null;
+    }) => {
       const player = getPlayerById(c.player_id)
       if (!player) return null
       return {
@@ -345,6 +355,12 @@ export async function refreshUserCards(userId: string): Promise<PlayerCard[]> {
         listPrice: c.list_price,
         listExpiresAt: c.list_expires_at ?? null,
         acquiredAt: new Date(c.acquired_at),
+        captainedCount: c.captained_count ?? 0,
+        captainBonusPoints: c.captain_bonus_points == null ? 0 : Number(c.captain_bonus_points),
+        motmCount: c.motm_count ?? 0,
+        bestRoundPoints: c.best_round_points == null ? null : Number(c.best_round_points),
+        bestRoundOpponent: c.best_round_opponent ?? null,
+        qualifiedToKnockoutsAt: c.qualified_to_knockouts_at ?? null,
       }
     }).filter(Boolean)
   } catch {

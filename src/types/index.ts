@@ -127,6 +127,15 @@ export interface PlayerCard {
   acquiredAt: Date
   listableAfter?: Date    // V2: 48-hour marketplace lockout
   rankHistory?: RankHistoryEntry[]
+  /** Card-as-ledger: per-instance narrative stamps. Surfaced on the
+   *  composite modal Stats slide as the "This card" block. Populated by
+   *  the scoring pipeline; null/0 pre-tournament. See migration 038. */
+  captainedCount?: number
+  captainBonusPoints?: number
+  motmCount?: number
+  bestRoundPoints?: number | null
+  bestRoundOpponent?: string | null
+  qualifiedToKnockoutsAt?: string | null
 }
 
 export interface Pack {

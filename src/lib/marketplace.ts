@@ -343,6 +343,7 @@ export async function refreshUserCards(userId: string): Promise<PlayerCard[]> {
       best_round_opponent?: string | null;
       qualified_to_knockouts_at?: string | null;
       acquisition_price?: number | string | null;
+      pack_ordinal?: number | null;
     }) => {
       const player = getPlayerById(c.player_id)
       if (!player) return null
@@ -363,6 +364,7 @@ export async function refreshUserCards(userId: string): Promise<PlayerCard[]> {
         bestRoundOpponent: c.best_round_opponent ?? null,
         qualifiedToKnockoutsAt: c.qualified_to_knockouts_at ?? null,
         acquisitionPrice: c.acquisition_price == null ? null : Number(c.acquisition_price),
+        packOrdinal: c.pack_ordinal ?? null,
       }
     }).filter(Boolean)
   } catch {

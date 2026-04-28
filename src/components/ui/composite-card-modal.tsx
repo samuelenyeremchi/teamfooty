@@ -901,49 +901,87 @@ function FaceSlide({ card }: { card: PlayerCard }) {
   const rank_ = card.mintNumber > 0 ? card.mintNumber : null
   const bio = getBio(player)
   const curated = isBioCurated(player.id)
+  // Slab cert label — graded-card-style outer frame around the card,
+  // identity line, and series/rank cert strip. Trial-subtle: thin
+  // rank-tinted border, low-opacity surface, no heavy chrome. Sets up
+  // a future "PSA-style" treatment if collectors respond well; can be
+  // dialed up by raising border opacity / contrast.
+  const certNumber = card.mintNumber > 0
+    ? `№ ${String(card.mintNumber).padStart(4, "0")}`
+    : null
+
   return (
     <div className="space-y-3">
-      {/* Card itself — xl size for slide 1 so it dominates the canvas.
-          Slab-tinted drop shadow (rank accent) gives the card a
-          "graded" presence without needing an outer frame element. */}
-      <div className="flex flex-col items-center gap-2">
+      <div
+        className="rounded-xl overflow-hidden"
+        style={{
+          border: `1px solid color-mix(in srgb, var(${rankVar}) 28%, transparent)`,
+          background: `color-mix(in srgb, var(${rankVar}) 4%, transparent)`,
+          boxShadow: `0 12px 32px -12px color-mix(in srgb, var(${rankVar}) 60%, transparent)`,
+        }}
+      >
+        {/* Slab header — TEAMFOOTY CERTIFIED + cert number. Sits above
+            the card like the top label on a PSA/BGS slab. */}
         <div
-          className="rounded-xl"
+          className="flex items-center justify-between px-4 py-2"
           style={{
-            boxShadow: `0 12px 32px -12px color-mix(in srgb, var(${rankVar}) 65%, transparent), 0 0 0 1px color-mix(in srgb, var(${rankVar}) 22%, transparent)`,
+            borderBottom: `1px solid color-mix(in srgb, var(${rankVar}) 22%, transparent)`,
+            background: `color-mix(in srgb, var(${rankVar}) 7%, transparent)`,
           }}
         >
-          <PlayerCardComponent player={player} card={card} size="xl" />
-        </div>
-        <div className="text-center">
-          <h3 className="text-foreground font-semibold text-base leading-tight">{player.name}</h3>
-          <p className="mono text-[10px] text-muted tracking-widest uppercase mt-1">
-            {player.position} · {player.nationality} · <span className={rank.text}>{RANK_LABELS[player.rank]}</span>
-          </p>
-        </div>
-      </div>
-
-      {/* Age / Height / Foot / Kit. Kept outside the card to stop the
-          card face from getting busy. */}
-      <FaceMetaStrip card={card} />
-
-      {/* Cert strip — series + rank. Reads like the slab footer on a
-          graded card. Series branding sets up the post-WC continuation
-          (SERIES 2 · EURO 28 etc.). Rank is dynamic (shifts as earlier
-          mints burn); a title tooltip explains it on hover. */}
-      <div className="flex items-center justify-between px-3">
-        <span className="mono text-[10px] text-muted/80 tracking-widest uppercase">
-          TeamFooty · Series 1 · WC26
-        </span>
-        {rank_ != null && (
           <span
-            className={cn("mono tab text-[10px] tracking-widest uppercase font-semibold", rank.text)}
-            title="Your rank in the surviving population. Shifts as earlier cards are burned."
+            className={cn("mono text-[9px] tracking-[0.18em] uppercase font-bold", rank.text)}
+            title="Issued and registered by TeamFooty. The slab cert number matches the card's mint."
           >
-            Rank #{rank_}
+            TeamFooty · Certified
           </span>
-        )}
+          {certNumber && (
+            <span className="mono tab text-[9px] tracking-[0.14em] text-muted/80">
+              {certNumber}
+            </span>
+          )}
+        </div>
+
+        {/* Card itself + identity line. xl size dominates the slab
+            interior. The tighter slab frame replaces the standalone
+            box-shadow we used to render directly on the card div. */}
+        <div className="flex flex-col items-center gap-2 px-3 pt-4 pb-3">
+          <PlayerCardComponent player={player} card={card} size="xl" />
+          <div className="text-center">
+            <h3 className="text-foreground font-semibold text-base leading-tight">{player.name}</h3>
+            <p className="mono text-[10px] text-muted tracking-widest uppercase mt-1">
+              {player.position} · {player.nationality} · <span className={rank.text}>{RANK_LABELS[player.rank]}</span>
+            </p>
+          </div>
+        </div>
+
+        {/* Slab footer — Series + dynamic Rank. Mirrors the slab header
+            with reversed weighting: rank reads as the editorial accent
+            and series sits muted, since the rank is the live signal
+            (shifts as earlier mints burn) while series is fixed. */}
+        <div
+          className="flex items-center justify-between px-4 py-2"
+          style={{
+            borderTop: `1px solid color-mix(in srgb, var(${rankVar}) 22%, transparent)`,
+          }}
+        >
+          <span className="mono text-[10px] text-muted/80 tracking-widest uppercase">
+            Series 1 · WC26
+          </span>
+          {rank_ != null && (
+            <span
+              className={cn("mono tab text-[10px] tracking-widest uppercase font-semibold", rank.text)}
+              title="Your rank in the surviving population. Shifts as earlier cards are burned."
+            >
+              Rank #{rank_}
+            </span>
+          )}
+        </div>
       </div>
+
+      {/* Age / Height / Foot / Kit. Outside the slab — auxiliary meta
+          rather than cert info. */}
+      <FaceMetaStrip card={card} />
 
       {/* Pack-provenance chip — early-adopter flex for the first 100
           packs claimed platform-wide. Cosmetic only; doesn't gate any

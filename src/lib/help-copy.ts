@@ -96,6 +96,18 @@ export const HELP_COPY: Record<string, HelpContent> = {
       "Season Zero Rewards panel shows what top performers earn (spoiler: Elite Bundle for Top 10%).",
     ],
   },
+  landing: {
+    title: "What is TeamFooty?",
+    intro: "Fantasy football for the 2026 World Cup, with cards you actually own. Free to play during Season Zero.",
+    bullets: [
+      "Claim a free pack of 11 player cards. One per user, ever.",
+      "Build a 1-3-3-1 starting squad. Real match performance scores points.",
+      "Trade cash or barter on the marketplace. Barter is free; cash trades fund the prize pool.",
+      "Top performers win exclusive packs + guaranteed Elite cards (no cash this season).",
+      "Cards live on Base L2. Wallets and gas are handled silently — you never see them.",
+    ],
+    link: { label: "Full game rules →", href: "/rules" },
+  },
 }
 
 export function getHelp(name: string): HelpContent | null {

@@ -94,6 +94,38 @@ function matchdayLabel(md: number): string {
   }
 }
 
+// Format a fantasy-points value for display. Floats accumulate over a
+// reduce — 9 fixtures of 3.2 each becomes 28.799999999999997 — so we
+// always round to 1 decimal first. Integers render without a trailing
+// ".0" so a whole-points total reads "34" rather than "34.0".
+function formatPoints(n: number): string {
+  const rounded = Math.round(n * 10) / 10
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
+}
+
+// Tiny in-bar event icons for the Match Log slide. Both render at
+// 10×10 against currentColor so the bar's tinted background reads
+// through. SVG (not emoji) so the rendering is consistent across iOS
+// / Android / desktop and respects the dark theme without colourful
+// emoji blocks fighting the rank palette.
+
+function GoalIcon() {
+  return (
+    <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="0.9" aria-hidden>
+      <circle cx="5" cy="5" r="3.6" />
+      <path d="M5 1.4 L5 8.6 M1.4 5 L8.6 5" />
+    </svg>
+  )
+}
+
+function AssistIcon() {
+  return (
+    <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M2 5 L8 5 M5 2 L8 5 L5 8" />
+    </svg>
+  )
+}
+
 // Rank accent as a CSS-var name. Lets inline styles opacity-blend
 // without fighting Tailwind JIT's dynamic-class detection.
 function rankVarName(rank: PlayerCard["player"]["rank"]): string {
@@ -392,11 +424,11 @@ function StatsSlide({
         <div className="flex items-baseline justify-between">
           <div>
             <p className="mono text-[10px] text-muted tracking-widest uppercase">Total points</p>
-            <p className="serif tab text-3xl leading-none text-foreground mt-1">{totalPoints}</p>
+            <p className="serif tab text-3xl leading-none text-foreground mt-1">{formatPoints(totalPoints)}</p>
           </div>
           <div className="text-right">
             <p className="mono text-[10px] text-muted tracking-widest uppercase">Last round</p>
-            <p className={cn("serif tab text-3xl leading-none mt-1", rank.text)}>+{lastRound}</p>
+            <p className={cn("serif tab text-3xl leading-none mt-1", rank.text)}>+{formatPoints(lastRound)}</p>
           </div>
         </div>
 
@@ -496,9 +528,7 @@ function MatchLogSlide({
   const rankVar = rankVarName(player.rank)
   const played = events.filter((e) => e.minutesPlayed > 0)
   const totalPts = played.reduce((s, e) => s + e.totalPoints, 0)
-  const avgRating = played.length > 0
-    ? played.reduce((s, e) => s + e.rating, 0) / played.length
-    : 0
+  const avgPts = played.length > 0 ? totalPts / played.length : 0
   // Bar scale — anchor to the best single-fixture in the log so the
   // top performer fills the bar. Below 1pt we floor to 1 so a single
   // 0-pt row doesn't divide-by-zero.
@@ -511,8 +541,8 @@ function MatchLogSlide({
       <div className="grid grid-cols-3 border border-card-border bg-background">
         {[
           { l: "Matches",   v: String(played.length),                                accent: false },
-          { l: "Total pts", v: played.length > 0 ? totalPts.toLocaleString() : "—", accent: true  },
-          { l: "Avg rtg",   v: played.length > 0 ? avgRating.toFixed(1) : "—",      accent: false },
+          { l: "Total pts", v: played.length > 0 ? formatPoints(totalPts) : "—",    accent: true  },
+          { l: "Avg pts",   v: played.length > 0 ? formatPoints(avgPts) : "—",       accent: false },
         ].map((c, i) => (
           <div
             key={c.l}
@@ -567,7 +597,13 @@ function MatchLogSlide({
                     {e.opponentTla ? `vs ${e.opponentTla}` : "—"}
                   </span>
                 </div>
-                {/* Bar + points overlay */}
+                {/* Bar + events row + points overlay. Events sit at the
+                    bar's leading edge: MOTM star, goals (icon + count
+                    when > 1), assists (A + count when > 1), then a
+                    yellow / red card swatch. Sorare-style, scaled for
+                    our horizontal-bar layout — when the bar is narrow,
+                    the events row reads against the dimmer empty bar
+                    track behind the fill. */}
                 <div className="flex-1 relative h-7 rounded-sm overflow-hidden bg-card/40">
                   <div
                     className="absolute inset-y-0 left-0 rounded-sm transition-all"
@@ -577,16 +613,33 @@ function MatchLogSlide({
                       opacity,
                     }}
                   />
-                  {/* MOTM marker — small star at the bar's leading edge. */}
-                  {e.manOfTheMatch && (
-                    <span
-                      className="absolute left-1.5 top-1/2 -translate-y-1/2 text-[11px]"
-                      title="Man of the Match"
-                      aria-label="Man of the Match"
-                    >
-                      ★
-                    </span>
-                  )}
+                  <div className="absolute left-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1 leading-none">
+                    {e.manOfTheMatch && (
+                      <span
+                        className="text-[11px] text-foreground"
+                        title="Man of the Match"
+                        aria-label="Man of the Match"
+                      >★</span>
+                    )}
+                    {e.goals > 0 && (
+                      <span className="flex items-center gap-0.5 text-foreground" title={`${e.goals} goal${e.goals === 1 ? "" : "s"}`}>
+                        <GoalIcon />
+                        {e.goals > 1 && <span className="mono tab text-[9px] font-bold">{e.goals}</span>}
+                      </span>
+                    )}
+                    {e.assists > 0 && (
+                      <span className="flex items-center gap-0.5 text-foreground" title={`${e.assists} assist${e.assists === 1 ? "" : "s"}`}>
+                        <AssistIcon />
+                        {e.assists > 1 && <span className="mono tab text-[9px] font-bold">{e.assists}</span>}
+                      </span>
+                    )}
+                    {e.yellowCards > 0 && (
+                      <span className="block w-[3px] h-3 bg-yellow-400 rounded-[1px]" title="Yellow card" aria-label="Yellow card" />
+                    )}
+                    {e.redCards > 0 && (
+                      <span className="block w-[3px] h-3 bg-red-500 rounded-[1px]" title="Red card" aria-label="Red card" />
+                    )}
+                  </div>
                   <span
                     className={cn(
                       "absolute right-2 top-1/2 -translate-y-1/2 serif tab text-[13px] font-bold",
@@ -594,7 +647,7 @@ function MatchLogSlide({
                     )}
                     title={`${e.goals}G · ${e.assists}A · rating ${e.rating.toFixed(1)}`}
                   >
-                    {e.totalPoints}
+                    {formatPoints(e.totalPoints)}
                   </span>
                 </div>
               </div>

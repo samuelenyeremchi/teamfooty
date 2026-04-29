@@ -103,25 +103,48 @@ function formatPoints(n: number): string {
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
 }
 
-// Tiny in-bar event icons for the Match Log slide. Both render at
-// 10×10 against currentColor so the bar's tinted background reads
-// through. SVG (not emoji) so the rendering is consistent across iOS
-// / Android / desktop and respects the dark theme without colourful
-// emoji blocks fighting the rank palette.
+// Tiny in-bar event icons for the Match Log slide. Drawn as inline
+// SVG (not emoji) so rendering stays consistent across iOS / Android
+// / desktop and respects the dark theme without colourful emoji
+// blocks fighting the rank palette.
+//
+// Football (goal): outer circle + central pentagon + five short
+// strokes radiating from the pentagon's vertices, suggesting the
+// classic black-and-white panel pattern. Reads as "football" rather
+// than "circle with a cross."
+//
+// Boot (assist): side-profile cleat. Heel curling up at the back,
+// toe pointing forward, three studs along the sole. The silhouette
+// is intentionally chunky — at small sizes the silhouette sells the
+// "boot" read more than internal detail does.
 
-function GoalIcon() {
+function FootballIcon() {
   return (
-    <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="0.9" aria-hidden>
-      <circle cx="5" cy="5" r="3.6" />
-      <path d="M5 1.4 L5 8.6 M1.4 5 L8.6 5" />
+    <svg width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="0.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <circle cx="7" cy="7" r="5.6" />
+      {/* Central pentagon (filled) */}
+      <path d="M 7 4.4 L 9.1 6 L 8.3 8.5 L 5.7 8.5 L 4.9 6 Z" fill="currentColor" stroke="none" />
+      {/* Vertex extensions — short strokes hinting at the panel pattern */}
+      <line x1="7" y1="4.4" x2="7" y2="1.8" />
+      <line x1="9.1" y1="6" x2="11.6" y2="5.2" />
+      <line x1="4.9" y1="6" x2="2.4" y2="5.2" />
+      <line x1="5.7" y1="8.5" x2="4.7" y2="11.7" />
+      <line x1="8.3" y1="8.5" x2="9.3" y2="11.7" />
     </svg>
   )
 }
 
-function AssistIcon() {
+function BootIcon() {
   return (
-    <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M2 5 L8 5 M5 2 L8 5 L5 8" />
+    <svg width="11" height="11" viewBox="0 0 14 14" fill="currentColor" stroke="currentColor" strokeWidth="0.4" strokeLinejoin="round" aria-hidden>
+      {/* Boot silhouette: heel back-left rising, toe forward-right.
+          Single path so the shape reads as one solid mark even at
+          tiny sizes. */}
+      <path d="M 1.4 10.2 Q 1.2 9 2 8.6 L 3.4 8.4 L 4.2 4.5 Q 4.4 3.5 5.4 3.5 L 6.4 3.5 Q 7.4 3.5 7.4 4.6 L 7.4 8 L 11.6 8 Q 13 8 13 9.3 L 13 10.4 Q 13 11.4 11.8 11.4 L 2.6 11.4 Q 1.5 11.4 1.4 10.2 Z" />
+      {/* Studs along the sole */}
+      <rect x="3.4" y="11.4" width="0.9" height="1.2" rx="0.2" stroke="none" />
+      <rect x="6.4" y="11.4" width="0.9" height="1.2" rx="0.2" stroke="none" />
+      <rect x="9.4" y="11.4" width="0.9" height="1.2" rx="0.2" stroke="none" />
     </svg>
   )
 }
@@ -613,7 +636,7 @@ function MatchLogSlide({
                       opacity,
                     }}
                   />
-                  <div className="absolute left-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1 leading-none">
+                  <div className="absolute left-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 leading-none">
                     {e.manOfTheMatch && (
                       <span
                         className="text-[11px] text-foreground"
@@ -622,15 +645,23 @@ function MatchLogSlide({
                       >★</span>
                     )}
                     {e.goals > 0 && (
-                      <span className="flex items-center gap-0.5 text-foreground" title={`${e.goals} goal${e.goals === 1 ? "" : "s"}`}>
-                        <GoalIcon />
-                        {e.goals > 1 && <span className="mono tab text-[9px] font-bold">{e.goals}</span>}
+                      <span className="relative inline-flex text-foreground" title={`${e.goals} goal${e.goals === 1 ? "" : "s"}`}>
+                        <FootballIcon />
+                        {e.goals > 1 && (
+                          <span className="absolute -top-1.5 -right-1 mono text-[9px] font-bold leading-none text-foreground">
+                            {e.goals}
+                          </span>
+                        )}
                       </span>
                     )}
                     {e.assists > 0 && (
-                      <span className="flex items-center gap-0.5 text-foreground" title={`${e.assists} assist${e.assists === 1 ? "" : "s"}`}>
-                        <AssistIcon />
-                        {e.assists > 1 && <span className="mono tab text-[9px] font-bold">{e.assists}</span>}
+                      <span className="relative inline-flex text-foreground" title={`${e.assists} assist${e.assists === 1 ? "" : "s"}`}>
+                        <BootIcon />
+                        {e.assists > 1 && (
+                          <span className="absolute -top-1.5 -right-1 mono text-[9px] font-bold leading-none text-foreground">
+                            {e.assists}
+                          </span>
+                        )}
                       </span>
                     )}
                     {e.yellowCards > 0 && (

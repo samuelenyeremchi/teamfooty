@@ -27,6 +27,61 @@ function getAdminAccount(): PrivateKeyAccount | null {
   return _adminAccount
 }
 
+// ============================================
+// Serial admin-wallet transaction queue
+// ============================================
+//
+// Belt-and-braces over viem's per-account nonceManager. Even though
+// the cached account has its own internal nonce mutex, stress tests
+// have flagged "replacement transaction underpriced" / "nonce too
+// low" under concurrent load (per STRESS_TESTING.md). This queue
+// serializes every admin-wallet writeContract call through a single
+// process-wide promise chain — the next submit waits for the prior
+// one to broadcast before fetching its nonce.
+//
+// We wrap the SUBMIT only (writeContract), not the receipt wait:
+// once a tx is in mempool, viem already has the next nonce queued;
+// blocking the next submit on an unmined receipt would force every
+// admin op to a ~5s critical path on Sepolia. Mempool conflicts
+// (one of two concurrent submits racing for the same nonce) are
+// what bite us, and serial submission eliminates that.
+//
+// A single failure doesn't poison the chain — the catch on `prev`
+// lets subsequent tasks run regardless of upstream outcome.
+//
+// This is per-serverless-instance. Multiple Lambda instances each
+// have their own queue; for true cross-instance correctness on
+// mainnet we'd need a Redis lock or move to a dedicated tx relayer.
+// For Sepolia + WC scale it's enough.
+
+let _adminTxQueue: Promise<unknown> = Promise.resolve()
+let _adminTxInflight = 0
+
+export async function runOnAdminWallet<T>(
+  label: string,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const prev = _adminTxQueue
+  _adminTxInflight++
+  let release!: () => void
+  const done = new Promise<void>((r) => { release = r })
+  _adminTxQueue = done
+  try {
+    await prev
+  } catch {
+    // Prior task's failure shouldn't block this one; chain continues.
+  }
+  if (_adminTxInflight > 3) {
+    logger.info("admin-wallet queue: high depth", { inflight: _adminTxInflight, label })
+  }
+  try {
+    return await fn()
+  } finally {
+    _adminTxInflight--
+    release()
+  }
+}
+
 export function getAdminWalletClient() {
   const account = getAdminAccount()
   if (!account) return null
@@ -68,13 +123,14 @@ export async function mintMockUsdc(
     // Convert dollar amount to 6-decimal token amount (1 USDC = 1_000_000)
     const tokenAmount = BigInt(Math.round(amount * 1_000_000))
 
-    const txHash = await client.writeContract({
-      address: CONTRACTS.mockUsdc.address,
-      abi: CONTRACTS.mockUsdc.abi,
-      functionName: "mint",
-      args: [toAddress as `0x${string}`, tokenAmount],
-    })
-    // Wait for tx to be mined to avoid nonce collisions on subsequent calls
+    const txHash = await runOnAdminWallet("mintMockUsdc", () =>
+      client.writeContract({
+        address: CONTRACTS.mockUsdc.address,
+        abi: CONTRACTS.mockUsdc.abi,
+        functionName: "mint",
+        args: [toAddress as `0x${string}`, tokenAmount],
+      })
+    )
     const publicClient = getPublicClient()
     const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash })
     if (receipt.status === "reverted") return { success: false, txHash, error: "Transaction reverted on-chain" }
@@ -116,12 +172,14 @@ export async function transferMockUsdc(
   try {
     const tokenAmount = BigInt(Math.round(amount * 1_000_000))
 
-    const txHash = await client.writeContract({
-      address: CONTRACTS.mockUsdc.address,
-      abi: CONTRACTS.mockUsdc.abi,
-      functionName: "adminTransfer",
-      args: [fromAddress as `0x${string}`, toAddress as `0x${string}`, tokenAmount],
-    })
+    const txHash = await runOnAdminWallet("transferMockUsdc", () =>
+      client.writeContract({
+        address: CONTRACTS.mockUsdc.address,
+        abi: CONTRACTS.mockUsdc.abi,
+        functionName: "adminTransfer",
+        args: [fromAddress as `0x${string}`, toAddress as `0x${string}`, tokenAmount],
+      })
+    )
 
     if (options.noWait) {
       // Submitted to mempool, return immediately. Caller is responsible
@@ -153,12 +211,14 @@ export async function burnMockUsdc(
   try {
     const tokenAmount = BigInt(Math.round(amount * 1_000_000))
 
-    const txHash = await client.writeContract({
-      address: CONTRACTS.mockUsdc.address,
-      abi: CONTRACTS.mockUsdc.abi,
-      functionName: "burnFrom",
-      args: [fromAddress as `0x${string}`, tokenAmount],
-    })
+    const txHash = await runOnAdminWallet("burnMockUsdc", () =>
+      client.writeContract({
+        address: CONTRACTS.mockUsdc.address,
+        abi: CONTRACTS.mockUsdc.abi,
+        functionName: "burnFrom",
+        args: [fromAddress as `0x${string}`, tokenAmount],
+      })
+    )
     // Wait for tx to be mined to avoid nonce collisions on subsequent calls
     const publicClient = getPublicClient()
     const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash })
@@ -188,14 +248,15 @@ export async function transferCard(
   try {
     // Explicit gas limit bypasses eth_estimateGas simulation which can reject
     // valid transactions due to stale state or receiver callback issues
-    const txHash = await client.writeContract({
-      address: CONTRACTS.playerCards.address,
-      abi: CONTRACTS.playerCards.abi,
-      functionName: "adminTransfer",
-      args: [fromAddress as `0x${string}`, toAddress as `0x${string}`, BigInt(tokenId), BigInt(1)],
-      gas: BigInt(200_000),
-    })
-    // Wait for tx to be mined to avoid nonce collisions on subsequent calls
+    const txHash = await runOnAdminWallet("transferCard", () =>
+      client.writeContract({
+        address: CONTRACTS.playerCards.address,
+        abi: CONTRACTS.playerCards.abi,
+        functionName: "adminTransfer",
+        args: [fromAddress as `0x${string}`, toAddress as `0x${string}`, BigInt(tokenId), BigInt(1)],
+        gas: BigInt(200_000),
+      })
+    )
     const publicClient = getPublicClient()
     const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash })
     if (receipt.status === "reverted") {
@@ -287,13 +348,15 @@ export async function mintCardToUser(
   const publicClient = getPublicClient()
 
   try {
-    const txHash = await client.writeContract({
-      address: CONTRACTS.playerCards.address,
-      abi: CONTRACTS.playerCards.abi,
-      functionName: "adminMint",
-      args: [toWallet as `0x${string}`, BigInt(tokenId), BigInt(1)],
-      gas: BigInt(200_000),
-    })
+    const txHash = await runOnAdminWallet("mintCardToUser", () =>
+      client.writeContract({
+        address: CONTRACTS.playerCards.address,
+        abi: CONTRACTS.playerCards.abi,
+        functionName: "adminMint",
+        args: [toWallet as `0x${string}`, BigInt(tokenId), BigInt(1)],
+        gas: BigInt(200_000),
+      })
+    )
     const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash })
     if (receipt.status === "success") return { success: true, txHash }
     return { success: false, txHash, error: `adminMint reverted on-chain (tx: ${txHash})` }
@@ -304,23 +367,27 @@ export async function mintCardToUser(
     }
     // Auto-register the player, then retry the mint
     try {
-      const regHash = await client.writeContract({
-        address: CONTRACTS.playerCards.address,
-        abi: CONTRACTS.playerCards.abi,
-        functionName: "registerPlayers",
-        args: [[BigInt(tokenId)], [BigInt(maxSupply)]],
-      })
+      const regHash = await runOnAdminWallet("registerPlayer", () =>
+        client.writeContract({
+          address: CONTRACTS.playerCards.address,
+          abi: CONTRACTS.playerCards.abi,
+          functionName: "registerPlayers",
+          args: [[BigInt(tokenId)], [BigInt(maxSupply)]],
+        })
+      )
       const regReceipt = await publicClient.waitForTransactionReceipt({ hash: regHash })
       if (regReceipt.status !== "success") {
         return { success: false, txHash: regHash, error: `registerPlayers reverted (tx: ${regHash})` }
       }
-      const retryHash = await client.writeContract({
-        address: CONTRACTS.playerCards.address,
-        abi: CONTRACTS.playerCards.abi,
-        functionName: "adminMint",
-        args: [toWallet as `0x${string}`, BigInt(tokenId), BigInt(1)],
-        gas: BigInt(200_000),
-      })
+      const retryHash = await runOnAdminWallet("mintCardToUser:retry", () =>
+        client.writeContract({
+          address: CONTRACTS.playerCards.address,
+          abi: CONTRACTS.playerCards.abi,
+          functionName: "adminMint",
+          args: [toWallet as `0x${string}`, BigInt(tokenId), BigInt(1)],
+          gas: BigInt(200_000),
+        })
+      )
       const retryReceipt = await publicClient.waitForTransactionReceipt({ hash: retryHash })
       if (retryReceipt.status === "success") return { success: true, txHash: retryHash }
       return { success: false, txHash: retryHash, error: `adminMint reverted after register (tx: ${retryHash})` }
@@ -357,13 +424,15 @@ export async function mintCardsForUser(
 
   // Fast path: single mintPack tx for all 11 cards
   try {
-    const txHash = await client.writeContract({
-      address: CONTRACTS.playerCards.address,
-      abi: CONTRACTS.playerCards.abi,
-      functionName: "mintPack",
-      args: [toWallet as `0x${string}`, tokenIds.map(BigInt)],
-      gas: BigInt(120_000 + tokenIds.length * 70_000),
-    })
+    const txHash = await runOnAdminWallet("mintPack", () =>
+      client.writeContract({
+        address: CONTRACTS.playerCards.address,
+        abi: CONTRACTS.playerCards.abi,
+        functionName: "mintPack",
+        args: [toWallet as `0x${string}`, tokenIds.map(BigInt)],
+        gas: BigInt(120_000 + tokenIds.length * 70_000),
+      })
+    )
     const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash })
     if (receipt.status === "success") {
       return { success: true, minted: tokenIds.length, failed: [], txHashes: [txHash] }
@@ -413,18 +482,20 @@ export async function transferCardsBatch(
   if (!fromAddress?.startsWith("0x") || !toAddress?.startsWith("0x")) return { success: false, error: "Invalid wallet address" }
 
   try {
-    const txHash = await client.writeContract({
-      address: CONTRACTS.playerCards.address,
-      abi: CONTRACTS.playerCards.abi,
-      functionName: "adminBatchTransfer",
-      args: [
-        fromAddress as `0x${string}`,
-        toAddress as `0x${string}`,
-        tokenIds.map(BigInt),
-        tokenIds.map(() => BigInt(1)), // 1 copy each
-      ],
-      gas: BigInt(200_000 + tokenIds.length * 50_000),
-    })
+    const txHash = await runOnAdminWallet("transferCardsBatch", () =>
+      client.writeContract({
+        address: CONTRACTS.playerCards.address,
+        abi: CONTRACTS.playerCards.abi,
+        functionName: "adminBatchTransfer",
+        args: [
+          fromAddress as `0x${string}`,
+          toAddress as `0x${string}`,
+          tokenIds.map(BigInt),
+          tokenIds.map(() => BigInt(1)), // 1 copy each
+        ],
+        gas: BigInt(200_000 + tokenIds.length * 50_000),
+      })
+    )
     // Wait for tx to be mined to avoid nonce collisions on subsequent calls
     const publicClient = getPublicClient()
     const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash })

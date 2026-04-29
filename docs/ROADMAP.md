@@ -178,22 +178,29 @@ in `player-bios.ts`).
 Architecture and policy lift for the cash season. Audit + legal lead
 times mean some of these need to start while WC is still running.
 
-### Multi-competition model (schema started, frontend TBD)
+### Multi-competition model (schema + helper landed, UI is the gap)
 
-`competitions` table seeded with `wc2026`; `competition_id` already on
-`squads`. The header toggle and full schema are the gap.
+Bootstrap pieces shipped — the schema, types, and pure-function
+eligibility helper are done. Remaining work is UI + per-competition
+scoring scoping, none of which is needed until S26/27 actually has a
+second competition to switch to.
 
-- Extend `competitions` schema (`participating_clubs JSONB`,
-  `parent_competition_id`, `phase` enum:
-  `pre-start | group | knockouts | complete`)
-- New `competition_entries` table — users can enter unlimited public
-  competitions
+**Done (schema + lib):**
+- ~~`competitions` schema with `participating_clubs JSONB`,
+  `parent_competition_id`, `phase` enum
+  (`pre-start | group | knockouts | complete`)~~ — migrations 027 + 041
+- ~~`competition_entries` table — users × competitions, backfilled
+  with one wc2026 row per existing user~~ — migration 041
+- ~~`isCardEligibleIn(player, competition)` helper (pure function,
+  server + client) + Vitest spec~~ — `src/lib/competitions.ts`
+- ~~`Player.clubId` optional field for S26/27 domestic eligibility~~ —
+  unset during WC, populated at S26/27 seed refresh
+
+**Remaining (S26/27 launch lift):**
 - **Header competition toggle** in `Navbar` — re-contextualizes
   `/team`, `/leaderboard`, `/marketplace`. Persisted to Zustand + URL.
 - Per-competition scoring pipelines (EPL / UCL / Bundesliga / Serie A
   / Ligue 1 sources)
-- `isCardEligibleIn(card, competition)` helper (server + client,
-  computed from `player.club_id ∈ competition.participating_clubs`)
 - Per-competition leaderboards — one query template, scoped by
   `competition_id`
 - "Join EPL 2026/27?" onboarding prompt at season start

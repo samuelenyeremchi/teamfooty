@@ -4,6 +4,7 @@ import { useAppStore } from "@/lib/store"
 import { useAuth } from "@/lib/auth"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { CompositeCardModal } from "@/components/ui/composite-card-modal"
+import { TradeTab } from "@/components/profile/trade-tab"
 import { PackOpening } from "@/components/pack/pack-opening"
 import { ShareCard } from "@/components/ui/share-card"
 import { Button } from "@/components/ui/button"
@@ -132,8 +133,11 @@ function ProfilePageInner() {
   // /burn redirect both land here. useSearchParams is reactive — navigating
   // from /profile → /profile?tab=forge updates the URL without remounting,
   // and this hook picks the change up so the tab switches in place.
-  const tabFromUrl: "collection" | "forge" = searchParams.get("tab") === "forge" ? "forge" : "collection"
-  const [profileTab, setProfileTab] = useState<"collection" | "forge">(tabFromUrl)
+  const tabFromUrl: "collection" | "trade" | "forge" =
+    searchParams.get("tab") === "forge" ? "forge" :
+    searchParams.get("tab") === "trade" ? "trade" :
+    "collection"
+  const [profileTab, setProfileTab] = useState<"collection" | "trade" | "forge">(tabFromUrl)
   useEffect(() => {
     setProfileTab(tabFromUrl)
   }, [tabFromUrl])
@@ -422,6 +426,9 @@ function ProfilePageInner() {
           <button onClick={() => setProfileTab("collection")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", profileTab === "collection" ? "bg-primary text-brand-foreground" : "text-muted hover:text-foreground")}>
             Collection
           </button>
+          <button onClick={() => setProfileTab("trade")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", profileTab === "trade" ? "bg-primary text-brand-foreground" : "text-muted hover:text-foreground")}>
+            Trade
+          </button>
           <button onClick={() => setProfileTab("forge")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", profileTab === "forge" ? "bg-red-600 text-foreground" : "text-muted hover:text-foreground")}>
             Card Forge
           </button>
@@ -480,6 +487,19 @@ function ProfilePageInner() {
           <div className="mt-4 sm:mt-6 max-w-sm mx-auto">
             <ShareCard type="pack" cards={cards} displayName={displayName || "Player"} />
           </div>
+        </div>
+      )}
+
+      {/* Trade tab — inventory hub for listings / offers / barters.
+          The composite modal collapsed to inspect-only (PR1) so trade
+          actions need a single home; this is it, with deep-links into
+          the relevant marketplace tabs where the action UI lives. */}
+      {profileTab === "trade" && cards.length > 0 && (
+        <div className="mb-8">
+          <div className="flex items-center gap-2 mb-3">
+            <h2 className="font-display text-text-primary text-2xl leading-none">Trade</h2>
+          </div>
+          <TradeTab />
         </div>
       )}
 

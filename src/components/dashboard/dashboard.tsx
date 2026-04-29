@@ -38,10 +38,10 @@ import { RANK_LABELS } from "@/types"
 
 // Featured strip — top World Class players, the v2 "In form this week"
 // surface. Until live matchday-gain data is wired we sort by rating
-// descending and take the top five.
+// descending and take the top ten.
 const FEATURED_PLAYERS = ALL_PLAYERS.filter((p) => p.rank === "world-class")
   .sort((a, b) => b.rating - a.rating)
-  .slice(0, 5)
+  .slice(0, 10)
 
 const POSITION_GROUPS: { position: Position; label: string; short: string }[] = [
   { position: "GK",  label: "Goalkeepers", short: "GK" },
@@ -56,7 +56,7 @@ const POSITION_GROUPS: { position: Position; label: string; short: string }[] = 
 function topByPosition(position: Position) {
   return ALL_PLAYERS.filter((p) => p.position === position)
     .sort((a, b) => getSeasonRating(b) - getSeasonRating(a))
-    .slice(0, 4)
+    .slice(0, 10)
 }
 
 // Rank → token name the rest of the file uses for chip backgrounds /
@@ -546,7 +546,11 @@ export function Dashboard() {
 
             {/* ---- Recent sales ---------------------------------------- */}
             <Section title="Recent sales" linkHref="/marketplace" linkText="Marketplace" eyebrow="Last 24h">
-              <div>
+              {/* Scrolls vertically inside a fixed cap so up to 20
+                  sales are reachable without the section taking over
+                  the dashboard. ~5 visible at a time matches the prior
+                  layout's footprint. */}
+              <div className="max-h-[330px] overflow-y-auto -mr-1 pr-1 scrollbar-thin">
                 {dashLoading ? (
                   Array.from({ length: 4 }).map((_, i) => (
                     <div key={i} className="grid grid-cols-[32px_1fr_auto] gap-3.5 py-2.5 items-center">
@@ -559,7 +563,7 @@ export function Dashboard() {
                     </div>
                   ))
                 ) : data.recentSales.length > 0 ? (
-                  data.recentSales.slice(0, 5).map((sale, i) => {
+                  data.recentSales.slice(0, 20).map((sale, i, arr) => {
                     const tone = rankTone(sale.rank as PlayerRank)
                     const handle = () => {
                       if (sale.cardId) openCardById(sale.cardId, sale.playerName, sale.playerId)
@@ -573,7 +577,7 @@ export function Dashboard() {
                         disabled={openingCard === sale.cardId}
                         className={cn(
                           "hover-lift w-full grid grid-cols-[32px_1fr_auto] gap-3.5 px-2.5 py-2.5 items-center rounded-md text-left disabled:opacity-50",
-                          i < data.recentSales.length - 1 && i < 4 && "border-b border-border-subtle",
+                          i < arr.length - 1 && "border-b border-border-subtle",
                         )}
                       >
                         <div

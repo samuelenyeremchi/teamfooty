@@ -104,9 +104,14 @@ BASE_URL=... BUYERS_FILE=./buyers.json PLAYERS_FILE=./players.json \
 
 The sprint plan called out the three most likely breaks:
 
-1. Admin-wallet nonce collision (scenario 1) — fix with a serial mint
-   queue or per-request nonce increment. Highest priority since it
-   corrupts chain state.
+1. ~~Admin-wallet nonce collision (scenario 1)~~ — **shipped**.
+   `runOnAdminWallet(label, fn)` in `src/lib/chain.ts` serializes every
+   admin-wallet writeContract through a single process-wide promise
+   chain. Wraps submit only (not the receipt wait) so concurrent
+   submits get sequential nonces without blocking on uncommitted
+   mempool state. Per-serverless-instance — for true cross-instance
+   correctness on mainnet we'd add a Redis lock or move to a
+   dedicated tx relayer.
 2. Supabase pool exhaustion (scenario 1 + 3) — tune the pool or add
    retry-with-backoff on service-role queries.
 3. Rate-limiter false positives (all scenarios) — ensure every

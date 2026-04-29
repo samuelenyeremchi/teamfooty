@@ -165,7 +165,7 @@ Response is hex wei; anything below `0x2386f26fc10000` (~0.01 ETH) means we're i
 - Fund the admin wallet from a Base Sepolia faucet (https://www.coinbase.com/faucets/base-ethereum-sepolia-faucet). 0.1 ETH covers thousands of mints.
 - Once funded, queued mints auto-retry via `/api/admin/remint-cards` on the next cron tick. Or run it manually to drain the backlog faster (see scenario 2).
 
-**Nonce collision variant:** if you see `nonce too low` / `replacement transaction underpriced`, two writes raced. Single-fix: run `remint-cards` and `retry-on-chain-trade` sequentially (they serialize internally). Post-sprint fix: a queue in front of `getAdminWalletClient()`.
+**Nonce collision variant:** if you see `nonce too low` / `replacement transaction underpriced`, two writes raced. Every admin-wallet writeContract is now wrapped in `runOnAdminWallet(label, fn)` which serializes submits through a single process-wide promise chain (`src/lib/chain.ts`). If you still see this error, two Lambda instances are likely running concurrent admin work — the queue is per-instance. Single-fix: run `remint-cards` and `retry-on-chain-trade` sequentially. Long-term fix for mainnet: Redis-backed lock or dedicated tx relayer.
 
 Recovery window: funding the wallet is instant; draining a backlog runs at ~1 tx/sec.
 

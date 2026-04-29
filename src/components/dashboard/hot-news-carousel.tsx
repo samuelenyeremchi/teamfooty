@@ -1,21 +1,28 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import Link from "next/link"
-import { ChevronRight, ArrowRight } from "lucide-react"
+import { useEffect, useMemo, useState } from "react"
+import { useRouter } from "next/navigation"
+import { motion, AnimatePresence } from "framer-motion"
+import { ChevronRight } from "lucide-react"
 import { useAppStore } from "@/lib/store"
 import { cn } from "@/lib/utils"
-import { RANK_COLORS, type PlayerRank } from "@/types"
+import { RANK_COLORS, type PlayerRank, type PlayerCard } from "@/types"
 
-// Auto-rotating editorial feed for the dashboard. Slides cycle every
-// 6 seconds; pauses on hover / focus so a reader who starts engaging
-// with a slide doesn't lose it. Pre-tournament the API serves
-// seasonal copy so the bar is never silent.
+// Edge-to-edge ticker on the dashboard. Slides cycle every 6s and
+// pause on hover / focus. The strip is content-first: no eyebrow
+// chip, no "Buy on market" button text — the headline takes the
+// width and a single arrow flush at the right end signals the action.
+//
+// Copy is ownership-aware. If the viewer owns the player's card we
+// prepend "Your " ("Your Morata won MOTM vs PT · MD3"); the action
+// taps into the composite modal for that owned card. If they don't
+// own it, the action routes to /marketplace?q=PlayerName so the
+// read → buy loop is one tap.
 //
 // Why a carousel here (not for todos): news is passive consumption,
-// rotation matches the user's mental model of a news ticker. Action
-// items live in the TodoBar above as a non-rotating chip strip —
-// rotating "claim your free pack" would be a UX bug.
+// rotation matches a news ticker's mental model. Action items live
+// in TodoBar above as a non-rotating chip strip — auto-rotating
+// "claim your free pack" would be a UX bug.
 
 interface NewsPlayer {
   id: string
@@ -29,20 +36,43 @@ interface NewsPlayer {
 interface NewsItem {
   id: string
   type: "hat-trick" | "motm" | "personal-best" | "seasonal"
-  headline: string
-  context: string
   player: NewsPlayer | null
-  action: { label: string; href: string }
+  verb: string
+  context: string
+  seasonalHeadline?: string
+  seasonalHref?: string
   weight: number
 }
 
 const ROTATION_MS = 6000
 
-export function HotNewsCarousel() {
-  const { userId } = useAppStore()
+interface HotNewsCarouselProps {
+  /** Called when the active slide is for a player the viewer owns —
+   *  surfaces the user's card so the parent dashboard can open the
+   *  composite modal. Unowned slides ignore this and navigate to the
+   *  marketplace search instead. */
+  onPlayerClick?: (card: PlayerCard) => void
+}
+
+export function HotNewsCarousel({ onPlayerClick }: HotNewsCarouselProps) {
+  const router = useRouter()
+  const { userId, cards } = useAppStore()
   const [items, setItems] = useState<NewsItem[] | null>(null)
   const [idx, setIdx] = useState(0)
   const [paused, setPaused] = useState(false)
+  // Direction tracks user-initiated navigation (pip taps). Auto-rotation
+  // always advances forward (direction = +1).
+  const [direction, setDirection] = useState<1 | -1>(1)
+
+  // Owned-player lookup: player_id → first owned card. Recomputed only
+  // when the user's collection changes.
+  const ownedByPlayer = useMemo(() => {
+    const map = new Map<string, PlayerCard>()
+    for (const c of cards) {
+      if (!map.has(c.playerId)) map.set(c.playerId, c)
+    }
+    return map
+  }, [cards])
 
   // Fetch on mount + when userId resolves (personalized headlines).
   useEffect(() => {
@@ -64,6 +94,7 @@ export function HotNewsCarousel() {
   useEffect(() => {
     if (!items || items.length <= 1 || paused) return
     const t = setInterval(() => {
+      setDirection(1)
       setIdx((i) => (i + 1) % items.length)
     }, ROTATION_MS)
     return () => clearInterval(t)
@@ -73,7 +104,7 @@ export function HotNewsCarousel() {
     // Loading skeleton — same height as a populated slide so the
     // dashboard doesn't reflow when news lands.
     return (
-      <div className="rounded-[14px] mb-5 h-[68px] bg-card border border-card-border animate-pulse" />
+      <div className="h-12 bg-card border-y border-card-border animate-pulse" />
     )
   }
   if (items.length === 0) return null
@@ -84,6 +115,29 @@ export function HotNewsCarousel() {
   const rank = playerRank ? RANK_COLORS[playerRank] : null
   const accentClass = rank?.text ?? "text-primary"
 
+  // Resolve ownership + headline + action for the active slide.
+  const ownedCard = current.player ? ownedByPlayer.get(current.player.id) ?? null : null
+  const isOwned = ownedCard != null
+  const headline = composeHeadline(current, isOwned)
+  const handleClick = () => {
+    if (isOwned && ownedCard && onPlayerClick) {
+      onPlayerClick(ownedCard)
+      return
+    }
+    if (current.player) {
+      router.push(`/marketplace?q=${encodeURIComponent(current.player.shortName)}`)
+      return
+    }
+    if (current.seasonalHref) {
+      router.push(current.seasonalHref)
+    }
+  }
+
+  const goto = (i: number) => {
+    setDirection(i > safeIdx ? 1 : -1)
+    setIdx(i)
+  }
+
   return (
     <div
       role="region"
@@ -93,41 +147,47 @@ export function HotNewsCarousel() {
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className="mb-5"
     >
-      <Link
-        href={current.action.href}
-        className="flex items-center gap-3 w-full px-3.5 py-3 rounded-[14px] bg-card border border-card-border hover:border-primary/40 transition-colors"
+      {/* Strip body: edge-to-edge, single content line + arrow flush.
+          Tap anywhere to act. AnimatePresence runs slide transitions
+          so the slide flows in from the next direction instead of
+          popping. */}
+      <button
+        type="button"
+        onClick={handleClick}
+        className="block w-full bg-card border-y border-card-border overflow-hidden text-left hover:bg-card/80 transition-colors"
       >
-        {/* Eyebrow chip — type + player nation flag if applicable */}
-        <div className="flex flex-col items-start gap-1 shrink-0 min-w-[64px]">
-          <span className={cn("mono text-[9px] tracking-[0.18em] uppercase font-bold", accentClass)}>
-            {labelForType(current.type)}
-          </span>
-          {current.player && (
-            <span className="mono text-[10px] text-muted/80 tracking-wider uppercase truncate max-w-[64px]">
-              {current.player.nationality}
-            </span>
-          )}
+        <div className="relative h-12 px-4 md:px-10 overflow-hidden">
+          <AnimatePresence mode="wait" initial={false} custom={direction}>
+            <motion.div
+              key={current.id}
+              custom={direction}
+              initial={{ x: direction * 24, opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: -direction * 24, opacity: 0 }}
+              transition={{ duration: 0.32, ease: [0.2, 0.8, 0.2, 1] }}
+              className="absolute inset-0 flex items-center gap-3 px-4 md:px-10"
+            >
+              <p className="flex-1 text-foreground text-sm font-semibold truncate">
+                {headline}
+                {current.context && (
+                  <span className="text-muted/80 font-normal ml-1.5">· {current.context}</span>
+                )}
+              </p>
+              <ChevronRight
+                className={cn("w-4 h-4 shrink-0", accentClass)}
+                strokeWidth={2.4}
+                aria-hidden
+              />
+            </motion.div>
+          </AnimatePresence>
         </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-foreground text-sm font-semibold truncate">
-            {current.headline}
-          </p>
-          <p className="text-muted text-[11px] truncate mt-0.5">
-            {current.context}
-          </p>
-        </div>
-        <span className={cn("flex items-center gap-1 shrink-0 text-xs font-semibold", accentClass)}>
-          {current.action.label}
-          <ArrowRight className="w-3 h-3" strokeWidth={2.4} />
-        </span>
-      </Link>
+      </button>
 
-      {/* Pip indicators — only when there are multiple slides. Click
-          jumps directly to a slide, keyboard users can tab + Enter. */}
+      {/* Pip indicators — 2+ slides only. Centered just under the
+          strip so the chrome stays minimal. */}
       {items.length > 1 && (
-        <div className="flex justify-center gap-1.5 mt-2" role="tablist">
+        <div className="flex justify-center gap-1.5 py-1.5 bg-card border-b border-card-border" role="tablist">
           {items.map((it, i) => (
             <button
               key={it.id}
@@ -135,7 +195,7 @@ export function HotNewsCarousel() {
               role="tab"
               aria-selected={i === safeIdx}
               aria-label={`Slide ${i + 1} of ${items.length}`}
-              onClick={() => setIdx(i)}
+              onClick={() => goto(i)}
               className={cn(
                 "h-1 rounded-full transition-all",
                 i === safeIdx ? "w-6 bg-primary" : "w-1 bg-muted/40 hover:bg-muted/60",
@@ -144,20 +204,18 @@ export function HotNewsCarousel() {
           ))}
         </div>
       )}
-
-      {/* Sentinel — the chevron isn't necessary on the slide itself
-          (the whole row is clickable), but a discoverable affordance
-          for keyboard users matters. */}
-      <ChevronRight className="hidden" aria-hidden />
     </div>
   )
 }
 
-function labelForType(type: NewsItem["type"]): string {
-  switch (type) {
-    case "hat-trick": return "Hat-trick"
-    case "motm": return "MOTM"
-    case "personal-best": return "Your card"
-    case "seasonal": return "TeamFooty"
+// Build the headline text. Ownership-aware: prepends "Your " when the
+// viewer owns the player's card. Seasonal items use their full
+// pre-built headline as-is.
+function composeHeadline(item: NewsItem, isOwned: boolean): string {
+  if (item.type === "seasonal") {
+    return item.seasonalHeadline ?? ""
   }
+  if (!item.player) return ""
+  const prefix = isOwned ? "Your " : ""
+  return `${prefix}${item.player.shortName} ${item.verb}`.trim()
 }

@@ -11,13 +11,13 @@ import { GuardedLink } from "./guarded-link"
 import {
   Home as HomeIcon,
   Store,
-  Users as UsersIcon,
   User as UserIcon,
   Trophy,
   Flame,
   BookOpen,
   Settings as SettingsIcon,
 } from "lucide-react"
+import { FootballPitchIcon } from "./icons/football-pitch"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/lib/auth"
 import { Button } from "./button"
@@ -27,7 +27,7 @@ import { SettingsDrawer } from "./settings-drawer"
 const primaryNav: { href: string; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
   { href: "/",            label: "Home",    Icon: HomeIcon },
   { href: "/marketplace", label: "Market",  Icon: Store },
-  { href: "/team",        label: "Team",    Icon: UsersIcon },
+  { href: "/team",        label: "Team",    Icon: FootballPitchIcon },
   { href: "/profile",     label: "Profile", Icon: UserIcon },
 ]
 

@@ -227,11 +227,11 @@ function FaceSlide({ card }: { card: PlayerCard }) {
   const { player } = card
   const rank = RANK_COLORS[player.rank]
   return (
-    <div className="flex flex-col items-center gap-3">
+    <div className="flex flex-col items-center gap-2">
       <PlayerCardComponent player={player} card={card} size="xl" tiltable />
       <div className="text-center">
         <h3 className="text-foreground font-semibold text-base leading-tight">{player.name}</h3>
-        <p className="mono text-[10px] text-muted tracking-widest uppercase mt-1">
+        <p className="mono text-[10px] text-muted tracking-widest uppercase mt-0.5">
           {player.position} · {player.nationality} · <span className={rank.text}>{RANK_LABELS[player.rank]}</span>
         </p>
       </div>
@@ -684,12 +684,13 @@ export function CompositeCardModal({ card, onClose, initialSlide = "face" }: Com
         // Phone-ish dimensions; same canvas size across slides so swap
         // doesn't reflow. Slab framing styling is here at the modal
         // level so the header / footer cert bands persist while only
-        // the inner content swaps on slide change.
+        // the inner content swaps on slide change. Solid bg-card so
+        // the modal doesn't show the page through it — earlier
+        // transparency washed the card colours out.
         style={{
           width: "min(420px, calc(100vw - 24px))",
-          height: "min(620px, calc(100vh - 48px))",
+          height: "min(560px, calc(100vh - 48px))",
           border: `1px solid color-mix(in srgb, var(${rankVar}) 28%, transparent)`,
-          background: `color-mix(in srgb, var(${rankVar}) 4%, transparent), var(--card)`,
           boxShadow: `0 12px 32px -12px color-mix(in srgb, var(${rankVar}) 60%, transparent)`,
         }}
         className="bg-card rounded-2xl overflow-hidden flex flex-col"
@@ -813,7 +814,7 @@ export function CompositeCardModal({ card, onClose, initialSlide = "face" }: Com
               }}
               className="h-full"
             >
-              <div className="h-full overflow-y-auto px-5 py-4 overscroll-contain">
+              <div className="h-full overflow-y-auto px-4 py-2.5 overscroll-contain">
                 {SLIDES[slideIdx] === "face" && <FaceSlide card={card} />}
                 {SLIDES[slideIdx] === "bio" && (
                   <BioSlide card={card} stats={floorStats} loading={loadingData} />

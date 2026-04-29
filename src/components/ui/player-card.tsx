@@ -147,7 +147,12 @@ const SIZE_WIDTH: Record<"sm" | "md" | "lg" | "xl", string> = {
   sm: "w-24 sm:w-28",
   md: "w-36 sm:w-40",
   lg: "w-48 sm:w-52",
-  xl: "w-64 sm:w-72",
+  // xl is the in-modal size (composite Face slide). Constant w-72
+  // (288px) so it fills the modal at mobile width without leaving
+  // wasted whitespace inside the slab. At sm+ the modal is the same
+  // 420px max, so a constant card width preserves the visual
+  // proportion.
+  xl: "w-72",
 }
 
 // Internal type/spacing scale per size. Ratios chosen so the giant

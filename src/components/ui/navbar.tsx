@@ -12,9 +12,9 @@ import {
   Settings as SettingsIcon,
   Home as HomeIcon,
   Store,
-  Users as UsersIcon,
   User as UserIcon,
 } from "lucide-react"
+import { FootballPitchIcon } from "./icons/football-pitch"
 import { cn } from "@/lib/utils"
 import { Button } from "./button"
 import { NotificationBell } from "./notification-bell"
@@ -24,11 +24,13 @@ import { useAuth } from "@/lib/auth"
 // Primary nav order matches the desktop Sidebar's. "You" is last because
 // it's the low-frequency "me" destination — Home / Market / Team are
 // the daily-use tabs. Icons via Lucide so the whole nav shares one
-// stroke weight + visual vocabulary.
+// stroke weight + visual vocabulary; FootballPitchIcon is a custom
+// inline SVG matching that vocabulary so the Team tab reads as a
+// pitch rather than a generic "people" affordance.
 const navItems: { href: string; label: string; Icon: React.ComponentType<{ className?: string; strokeWidth?: number }> }[] = [
   { href: "/",            label: "Home",    Icon: HomeIcon },
   { href: "/marketplace", label: "Market",  Icon: Store },
-  { href: "/team",        label: "Team",    Icon: UsersIcon },
+  { href: "/team",        label: "Team",    Icon: FootballPitchIcon },
   { href: "/profile",     label: "You",     Icon: UserIcon },
 ]
 

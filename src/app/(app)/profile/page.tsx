@@ -13,7 +13,6 @@ import { PlayerCard, Pack, RANK_LABELS, type PlayerRank } from "@/types"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { refreshUserCards } from "@/lib/marketplace"
 import { cn } from "@/lib/utils"
-import { PushToggle } from "@/components/notifications/push-toggle"
 import { HelpButton } from "@/components/ui/help-button"
 import { ShareProfileButton } from "@/components/profile/share-profile-button"
 import { ReferralPanel } from "@/components/profile/referral-panel"
@@ -309,7 +308,7 @@ function ProfilePageInner() {
             stay desktop-only (md:block) since balance has its own
             Season Pool tier card on mobile. */}
         <div className="mt-5 md:mt-7 grid grid-cols-3 md:grid-cols-5 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden">
-          <MosaicStat label="Total points" value={(userPoints.total || 0).toLocaleString()} tone="brand" sub="S0" />
+          <MosaicStat label="Points" value={(userPoints.total || 0).toLocaleString()} tone="brand" sub="S0" />
           <MosaicStat label="Cards" value={String(cards.length)} sub={cards.length === 22 ? "at cap" : "/22"} />
           <MosaicStat label="Squad" value={`${startersAssigned}/8`} sub={`${benchFilled}/3 bench`} />
           <MosaicStat label="Elite" value={String(eliteCount)} hideOnMobile />
@@ -385,15 +384,8 @@ function ProfilePageInner() {
 
     <div className="px-5 md:px-10 pt-6 pb-16">
 
-      {/* Push notification opt-in. Hidden pre-claim so new users aren't
-          hit with a permission prompt before they've done anything. The
-          wrapper conditional avoids a visible mb-4 gap when the toggle
-          renders null. */}
-      {hasClaimed && (
-        <div className="mb-4">
-          <PushToggle userId={userId} hasClaimed={hasClaimed} />
-        </div>
-      )}
+      {/* Match-alert opt-in lives in the settings drawer now — it's a
+          notification preference, sits alongside the theme toggle. */}
 
       {/* To Do List */}
       <ProfileTodoList userId={userId} cards={cards} squad={squad} hasClaimed={hasClaimed} authFetch={authFetch} />
@@ -435,15 +427,12 @@ function ProfilePageInner() {
       {/* Collection tab */}
       {profileTab === "collection" && cards.length > 0 && (
         <div className="mb-8">
+          {/* Heading row: rank-count chips on the left, Share on the
+              right. The "Your Collection" title was dropped — the
+              cards grid below makes the surface obvious, so the title
+              was just chrome eating real estate. */}
           <div className="flex items-center justify-between mb-3 gap-2">
-            <div className="flex items-center gap-2 flex-shrink-0">
-              <h3 className="text-base sm:text-lg font-bold text-foreground">Your Collection</h3>
-              {/* Share collection — same affordance the share-card preview
-                  used to carry, lifted up to the heading row so the
-                  collection grid can take the full width below. */}
-              <ShareProfileButton userId={userId} />
-            </div>
-            <div className="flex gap-1.5 text-[10px] sm:text-xs overflow-x-auto flex-shrink-0">
+            <div className="flex gap-1.5 text-[10px] sm:text-xs overflow-x-auto min-w-0">
               {worldClassCount > 0 && (
                 <span className="bg-yellow-500/10 text-yellow-400 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg font-bold whitespace-nowrap">
                   {worldClassCount} WC
@@ -465,6 +454,7 @@ function ProfilePageInner() {
                 </span>
               )}
             </div>
+            <ShareProfileButton userId={userId} />
           </div>
 
           <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2 sm:gap-3">
@@ -504,9 +494,6 @@ function ProfilePageInner() {
           the relevant marketplace tabs where the action UI lives. */}
       {profileTab === "trade" && cards.length > 0 && (
         <div className="mb-8">
-          <div className="flex items-center gap-2 mb-3">
-            <h2 className="font-display text-text-primary text-2xl leading-none">Trade</h2>
-          </div>
           <TradeTab />
         </div>
       )}
@@ -514,13 +501,10 @@ function ProfilePageInner() {
       {/* Card Forge tab */}
       {profileTab === "forge" && cards.length > 0 && (
         <div className="mb-8">
-          {/* Tab heading + contextual help. The Forge has its own help
-              entry separate from the Collection help on the page header,
-              since the burn/combine/replace mechanic is its own concept. */}
-          <div className="flex items-center gap-2 mb-3">
-            <h2 className="font-display text-text-primary text-2xl leading-none">Card Forge</h2>
-            <HelpButton name="forge" size="sm" />
-          </div>
+          {/* No tab heading — matches the lean Collection / Trade tab
+              treatment. The mode tab bar below is the first thing
+              visible; full rules + safety notes live on /rules for
+              users who want them. */}
           {/* Forge mode selector — marketplace-style tab bar with a
               colour-coded underline on the active tab. Mode descriptions
               move below the bar so all three buttons stay the same
@@ -598,12 +582,25 @@ function ProfilePageInner() {
             </div>
           )}
 
-          {/* Card selection */}
-          <p className="text-muted text-sm mb-3">
-            Select cards ({burnSelected.size} selected)
-            {burnMode === "upward" && <span className="text-muted text-xs ml-2">(min 2, max 10 — any rank except World Class, can mix)</span>}
-            {burnMode === "downward" && <span className="text-muted text-xs ml-2">(select 1 — excludes Squad Player)</span>}
-            {burnMode === "retirement" && <span className="text-muted text-xs ml-2">(select 1 card to retire)</span>}
+          {/* Card selection counter — bold X/N reads as a status,
+              not as instructions. Combine caps at 10, Burn / Retire
+              at 1. Restrictions (no World Class for Combine, no
+              Squad Player for Burn-down) are already enforced by
+              card-eligibility filtering and the action button copy
+              below — they don't need to be spelled out here. */}
+          <p className="flex items-baseline gap-2 mb-3">
+            <span className={cn(
+              "font-display tab text-3xl leading-none",
+              burnSelected.size > 0 ? "text-primary" : "text-foreground/85",
+            )}>
+              {burnSelected.size}
+            </span>
+            <span className="font-display tab text-3xl leading-none text-muted/40">
+              /{burnMode === "upward" ? 10 : 1}
+            </span>
+            <span className="mono uppercase text-[10px] text-muted tracking-widest">
+              selected
+            </span>
           </p>
           <div className="flex flex-wrap gap-3 mb-4">
             {eligibleCards.map((card) => (

@@ -6,7 +6,6 @@ import { PlayerCardComponent } from "@/components/ui/player-card"
 import { CompositeCardModal } from "@/components/ui/composite-card-modal"
 import { TradeTab } from "@/components/profile/trade-tab"
 import { PackOpening } from "@/components/pack/pack-opening"
-import { ShareCard } from "@/components/ui/share-card"
 import { Button } from "@/components/ui/button"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Suspense, useState, useEffect } from "react"
@@ -303,14 +302,16 @@ function ProfilePageInner() {
           </div>
         </div>
 
-        {/* Stat mosaic — 2×2 on mobile (top 4 cells) / 6 cells on desktop.
-            Cells 5 & 6 (Elite count / Balance) get `hidden md:block` since
-            balance lives in its own Season Pool tier card on mobile. */}
-        <div className="mt-5 md:mt-7 grid grid-cols-2 md:grid-cols-6 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden">
+        {/* Stat mosaic — 3 cells on mobile (one row), 5 on desktop.
+            World Class was dropped: the rank-count chips next to the
+            "Your Collection" heading already carry that info, so
+            having it here too was duplicated noise. Elite + Balance
+            stay desktop-only (md:block) since balance has its own
+            Season Pool tier card on mobile. */}
+        <div className="mt-5 md:mt-7 grid grid-cols-3 md:grid-cols-5 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden">
           <MosaicStat label="Total points" value={(userPoints.total || 0).toLocaleString()} tone="brand" sub="S0" />
           <MosaicStat label="Cards" value={String(cards.length)} sub={cards.length === 22 ? "at cap" : "/22"} />
           <MosaicStat label="Squad" value={`${startersAssigned}/8`} sub={`${benchFilled}/3 bench`} />
-          <MosaicStat label="World Class" value={String(worldClassCount)} tone="wc" />
           <MosaicStat label="Elite" value={String(eliteCount)} hideOnMobile />
           <MosaicStat label="Balance" value={balanceLoading ? "—" : `$${balance.toFixed(0)}`} sub="mock USDC" hideOnMobile />
         </div>
@@ -394,10 +395,6 @@ function ProfilePageInner() {
         </div>
       )}
 
-      {/* Referral panel — invite link + tier badges. Hidden pre-claim too
-          so the first impression isn't a growth pitch. */}
-      {hasClaimed && <ReferralPanel userId={userId} />}
-
       {/* To Do List */}
       <ProfileTodoList userId={userId} cards={cards} squad={squad} hasClaimed={hasClaimed} authFetch={authFetch} />
 
@@ -430,7 +427,7 @@ function ProfilePageInner() {
             Trade
           </button>
           <button onClick={() => setProfileTab("forge")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", profileTab === "forge" ? "bg-red-600 text-foreground" : "text-muted hover:text-foreground")}>
-            Card Forge
+            Forge
           </button>
         </div>
       )}
@@ -439,7 +436,13 @@ function ProfilePageInner() {
       {profileTab === "collection" && cards.length > 0 && (
         <div className="mb-8">
           <div className="flex items-center justify-between mb-3 gap-2">
-            <h3 className="text-base sm:text-lg font-bold text-foreground flex-shrink-0">Your Collection</h3>
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <h3 className="text-base sm:text-lg font-bold text-foreground">Your Collection</h3>
+              {/* Share collection — same affordance the share-card preview
+                  used to carry, lifted up to the heading row so the
+                  collection grid can take the full width below. */}
+              <ShareProfileButton userId={userId} />
+            </div>
             <div className="flex gap-1.5 text-[10px] sm:text-xs overflow-x-auto flex-shrink-0">
               {worldClassCount > 0 && (
                 <span className="bg-yellow-500/10 text-yellow-400 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg font-bold whitespace-nowrap">
@@ -483,10 +486,15 @@ function ProfilePageInner() {
               ))}
           </div>
 
-          {/* Share card */}
-          <div className="mt-4 sm:mt-6 max-w-sm mx-auto">
-            <ShareCard type="pack" cards={cards} displayName={displayName || "Player"} />
-          </div>
+          {/* Invite panel sits below the collection grid — the user's
+              cards are the primary thing to see when landing on /profile;
+              the growth pitch is secondary, deferred until after they've
+              looked at what they own. */}
+          {hasClaimed && (
+            <div className="mt-6">
+              <ReferralPanel userId={userId} />
+            </div>
+          )}
         </div>
       )}
 
@@ -513,20 +521,49 @@ function ProfilePageInner() {
             <h2 className="font-display text-text-primary text-2xl leading-none">Card Forge</h2>
             <HelpButton name="forge" size="sm" />
           </div>
-          {/* Forge mode selector */}
-          <div className="flex gap-1 bg-card border border-card-border rounded-md p-1 mb-4">
-            {([
-              { key: "upward" as const, label: "Combine", desc: "Merge 2-10 cards — more cards + higher rank = better odds", activeClass: "bg-green-600 text-foreground" },
-              { key: "downward" as const, label: "Burn", desc: "Sacrifice a card for 2-4 lower cards (guaranteed minimums)", activeClass: "bg-red-600 text-foreground" },
-              { key: "retirement" as const, label: "Retire", desc: "Swap a retiring/unsupported player for same tier", activeClass: "bg-slate-500 text-foreground" },
-            ]).map(({ key, label, desc, activeClass }) => (
-              <button key={key} onClick={() => { setBurnMode(key); setBurnSelected(new Set()); setBurnResult(null); setBurnError(null) }}
-                className={cn("flex-1 px-3 py-2.5 rounded-lg text-center transition-all", burnMode === key ? activeClass : "text-muted hover:text-foreground")}>
-                <span className="block text-sm font-bold">{label}</span>
-                <span className={cn("text-[10px] block", burnMode === key ? "text-foreground/70" : "text-muted")}>{desc}</span>
-              </button>
-            ))}
-          </div>
+          {/* Forge mode selector — marketplace-style tab bar with a
+              colour-coded underline on the active tab. Mode descriptions
+              move below the bar so all three buttons stay the same
+              compact height regardless of which is active. Underline
+              tints: green = Combine (constructive), red = Burn
+              (destructive), slate = Retire (neutral swap). */}
+          {(() => {
+            const modes = [
+              { key: "upward" as const,    label: "Combine", desc: "Merge 2-10 cards — more cards + higher rank = better odds.",   underline: "bg-green-500" },
+              { key: "downward" as const,  label: "Burn",    desc: "Sacrifice a card for 2-4 lower cards (guaranteed minimums).",  underline: "bg-red-500" },
+              { key: "retirement" as const, label: "Retire", desc: "Swap a retiring or unsupported player for a same-tier card.", underline: "bg-slate-400" },
+            ]
+            const active = modes.find((m) => m.key === burnMode)
+            return (
+              <>
+                <div className="flex border-b border-card-border mb-3">
+                  {modes.map(({ key, label, underline }) => (
+                    <button
+                      key={key}
+                      onClick={() => { setBurnMode(key); setBurnSelected(new Set()); setBurnResult(null); setBurnError(null) }}
+                      className={cn(
+                        "flex-1 px-3 py-2.5 text-center text-sm font-semibold transition-colors relative",
+                        burnMode === key ? "text-foreground" : "text-muted hover:text-foreground",
+                      )}
+                    >
+                      {label}
+                      {burnMode === key && (
+                        <span
+                          className={cn("absolute left-0 right-0 -bottom-px h-0.5 rounded-t", underline)}
+                          aria-hidden
+                        />
+                      )}
+                    </button>
+                  ))}
+                </div>
+                {active && (
+                  <p className="text-muted text-xs mb-4">
+                    {active.desc}
+                  </p>
+                )}
+              </>
+            )
+          })()}
 
           {/* Result */}
           {burnResult && (

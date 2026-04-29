@@ -119,13 +119,16 @@ export function PushToggle({ userId, hideBeforeClaim = false, hasClaimed = true 
             <p className="text-foreground text-sm font-semibold truncate">
               {state === "granted" ? "Match alerts on" : "Get match alerts"}
             </p>
-            <p className="text-muted text-[11px] leading-tight">
-              {state === "granted"
-                ? "We'll ping you when your captain scores or offers land."
-                : state === "denied"
-                  ? "You blocked notifications. Allow them in your browser settings."
-                  : "Know the moment your captain scores or offers arrive."}
-            </p>
+            {/* Subtitle only when there's something genuinely actionable
+                — the granted / idle "we'll ping you" / "know the moment"
+                lines were redundant explainers (everyone knows what
+                match alerts are). Denied state keeps its line because
+                it tells the user how to recover. */}
+            {state === "denied" && (
+              <p className="text-muted text-[11px] leading-tight">
+                You blocked notifications. Allow them in your browser settings.
+              </p>
+            )}
           </div>
         </div>
         <div className="shrink-0">

@@ -37,9 +37,9 @@ interface ScoredMatch {
 // MAIN: Process new matches (live or mock)
 // ============================================
 
-export async function processNewMatches(useMock = false): Promise<{ matchesScored: number; playersScored: number }> {
+export async function processNewMatches(useMock = false): Promise<{ matchesScored: number; playersScored: number; failedRows: number }> {
   if (!getDB()) {
-    return { matchesScored: 0, playersScored: 0 }
+    return { matchesScored: 0, playersScored: 0, failedRows: 0 }
   }
 
   if (useMock) {
@@ -52,7 +52,7 @@ export async function processNewMatches(useMock = false): Promise<{ matchesScore
   const provider = getMatchDataProvider()
   if (!provider) {
     logger.info("Scoring: no match-data provider configured, skipping")
-    return { matchesScored: 0, playersScored: 0 }
+    return { matchesScored: 0, playersScored: 0, failedRows: 0 }
   }
 
   // For this sprint the live pipeline still calls football-data helpers
@@ -67,12 +67,13 @@ export async function processNewMatches(useMock = false): Promise<{ matchesScore
 // LIVE: Process real matches from football-data.org
 // ============================================
 
-async function processLiveMatches(): Promise<{ matchesScored: number; playersScored: number }> {
-  if (!getDB()) return { matchesScored: 0, playersScored: 0 }
+async function processLiveMatches(): Promise<{ matchesScored: number; playersScored: number; failedRows: number }> {
+  if (!getDB()) return { matchesScored: 0, playersScored: 0, failedRows: 0 }
 
   const matches = await getFinishedMatches()
   let matchesScored = 0
   let playersScored = 0
+  let failedRows = 0
 
   for (const match of matches) {
     const matchId = match.id.toString()
@@ -135,8 +136,8 @@ async function processLiveMatches(): Promise<{ matchesScored: number; playersSco
       stats.ownGoals = tally.ownGoals
       const points = calculateMatchPoints(stats)
       await insertMatchScore(matchId, player.id, matchday, stats, points, awayTla, match.awayTeam.name)
+        .then((ok) => { if (ok) playersScored++; else failedRows++ })
       await updateLedgerForMatch(player.id, matchId, points, stats.manOfTheMatch, stats.minutesPlayed, awayTla, matchday)
-      playersScored++
     }
 
     // Score away players.
@@ -152,8 +153,8 @@ async function processLiveMatches(): Promise<{ matchesScored: number; playersSco
       stats.ownGoals = tally.ownGoals
       const points = calculateMatchPoints(stats)
       await insertMatchScore(matchId, player.id, matchday, stats, points, homeTla, match.homeTeam.name)
+        .then((ok) => { if (ok) playersScored++; else failedRows++ })
       await updateLedgerForMatch(player.id, matchId, points, stats.manOfTheMatch, stats.minutesPlayed, homeTla, matchday)
-      playersScored++
     }
 
     matchesScored++
@@ -163,19 +164,20 @@ async function processLiveMatches(): Promise<{ matchesScored: number; playersSco
     await updateAllUserScores()
   }
 
-  return { matchesScored, playersScored }
+  return { matchesScored, playersScored, failedRows }
 }
 
 // ============================================
 // MOCK: Process simulated tournament
 // ============================================
 
-async function processMockTournament(): Promise<{ matchesScored: number; playersScored: number }> {
-  if (!getDB()) return { matchesScored: 0, playersScored: 0 }
+async function processMockTournament(): Promise<{ matchesScored: number; playersScored: number; failedRows: number }> {
+  if (!getDB()) return { matchesScored: 0, playersScored: 0, failedRows: 0 }
 
   const matches = generateMockTournament()
   let matchesScored = 0
   let playersScored = 0
+  let failedRows = 0
 
   for (const match of matches) {
     // Check if already scored
@@ -188,7 +190,7 @@ async function processMockTournament(): Promise<{ matchesScored: number; players
     if (existing && existing.length > 0) continue
 
     for (const playerStat of match.playerStats) {
-      await insertMatchScore(
+      const ok = await insertMatchScore(
         match.id,
         playerStat.playerId,
         match.matchday,
@@ -197,6 +199,8 @@ async function processMockTournament(): Promise<{ matchesScored: number; players
         playerStat.opponentTla,
         null,
       )
+      if (ok) playersScored++
+      else failedRows++
       await updateLedgerForMatch(
         playerStat.playerId,
         match.id,
@@ -206,7 +210,6 @@ async function processMockTournament(): Promise<{ matchesScored: number; players
         playerStat.opponentTla,
         match.matchday,
       )
-      playersScored++
     }
     matchesScored++
   }
@@ -215,7 +218,7 @@ async function processMockTournament(): Promise<{ matchesScored: number; players
     await updateAllUserScores()
   }
 
-  return { matchesScored, playersScored }
+  return { matchesScored, playersScored, failedRows }
 }
 
 // ============================================
@@ -230,11 +233,11 @@ async function insertMatchScore(
   totalPoints: number,
   opponentTla: string | null,
   opponentName: string | null,
-) {
-  if (!getDB()) return
+): Promise<boolean> {
+  if (!getDB()) return false
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  await (getDB()!.from("match_scores") as any).upsert({
+  const { error } = await (getDB()!.from("match_scores") as any).upsert({
     player_id: playerId,
     match_id: matchId,
     matchday,
@@ -266,6 +269,25 @@ async function insertMatchScore(
     opponent_tla: opponentTla,
     opponent_name: opponentName,
   }, { onConflict: "player_id,match_id" })
+
+  if (error) {
+    // Surface the failure — previously we discarded `error` from the
+    // awaited promise, which let migration drift (e.g. opponent_tla
+    // column missing) silently no-op every upsert while the caller
+    // happily incremented playersScored. Loud failure is the right
+    // shape for a scoring pass; the cron pipeline summarises into
+    // its response payload.
+    logger.error("Scoring: match_score upsert failed", {
+      playerId, matchId, matchday,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      code: (error as any).code,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      message: (error as any).message,
+      hint: "Check that all match_scores columns from migrations 038 onward are applied.",
+    })
+    return false
+  }
+  return true
 }
 
 // ============================================
@@ -314,20 +336,35 @@ async function updateLedgerForMatch(
   const isKnockout = stage === "knockout"
   const playedMinutes = minutesPlayed > 0
 
+  // Surface any ledger-write failure with enough context to point at
+  // the bad column / row. Previously these awaits discarded `.error`,
+  // which let migration drift silently no-op every ledger update.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const flagLedgerError = (op: string, err: any) => {
+    if (!err) return
+    logger.error("Scoring ledger update failed", {
+      op, playerId, matchId, matchday,
+      code: err.code, message: err.message,
+      hint: "Check that all player_cards ledger columns from migrations 038 onward are applied.",
+    })
+  }
+
   // 1. MOTM increment on every instance of this player. Read-modify-write
   //    is fine — the cardinality is small (a player has at most a few
   //    hundred outstanding card-instances) and ledger writes only happen
   //    once per match thanks to the `existing` check upstream.
   if (isMotm) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: cards } = await (db.from("player_cards") as any)
+    const { data: cards, error: motmReadErr } = await (db.from("player_cards") as any)
       .select("id, motm_count")
       .eq("player_id", playerId)
+    flagLedgerError("motm_read", motmReadErr)
     for (const c of cards ?? []) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await (db.from("player_cards") as any)
+      const { error: motmWriteErr } = await (db.from("player_cards") as any)
         .update({ motm_count: (c.motm_count ?? 0) + 1 })
         .eq("id", c.id)
+      flagLedgerError("motm_write", motmWriteErr)
     }
   }
 
@@ -335,19 +372,21 @@ async function updateLedgerForMatch(
     // best_round: read-modify-write per instance. We only flip when the
     // new fixture beats the existing best (or the card has no best yet).
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: cards } = await (db.from("player_cards") as any)
+    const { data: cards, error: bestReadErr } = await (db.from("player_cards") as any)
       .select("id, best_round_points")
       .eq("player_id", playerId)
+    flagLedgerError("best_round_read", bestReadErr)
     for (const c of cards ?? []) {
       const prior = c.best_round_points == null ? null : Number(c.best_round_points)
       if (prior == null || points > prior) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await (db.from("player_cards") as any)
+        const { error: bestWriteErr } = await (db.from("player_cards") as any)
           .update({
             best_round_points: points,
             best_round_opponent: opponentTla,
           })
           .eq("id", c.id)
+        flagLedgerError("best_round_write", bestWriteErr)
       }
     }
   }
@@ -357,10 +396,11 @@ async function updateLedgerForMatch(
     // Cards minted AFTER this moment won't have the column set — this
     // is the "held through qualification" semantic from the roadmap.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await (db.from("player_cards") as any)
+    const { error: knockoutErr } = await (db.from("player_cards") as any)
       .update({ qualified_to_knockouts_at: new Date().toISOString() })
       .eq("player_id", playerId)
       .is("qualified_to_knockouts_at", null)
+    flagLedgerError("knockout_stamp", knockoutErr)
   }
 
   // 2. Captain stamp — only if the player actually played and there were
@@ -368,16 +408,18 @@ async function updateLedgerForMatch(
   //    without relying on Supabase embed naming.
   if (playedMinutes && points !== 0) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: captainCards } = await (db.from("player_cards") as any)
+    const { data: captainCards, error: capReadErr } = await (db.from("player_cards") as any)
       .select("id, captained_count, captain_bonus_points")
       .eq("player_id", playerId)
+    flagLedgerError("captain_read_cards", capReadErr)
     if (captainCards && Array.isArray(captainCards) && captainCards.length > 0) {
       const captainCardIds = captainCards.map((c: { id: string }) => c.id)
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: squadsUsingThemAsCaptain } = await (db.from("squads") as any)
+      const { data: squadsUsingThemAsCaptain, error: capSquadErr } = await (db.from("squads") as any)
         .select("captain_card_id")
         .eq("competition_id", "wc2026")
         .in("captain_card_id", captainCardIds)
+      flagLedgerError("captain_read_squads", capSquadErr)
       const usedCaptainCardIds = new Set<string>(
         (squadsUsingThemAsCaptain ?? []).map((s: { captain_card_id: string }) => s.captain_card_id),
       )
@@ -387,12 +429,13 @@ async function updateLedgerForMatch(
         const priorBonus = Number(cap.captain_bonus_points ?? 0)
         const bonusGained = points * 0.5
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await (db.from("player_cards") as any)
+        const { error: capWriteErr } = await (db.from("player_cards") as any)
           .update({
             captained_count: priorCount + 1,
             captain_bonus_points: Math.round((priorBonus + bonusGained) * 100) / 100,
           })
           .eq("id", cap.id)
+        flagLedgerError("captain_write", capWriteErr)
       }
     }
   }

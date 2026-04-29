@@ -149,15 +149,27 @@ export function HotNewsCarousel({ onPlayerClick }: HotNewsCarouselProps) {
       onBlur={() => setPaused(false)}
     >
       {/* Strip body: edge-to-edge, single content line + arrow flush.
-          Tap anywhere to act. AnimatePresence runs slide transitions
-          so the slide flows in from the next direction instead of
-          popping. */}
-      <button
-        type="button"
+          The whole strip is the tap target — using a `div role="button"`
+          rather than a real `<button>` because button content is
+          restricted to phrasing content. With a real <button> wrapper
+          the headline <p>/<div> would be parsed as a sibling on most
+          browsers, leaving only the inline ChevronRight inside the
+          button as the clickable area. role + tabIndex + key handler
+          gives us the same a11y semantics without the content
+          restriction. */}
+      <div
+        role="button"
+        tabIndex={0}
         onClick={handleClick}
-        className="block w-full bg-card border-y border-card-border overflow-hidden text-left hover:bg-card/80 transition-colors"
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault()
+            handleClick()
+          }
+        }}
+        className="block w-full bg-card border-y border-card-border overflow-hidden cursor-pointer hover:bg-card/80 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
       >
-        <div className="relative h-12 px-4 md:px-10 overflow-hidden">
+        <div className="relative h-12 overflow-hidden">
           <AnimatePresence mode="wait" initial={false} custom={direction}>
             <motion.div
               key={current.id}
@@ -168,12 +180,12 @@ export function HotNewsCarousel({ onPlayerClick }: HotNewsCarouselProps) {
               transition={{ duration: 0.32, ease: [0.2, 0.8, 0.2, 1] }}
               className="absolute inset-0 flex items-center gap-3 px-4 md:px-10"
             >
-              <p className="flex-1 text-foreground text-sm font-semibold truncate">
+              <span className="flex-1 text-foreground text-sm font-semibold truncate">
                 {headline}
                 {current.context && (
                   <span className="text-muted/80 font-normal ml-1.5">· {current.context}</span>
                 )}
-              </p>
+              </span>
               <ChevronRight
                 className={cn("w-4 h-4 shrink-0", accentClass)}
                 strokeWidth={2.4}
@@ -182,12 +194,13 @@ export function HotNewsCarousel({ onPlayerClick }: HotNewsCarouselProps) {
             </motion.div>
           </AnimatePresence>
         </div>
-      </button>
+      </div>
 
-      {/* Pip indicators — 2+ slides only. Centered just under the
-          strip so the chrome stays minimal. */}
+      {/* Pip indicators — sit transparently under the strip, no
+          background or border so they read as belonging to the page
+          rather than being a second stacked strip. */}
       {items.length > 1 && (
-        <div className="flex justify-center gap-1.5 py-1.5 bg-card border-b border-card-border" role="tablist">
+        <div className="flex justify-center gap-1.5 mt-2 mb-1" role="tablist">
           {items.map((it, i) => (
             <button
               key={it.id}

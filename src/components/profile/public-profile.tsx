@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { ArrowLeft } from "lucide-react"
 import { CompositeCardModal } from "@/components/ui/composite-card-modal"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -39,6 +41,7 @@ interface PublicCardLite {
 }
 
 export function PublicProfile({ userId }: { userId: string }) {
+  const router = useRouter()
   const [user, setUser] = useState<PublicUser | null>(null)
   const [cards, setCards] = useState<PublicCardLite[]>([])
   const [loading, setLoading] = useState(true)
@@ -92,7 +95,26 @@ export function PublicProfile({ userId }: { userId: string }) {
 
   return (
     <div className="min-h-screen">
-      <main className="max-w-4xl mx-auto px-5 md:px-10 pt-6 pb-16">
+      <main className="max-w-4xl mx-auto px-5 md:px-10 pt-4 pb-16">
+        {/* Back button — flush at the top of the page. Uses
+            router.back() when there's history (navigated from
+            Wunderkinds), otherwise falls back to /. */}
+        <button
+          type="button"
+          onClick={() => {
+            if (typeof window !== "undefined" && window.history.length > 1) {
+              router.back()
+            } else {
+              router.push("/")
+            }
+          }}
+          className="inline-flex items-center gap-1.5 text-muted hover:text-foreground transition-colors text-sm mb-4 -ml-1"
+          aria-label="Go back"
+        >
+          <ArrowLeft className="w-4 h-4" strokeWidth={2} />
+          <span>Back</span>
+        </button>
+
         {/* Header — avatar + eyebrow + name + chips */}
         <div className="flex items-center gap-4">
           <div
@@ -171,16 +193,6 @@ export function PublicProfile({ userId }: { userId: string }) {
           )}
         </div>
 
-        {/* Visitor footer — same Play TeamFooty CTA as before. */}
-        <div className="mt-12 text-center">
-          <p className="text-muted text-sm mb-4">Want to build your own squad for the World Cup?</p>
-          <Link
-            href="/"
-            className="inline-block bg-primary hover:bg-brand-emphasis text-primary-foreground text-sm font-semibold px-6 py-2.5 rounded-md transition-colors"
-          >
-            Play TeamFooty →
-          </Link>
-        </div>
       </main>
 
       {openCard && (

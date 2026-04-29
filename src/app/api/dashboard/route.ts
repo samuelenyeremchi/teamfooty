@@ -27,15 +27,17 @@ export async function GET(req: NextRequest) {
       points: Math.round((Number(u.weighted_score) || 0) * 10) / 10,
     }))
 
-    // Recent trades (last 10). Column is `traded_at` per migration 001;
-    // an earlier rev pointed at `created_at` (which doesn't exist on
-    // this table) and silently returned nothing — that's why the home
-    // "Recent sales" rail was always empty even after real trades.
+    // Recent trades (last 20 — dashboard renders this as a vertical-
+    // scroll list inside a fixed-height container). Column is
+    // `traded_at` per migration 001; an earlier rev pointed at
+    // `created_at` (which doesn't exist on this table) and silently
+    // returned nothing — that's why the home "Recent sales" rail
+    // was always empty even after real trades.
     const { data: tradesRaw } = await db
       .from("trades")
       .select("id, card_id, buyer_id, price, traded_at")
       .order("traded_at", { ascending: false })
-      .limit(10)
+      .limit(20)
 
     let recentSales: { cardId: string; playerId: string; playerName: string; rating: number; rank: string; price: number; buyer: string; timeAgo: string }[] = []
 

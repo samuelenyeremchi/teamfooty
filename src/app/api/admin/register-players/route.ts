@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { ALL_PLAYERS } from "@/data/players"
-import { getAdminWalletClient, getPublicClient } from "@/lib/chain"
+import { getAdminWalletClient, getPublicClient, runOnAdminWallet } from "@/lib/chain"
 import { CONTRACTS } from "@/lib/contracts"
 import { logger } from "@/lib/logger"
 import { errorResponse } from "@/lib/api-errors"
@@ -74,12 +74,14 @@ export async function POST(req: NextRequest) {
         const batchSupplies = batch.map(() => BigInt(10000))
 
         try {
-          const txHash = await client.writeContract({
-            address: CONTRACTS.playerCards.address,
-            abi: CONTRACTS.playerCards.abi,
-            functionName: "registerPlayers",
-            args: [batchTokenIds, batchSupplies],
-          })
+          const txHash = await runOnAdminWallet("registerPlayersBatch", () =>
+            client.writeContract({
+              address: CONTRACTS.playerCards.address,
+              abi: CONTRACTS.playerCards.abi,
+              functionName: "registerPlayers",
+              args: [batchTokenIds, batchSupplies],
+            })
+          )
           results.push(txHash)
           logger.info(`Registered players batch ${i / BATCH_SIZE + 1}`, { txHash, count: batch.length })
         } catch (err) {

@@ -34,11 +34,32 @@ interface Notification {
   } | null
 }
 
-/** Which composite-modal slide each notification type should land on. */
-function slideForType(type: string): "face" | "stats" | "market" | "barter" {
-  if (type === "offer_received") return "market"
-  if (type === "offer_accepted") return "market"
-  if (type === "barter_update") return "barter"
+/** Notification types that should deep-link to the marketplace instead
+ *  of opening the composite modal. The composite is an "inspect this
+ *  card" surface; transactional moments (offer received, barter, etc.)
+ *  need the marketplace's full action UI. Routing them through the
+ *  modal added 3+ taps to the highest-value flows. */
+const TRANSACTIONAL_TYPES = new Set([
+  "offer_received",
+  "offer_accepted",
+  "offer_countered",
+  "offer_expiring_soon",
+  "barter_offer_received",
+  "barter_counter_received",
+  "barter_update",
+])
+
+/** Marketplace tab to land on per transactional notification type. */
+function marketplaceTabForType(type: string): "offers" | "barter" {
+  return type.startsWith("barter") ? "barter" : "offers"
+}
+
+/** Which composite-modal slide each non-transactional notification type
+ *  should land on. The modal is now a 4-slide read-only surface
+ *  (face / bio / stats / log) — earlier "market" and "barter" slides
+ *  are gone, those flows live on /marketplace. */
+function slideForType(type: string): "face" | "bio" | "stats" | "log" {
+  if (type === "captain_scored" || type === "scoring_update") return "stats"
   return "face"
 }
 
@@ -55,7 +76,7 @@ export function NotificationBell({ variant = "icon", className }: NotificationBe
   const authFetch = useAuthFetch()
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [open, setOpen] = useState(false)
-  const [notifCard, setNotifCard] = useState<{ card: PlayerCard; slide: "face" | "stats" | "market" | "barter" } | null>(null)
+  const [notifCard, setNotifCard] = useState<{ card: PlayerCard; slide: "face" | "bio" | "stats" | "log" } | null>(null)
 
   const unreadCount = notifications.filter((n) => !n.read).length
 
@@ -101,6 +122,17 @@ export function NotificationBell({ variant = "icon", className }: NotificationBe
         body: JSON.stringify({ action: "mark-read", notificationId: n.id, userId }),
       }).catch(() => {})
     }
+    // Transactional notifications skip the modal entirely — the marketplace
+    // is where offers / barters get acted on. Routing them through the
+    // composite modal added 3+ taps to the highest-value flows.
+    if (TRANSACTIONAL_TYPES.has(n.type)) {
+      const tab = marketplaceTabForType(n.type)
+      const playerQuery = n.data?.playerName
+        ? `&q=${encodeURIComponent(n.data.playerName)}`
+        : ""
+      router.push(`/marketplace?tab=${tab}${playerQuery}`)
+      return
+    }
     if (n.data?.cardId) {
       const match = cards.find((c) => c.id === n.data?.cardId)
       if (match) {
@@ -110,9 +142,7 @@ export function NotificationBell({ variant = "icon", className }: NotificationBe
     }
     if (n.data?.playerName) {
       router.push(`/marketplace?q=${encodeURIComponent(n.data.playerName)}`)
-      return
     }
-    if (n.type === "barter_update") router.push("/marketplace?tab=barter")
   }, [authFetch, cards, router, userId])
 
   const badge = unreadCount > 0 && (

@@ -5,46 +5,46 @@ import { logger } from "@/lib/logger"
 
 // GET /api/news?userId=<id?>
 //
-// Hot-news feed for the dashboard's HotNewsCarousel. Pulls a small set
-// of headline-worthy events from match_scores over the recent window:
+// Hot-news feed for the dashboard's HotNewsCarousel. Returns a small
+// set of headline-worthy events from match_scores in the recent
+// window. Player-driven items intentionally DO NOT pre-compose the
+// full headline — the client knows whether the viewer owns the
+// player's card and prepends "Your " accordingly. Same item shape
+// drives both ownership branches.
 //
-//   - Hat-trick:  goals >= 3 in a single fixture
-//   - MOTM:       man_of_the_match = true
-//   - Personal:   if userId is provided + the player matches a card
-//                 the user owns, headline becomes a personal nudge
-//                 ("YOUR Mbappé scored a hat-trick vs ESP")
+// Categories:
+//   - hat-trick:     goals >= 3 in a single fixture
+//   - motm:          man_of_the_match = true
+//   - personal-best: top best_round_points on cards the user OWNS
+//   - seasonal:      pre-tournament fallback so the bar's never silent
 //
-// Pre-tournament (no match_scores yet) we return seasonal placeholder
-// copy so the carousel is never silent — daily-pull users hate the
-// "no content" state more than they enjoy any specific story.
-//
-// Public read-only — no sensitive data; same scope as /api/match-log.
-//
-// All actions deep-link to /marketplace?q=PlayerName so the read →
-// act → buy / follow loop closes inside the app.
+// The carousel resolves the action target at render time:
+//   - owned card → open composite modal on the user's card
+//   - unowned    → /marketplace?q=PlayerName
+//   - seasonal   → href baked into the item
+
+interface NewsPlayer {
+  id: string
+  shortName: string
+  nationality: string
+  nationalityCode: string
+  position: string
+  rank: string
+}
 
 interface NewsItem {
   id: string
   type: "hat-trick" | "motm" | "personal-best" | "seasonal"
-  /** Headline first; UI may truncate. */
-  headline: string
-  /** One-line context (opponent, matchday, point gain, etc). */
+  /** Player driving the story. Null for seasonal placeholders. */
+  player: NewsPlayer | null
+  /** Verb phrase appended after the player name. Empty for seasonal. */
+  verb: string
+  /** One-line context (vs OPP · MD3, +12 pts, etc). Empty allowed. */
   context: string
-  /** Player chip — name + position + nation if a player drives the
-   *  story. Null for purely seasonal items. */
-  player: {
-    id: string
-    shortName: string
-    nationality: string
-    nationalityCode: string
-    position: string
-    rank: string
-  } | null
-  action: {
-    label: string
-    href: string
-  }
-  /** Sort order (lower = earlier in carousel rotation). */
+  /** Seasonal items only — full headline + canned destination. */
+  seasonalHeadline?: string
+  seasonalHref?: string
+  /** Carousel sort order (lower = earlier). */
   weight: number
 }
 
@@ -57,12 +57,10 @@ export async function GET(req: NextRequest) {
   const userId = req.nextUrl.searchParams.get("userId")
 
   try {
-    // Recent match_scores — last 72h. Pre-tournament this is empty
-    // and we fall through to seasonal placeholders.
     const since = new Date(Date.now() - RECENT_WINDOW_HOURS * 60 * 60 * 1000).toISOString()
     const { data: scores } = await db
       .from("match_scores")
-      .select("player_id, match_id, matchday, goals, assists, total_points, man_of_the_match, opponent_tla, opponent_name, created_at")
+      .select("player_id, match_id, matchday, goals, total_points, man_of_the_match, opponent_tla, opponent_name, created_at")
       .gte("created_at", since)
       .order("created_at", { ascending: false })
       .limit(60)
@@ -71,7 +69,7 @@ export async function GET(req: NextRequest) {
     const items: NewsItem[] = []
     const seenPlayers = new Set<string>()
 
-    // Personal headlines — best-round on owned cards, if userId given.
+    // Personal best — top-3 best_round_points on cards the viewer owns.
     if (userId) {
       const { data: ownedCards } = await db
         .from("player_cards")
@@ -90,19 +88,17 @@ export async function GET(req: NextRequest) {
         items.push({
           id: `personal-${c.player_id}`,
           type: "personal-best",
-          headline: `Your ${player.shortName} hit a season-best`,
+          player: shapePlayer(player),
+          verb: "hit a season-best",
           context: c.best_round_opponent
             ? `+${Number(c.best_round_points).toFixed(1)} pts vs ${c.best_round_opponent}`
-            : `+${Number(c.best_round_points).toFixed(1)} pts in their best round so far`,
-          player: shapePlayer(player),
-          action: { label: "Open team", href: "/team" },
+            : `+${Number(c.best_round_points).toFixed(1)} pts`,
           weight: 0,
         })
       }
     }
 
-    // Hat-tricks — newest first, dedup per player so two fixtures by
-    // the same scorer don't dominate the carousel.
+    // Hat-tricks — newest first, dedup per player.
     for (const r of rows) {
       const goals = Number(r.goals ?? 0)
       if (goals < 3) continue
@@ -113,17 +109,16 @@ export async function GET(req: NextRequest) {
       items.push({
         id: `hattrick-${r.match_id}-${r.player_id}`,
         type: "hat-trick",
-        headline: `${player.shortName} scored a hat-trick`,
-        context: r.opponent_tla
-          ? `${goals} goals vs ${r.opponent_tla} · matchday ${r.matchday}`
-          : `${goals} goals · matchday ${r.matchday}`,
         player: shapePlayer(player),
-        action: { label: "Buy on market", href: `/marketplace?q=${encodeURIComponent(player.shortName)}` },
+        verb: goals === 3 ? "scored a hat-trick" : `scored ${goals}`,
+        context: r.opponent_tla
+          ? `vs ${r.opponent_tla} · ${matchdayLabel(Number(r.matchday))}`
+          : matchdayLabel(Number(r.matchday)),
         weight: 10,
       })
     }
 
-    // MOTM — newest first, capped so MOTMs don't crowd hat-tricks.
+    // MOTM — capped at 3.
     let motmCount = 0
     for (const r of rows) {
       if (!r.man_of_the_match) continue
@@ -136,19 +131,15 @@ export async function GET(req: NextRequest) {
       items.push({
         id: `motm-${r.match_id}-${r.player_id}`,
         type: "motm",
-        headline: `${player.shortName} won Man of the Match`,
-        context: r.opponent_tla
-          ? `vs ${r.opponent_tla} · matchday ${r.matchday}`
-          : `matchday ${r.matchday}`,
         player: shapePlayer(player),
-        action: { label: "Buy on market", href: `/marketplace?q=${encodeURIComponent(player.shortName)}` },
+        verb: "won MOTM",
+        context: r.opponent_tla
+          ? `vs ${r.opponent_tla} · ${matchdayLabel(Number(r.matchday))}`
+          : matchdayLabel(Number(r.matchday)),
         weight: 20,
       })
     }
 
-    // Pre-tournament fallback — seasonal copy keeps the carousel
-    // populated when no real news has landed yet. Three slides on
-    // rotation so the bar feels alive on day one.
     if (items.length === 0) {
       items.push(...seasonalPlaceholders())
     }
@@ -161,10 +152,21 @@ export async function GET(req: NextRequest) {
   }
 }
 
+function matchdayLabel(md: number): string {
+  switch (md) {
+    case 4: return "R32"
+    case 5: return "R16"
+    case 6: return "QF"
+    case 7: return "SF"
+    case 8: return "Final"
+    default: return `MD${md}`
+  }
+}
+
 function shapePlayer(p: {
   id: string; shortName: string; nationality: string;
   nationalityCode: string; position: string; rank: string
-}) {
+}): NewsPlayer {
   return {
     id: p.id,
     shortName: p.shortName,
@@ -175,38 +177,36 @@ function shapePlayer(p: {
   }
 }
 
-// Seasonal placeholders — fed when no match data exists yet (pre-WC
-// or fresh DB). Editorial copy pinned to dates / mechanics so the
-// carousel feels intentional rather than empty. Each links somewhere
-// useful (rules / leaderboard / marketplace) so the click is never
-// dead.
 function seasonalPlaceholders(): NewsItem[] {
   return [
     {
       id: "seasonal-kickoff",
       type: "seasonal",
-      headline: "World Cup 2026 kicks off June 11",
-      context: "Squad lock comes earlier — pick your 8 starters and a captain before opening fixtures.",
       player: null,
-      action: { label: "Build your squad", href: "/team" },
+      verb: "",
+      context: "",
+      seasonalHeadline: "World Cup 2026 kicks off June 11 — squad lock comes earlier",
+      seasonalHref: "/team",
       weight: 30,
     },
     {
       id: "seasonal-rewards",
       type: "seasonal",
-      headline: "Top 10% earn an Elite Bundle",
-      context: "Season Zero rewards are exclusive packs + guaranteed Elite cards — no cash this season.",
       player: null,
-      action: { label: "Read the rules", href: "/rules" },
+      verb: "",
+      context: "",
+      seasonalHeadline: "Top 10% earn an Elite Bundle this Season Zero",
+      seasonalHref: "/rules",
       weight: 31,
     },
     {
       id: "seasonal-marketplace",
       type: "seasonal",
-      headline: "Spot players nobody else has",
-      context: "Barter is free — trade card-for-card to fill positions or chase a hidden-gem call-up.",
       player: null,
-      action: { label: "Open marketplace", href: "/marketplace" },
+      verb: "",
+      context: "",
+      seasonalHeadline: "Barter is free — trade card-for-card with no fee",
+      seasonalHref: "/marketplace",
       weight: 32,
     },
   ]

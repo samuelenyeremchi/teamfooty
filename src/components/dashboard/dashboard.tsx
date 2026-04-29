@@ -344,24 +344,20 @@ export function Dashboard() {
         />
       </div>
 
+      {/* Hot-News carousel — edge-to-edge ticker. Sits directly under
+          the stat strip so it reads as part of the masthead chrome
+          rather than a separate widget. Owned-player slides open the
+          composite modal; unowned slides route to /marketplace?q=. */}
+      <HotNewsCarousel onPlayerClick={setSelectedCard} />
+
       {/* Lightweight to-do strip. Auto-hides chips as their underlying
-          state resolves. Single source of action prompts — the legacy
-          "screaming pill" below was duplicating these chips and got
-          dropped; the HotNewsCarousel now occupies that space with
-          rotating editorial content instead. */}
+          state resolves. Sits BELOW the carousel so the read-first /
+          act-second flow matches the visual hierarchy: news pulls you
+          in, todos surface what's outstanding, then the rest of the
+          dashboard. */}
       <TodoBar />
 
       <div className="px-5 md:px-10 pt-4 md:pt-6 pb-16">
-        {/* ---- Hot News carousel -----------------------------------------
-            Auto-rotating editorial feed: hat-tricks, MOTMs, personal
-            best-rounds on cards the viewer owns, with deep-link action
-            buttons. Replaces the redundant onboarding pill that used
-            to sit here (the TodoBar above already covers claim-pack /
-            build-squad / pick-captain). The carousel is the daily-pull
-            for active users; pre-tournament it cycles seasonal copy
-            ("Squad lock in N days", etc.) so it's never silent. */}
-        <HotNewsCarousel />
-
         {/* ---- Desktop 4-up stat strip (md-up) -------------------------- */}
         <div className="hidden md:grid grid-cols-4 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden mb-7">
           <HeroStat label="Your Points" value={userPoints.weighted ? userPoints.weighted.toLocaleString() : "0"} sub={userPoints.weighted ? "Weighted score" : "Earn in matches"} tone="brand" />

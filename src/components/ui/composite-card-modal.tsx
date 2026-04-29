@@ -9,7 +9,15 @@ import { PlayerCardComponent } from "./player-card"
 import { cn } from "@/lib/utils"
 import { getPlayerMeta } from "@/data/player-meta"
 import { getBio, isBioCurated } from "@/data/player-bios"
-import { fetchListings } from "@/lib/marketplace"
+// fetchListings was the whole-market fetch + filter we used in the
+// pre-PR1 transactional modal. The new /api/floor-stats endpoint
+// returns just-this-player's floor plus a 24h trade comparison in
+// one focused query — much lighter for the modal use case.
+interface FloorStats {
+  floor: number | null
+  listingCount: number
+  h24: { trades: number; avgPrice: number; deltaPct: number | null } | null
+}
 
 /**
  * 4-slide read-only composite modal.
@@ -242,11 +250,10 @@ function FaceSlide({ card }: { card: PlayerCard }) {
 // naturally with the value summary.
 
 function BioSlide({
-  card, floorPrice, listingCount, loading,
+  card, stats, loading,
 }: {
   card: PlayerCard
-  floorPrice: number | null
-  listingCount: number
+  stats: FloorStats | null
   loading: boolean
 }) {
   const { player } = card
@@ -285,22 +292,37 @@ function BioSlide({
         </div>
       )}
 
-      {/* Floor + deep-link. Single CTA out to /marketplace — the
-          transactional UI used to be inline here; lifting it to the
-          marketplace surface keeps this modal an inspect-only object. */}
+      {/* Floor + 24h delta + deep-link. The 24h % is floor vs. the
+          average trade price over the last 24 hours — a "where the
+          market just cleared" signal, not a snapshot of yesterday's
+          floor. Hidden when no trades have settled in the window
+          (showing 0% would imply no change; absence = no signal).
+          Single Trade CTA deep-links into /marketplace; transactional
+          UI used to be inline here, but the modal's now inspect-only. */}
       <div className="bg-background rounded-md px-4 py-3 flex items-center justify-between">
         <div className="min-w-0">
           <p className="mono text-[10px] text-muted tracking-widest uppercase">Floor price</p>
           {loading ? (
             <p className="serif tab text-2xl text-muted/50 mt-0.5">—</p>
-          ) : floorPrice != null ? (
+          ) : stats?.floor != null ? (
             <div className="flex items-baseline gap-1 mt-0.5">
               <span className="serif text-base text-muted">$</span>
               <span className="serif tab text-2xl leading-none text-foreground">
-                {floorPrice.toFixed(2)}
+                {stats.floor.toFixed(2)}
               </span>
+              {stats.h24?.deltaPct != null && (
+                <span
+                  className={cn(
+                    "mono tab text-[10px] font-bold tracking-wide ml-2",
+                    stats.h24.deltaPct >= 0 ? "text-emerald-400" : "text-rose-400",
+                  )}
+                  title={`Floor vs. average trade price over the last 24 hours (${stats.h24.trades} trade${stats.h24.trades === 1 ? "" : "s"} · avg $${stats.h24.avgPrice.toFixed(2)})`}
+                >
+                  {stats.h24.deltaPct >= 0 ? "+" : ""}{stats.h24.deltaPct}%
+                </span>
+              )}
               <span className="mono text-[9px] text-muted/70 tracking-wider ml-2">
-                {listingCount} active
+                {stats.listingCount} active
               </span>
             </div>
           ) : (
@@ -449,11 +471,18 @@ function StatsSlide({
   )
 }
 
-// ---------------- Slide 4: Match log ----------------
-// Per-fixture table — newest matchday first, filtered to fixtures the
-// player actually played in. Rating column tints performances ≥ 8.0
-// with the rank colour so "performer" matches stand out from average
-// ones. Replaced with a horizontal-bar visualization in PR 2.
+// ---------------- Slide 4: Match log (bar chart) ----------------
+// Vertical-stack horizontal bars, latest matchday at the top. Each row
+// is a fixture: matchday label · opponent TLA · bar (width ∝ points)
+// with the points value laid over the right end. MOTM gets a small
+// star marker. Replaces the dense table from PR 1 — same data, more
+// scannable visualisation. Sorare-style.
+//
+// Bar width = points / maxPts of the player's best fixture in this
+// log, with a 4% floor so even 0-pt rows render a visible sliver.
+// Bar tint = rank colour, with stronger opacity for high-scoring
+// rows so the "performer" matches read as more saturated without
+// adding a second colour scale.
 
 function MatchLogSlide({
   card, events, loading,
@@ -464,11 +493,16 @@ function MatchLogSlide({
 }) {
   const { player } = card
   const rank = RANK_COLORS[player.rank]
+  const rankVar = rankVarName(player.rank)
   const played = events.filter((e) => e.minutesPlayed > 0)
   const totalPts = played.reduce((s, e) => s + e.totalPoints, 0)
   const avgRating = played.length > 0
     ? played.reduce((s, e) => s + e.rating, 0) / played.length
     : 0
+  // Bar scale — anchor to the best single-fixture in the log so the
+  // top performer fills the bar. Below 1pt we floor to 1 so a single
+  // 0-pt row doesn't divide-by-zero.
+  const maxPts = Math.max(1, ...played.map((e) => Math.abs(e.totalPoints)))
 
   return (
     <div className="space-y-3">
@@ -503,46 +537,69 @@ function MatchLogSlide({
           </p>
         </div>
       ) : (
-        <div className="bg-background border border-card-border">
-          <div
-            className="grid items-center px-3 py-2 gap-2 bg-surface-elevated border-b border-card-border"
-            style={{ gridTemplateColumns: "44px 1fr 24px 24px 36px 36px" }}
-          >
-            {["MD", "Opp", "G", "A", "Rtg", "Pts"].map((h, i) => (
-              <span
-                key={h}
-                className={cn("mono uppercase text-[9px] text-muted tracking-[0.14em] font-bold", i >= 2 && "text-right")}
-                title={h === "Rtg" ? "Estimated rating — derived from goals, assists, clean sheets, MOTM and cards. Real provider rating lands when paid match-data API is wired." : undefined}
+        <div className="bg-background border border-card-border p-2 space-y-1">
+          {played.map((e) => {
+            // Width 4–100% — 4% floor so 0-pt fixtures still render a
+            // visible sliver. Opacity reflects the points value
+            // relative to the player's best in this log; high-scoring
+            // rows get full saturation, modest rows fade back.
+            const ratio = Math.abs(e.totalPoints) / maxPts
+            const widthPct = Math.max(4, ratio * 100)
+            const fill = e.totalPoints < 0 ? "#f43f5e" : `var(${rankVar})`
+            const opacity = e.totalPoints < 0
+              ? 0.85
+              : Math.max(0.35, 0.4 + ratio * 0.6)
+            const isHighlight = e.rating >= 8
+            return (
+              <div
+                key={e.matchId}
+                className="flex items-center gap-2 px-1.5 py-1 rounded-sm"
+                style={{
+                  background: "color-mix(in srgb, var(--surface-elevated) 60%, transparent)",
+                }}
               >
-                {h}
-              </span>
-            ))}
-          </div>
-          {played.map((e, i) => (
-            <div
-              key={e.matchId}
-              className="grid items-center px-3 py-2 gap-2"
-              style={{
-                gridTemplateColumns: "44px 1fr 24px 24px 36px 36px",
-                borderBottom: i < played.length - 1 ? "1px solid var(--border-subtle)" : "none",
-              }}
-            >
-              <span className="mono text-[11px] text-text-secondary font-bold tracking-[0.06em]">
-                {matchdayLabel(e.matchday)}
-              </span>
-              <span className="mono uppercase text-[10px] text-muted tracking-[0.1em] truncate">
-                {e.opponentTla ? `vs ${e.opponentTla}` : "—"}
-              </span>
-              <span className="mono tab text-[11px] font-bold text-foreground text-right">{e.goals}</span>
-              <span className="mono tab text-[11px] font-bold text-foreground text-right">{e.assists}</span>
-              <span className={cn("serif tab text-[14px] text-right", e.rating >= 8 ? rank.text : "text-foreground")}>
-                {e.rating.toFixed(1)}
-              </span>
-              <span className={cn("serif tab text-[14px] text-right", rank.text)}>
-                {e.totalPoints}
-              </span>
-            </div>
-          ))}
+                {/* Matchday + opponent */}
+                <div className="flex flex-col w-14 shrink-0">
+                  <span className="mono text-[10px] text-foreground/85 font-bold tracking-[0.06em]">
+                    {matchdayLabel(e.matchday)}
+                  </span>
+                  <span className="mono uppercase text-[9px] text-muted/80 tracking-[0.08em] truncate">
+                    {e.opponentTla ? `vs ${e.opponentTla}` : "—"}
+                  </span>
+                </div>
+                {/* Bar + points overlay */}
+                <div className="flex-1 relative h-7 rounded-sm overflow-hidden bg-card/40">
+                  <div
+                    className="absolute inset-y-0 left-0 rounded-sm transition-all"
+                    style={{
+                      width: `${widthPct}%`,
+                      background: fill,
+                      opacity,
+                    }}
+                  />
+                  {/* MOTM marker — small star at the bar's leading edge. */}
+                  {e.manOfTheMatch && (
+                    <span
+                      className="absolute left-1.5 top-1/2 -translate-y-1/2 text-[11px]"
+                      title="Man of the Match"
+                      aria-label="Man of the Match"
+                    >
+                      ★
+                    </span>
+                  )}
+                  <span
+                    className={cn(
+                      "absolute right-2 top-1/2 -translate-y-1/2 serif tab text-[13px] font-bold",
+                      isHighlight ? rank.text : "text-foreground",
+                    )}
+                    title={`${e.goals}G · ${e.assists}A · rating ${e.rating.toFixed(1)}`}
+                  >
+                    {e.totalPoints}
+                  </span>
+                </div>
+              </div>
+            )
+          })}
         </div>
       )}
     </div>
@@ -586,9 +643,10 @@ export function CompositeCardModal({ card, onClose, initialSlide = "face" }: Com
   // --- data fetch (floor + match log only) ---
   // The modal no longer touches offers / barters / listings beyond the
   // floor read. All transactional fetches were dropped with the
-  // Market+Barter slides in PR 1.
-  const [floorPrice, setFloorPrice] = useState<number | null>(null)
-  const [listingCount, setListingCount] = useState(0)
+  // Market+Barter slides in PR 1; PR 2 swapped the whole-market
+  // fetchListings call for a focused /api/floor-stats endpoint that
+  // returns just-this-player's floor + 24h trade comparison.
+  const [floorStats, setFloorStats] = useState<FloorStats | null>(null)
   const [matchLog, setMatchLog] = useState<MatchLogEvent[]>([])
   const [loadingData, setLoadingData] = useState(true)
 
@@ -599,14 +657,13 @@ export function CompositeCardModal({ card, onClose, initialSlide = "face" }: Com
         .then((r) => r.json())
         .then((d: { matches?: MatchLogEvent[] }) => Array.isArray(d?.matches) ? d.matches : [])
         .catch(() => [] as MatchLogEvent[])
-      const [listingsRes, log] = await Promise.all([
-        fetchListings(),
-        matchLogPromise,
-      ])
+      const floorPromise = fetch(`/api/floor-stats?playerId=${encodeURIComponent(card.playerId)}`)
+        .then((r) => r.json())
+        .then((d: FloorStats) => d)
+        .catch(() => ({ floor: null, listingCount: 0, h24: null } as FloorStats))
+      const [stats, log] = await Promise.all([floorPromise, matchLogPromise])
       if (cancelled) return
-      const forPlayer = listingsRes.listings.filter((l) => l.playerId === card.playerId)
-      setListingCount(forPlayer.length)
-      setFloorPrice(forPlayer.length ? Math.min(...forPlayer.map((l) => l.price)) : null)
+      setFloorStats(stats)
       setMatchLog(log)
       setLoadingData(false)
     })()
@@ -691,8 +748,18 @@ export function CompositeCardModal({ card, onClose, initialSlide = "face" }: Com
         {/* Slide content area. Drag for horizontal swipe gestures;
             arrow buttons sit above as a discoverable affordance. The
             inner wrapper carries vertical scroll when content
-            overflows the fixed canvas. */}
-        <div className="flex-1 overflow-hidden relative">
+            overflows the fixed canvas.
+
+            The container sets a 3D perspective + preserve-3d so the
+            child motion.div's rotateY reads as a card flip rather
+            than a flat 2D rotation. backfaceVisibility hides the
+            inverted "back" of the card mid-flip — we want the
+            outgoing slide to disappear at 90deg, not show its
+            mirror image. */}
+        <div
+          className="flex-1 overflow-hidden relative"
+          style={{ perspective: "1200px", transformStyle: "preserve-3d" }}
+        >
           <button
             type="button"
             onClick={() => paginate(-1)}
@@ -722,10 +789,15 @@ export function CompositeCardModal({ card, onClose, initialSlide = "face" }: Com
             <motion.div
               key={slideIdx}
               custom={direction}
-              initial={{ x: direction === 0 ? 0 : direction * 40, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              exit={{ x: -direction * 40, opacity: 0 }}
-              transition={{ duration: 0.18 }}
+              // Card-flip: outgoing slide rotates AWAY at 90deg, incoming
+              // slide rotates IN from -90deg. With backfaceVisibility:hidden
+              // the slide disappears at 90deg so we never see its mirror
+              // image mid-rotation. Net read: a single card flipping
+              // forward (or backward when paginating left).
+              initial={{ rotateY: direction === 0 ? 0 : direction * 90, opacity: 0 }}
+              animate={{ rotateY: 0, opacity: 1 }}
+              exit={{ rotateY: -direction * 90, opacity: 0 }}
+              transition={{ duration: 0.32, ease: [0.2, 0.8, 0.2, 1] }}
               drag="x"
               dragSnapToOrigin
               dragElastic={0.2}
@@ -734,13 +806,17 @@ export function CompositeCardModal({ card, onClose, initialSlide = "face" }: Com
                 if (info.offset.x < -60 && slideIdx < SLIDES.length - 1) paginate(1)
                 else if (info.offset.x > 60 && slideIdx > 0) paginate(-1)
               }}
-              style={{ touchAction: "pan-y" }}
+              style={{
+                touchAction: "pan-y",
+                backfaceVisibility: "hidden",
+                transformOrigin: "center center",
+              }}
               className="h-full"
             >
               <div className="h-full overflow-y-auto px-5 py-4 overscroll-contain">
                 {SLIDES[slideIdx] === "face" && <FaceSlide card={card} />}
                 {SLIDES[slideIdx] === "bio" && (
-                  <BioSlide card={card} floorPrice={floorPrice} listingCount={listingCount} loading={loadingData} />
+                  <BioSlide card={card} stats={floorStats} loading={loadingData} />
                 )}
                 {SLIDES[slideIdx] === "stats" && <StatsSlide card={card} events={matchLog} />}
                 {SLIDES[slideIdx] === "log" && (

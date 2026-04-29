@@ -18,6 +18,7 @@ import {
 import { Button } from "./button"
 import { ConfirmModal } from "./confirm-modal"
 import { ThemeToggle } from "./theme-toggle"
+import { PushToggle } from "@/components/notifications/push-toggle"
 import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
@@ -29,7 +30,7 @@ interface SettingsDrawerProps {
 
 export function SettingsDrawer({ open, onClose }: SettingsDrawerProps) {
   const { displayName, logout } = useAuth()
-  const { userId } = useAppStore()
+  const { userId, hasClaimed } = useAppStore()
   const authFetch = useAuthFetch()
   const [editingName, setEditingName] = useState(false)
   const [nameInput, setNameInput] = useState("")
@@ -142,6 +143,15 @@ export function SettingsDrawer({ open, onClose }: SettingsDrawerProps) {
               </div>
 
               <ThemeToggle />
+
+              {/* Match alerts — moved here from /profile so notification
+                  prefs sit alongside other account-level toggles. Only
+                  rendered after the user's claimed their pack so a fresh
+                  account doesn't get a permission prompt before they've
+                  done anything. */}
+              {hasClaimed && (
+                <PushToggle userId={userId} hideBeforeClaim hasClaimed={hasClaimed} />
+              )}
 
               <div className="space-y-1">
                 <p className="eyebrow px-3 mb-1">You</p>

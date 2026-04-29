@@ -80,6 +80,12 @@ interface PlayerCardProps {
    *  and cheap. Tilt intensity scales with rank — World Class shimmers
    *  most, Squad barely. Respects prefers-reduced-motion. */
   tiltable?: boolean
+  /** Override the giant rating number with a different metric. Used by
+   *  the Team builder pitch when the user toggles the metric to "avg
+   *  points" — same card chrome, the big number swaps. Pass `null` to
+   *  render an em-dash (pre-tournament / no-data state). When unset
+   *  the card falls back to player.rating. */
+  displayValue?: number | null
 }
 
 // Per-rank tilt + foil intensity. World Class is the only rank that
@@ -177,6 +183,7 @@ export function PlayerCardComponent({
   className,
   animationDelay = 0,
   tiltable = false,
+  displayValue,
 }: PlayerCardProps) {
   const nation = getNationGradient(player.nationalityCode)
   const rank = player.rank
@@ -387,7 +394,10 @@ export function PlayerCardComponent({
         <span
           className="font-display tab"
           style={{
-            fontSize: 56 * scale,
+            // Decimal display values (e.g. "8.4" avg points) need a
+            // smaller font than the integer rating ("92") so they fit
+            // the same card real estate without truncating.
+            fontSize: (displayValue !== undefined && displayValue !== null && !Number.isInteger(displayValue) ? 44 : 56) * scale,
             lineHeight: 0.78,
             color: "var(--paper)",
             letterSpacing: "-0.02em",
@@ -395,7 +405,13 @@ export function PlayerCardComponent({
             textTransform: "none",
           }}
         >
-          {player.rating}
+          {displayValue === undefined
+            ? player.rating
+            : displayValue === null
+              ? "—"
+              : Number.isInteger(displayValue)
+                ? displayValue
+                : displayValue.toFixed(1)}
         </span>
       </div>
 

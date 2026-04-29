@@ -346,9 +346,10 @@ export function Dashboard() {
 
       {/* Hot-News carousel — edge-to-edge ticker. Sits directly under
           the stat strip so it reads as part of the masthead chrome
-          rather than a separate widget. Owned-player slides open the
-          composite modal; unowned slides route to /marketplace?q=. */}
-      <HotNewsCarousel onPlayerClick={setSelectedCard} />
+          rather than a separate widget. Consumption-only: tap
+          anywhere advances to the next slide; no routing out (news
+          is a passive feed, not a navigation). */}
+      <HotNewsCarousel />
 
       {/* Lightweight to-do strip. Auto-hides chips as their underlying
           state resolves. Sits BELOW the carousel so the read-first /

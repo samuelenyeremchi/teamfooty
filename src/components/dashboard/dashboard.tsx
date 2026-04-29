@@ -28,6 +28,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { HelpButton } from "@/components/ui/help-button"
 import { TodoBar } from "@/components/dashboard/todo-bar"
 import { HotNewsCarousel } from "@/components/dashboard/hot-news-carousel"
+import { ManagerCard, type ManagerCardData } from "@/components/dashboard/manager-card"
 import { fetchCardById, fetchListings } from "@/lib/marketplace"
 import { getStarterSlotKeys } from "@/lib/formations"
 import type { PlayerCard, Position, PlayerRank } from "@/types"
@@ -108,6 +109,7 @@ export function Dashboard() {
   const { balance: prizePool } = usePrizePool()
   const router = useRouter()
   const [data, setData] = useState<DashboardData>({ top10: [], recentSales: [], userRank: null, totalUsers: 0 })
+  const [managers, setManagers] = useState<ManagerCardData[] | null>(null)
   const [dashLoading, setDashLoading] = useState(true)
   const [dashError, setDashError] = useState(false)
   const [selectedCard, setSelectedCard] = useState<PlayerCard | null>(null)
@@ -231,6 +233,21 @@ export function Dashboard() {
     return () => { cancelled = true }
   }, [userId])
 
+  // Wunderkinds rail — top managers as cards (richer shape than the
+  // simple top10 above; carries squad strength + captain pick). Pre-
+  // tournament returns [] (gated server-side on weighted_score > 0)
+  // and the rail renders an empty state instead of the rail.
+  useEffect(() => {
+    let cancelled = false
+    fetch("/api/managers/top?limit=10")
+      .then((r) => r.json())
+      .then((d: { managers?: ManagerCardData[] }) => {
+        if (!cancelled) setManagers(Array.isArray(d?.managers) ? d.managers : [])
+      })
+      .catch(() => { if (!cancelled) setManagers([]) })
+    return () => { cancelled = true }
+  }, [])
+
   const rankDisplay = data.userRank ? `#${data.userRank.toLocaleString()}` : "--"
   const rankSub = data.userRank && data.totalUsers
     ? `Top ${Math.round((data.userRank / data.totalUsers) * 100)}%`
@@ -346,9 +363,10 @@ export function Dashboard() {
 
       {/* Hot-News carousel — edge-to-edge ticker. Sits directly under
           the stat strip so it reads as part of the masthead chrome
-          rather than a separate widget. Owned-player slides open the
-          composite modal; unowned slides route to /marketplace?q=. */}
-      <HotNewsCarousel onPlayerClick={setSelectedCard} />
+          rather than a separate widget. Consumption-only: tap
+          anywhere advances to the next slide; no routing out (news
+          is a passive feed, not a navigation). */}
+      <HotNewsCarousel />
 
       {/* Lightweight to-do strip. Auto-hides chips as their underlying
           state resolves. Sits BELOW the carousel so the read-first /
@@ -409,7 +427,11 @@ export function Dashboard() {
               </div>
             </Section>
 
-            {/* ---- Wunderkinds — top scorers from last week ----------- */}
+            {/* ---- Wunderkinds — top managers as a horizontal-swipe rail.
+                Each card shows rank + display name + weighted score +
+                squad strength + captain pick chip; click → /u/[userId].
+                Pre-tournament the rail renders an empty state since
+                weighted_score > 0 is the server-side gate. */}
             <section className="tf-card p-5">
               <div className="mb-3.5">
                 <h3 className="font-display text-[22px]">Wunderkinds</h3>
@@ -417,45 +439,23 @@ export function Dashboard() {
                   Best managers last week
                 </p>
               </div>
-              {dashLoading ? (
-                Array.from({ length: 5 }).map((_, i) => (
-                  <div key={i} className="flex items-center justify-between px-1 py-2">
-                    <div className="flex items-center gap-3">
-                      <Skeleton className="h-4 w-4" />
-                      <Skeleton className="h-3 w-20" />
-                    </div>
-                    <Skeleton className="h-3 w-8" />
-                  </div>
-                ))
-              ) : data.top10.length > 0 ? (
-                <>
-                  {data.top10.slice(0, 5).map((entry, i, arr) => (
-                    <div
-                      key={entry.rank}
-                      className={cn(
-                        "flex items-center gap-3 px-1 py-2.5",
-                        i < arr.length - 1 && "border-b border-border-subtle",
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          "serif tab text-base w-5.5",
-                          entry.rank === 1 && "text-rank-worldclass",
-                          entry.rank === 2 && "text-rank-squad",
-                          entry.rank === 3 && "text-[#c68456]",
-                          entry.rank > 3 && "text-muted",
-                        )}
-                      >
-                        {entry.rank}
-                      </span>
-                      <span className="flex-1 text-[14px] text-text-primary truncate">{entry.name}</span>
-                      <span className="mono tab text-[12px] text-text-secondary">{entry.points.toLocaleString()}</span>
-                    </div>
+              {managers == null ? (
+                <div className="flex gap-3 overflow-x-auto -mx-2 px-2">
+                  {Array.from({ length: 4 }).map((_, i) => (
+                    <Skeleton key={i} className="shrink-0 w-44 h-32 rounded-lg" />
                   ))}
-                  {data.userRank && data.userRank > 5 && (
+                </div>
+              ) : managers.length > 0 ? (
+                <>
+                  <div className="flex gap-3 overflow-x-auto pb-1 -mx-2 px-2 scrollbar-thin">
+                    {managers.map((m) => (
+                      <ManagerCard key={m.userId} manager={m} />
+                    ))}
+                  </div>
+                  {data.userRank && data.userRank > managers.length && (
                     <div className="mt-3 pt-2.5 border-t border-dashed border-border-subtle flex items-center gap-3 px-1">
                       <span className="serif tab text-sm text-primary w-8">
-                        {data.userRank > 9999 ? `${(data.userRank / 1000).toFixed(1)}k` : data.userRank.toLocaleString()}
+                        #{data.userRank > 9999 ? `${(data.userRank / 1000).toFixed(1)}k` : data.userRank.toLocaleString()}
                       </span>
                       <span className="flex-1 text-[14px] text-primary">you</span>
                       <span className="mono tab text-[12px] text-primary">{userPoints.weighted.toLocaleString()}</span>

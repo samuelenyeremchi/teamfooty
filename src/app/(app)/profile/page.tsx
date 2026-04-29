@@ -280,9 +280,11 @@ function ProfilePageInner() {
               >
                 S0 · Founder
               </span>
-              <span className="mono uppercase tracking-[0.06em] text-[10px] md:text-[13px] text-muted">
-                {hasClaimed ? `${cards.length} cards` : "No pack"}
-              </span>
+              {!hasClaimed && (
+                <span className="mono uppercase tracking-[0.06em] text-[10px] md:text-[13px] text-muted">
+                  No pack
+                </span>
+              )}
               {startersAssigned > 0 && (
                 <span className="hidden md:inline mono">{startersAssigned}/8 starters</span>
               )}

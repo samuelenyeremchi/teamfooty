@@ -90,6 +90,12 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
   const [bench, setBench] = useState<(PlayerCard | null)[]>(initialSquad?.bench || [null, null, null])
   const [captainId, setCaptainId] = useState<string | null>(initialSquad?.captainCardId || null)
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null)
+  // Pitch-card metric toggle: default to the FIFA rating; the user can
+  // flip to "avg points" once matches start to optimise their squad
+  // by real performance rather than card rating. Pre-tournament the
+  // avg view shows "—" everywhere (honest empty state).
+  const [pitchMetric, setPitchMetric] = useState<"rating" | "avgPoints">("rating")
+  const [avgPoints, setAvgPoints] = useState<Record<string, number | null>>({})
 
   const slots = useMemo(() => buildSlots(formation), [formation])
   const totalStarters = slots.length
@@ -299,6 +305,27 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
     setSquadDirty(isDirty)
   }, [isDirty, setSquadDirty])
 
+  // Avg-points fetch — only fires when the user flips the pitch metric
+  // toggle. We pull every player_id the user holds (starters + bench +
+  // collection) so swapping cards onto the pitch later doesn't require
+  // a re-fetch. Single batched round-trip via /api/avg-points?ids=...
+  useEffect(() => {
+    if (pitchMetric !== "avgPoints") return
+    const ids = Array.from(new Set(cards.map((c) => c.playerId)))
+    if (ids.length === 0) return
+    let cancelled = false
+    fetch(`/api/avg-points?ids=${encodeURIComponent(ids.join(","))}`)
+      .then((r) => r.json())
+      .then((d: { averages?: Record<string, number | null> }) => {
+        if (!cancelled && d?.averages) setAvgPoints(d.averages)
+      })
+      .catch(() => {
+        // Avg-points are non-critical — failure leaves the toggle
+        // showing "—" everywhere, which is the honest empty state.
+      })
+    return () => { cancelled = true }
+  }, [pitchMetric, cards])
+
   // Always release the guard when the team builder unmounts — otherwise
   // the dirty flag leaks to other routes and starts blocking navigation
   // from unrelated pages.
@@ -447,6 +474,11 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
           `,
         }}
       >
+        {/* Metric toggle — top-right of the pitch, above the forwards
+            row. Switches the giant rating number on every lineup card
+            from "rating" (FIFA card overall) to "avg pts" (sum / matches
+            played). Pre-tournament avg renders as "—" everywhere. */}
+        <PitchMetricToggle metric={pitchMetric} onChange={setPitchMetric} className="absolute top-2 right-2 z-20" />
         {/* Vertical stripes — mowed-turf for the portrait orientation. */}
         <div
           className="absolute inset-0"
@@ -495,6 +527,11 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
               card={starters[slot.key] || null}
               isCaptain={captainId === starters[slot.key]?.id}
               isSelected={selectedSlot === slot.key}
+              displayValue={
+                pitchMetric === "avgPoints" && starters[slot.key]
+                  ? avgPoints[starters[slot.key]!.playerId] ?? null
+                  : undefined
+              }
               onSlotClick={() => handleSlotClick(slot.key)}
               onCardTap={handleCardSelect}
               onSetCaptain={() => {
@@ -513,6 +550,11 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
           className="hidden md:block relative rounded-2xl border border-border-subtle p-5 md:p-8 overflow-hidden"
           style={{ background: "linear-gradient(180deg, #0d2819 0%, #07180f 100%)", minHeight: 720 }}
         >
+          {/* Metric toggle (desktop). Same affordance as the mobile pitch
+              header — sits flush in the top-right corner above the
+              forwards row. */}
+          <PitchMetricToggle metric={pitchMetric} onChange={setPitchMetric} className="absolute top-3 right-3 z-20" />
+
           {/* Broadcast layers: mowed-turf stripes + subtle grid overlay. */}
           <div className="pitch-stripes absolute inset-0 opacity-60" aria-hidden />
           <div className="pitch-grid absolute inset-0 opacity-25" aria-hidden />
@@ -556,6 +598,11 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
                       card={starters[slot.key] || null}
                       isSelected={selectedSlot === slot.key}
                       isCaptain={captainId === starters[slot.key]?.id}
+                      displayValue={
+                        pitchMetric === "avgPoints" && starters[slot.key]
+                          ? avgPoints[starters[slot.key]!.playerId] ?? null
+                          : undefined
+                      }
                       onSlotClick={() => handleSlotClick(slot.key)}
                       onCardTap={handleCardSelect}
                       onSetCaptain={() => {
@@ -810,6 +857,7 @@ function PitchSlot({
   card,
   isSelected,
   isCaptain,
+  displayValue,
   onSlotClick,
   onCardTap,
   onSetCaptain,
@@ -819,6 +867,10 @@ function PitchSlot({
   card: PlayerCard | null
   isSelected: boolean
   isCaptain: boolean
+  /** Override the giant rating number on the card. Powers the
+   *  rating / avg-points toggle on the pitch. Undefined = use the
+   *  player's static rating. */
+  displayValue?: number | null
   /** Called when the user taps the slot and it is EMPTY. */
   onSlotClick: () => void
   /** Called when the user taps the slot and it holds a card. Routes
@@ -851,6 +903,7 @@ function PitchSlot({
             onClick={() => onCardTap(card)}
             selected={isSelected}
             isCaptain={isCaptain}
+            displayValue={displayValue}
           />
           <div className="flex gap-1 mt-1.5 justify-center">
             <button
@@ -893,6 +946,49 @@ function PitchSlot({
 }
 
 // Summary tile — eyebrow label + tabular value, optional brand colour.
+// Pitch metric toggle — small two-segment pill that flips the giant
+// number on each lineup card between "rating" (FIFA card overall) and
+// "avg pts" (sum / matches played). Sits flush at the top-right of
+// both pitch views so it doesn't compete with the actual lineup for
+// attention. Pre-tournament every card shows "—" in avg-pts mode,
+// which is the honest empty state (no data yet).
+function PitchMetricToggle({
+  metric, onChange, className,
+}: {
+  metric: "rating" | "avgPoints"
+  onChange: (m: "rating" | "avgPoints") => void
+  className?: string
+}) {
+  return (
+    <div
+      className={cn(
+        "flex items-center gap-px rounded-full p-0.5 backdrop-blur-sm border border-white/10",
+        "bg-black/40",
+        className,
+      )}
+    >
+      {([
+        { key: "rating" as const,    label: "RATING" },
+        { key: "avgPoints" as const, label: "AVG PTS" },
+      ]).map(({ key, label }) => (
+        <button
+          key={key}
+          type="button"
+          onClick={() => onChange(key)}
+          className={cn(
+            "mono uppercase text-[9px] tracking-[0.14em] px-2.5 py-1 rounded-full transition-colors",
+            metric === key
+              ? "bg-primary text-primary-foreground font-bold"
+              : "text-white/70 hover:text-white",
+          )}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 function Summary({ label, value, tone }: { label: string; value: string; tone?: "brand" }) {
   return (
     <div>
@@ -930,6 +1026,7 @@ function MobilePitchSlot({
   card,
   isCaptain,
   isSelected,
+  displayValue,
   onSlotClick,
   onCardTap,
   onSetCaptain,
@@ -941,6 +1038,9 @@ function MobilePitchSlot({
   card: PlayerCard | null
   isCaptain: boolean
   isSelected: boolean
+  /** Override the giant rating number on the jersey readout (mobile
+   *  pitch view). Powers the rating / avg-points toggle. */
+  displayValue?: number | null
   /** Called for empty slot taps. */
   onSlotClick: () => void
   /** Called when the user taps a filled jersey. Routes through
@@ -1030,9 +1130,21 @@ function MobilePitchSlot({
         <div className="relative flex flex-col items-center pt-3.5 pointer-events-none">
           <span
             className="font-display tab text-white"
-            style={{ fontSize: 20, lineHeight: 0.9, textShadow: "0 1px 2px rgba(0,0,0,0.55)" }}
+            style={{
+              // Decimal display values shrink slightly so "8.4" fits
+              // the same readout area as the integer "92".
+              fontSize: (displayValue !== undefined && displayValue !== null && !Number.isInteger(displayValue) ? 16 : 20),
+              lineHeight: 0.9,
+              textShadow: "0 1px 2px rgba(0,0,0,0.55)",
+            }}
           >
-            {card.player.rating}
+            {displayValue === undefined
+              ? card.player.rating
+              : displayValue === null
+                ? "—"
+                : Number.isInteger(displayValue)
+                  ? displayValue
+                  : displayValue.toFixed(1)}
           </span>
           <span
             className="mono"

@@ -43,6 +43,11 @@ export interface Player {
   // exchange post-WC. Unset during WC 2026 (every card is equally live);
   // populated at S26/27 seed time when club data is available.
   isPersistent?: boolean
+  // S26/27+ domestic-club affiliation. Populated when the seed
+  // refresh runs post-WC; unset during WC 2026. Used by
+  // isCardEligibleIn to gate cards into domestic / continental
+  // competitions.
+  clubId?: string
 }
 
 export interface PlayerStats {

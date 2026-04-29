@@ -6,7 +6,6 @@ import { useEffect, useMemo, useState } from "react"
 import {
   ShoppingCart,
   Trophy,
-  Zap,
   Users as UsersIcon,
   Store,
   Flame,
@@ -28,6 +27,7 @@ import { WORLD_CUP_START, getCountdown, formatCurrency } from "@/lib/utils"
 import { Skeleton } from "@/components/ui/skeleton"
 import { HelpButton } from "@/components/ui/help-button"
 import { TodoBar } from "@/components/dashboard/todo-bar"
+import { HotNewsCarousel } from "@/components/dashboard/hot-news-carousel"
 import { fetchCardById, fetchListings } from "@/lib/marketplace"
 import { getStarterSlotKeys } from "@/lib/formations"
 import type { PlayerCard, Position, PlayerRank } from "@/types"
@@ -345,56 +345,22 @@ export function Dashboard() {
       </div>
 
       {/* Lightweight to-do strip. Auto-hides chips as their underlying
-          state resolves; dismissable per-chip via localStorage. The
-          screaming primary-CTA pill below still carries the claim →
-          build flow for first-load weight; the TodoBar's value is
-          covering secondary actions (captain pick, future offers /
-          notifications) without adding more banners. */}
+          state resolves. Single source of action prompts — the legacy
+          "screaming pill" below was duplicating these chips and got
+          dropped; the HotNewsCarousel now occupies that space with
+          rotating editorial content instead. */}
       <TodoBar />
 
       <div className="px-5 md:px-10 pt-4 md:pt-6 pb-16">
-        {/* ---- Onboarding pill ---------------------------------------------
-            Single CTA that flips copy based on state:
-              pre-claim             → "Claim your free pack"
-              post-claim, < 8 start → "Build your squad"
-              complete              → hidden
-            Replaces the two legacy `CtaBanner` cards + the mobile-only
-            sticky pill. S0 gives each user exactly one pack, so there's
-            never a "next pack ready" state. */}
-        {isAuthenticated && (() => {
-          if (hasClaimed && startersAssigned >= totalStarters) return null
-          const preClaim = !hasClaimed
-          const pillHref = preClaim ? "/pack" : "/team"
-          const title = preClaim ? "Claim your free pack" : "Build your squad"
-          const sub = preClaim
-            ? "11 cards — enough to build a full squad"
-            : `${startersAssigned}/${totalStarters} starters assigned — pick the rest to earn points`
-          const Icon = preClaim ? Zap : UsersIcon
-          return (
-            <Link
-              href={pillHref}
-              className="flex items-center gap-3 w-full px-3.5 py-3.5 rounded-[14px] mb-5"
-              style={{
-                background: "linear-gradient(135deg, var(--brand) 0%, #15803d 100%)",
-                color: "var(--brand-foreground)",
-              }}
-            >
-              <div
-                className="w-9 h-9 rounded-[10px] flex items-center justify-center flex-shrink-0"
-                style={{ background: "rgba(4,17,10,0.15)" }}
-              >
-                <Icon className="w-[18px] h-[18px]" strokeWidth={2.2} />
-              </div>
-              <div className="flex-1 text-left min-w-0">
-                <div className="text-[14px] font-bold leading-tight">{title}</div>
-                <div className="text-[12px] opacity-80 font-medium mt-0.5 truncate">
-                  {sub}
-                </div>
-              </div>
-              <ChevronRight className="w-[18px] h-[18px] flex-shrink-0" />
-            </Link>
-          )
-        })()}
+        {/* ---- Hot News carousel -----------------------------------------
+            Auto-rotating editorial feed: hat-tricks, MOTMs, personal
+            best-rounds on cards the viewer owns, with deep-link action
+            buttons. Replaces the redundant onboarding pill that used
+            to sit here (the TodoBar above already covers claim-pack /
+            build-squad / pick-captain). The carousel is the daily-pull
+            for active users; pre-tournament it cycles seasonal copy
+            ("Squad lock in N days", etc.) so it's never silent. */}
+        <HotNewsCarousel />
 
         {/* ---- Desktop 4-up stat strip (md-up) -------------------------- */}
         <div className="hidden md:grid grid-cols-4 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden mb-7">

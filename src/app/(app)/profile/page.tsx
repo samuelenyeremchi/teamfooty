@@ -247,7 +247,7 @@ function ProfilePageInner() {
           `,
         }}
       >
-        <div className="eyebrow">TeamFooty Player{isDemoMode ? " · Demo mode" : " · Member"}</div>
+        <div className="eyebrow">TeamFooty Manager{isDemoMode ? " · Demo mode" : ""}</div>
         <div className="flex flex-row items-center md:items-end gap-3.5 sm:gap-7 mt-3">
           {/* Avatar — brand→gold gradient with serif initial. Smaller on
               mobile (64px) so the name can read inline with it. */}

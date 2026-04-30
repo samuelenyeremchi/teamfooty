@@ -123,14 +123,14 @@ export async function POST(req: NextRequest) {
     // ---- Default branch: resolve-or-create user ----
     const v = parseBody(userPostSchema, body)
     if (v.error) return v.error
-    const { privyId, displayName, walletAddress } = v.data
+    const { privyId, displayName, walletAddress, avatarUrl } = v.data
 
     // Check if user exists. Use maybeSingle() so 0 rows returns {data:null}
     // without an error — we only want to distinguish "user exists" from
     // "user doesn't exist yet" here, not throw on empty.
     const { data: existing, error: selectErr } = await db
       .from("users")
-      .select("id, has_claimed_pack, display_name, total_points, group_stage_points, knockout_points, weighted_score, onboarding_completed_at, age_confirmed_at, tos_accepted_at")
+      .select("id, has_claimed_pack, display_name, avatar_url, total_points, group_stage_points, knockout_points, weighted_score, onboarding_completed_at, age_confirmed_at, tos_accepted_at")
       .eq("privy_id", privyId)
       .maybeSingle()
 
@@ -149,14 +149,27 @@ export async function POST(req: NextRequest) {
     }
 
     if (existing) {
-      // Update wallet address if changed (don't overwrite manually-set display name)
+      // Patch fields that drift from the provider in one batched update.
+      // Wallet address is set when Privy reports a new one; avatar_url
+      // refreshes whenever the provider returns a different URL than what's
+      // stored (Google rotates URLs occasionally). We never overwrite a
+      // manually-set display_name from the OAuth payload.
+      const patch: Record<string, unknown> = {}
       if (walletAddress && walletAddress !== existing.display_name) {
-        await db.from("users").update({ wallet_address: walletAddress, updated_at: new Date().toISOString() }).eq("privy_id", privyId)
+        patch.wallet_address = walletAddress
+      }
+      if (avatarUrl && avatarUrl !== existing.avatar_url) {
+        patch.avatar_url = avatarUrl
+      }
+      if (Object.keys(patch).length > 0) {
+        patch.updated_at = new Date().toISOString()
+        await db.from("users").update(patch).eq("privy_id", privyId)
       }
 
       return NextResponse.json({
         userId: existing.id,
         displayName: existing.display_name,
+        avatarUrl: (patch.avatar_url as string | undefined) ?? existing.avatar_url ?? null,
         hasClaimed: existing.has_claimed_pack,
         onboardingCompleted: Boolean(existing.onboarding_completed_at),
         termsAcceptedAt: existing.tos_accepted_at ?? null,
@@ -177,8 +190,9 @@ export async function POST(req: NextRequest) {
         privy_id: privyId,
         display_name: displayName || `User-${privyId.slice(-6)}`,
         wallet_address: walletAddress || null,
+        avatar_url: avatarUrl || null,
       })
-      .select("id")
+      .select("id, avatar_url")
       .single()
 
     if (error) {
@@ -197,6 +211,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       userId: newUser.id,
+      avatarUrl: newUser.avatar_url ?? null,
       hasClaimed: false,
       onboardingCompleted: false,
       points: { total: 0, group: 0, knockout: 0, weighted: 0 },

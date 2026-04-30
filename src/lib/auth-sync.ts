@@ -1,10 +1,43 @@
 "use client"
 
 import { useEffect, useRef } from "react"
-import { usePrivy } from "@privy-io/react-auth"
+import { usePrivy, type User as PrivyUser } from "@privy-io/react-auth"
 import { useAppStore } from "@/lib/store"
 import { getPlayerById } from "@/data/players"
 import { captureRefFromUrl, consumePendingRef } from "@/lib/referrals-client"
+
+// Walk linked OAuth providers in priority order and surface the first
+// profile picture we find.
+//
+// Privy's published TS types only declare `profilePictureUrl` on a
+// subset of providers (Twitter, Line, CustomOAuth, etc.) even though
+// Google's runtime shape carries it too — the SDK's exported `Google`
+// interface omits the field. Rather than fight the types, we look up
+// the candidate fields with a typed probe: each provider object is
+// inspected for `profilePictureUrl` (most providers) or its
+// provider-specific equivalent (`pfp` on Farcaster, `photoUrl` on
+// Telegram). Returns null when nothing is found, in which case the
+// UI falls back to the gradient-letter avatar.
+function readPicture(obj: unknown): string | null {
+  if (!obj || typeof obj !== "object") return null
+  const r = obj as Record<string, unknown>
+  const candidates = [r.profilePictureUrl, r.pfp, r.photoUrl]
+  for (const c of candidates) {
+    if (typeof c === "string" && c.length > 0) return c
+  }
+  return null
+}
+
+function pickAvatarUrl(user: PrivyUser): string | null {
+  return (
+    readPicture(user.google) ||
+    readPicture(user.twitter) ||
+    readPicture(user.line) ||
+    readPicture(user.farcaster) ||
+    readPicture(user.telegram) ||
+    null
+  )
+}
 
 // Syncs Privy auth → API → Zustand store
 // On login: resolves Privy ID to Supabase UUID via /api/user
@@ -101,12 +134,17 @@ export function AuthSyncProvider() {
     }
   }
 
-  async function resolveUser(privyId: string, displayName: string, walletAddress: string | null) {
+  async function resolveUser(
+    privyId: string,
+    displayName: string,
+    walletAddress: string | null,
+    avatarUrl: string | null,
+  ) {
     try {
       const res = await fetch("/api/user", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ privyId, displayName, walletAddress }),
+        body: JSON.stringify({ privyId, displayName, walletAddress, avatarUrl }),
       })
       const data = await res.json()
 
@@ -115,8 +153,14 @@ export function AuthSyncProvider() {
         const resolvedName = data.displayName || displayName
         setUser(data.userId, resolvedName)
 
-        // Store Privy ID and wallet address
-        useAppStore.setState({ privyId, walletAddress: walletAddress || useAppStore.getState().walletAddress })
+        // Store Privy ID, wallet address, and avatar (DB value wins so a
+        // user-uploaded override would show through; Privy-derived URL is
+        // the fallback for the common case).
+        useAppStore.setState({
+          privyId,
+          walletAddress: walletAddress || useAppStore.getState().walletAddress,
+          avatarUrl: data.avatarUrl ?? avatarUrl ?? null,
+        })
 
         // CRITICAL: propagate hasClaimed from the server's canonical view
         // BEFORE attempting to fetch cards. If the cards fetch fails (rate
@@ -166,12 +210,12 @@ export function AuthSyncProvider() {
         const retryRes = await fetch("/api/user", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ privyId, displayName, walletAddress }),
+          body: JSON.stringify({ privyId, displayName, walletAddress, avatarUrl }),
         })
         const retryData = await retryRes.json()
         if (retryData.userId) {
           setUser(retryData.userId, displayName)
-          useAppStore.setState({ privyId })
+          useAppStore.setState({ privyId, avatarUrl: retryData.avatarUrl ?? avatarUrl ?? null })
           if (typeof retryData.hasClaimed === "boolean") {
             useAppStore.setState({ hasClaimed: retryData.hasClaimed })
           }
@@ -208,9 +252,11 @@ export function AuthSyncProvider() {
         user.apple?.email?.split("@")[0] ||
         `User-${user.id.slice(-6)}`
 
+      const avatarUrl = pickAvatarUrl(user)
+
       // Resolve Privy ID → Supabase UUID via API
       useAppStore.setState({ isSyncing: true })
-      resolveUser(user.id, displayName, user.wallet?.address || null)
+      resolveUser(user.id, displayName, user.wallet?.address || null, avatarUrl)
         .catch((e) => {
           // resolveUser owns its own error logging; belt-and-suspenders warn
           // so a rejection that bypasses the inner handlers still surfaces.

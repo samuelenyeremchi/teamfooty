@@ -35,7 +35,7 @@ export async function GET(req: NextRequest) {
     // User identity + season totals
     const { data: user } = await db
       .from("users")
-      .select("id, display_name, total_points, weighted_score")
+      .select("id, display_name, avatar_url, total_points, weighted_score")
       .eq("id", userId)
       .single()
 
@@ -108,6 +108,7 @@ export async function GET(req: NextRequest) {
         ? {
             id: user.id,
             displayName: user.display_name,
+            avatarUrl: user.avatar_url ?? null,
             totalPoints: Math.round((Number(user.total_points) || 0) * 10) / 10,
             lastRoundPoints,
             weightedScore: Math.round((Number(user.weighted_score) || 0) * 10) / 10,

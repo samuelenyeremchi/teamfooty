@@ -115,4 +115,4 @@ npm run lint         # ESLint
 
 ## Current Status
 
-See PROGRESS.md for detailed build progress and what's next.
+See `docs/ROADMAP.md` for the four-phase plan and `docs/SESSION_HANDOFF.md` for the latest session handoff.

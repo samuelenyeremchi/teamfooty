@@ -8,6 +8,7 @@ interface AppState {
   privyId: string | null     // Privy ID (for auth)
   walletAddress: string | null // Embedded wallet address (Base)
   displayName: string | null
+  avatarUrl: string | null     // Provider profile picture (Google / Twitter / Line / Farcaster / Telegram). null → render gradient-letter fallback.
   isAuthenticated: boolean
   isSyncing: boolean         // true while resolveUser is in progress
   hasClaimed: boolean
@@ -78,6 +79,7 @@ export const useAppStore = create<AppState>()(
       privyId: null,
       walletAddress: null,
       displayName: null,
+      avatarUrl: null,
       isAuthenticated: false,
       isSyncing: false,
       hasClaimed: false,
@@ -117,6 +119,7 @@ export const useAppStore = create<AppState>()(
           privyId: null,
           walletAddress: null,
           displayName: null,
+          avatarUrl: null,
           isAuthenticated: false,
           isSyncing: false,
           hasClaimed: false,
@@ -301,6 +304,7 @@ export const useAppStore = create<AppState>()(
         privyId: state.privyId,
         walletAddress: state.walletAddress,
         displayName: state.displayName,
+        avatarUrl: state.avatarUrl,
         isAuthenticated: state.isAuthenticated,
         hasClaimed: state.hasClaimed,
         userPoints: state.userPoints,

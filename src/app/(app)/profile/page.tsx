@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils"
 import { HelpButton } from "@/components/ui/help-button"
 import { ShareProfileButton } from "@/components/profile/share-profile-button"
 import { ReferralPanel } from "@/components/profile/referral-panel"
+import { UserAvatar } from "@/components/ui/user-avatar"
 import { getStarterSlotKeys } from "@/lib/formations"
 
 // Exported wrapper — useSearchParams() needs a Suspense boundary for
@@ -34,7 +35,7 @@ function ProfilePageInner() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { isAuthenticated, login, displayName, isDemoMode } = useAuth()
-  const { hasClaimed, cards, squad, userPoints, userId, isSyncing, claimPack, openPack, currentPack } = useAppStore()
+  const { hasClaimed, cards, squad, userPoints, userId, avatarUrl, isSyncing, claimPack, openPack, currentPack } = useAppStore()
   const [selectedCard, setSelectedCard] = useState<PlayerCard | null>(null)
 
   // Pack opening state (merged from pack page)
@@ -250,20 +251,15 @@ function ProfilePageInner() {
       >
         <div className="eyebrow">TeamFooty Manager{isDemoMode ? " · Demo mode" : ""}</div>
         <div className="flex flex-row items-center md:items-end gap-3.5 sm:gap-7 mt-3">
-          {/* Avatar — brand→gold gradient with serif initial. Smaller on
-              mobile (64px) so the name can read inline with it. */}
-          <div
-            className="w-16 h-16 md:w-24 md:h-24 rounded-full flex items-center justify-center flex-shrink-0 text-text-inverse serif"
-            style={{
-              background: "linear-gradient(135deg, #22c55e, #0ea66b 50%, #f5b642 100%)",
-              fontSize: "28px",
-              fontWeight: 700,
-              border: "2px solid var(--surface-base)",
-              boxShadow: "0 8px 30px rgba(34,197,94,0.18)",
-            }}
-          >
-            {(displayName || "U")[0].toUpperCase()}
-          </div>
+          {/* Avatar — provider profile picture when available, gradient
+              letter fallback otherwise. Smaller on mobile (64px) so the
+              name can read inline with it. */}
+          <UserAvatar
+            src={avatarUrl}
+            name={displayName}
+            size="xl"
+            className="border-2 border-surface-base shadow-[0_8px_30px_rgba(34,197,94,0.18)]"
+          />
 
           <div className="flex-1 min-w-0">
             <h1 className="font-display leading-none md:leading-none text-text-primary text-[24px] md:text-[56px] truncate">

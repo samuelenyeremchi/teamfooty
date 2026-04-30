@@ -7,6 +7,7 @@ import { ArrowLeft } from "lucide-react"
 import { CompositeCardModal } from "@/components/ui/composite-card-modal"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Skeleton } from "@/components/ui/skeleton"
+import { UserAvatar } from "@/components/ui/user-avatar"
 import { getPlayerById } from "@/data/players"
 import { cn } from "@/lib/utils"
 import { type PlayerCard, type PlayerRank } from "@/types"
@@ -27,6 +28,7 @@ import { type PlayerCard, type PlayerRank } from "@/types"
 interface PublicUser {
   id: string
   displayName: string | null
+  avatarUrl: string | null
   totalPoints: number
   lastRoundPoints: number
   weightedScore: number
@@ -117,15 +119,7 @@ export function PublicProfile({ userId }: { userId: string }) {
 
         {/* Header — avatar + eyebrow + name + chips */}
         <div className="flex items-center gap-4">
-          <div
-            className="w-16 h-16 md:w-20 md:h-20 rounded-full flex items-center justify-center shrink-0 serif text-2xl md:text-3xl text-text-inverse"
-            style={{
-              background: "linear-gradient(135deg, #22c55e, #0ea66b 50%, #f5b642 100%)",
-              fontWeight: 700,
-            }}
-          >
-            {displayName[0]?.toUpperCase()}
-          </div>
+          <UserAvatar src={user.avatarUrl} name={displayName} size="lg" />
           <div className="flex-1 min-w-0">
             <p className="eyebrow">TeamFooty Manager</p>
             <h1 className="font-display leading-none text-text-primary text-[24px] md:text-[40px] truncate">

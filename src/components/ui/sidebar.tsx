@@ -20,9 +20,11 @@ import {
 import { FootballPitchIcon } from "./icons/football-pitch"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/lib/auth"
+import { useAppStore } from "@/lib/store"
 import { Button } from "./button"
 import { NotificationBell } from "./notification-bell"
 import { SettingsDrawer } from "./settings-drawer"
+import { UserAvatar } from "./user-avatar"
 
 const primaryNav: { href: string; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
   { href: "/",            label: "Home",    Icon: HomeIcon },
@@ -40,6 +42,7 @@ const secondaryNav: { href: string; label: string; Icon: React.ComponentType<{ c
 export function Sidebar() {
   const pathname = usePathname()
   const { isAuthenticated, displayName, login } = useAuth()
+  const avatarUrl = useAppStore((s) => s.avatarUrl)
   const [settingsOpen, setSettingsOpen] = useState(false)
 
   return (
@@ -130,11 +133,7 @@ export function Sidebar() {
             on the right. Signed-out users see a sign-in button instead. */}
         {isAuthenticated ? (
           <div className="flex items-center gap-2.5 p-2.5 rounded-md border border-border-subtle">
-            <div className="w-8 h-8 rounded-full flex items-center justify-center text-brand-foreground font-bold text-xs"
-              style={{ background: "linear-gradient(135deg, var(--brand), var(--brand-emphasis))" }}
-            >
-              {(displayName || "U")[0].toUpperCase()}
-            </div>
+            <UserAvatar src={avatarUrl} name={displayName} size="sm" />
             <div className="flex-1 min-w-0">
               <div className="text-[13px] font-semibold text-text-primary truncate">{displayName}</div>
               <span

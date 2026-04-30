@@ -1,11 +1,10 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { type PlayerCard, type PlayerRank, RANK_LABELS, RANK_COLORS, getStatDisplay } from "@/types"
+import { type PlayerCard, RANK_LABELS } from "@/types"
 import { PlayerCardComponent } from "./player-card"
 import { Button } from "./button"
-import { Skeleton } from "./skeleton"
-import { DurationPicker } from "./duration-picker"
+import { ExpiryPicker } from "./expiry-picker"
 import { cn, formatRelativeExpiry } from "@/lib/utils"
 import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
@@ -28,7 +27,7 @@ interface CardDetailModalProps {
   topOffer?: number | null
   /** Force the modal to open on a specific tab — useful when a "Make Offer"
    *  button needs to bypass the Details view and land straight on Offers. */
-  initialTab?: "details" | "list" | "offers"
+  initialTab?: "details" | "offers"
   onAction?: () => void
 }
 
@@ -36,37 +35,37 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
   const { isAuthenticated, login } = useAuth()
   const { userId } = useAppStore()
   const authFetch = useAuthFetch()
-  // If the owner is opening a card that's already listed, land them directly on
-  // the list tab so editing/cancelling is one click away. An explicit
-  // `initialTab` prop wins over this heuristic.
-  const [activeTab, setActiveTab] = useState<"details" | "list" | "offers">(
-    initialTab ?? (isOwned && card.isListed ? "list" : "details")
-  )
-  const [priceHistory, setPriceHistory] = useState<{ price: number; date: string }[]>([])
-  const [priceStats, setPriceStats] = useState<{ current: number; low: number; high: number; avg: number; trades: number } | null>(null)
-  const [priceLoading, setPriceLoading] = useState(true)
+  // Two-tab structure: Details and Offers. The previous "List" tab has
+  // been collapsed into the seller's Details view (price input + expiry
+  // picker show inline when isOwned).
+  const [activeTab, setActiveTab] = useState<"details" | "offers">(initialTab ?? "details")
+  // Lowest active listing across the market for this player. Used by
+  // the seller view to show the floor and offer a "Set to floor"
+  // shortcut when listing or repricing.
+  const [floorPrice, setFloorPrice] = useState<number | null>(null)
 
-  // Load price history on mount
   useEffect(() => {
-    setPriceLoading(true)
-    fetch(`/api/price-history?playerId=${card.playerId}`)
+    let cancelled = false
+    fetch(`/api/floor-stats?playerId=${card.playerId}`)
       .then((r) => r.json())
-      .then((d) => { setPriceHistory(d.history || []); setPriceStats(d.stats || null) })
+      .then((d: { floor: number | null }) => {
+        if (!cancelled) setFloorPrice(d.floor ?? null)
+      })
       .catch(() => {})
-      .finally(() => setPriceLoading(false))
+    return () => { cancelled = true }
   }, [card.playerId])
   const [listPrice, setListPrice] = useState(() =>
     card.isListed && card.listPrice != null ? card.listPrice.toString() : ""
   )
 
-  // When the modal is opened for an already-listed card, surface the current
-  // price as the starting value so the user can edit it rather than retype.
+  // When the seller's Details view mounts for an already-listed card,
+  // pre-fill the price input so editing is one keystroke away.
   useEffect(() => {
-    if (activeTab === "list" && card.isListed && card.listPrice != null && !listPrice) {
+    if (isOwned && activeTab === "details" && card.isListed && card.listPrice != null && !listPrice) {
       setListPrice(card.listPrice.toString())
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, card.isListed, card.listPrice])
+  }, [isOwned, activeTab, card.isListed, card.listPrice])
   const [offerAmount, setOfferAmount] = useState("")
   // Duration (in days) used for both listings and offers. UI picker below.
   // `null` means "keep current expiry" — only shown when updating an existing
@@ -312,16 +311,6 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
           </p>
         </div>
 
-        {/* Stats — relabeled for GK (DIV/HAN/KIC/REF/SPD/POS) */}
-        <div className="grid grid-cols-6 gap-2 px-6 pb-4">
-          {getStatDisplay(player).map((s) => (
-            <div key={s.label} className="bg-background rounded-lg p-2 text-center" title={s.fullName}>
-              <p className="text-foreground font-bold text-sm">{s.value}</p>
-              <p className="text-muted text-[9px]">{s.label}</p>
-            </div>
-          ))}
-        </div>
-
         {/* Status message. Retry banner (amber) when the trade committed in
             DB but the on-chain leg failed — user can re-run settlement. */}
         {status && (
@@ -346,14 +335,11 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
           </div>
         )}
 
-        {/* Tabs. Owners get Details / List / Offers; non-owners get Details / Offers
-            so they can navigate back from the offers view. */}
+        {/* Two-tab strip: Details + Offers. Sellers list/update/cancel
+            from inside Details (no separate List tab). */}
         {userId && (
           <div className="flex gap-1 mx-6 mb-4 bg-background rounded-lg p-1">
-            {(isOwned
-              ? (["details", "list", "offers"] as const)
-              : (["details", "offers"] as const)
-            ).map((tab) => (
+            {(["details", "offers"] as const).map((tab) => (
               <button
                 key={tab}
                 onClick={() => { setActiveTab(tab); if (tab === "offers" && isOwned) loadOffers() }}
@@ -371,177 +357,30 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
         <div className="px-6 pb-6">
           {/* Details tab */}
           {activeTab === "details" && (
-            <div className="space-y-3">
-              <div className="grid grid-cols-3 gap-3">
-                <div className="bg-background rounded-xl p-3 text-center">
-                  <p className="text-muted text-[10px] uppercase">Rating</p>
-                  <p className="text-foreground font-bold">{player.rating}</p>
-                </div>
-                <div className="bg-background rounded-xl p-3 text-center">
-                  <p className="text-muted text-[10px] uppercase">Rank</p>
-                  <p className="text-foreground font-bold">{RANK_LABELS[player.rank] || player.rank}</p>
-                </div>
-                <div className="bg-background rounded-xl p-3 text-center">
-                  <p className="text-muted text-[10px] uppercase">Status</p>
-                  <p className={cn("font-bold", card.isListed ? "text-primary" : "text-muted")}>
-                    {card.isListed ? `$${card.listPrice}` : "Not listed"}
-                  </p>
-                </div>
-              </div>
-
-              {/* Evolution History */}
-              <div className="bg-background rounded-xl p-4">
-                <p className="text-muted text-[10px] uppercase mb-2">Evolution History</p>
-                <div className="space-y-1">
-                  {card.rankHistory && card.rankHistory.length > 0 ? (
-                    card.rankHistory.map((entry, i) => (
-                      <div key={i} className="flex items-center justify-between text-xs">
-                        <span className="text-muted">{entry.season}</span>
-                        <span className={RANK_COLORS[entry.rank]?.text || "text-muted"}>{RANK_LABELS[entry.rank]}</span>
-                      </div>
-                    ))
-                  ) : (
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-muted">World Cup 2026</span>
-                      <span className={RANK_COLORS[player.rank]?.text || "text-muted"}>{RANK_LABELS[player.rank]}</span>
-                    </div>
-                  )}
-                </div>
-                <p className="text-muted text-[9px] mt-2">Card opened: {card.acquiredAt ? new Date(card.acquiredAt).toLocaleDateString() : "Unknown"}</p>
-              </div>
-
-              {/* Price History */}
-              {priceLoading && (
-                <div className="bg-background rounded-xl p-4">
-                  <Skeleton className="h-3 w-32 mb-3" />
-                  <div className="grid grid-cols-4 gap-2">
-                    {Array.from({ length: 4 }).map((_, i) => (
-                      <div key={i} className="text-center space-y-1">
-                        <Skeleton className="h-4 w-12 mx-auto" />
-                        <Skeleton className="h-2 w-8 mx-auto" />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {!priceLoading && priceStats && (
-                <div className="bg-background rounded-xl p-4">
-                  <p className="text-muted text-[10px] uppercase mb-2">Price History ({priceStats.trades} trades)</p>
-                  <div className="grid grid-cols-4 gap-2 text-center">
-                    <div><p className="text-foreground font-bold text-sm">${priceStats.current.toFixed(2)}</p><p className="text-muted text-[9px]">Last</p></div>
-                    <div><p className="text-green-400 font-bold text-sm">${priceStats.high.toFixed(2)}</p><p className="text-muted text-[9px]">High</p></div>
-                    <div><p className="text-state-danger font-bold text-sm">${priceStats.low.toFixed(2)}</p><p className="text-muted text-[9px]">Low</p></div>
-                    <div><p className="text-muted font-bold text-sm">${priceStats.avg.toFixed(2)}</p><p className="text-muted text-[9px]">Avg</p></div>
-                  </div>
-                  {/* Mini sparkline */}
-                  {priceHistory.length >= 2 && (
-                    <div className="mt-3 h-8 flex items-end gap-px">
-                      {priceHistory.slice(-20).map((p, i) => {
-                        const min = Math.min(...priceHistory.map((h) => h.price))
-                        const max = Math.max(...priceHistory.map((h) => h.price))
-                        const range = max - min || 1
-                        const height = ((p.price - min) / range) * 100
-                        return <div key={i} className="flex-1 bg-primary/40 rounded-t-sm" style={{ height: `${Math.max(10, height)}%` }} />
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {!isOwned && listingPrice && (
-                <div>
-                  <div className="bg-background rounded-xl p-4 mb-3">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-muted text-sm">Price</span>
-                      <span className="text-foreground font-black text-2xl">${listingPrice.toFixed(2)}</span>
-                    </div>
-                    {/* Best offer visible to everyone — "bar to beat" signal */}
-                    {topOffer != null && topOffer > 0 && (
-                      <div className="flex items-center justify-between text-xs text-primary mb-1">
-                        <span>Top offer</span>
-                        <span className="font-semibold">${topOffer.toFixed(2)}</span>
-                      </div>
-                    )}
-                    <div className="flex items-center justify-between text-xs text-muted">
-                      <span>Platform fee (5%)</span>
-                      <span>${(listingPrice * 0.05).toFixed(2)}</span>
-                    </div>
-                    {card.listExpiresAt && formatRelativeExpiry(card.listExpiresAt) && (
-                      <p className="text-muted text-[10px] mt-1">Listing {formatRelativeExpiry(card.listExpiresAt)}</p>
-                    )}
-                    {sellerName && <p className="text-muted text-xs mt-2">Sold by {sellerName}</p>}
-                  </div>
-                  <div className="flex gap-3">
-                    <Button className="flex-1" onClick={handleBuy} disabled={processing}>
-                      {processing ? "Processing..." : "Buy Now"}
-                    </Button>
-                    <Button variant="outline" className="flex-1" onClick={() => setActiveTab("offers" as never)}>
-                      {myOffer ? "Edit Offer" : "Make Offer"}
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* List tab */}
-          {activeTab === "list" && isOwned && userId && (
-            <div className="space-y-4">
-              {card.isListed && (
-                <div className="bg-primary/10 border border-primary/20 rounded-xl p-3 text-center">
-                  <p className="text-primary text-xs uppercase tracking-wide">Currently listed</p>
-                  <p className="text-foreground font-black text-2xl">${card.listPrice?.toFixed(2)}</p>
-                  {card.listExpiresAt && (
-                    <p className="text-muted text-[10px] mt-1">{formatRelativeExpiry(card.listExpiresAt)}</p>
-                  )}
-                </div>
-              )}
-              <div>
-                <label htmlFor="list-price-input" className="text-muted text-sm block mb-2">
-                  {card.isListed ? "New price (USD)" : "Set your price (USD)"}
-                </label>
-                <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted">$</span>
-                  <input
-                    id="list-price-input"
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    value={listPrice}
-                    onChange={(e) => setListPrice(e.target.value)}
-                    placeholder="0.00"
-                    className="w-full bg-background border border-card-border rounded-xl pl-8 pr-4 py-3 text-foreground text-lg font-bold focus:outline-none focus:border-primary"
-                  />
-                </div>
-                <p className="text-muted text-xs mt-2">
-                  You receive: ${listPrice ? (parseFloat(listPrice) * 0.95).toFixed(2) : "0.00"} (5% platform fee)
-                </p>
-              </div>
-              <div>
-                <p className="text-muted text-sm mb-2">
-                  {card.isListed ? "Extend listing" : "Listing expires in"}
-                </p>
-                <DurationPicker
-                  value={listDurationDays}
-                  onChange={setListDurationDays}
-                  allowKeep={card.isListed}
+            isOwned && userId
+              ? <SellerDetails
+                  card={card}
+                  floorPrice={floorPrice}
+                  topOffer={topOffer ?? null}
+                  listPrice={listPrice}
+                  setListPrice={setListPrice}
+                  listDurationDays={listDurationDays}
+                  setListDurationDays={setListDurationDays}
+                  processing={processing}
+                  onList={handleList}
+                  onUpdate={handleUpdatePrice}
+                  onCancel={handleCancelListing}
                 />
-              </div>
-              {card.isListed ? (
-                <div className="flex gap-3">
-                  <Button className="flex-1" onClick={handleUpdatePrice} disabled={processing || !listPrice}>
-                    {processing ? "Updating..." : "Update Price"}
-                  </Button>
-                  <Button variant="outline" className="flex-1" onClick={handleCancelListing} disabled={processing}>
-                    {processing ? "..." : "Cancel Listing"}
-                  </Button>
-                </div>
-              ) : (
-                <Button className="w-full" onClick={handleList} disabled={processing || !listPrice}>
-                  {processing ? "Listing..." : "List for Sale"}
-                </Button>
-              )}
-            </div>
+              : <BuyerDetails
+                  listingPrice={listingPrice}
+                  topOffer={topOffer ?? null}
+                  expiresAt={card.listExpiresAt ?? null}
+                  sellerName={sellerName}
+                  processing={processing}
+                  onBuy={handleBuy}
+                  onMakeOffer={() => setActiveTab("offers")}
+                  myOfferPending={!!myOffer}
+                />
           )}
 
           {/* Offers tab */}
@@ -613,6 +452,18 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                     </div>
                   ) : (
                     <>
+                      {/* Set-to-top-offer shortcut. Hidden when no live top offer
+                          or when editing an existing offer (the edit flow already
+                          pre-fills the amount with the user's current bid). */}
+                      {!myOffer && topOffer != null && topOffer > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setOfferAmount(topOffer.toFixed(2))}
+                          className="w-full text-xs font-semibold text-primary hover:text-brand-emphasis bg-primary/10 hover:bg-primary/20 border border-primary/20 rounded-lg px-3 py-2 transition-colors"
+                        >
+                          Set to Top Offer (${topOffer.toFixed(2)})
+                        </button>
+                      )}
                       <div>
                         <label htmlFor="offer-amount-input" className="text-muted text-sm block mb-2">
                           {myOffer ? "New amount (USD)" : "Your offer (USD)"}
@@ -635,7 +486,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
                         <p className="text-muted text-sm mb-2">
                           {myOffer ? "Extend offer" : "Offer expires in"}
                         </p>
-                        <DurationPicker
+                        <ExpiryPicker
                           value={offerDurationDays}
                           onChange={setOfferDurationDays}
                           allowKeep={!!myOffer}
@@ -667,6 +518,186 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
           Close
         </button>
       </div>
+    </div>
+  )
+}
+
+// Hairline-divided key/value row used by both Details views. Keeps the
+// modal feeling like a tight ledger: label left, value right, one row
+// per fact. Value defaults to "—" when null so layout never shifts as
+// async data lands.
+function DetailRow({ label, value, valueClassName }: { label: string; value: React.ReactNode; valueClassName?: string }) {
+  return (
+    <div className="flex items-center justify-between py-2.5 border-b border-card-border/40 last:border-b-0">
+      <span className="text-muted text-xs uppercase tracking-wider">{label}</span>
+      <span className={cn("text-foreground text-sm font-semibold", valueClassName)}>
+        {value ?? <span className="text-muted/50">—</span>}
+      </span>
+    </div>
+  )
+}
+
+// Buyer's Details view. Four facts (Price / Top Offer / Expiry /
+// Owner) and two buttons. No platform-fee row — that's a seller-side
+// concern, surfaced on the seller's "You receive" line instead.
+function BuyerDetails({
+  listingPrice, topOffer, expiresAt, sellerName, processing, onBuy, onMakeOffer, myOfferPending,
+}: {
+  listingPrice: number | undefined
+  topOffer: number | null
+  expiresAt: string | null
+  sellerName: string | undefined
+  processing: boolean
+  onBuy: () => void
+  onMakeOffer: () => void
+  myOfferPending: boolean
+}) {
+  return (
+    <div className="space-y-4">
+      <div className="bg-background rounded-xl px-4 py-1">
+        <DetailRow
+          label="Price"
+          value={listingPrice != null ? `$${listingPrice.toFixed(2)}` : null}
+          valueClassName="text-foreground font-black text-lg"
+        />
+        <DetailRow
+          label="Top Offer"
+          value={topOffer != null && topOffer > 0 ? `$${topOffer.toFixed(2)}` : null}
+          valueClassName="text-primary font-bold"
+        />
+        <DetailRow
+          label="Expiry"
+          value={expiresAt ? formatRelativeExpiry(expiresAt) || "Active" : null}
+        />
+        <DetailRow label="Owner" value={sellerName || null} />
+      </div>
+      {listingPrice != null && (
+        <div className="flex gap-3">
+          <Button className="flex-1" onClick={onBuy} disabled={processing}>
+            {processing ? "Processing..." : "Buy Now"}
+          </Button>
+          <Button variant="outline" className="flex-1" onClick={onMakeOffer}>
+            {myOfferPending ? "Edit Offer" : "Make Offer"}
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Seller's Details view. Replaces the old standalone "List" tab — the
+// list/update/cancel flow lives here now. Two states:
+//   * Listed   — Floor / Top Offer / Your Price (editable) / Expiry
+//                (editable) + Update + Cancel buttons.
+//   * Unlisted — Floor / Top Offer + Set-to-floor shortcut, price
+//                input, "You receive" line, expiry picker, and List
+//                for Sale.
+function SellerDetails({
+  card, floorPrice, topOffer, listPrice, setListPrice,
+  listDurationDays, setListDurationDays,
+  processing, onList, onUpdate, onCancel,
+}: {
+  card: PlayerCard
+  floorPrice: number | null
+  topOffer: number | null
+  listPrice: string
+  setListPrice: (s: string) => void
+  listDurationDays: number | null
+  setListDurationDays: (d: number | null) => void
+  processing: boolean
+  onList: () => void
+  onUpdate: () => void
+  onCancel: () => void
+}) {
+  const isListed = card.isListed
+  const youReceive = listPrice ? (parseFloat(listPrice) * 0.95) : 0
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-background rounded-xl px-4 py-1">
+        <DetailRow
+          label="Floor Price"
+          value={floorPrice != null ? `$${floorPrice.toFixed(2)}` : null}
+        />
+        <DetailRow
+          label="Top Offer"
+          value={topOffer != null && topOffer > 0 ? `$${topOffer.toFixed(2)}` : null}
+          valueClassName="text-primary font-bold"
+        />
+        {isListed && (
+          <DetailRow
+            label="Your Price"
+            value={card.listPrice != null ? `$${card.listPrice.toFixed(2)}` : null}
+            valueClassName="text-foreground font-black"
+          />
+        )}
+        {isListed && (
+          <DetailRow
+            label="Expiry"
+            value={card.listExpiresAt ? formatRelativeExpiry(card.listExpiresAt) || "Active" : null}
+          />
+        )}
+      </div>
+
+      {/* Set-to-floor shortcut for unlisted cards. Hidden on listed
+          cards (the seller already has a price). */}
+      {!isListed && floorPrice != null && (
+        <button
+          type="button"
+          onClick={() => setListPrice(floorPrice.toFixed(2))}
+          className="w-full text-xs font-semibold text-primary hover:text-brand-emphasis bg-primary/10 hover:bg-primary/20 border border-primary/20 rounded-lg px-3 py-2 transition-colors"
+        >
+          Set to Floor (${floorPrice.toFixed(2)})
+        </button>
+      )}
+
+      <div>
+        <label htmlFor="list-price-input" className="text-muted text-sm block mb-2">
+          {isListed ? "New price (USD)" : "Set your price (USD)"}
+        </label>
+        <div className="relative">
+          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted">$</span>
+          <input
+            id="list-price-input"
+            type="number"
+            step="0.01"
+            min="0.01"
+            value={listPrice}
+            onChange={(e) => setListPrice(e.target.value)}
+            placeholder="0.00"
+            className="w-full bg-background border border-card-border rounded-xl pl-8 pr-4 py-3 text-foreground text-lg font-bold focus:outline-none focus:border-primary"
+          />
+        </div>
+        <p className="text-muted text-xs mt-2">
+          You receive: ${youReceive.toFixed(2)} (5% platform fee)
+        </p>
+      </div>
+
+      <div>
+        <p className="text-muted text-sm mb-2">
+          {isListed ? "Extend listing" : "Listing expires in"}
+        </p>
+        <ExpiryPicker
+          value={listDurationDays}
+          onChange={setListDurationDays}
+          allowKeep={isListed}
+        />
+      </div>
+
+      {isListed ? (
+        <div className="flex gap-3">
+          <Button className="flex-1" onClick={onUpdate} disabled={processing || !listPrice}>
+            {processing ? "Updating..." : "Update Price"}
+          </Button>
+          <Button variant="outline" className="flex-1" onClick={onCancel} disabled={processing}>
+            {processing ? "..." : "Cancel Listing"}
+          </Button>
+        </div>
+      ) : (
+        <Button className="w-full" onClick={onList} disabled={processing || !listPrice}>
+          {processing ? "Listing..." : "List for Sale"}
+        </Button>
+      )}
     </div>
   )
 }

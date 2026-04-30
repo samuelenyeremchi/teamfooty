@@ -108,6 +108,11 @@ export const userPostSchema = z.object({
   privyId: z.string().min(1),
   displayName: z.string().max(30).optional().nullable(),
   walletAddress: z.string().optional().nullable(),
+  // Provider-supplied profile picture URL (Google / Twitter / Line /
+  // Farcaster / Telegram). Capped at 2KB to keep bad input out of the
+  // row; full URL validation is server-side opportunistic — invalid
+  // URLs simply don't render.
+  avatarUrl: z.string().max(2048).optional().nullable(),
 })
 
 export const packClaimSchema = z.object({

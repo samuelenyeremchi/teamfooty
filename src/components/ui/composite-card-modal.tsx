@@ -761,6 +761,44 @@ export function CompositeCardModal({ card, onClose, initialSlide = "face" }: Com
       className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-3"
       onClick={onClose}
     >
+      {/* Slide nav arrows — anchored to the viewport at the modal's
+          vertical centre, OUTSIDE the modal canvas. No circle / no
+          background — just the glyph itself, sized big enough to
+          read as a tap target without competing with the slide
+          content underneath. On desktop they sit in the dim
+          backdrop ~24px from the modal edge; on mobile they hug the
+          viewport edges and overlap minimally with the modal's
+          rounded corners. stopPropagation prevents the backdrop's
+          onClose from firing when an arrow is tapped. */}
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); paginate(-1) }}
+        disabled={slideIdx === 0}
+        aria-label="Previous slide"
+        className={cn(
+          "fixed left-1 md:left-6 top-1/2 -translate-y-1/2 z-[60] p-2 transition-colors",
+          slideIdx === 0
+            ? "text-foreground/20 cursor-not-allowed"
+            : "text-foreground/85 hover:text-foreground",
+        )}
+      >
+        <ChevronLeft className="w-8 h-8 md:w-10 md:h-10" strokeWidth={2.4} />
+      </button>
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); paginate(1) }}
+        disabled={slideIdx === SLIDES.length - 1}
+        aria-label="Next slide"
+        className={cn(
+          "fixed right-1 md:right-6 top-1/2 -translate-y-1/2 z-[60] p-2 transition-colors",
+          slideIdx === SLIDES.length - 1
+            ? "text-foreground/20 cursor-not-allowed"
+            : "text-foreground/85 hover:text-foreground",
+        )}
+      >
+        <ChevronRight className="w-8 h-8 md:w-10 md:h-10" strokeWidth={2.4} />
+      </button>
+
       <div
         role="dialog"
         aria-modal="true"
@@ -845,31 +883,6 @@ export function CompositeCardModal({ card, onClose, initialSlide = "face" }: Com
           className="flex-1 overflow-hidden relative"
           style={{ perspective: "1200px", transformStyle: "preserve-3d" }}
         >
-          <button
-            type="button"
-            onClick={() => paginate(-1)}
-            disabled={slideIdx === 0}
-            aria-label="Previous slide"
-            className={cn(
-              "absolute top-1/2 left-2 -translate-y-1/2 z-20 w-9 h-9 flex items-center justify-center rounded-full border border-border-soft bg-surface-base/80 backdrop-blur-sm transition-opacity",
-              slideIdx === 0 ? "opacity-25 pointer-events-none" : "opacity-90 hover:opacity-100",
-            )}
-          >
-            <ChevronLeft className="w-4 h-4 text-foreground" strokeWidth={2} />
-          </button>
-          <button
-            type="button"
-            onClick={() => paginate(1)}
-            disabled={slideIdx === SLIDES.length - 1}
-            aria-label="Next slide"
-            className={cn(
-              "absolute top-1/2 right-2 -translate-y-1/2 z-20 w-9 h-9 flex items-center justify-center rounded-full border border-border-soft bg-surface-base/80 backdrop-blur-sm transition-opacity",
-              slideIdx === SLIDES.length - 1 ? "opacity-25 pointer-events-none" : "opacity-90 hover:opacity-100",
-            )}
-          >
-            <ChevronRight className="w-4 h-4 text-foreground" strokeWidth={2} />
-          </button>
-
           <AnimatePresence mode="wait" initial={false} custom={direction}>
             <motion.div
               key={slideIdx}

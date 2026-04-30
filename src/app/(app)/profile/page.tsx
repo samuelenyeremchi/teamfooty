@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { CompositeCardModal } from "@/components/ui/composite-card-modal"
 import { TradeTab } from "@/components/profile/trade-tab"
+import { PortfolioBlock } from "@/components/profile/portfolio-block"
 import { PackOpening } from "@/components/pack/pack-opening"
 import { Button } from "@/components/ui/button"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -303,19 +304,22 @@ function ProfilePageInner() {
           </div>
         </div>
 
-        {/* Stat mosaic — 3 cells on mobile (one row), 5 on desktop.
-            World Class was dropped: the rank-count chips next to the
-            "Your Collection" heading already carry that info, so
-            having it here too was duplicated noise. Elite + Balance
-            stay desktop-only (md:block) since balance has its own
-            Season Pool tier card on mobile. */}
-        <div className="mt-5 md:mt-7 grid grid-cols-3 md:grid-cols-5 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden">
+        {/* Stat mosaic — 3 cells across both breakpoints (Points /
+            Cards / Squad). Elite count and cash Balance moved out:
+            Elite is duplicated by the rank chips above the
+            collection grid; Balance now lives in the Portfolio block
+            below, alongside the cards-floor valuation. */}
+        <div className="mt-5 md:mt-7 grid grid-cols-3 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden">
           <MosaicStat label="Points" value={(userPoints.total || 0).toLocaleString()} tone="brand" sub="S0" />
           <MosaicStat label="Cards" value={String(cards.length)} sub={cards.length === 22 ? "at cap" : "/22"} />
           <MosaicStat label="Squad" value={`${startersAssigned}/8`} sub={`${benchFilled}/3 bench`} />
-          <MosaicStat label="Elite" value={String(eliteCount)} hideOnMobile />
-          <MosaicStat label="Balance" value={balanceLoading ? "—" : `$${balance.toFixed(0)}`} sub="mock USDC" hideOnMobile />
         </div>
+
+        {/* Portfolio + Cash block — Season 0 preview of the S26/27
+            cash-on / cash-off mechanic. Deposit + Withdraw greyed
+            out until S1; the numbers show live valuation today so
+            users see what the rail will look like once it opens. */}
+        <PortfolioBlock />
 
         {/* Season Pool tier card (mobile-only, md-down).
             Surfaces the reward tier + progress-to-next-tier in one tile

@@ -16,14 +16,21 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 // Allow up to 60s for on-chain operations (Vercel default is 10s)
 export const maxDuration = 60
 
-// User-selectable durations for listings and offers. Whitelist — anything else
-// from the client is coerced to DEFAULT_DURATION_DAYS.
-const ALLOWED_DURATIONS = new Set([1, 3, 7, 14, 30])
+// Bounds for listing/offer expiry. The qty+unit picker on the client
+// produces fractional days (1 hour = 1/24, 1 month = 30) so a range
+// check is the right fit; out-of-range values get coerced to the
+// default rather than rejected. 1 hour minimum keeps spam offers from
+// burning into the index for too short a window; 365-day cap lets the
+// "12 months" picker pick the upper end without clamping.
+const MIN_DURATION_DAYS = 1 / 24
+const MAX_DURATION_DAYS = 365
 const DEFAULT_DURATION_DAYS = 7
 
 function resolveExpiresAt(durationDays: unknown): string {
   const n = typeof durationDays === "number" ? durationDays : Number(durationDays)
-  const d = Number.isFinite(n) && ALLOWED_DURATIONS.has(n) ? n : DEFAULT_DURATION_DAYS
+  const d = Number.isFinite(n) && n >= MIN_DURATION_DAYS && n <= MAX_DURATION_DAYS
+    ? n
+    : DEFAULT_DURATION_DAYS
   return new Date(Date.now() + d * 24 * 60 * 60 * 1000).toISOString()
 }
 

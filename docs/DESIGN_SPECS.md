@@ -291,3 +291,385 @@ Locked slot (round in progress):
 4. **Available rail is a horizontal scroll** — reuse the existing card grid component but force `flex-row overflow-x-auto` and a fixed card width.
 5. **Page-chrome header (above all sections)** — drop the existing `PageHeader` import on `/team` since the comp dropdown becomes the title. Same pattern recommended for `/marketplace`.
 6. **Stat-comp slot count branching** — single source: `getCompSlotConfig(compId): { starters: number; bench: number }`. Returns `{ 3, 2 }` for most, `{ 2, 1 }` for Thibaut's.
+
+---
+
+# Round 2 — Profile, Sidebar, Settings, Marketplace drilldown
+
+Five surfaces: Profile top + comp toggle, Sidebar redesign, `/settings` route shell, `/settings/keys` reveal flow, Top-Rated 8-axis dropdown, Marketplace player-row inline expand.
+
+## 1. Profile page top + comp toggle
+
+Currently `/profile` renders: profile-image header → PortfolioBlock → stats mosaic → tabs. Scrap the header, elevate Portfolio, add comp toggle scoped to the points/cards/pool block.
+
+```
+┌─ Profile (top) ────────────────────────────────────────────────┐
+│                                                                  │
+│  ┌─ PORTFOLIO ──────────────────┐  ┌─ CASH ───────────────────┐ │
+│  │ PORTFOLIO VALUE               │  │ CASH                     │ │
+│  │ $1,247                        │  │ $100.00                  │ │
+│  │ +$84 (24h) · 22 cards         │  │ Mock USDC · S0           │ │
+│  │ [Deposit]  [Withdraw]         │  │ [Faucet ✓ claimed]       │ │
+│  └───────────────────────────────┘  └──────────────────────────┘ │
+│                                                                  │
+│  ─────────────────────────────────────────────────────           │
+│                                                                  │
+│  [VICENTE'S PATIENCE ▾]                                          │   ← Comp dropdown (pill mode)
+│                                                                  │
+│  ┌─ Stats mosaic (changes per comp) ──────────────────────┐     │
+│  │  POINTS    CARDS     SEASON POOL     YOUR TIER         │     │
+│  │  84        22 / 22   $4,720          Tier III · 2 EL   │     │
+│  └──────────────────────────────────────────────────────────┘   │
+│                                                                  │
+└──────────────────────────────────────────────────────────────────┘
+┌─ Tabs (existing — Collection / Trade / Forge) ─────────────────┐
+└─────────────────────────────────────────────────────────────────┘
+```
+
+**Layout:**
+- Desktop: Portfolio + Cash side-by-side, 50/50 columns. Stats mosaic 4-cols × 1-row below.
+- Mobile: Portfolio + Cash stacked. Stats mosaic 2-cols × 2-rows.
+
+**Comp toggle scope:**
+- Toggling Vicente's → Cristiano's swaps Points (Vicente's points → Cristiano's points), Season Pool (Vicente's pool → Cristiano's pool), and **Tier / Pool Share Estimate** (Vicente's tier semantic → Cristiano's pool-share estimate semantic — see below).
+- **Cards count stays global** (22/22 = your total inventory regardless of comp).
+
+**Tier cell semantics — per comp variant:**
+
+| Comp type | Cell label | Cell value | Sub-line |
+|---|---|---|---|
+| Vicente's | YOUR TIER | "Tier III" | "2 Elite cards" |
+| Stat comps (S0) | POOL SHARE EST. | "$4.20" | "Top 50 paid this stage" |
+| Stat comps, user outside paying ranks | POOL SHARE EST. | "—" | "Rank #X · top Y paid" |
+
+Pool Share Estimate calculation: at the user's current rank, what would their share be if settlement happened now? Reads from `competition_prize_pools.accrued_usdc × this-stage's % share × distribution-curve[user's rank]`. Updates live as accrued pool grows.
+
+**Cash block details:**
+- Mock-USDC balance (Season Zero only)
+- Faucet button merges in (one-time $100 grant per S0)
+- "Deposit / Withdraw" greyed — these are S26/27 features, present as preview
+- Reuses logic from current `handleClaimFaucet` in `/profile/page.tsx`
+
+---
+
+## 2. Sidebar redesign
+
+Two contexts: desktop persistent sidebar + mobile drawer (triggered by avatar tap in top chrome).
+
+### Desktop sidebar (existing structure, three changes)
+
+```
+┌─ Sidebar (240px wide, sticky, h-screen) ───────────────────┐
+│                                                              │
+│  TEAM FOOTY                                                  │   ← Wordmark (kept, unchanged)
+│  World Cup · 2026                                            │
+│  ──────────────────────                                      │
+│                                                              │
+│  ▸ Home                                                      │   ← Primary nav (unchanged)
+│    Market                                                    │
+│    Team                                                      │
+│    Profile                                                   │
+│  ──────────────────────                                      │
+│  MORE                                                        │   ← "More" subhead (kept)
+│    Ranks                                                     │
+│    Forge                                                     │
+│    Rules                                                     │
+│    Account Keys                                              │   ← NEW under More
+│  ──────────────────────                                      │
+│                                                              │
+│  ┌─ Season Pool widget (kept) ──────────────────┐           │
+│  │ SEASON POOL                                   │           │
+│  │ $24,890                                       │           │
+│  │ Cash payouts launch S26/27...                 │           │
+│  └────────────────────────────────────────────────┘           │
+│                                                              │
+│  ┌─ User chip (RESHAPED) ──────────────────────┐             │
+│  │  [Avatar]  Mbappé          $1,247  🔔  ✏️  │             │   ← Avatar | name + portfolio | bell | pencil
+│  │            S0 · Founder                      │             │   ← Founder chip below name
+│  └──────────────────────────────────────────────┘             │
+│                                                              │
+└──────────────────────────────────────────────────────────────┘
+```
+
+**User chip changes:**
+- Gear icon → pencil icon (links to `/settings`, no longer opens drawer)
+- "$1,247" portfolio balance shown to right of username, mono tab
+- Bell stays inline (notification access)
+- Avatar size unchanged (32px), pulls from `useAppStore.avatarUrl`
+
+**Removed:**
+- `SettingsDrawer` entirely. The drawer was a modal — `/settings` is now a route.
+- Gear icon and its onClick → setSettingsOpen logic.
+
+### Mobile chrome (top-right pair)
+
+```
+┌─ Mobile chrome (h-12, sticky top-0) ──────────────────────┐
+│  TEAM FOOTY                                  🔔  [Avatar]  │
+└────────────────────────────────────────────────────────────┘
+```
+
+- Bell = existing `NotificationBell` component
+- Avatar tap = opens sidebar as left drawer (slide-in from left, ~240px wide, full-height, backdrop)
+- Drawer content = identical to desktop sidebar (same nav, same widgets, same user chip)
+- Tap backdrop / swipe-left = close
+
+**Implementation note:** sidebar component becomes responsive with `md:flex md:static` for desktop, `fixed inset-y-0 left-0 transform` for mobile drawer, controlled by a Zustand `sidebarOpen` state.
+
+---
+
+## 3. `/settings` route shell
+
+Replaces `SettingsDrawer` modal. Full page route at `/settings`. Avatar upload deferred — OAuth pull only for v0.
+
+```
+┌─ /settings ───────────────────────────────────────────────┐
+│  ← Back                                                    │
+│                                                            │
+│  SETTINGS                                                  │   ← page-header (eyebrow + serif)
+│  Manage your profile, preferences, and account             │
+│  ──────────────────                                        │
+│                                                            │
+│  PROFILE                                                   │   ← eyebrow section
+│  ┌────────────────────────────────────────────────────┐   │
+│  │  [Avatar 64px]                                      │   │
+│  │  Synced from Google                                 │   │   ← Read-only avatar source
+│  │                                                      │   │
+│  │  Username                                            │   │
+│  │  [Mbappé_____________________]  [Save]             │   │
+│  │                                                      │   │
+│  │  Email                                               │   │
+│  │  k.mbappe@example.com (linked via Google)           │   │   ← Read-only, shows OAuth source
+│  └──────────────────────────────────────────────────────┘   │
+│                                                            │
+│  PREFERENCES                                               │
+│  ┌────────────────────────────────────────────────────┐   │
+│  │  Theme                              [Dark ●]        │   │
+│  │  Push notifications                 [Enabled ●]     │   │
+│  │  Round-lock reminders               [On ●]          │   │   ← Single toggle. On = 2h + 1h reminders.
+│  └──────────────────────────────────────────────────────┘   │
+│                                                            │
+│  ACCOUNT                                                   │
+│  ┌────────────────────────────────────────────────────┐   │
+│  │  Account keys                              [Manage →]│   │
+│  │  Wallet address, recovery phrase                    │   │
+│  └──────────────────────────────────────────────────────┘   │
+│                                                            │
+│  ┌────────────────────────────────────────────────────┐   │
+│  │  Sign out                                  [Sign out]│   │
+│  │  Age verification confirmed                          │   │   ← Read-only state
+│  │  Terms accepted · Apr 11, 2026                       │   │
+│  └──────────────────────────────────────────────────────┘   │
+│                                                            │
+└────────────────────────────────────────────────────────────┘
+```
+
+**Migration from existing `SettingsDrawer`:**
+- Username edit form: lift directly (`editingName`, `nameInput`, `nameStatus` state).
+- Theme toggle: lift `<ThemeToggle>` component.
+- Push toggle: lift `<PushToggle>` from `@/components/notifications/push-toggle`.
+- Sign-out + confirm modal: lift `setShowSignoutConfirm` + `ConfirmModal`.
+- Avatar upload: deferred to post-WC. OAuth-pulled image is the only source for v0.
+- New: round-lock reminder toggle. On = 2h + 1h reminders fire before each round lock. Off = no reminders.
+
+**Page layout:** standard page chrome with back button. No sidebar context (full-width on mobile, max-w-2xl on desktop).
+
+---
+
+## 4. `/settings/keys` reveal flow
+
+Sensitive surface. Two distinct asset levels:
+
+| Asset | Sensitivity | Surface |
+|---|---|---|
+| Wallet address | Public | Always visible, copy button |
+| Recovery phrase | Critical | Reveal-on-tap with friction layers |
+
+```
+┌─ /settings/keys ──────────────────────────────────────────┐
+│  ← Settings                                                │
+│                                                            │
+│  ACCOUNT KEYS                                              │
+│  Wallet and recovery for your embedded TeamFooty wallet    │
+│  ──────────────────                                        │
+│                                                            │
+│  WALLET ADDRESS                                            │
+│  ┌────────────────────────────────────────────────────┐   │
+│  │  0x1234...abcd                          [Copy]      │   │
+│  │  Embedded · Base Sepolia                            │   │   ← Network + wallet type
+│  │  View on BaseScan ↗                                 │   │
+│  └──────────────────────────────────────────────────────┘   │
+│                                                            │
+│  ┌─ ⚠️  Warning band (state-warning bg) ──────────────┐   │
+│  │  Your recovery phrase controls all assets in this   │   │
+│  │  wallet. Anyone with it can move your cards and     │   │
+│  │  balance. Never share it. Never enter it on a       │   │
+│  │  website that asks for it.                          │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                            │
+│  RECOVERY PHRASE                                           │
+│  ┌────────────────────────────────────────────────────┐   │
+│  │  Export your 12-word recovery phrase via secure     │   │
+│  │  Privy verification.                                │   │
+│  │                                                      │   │
+│  │  [I understand — start export →]                    │   │   ← Friction tier 1
+│  └──────────────────────────────────────────────────────┘   │
+│                                                            │
+└────────────────────────────────────────────────────────────┘
+```
+
+**Friction layers when user taps Export:**
+
+1. **Button copy** ("I understand") — establishes intent
+2. **Confirmation modal**:
+   ```
+   ┌─ Confirm export ─────────────────────────────────┐
+   │  Are you on a private device?                     │
+   │                                                    │
+   │  Your recovery phrase will appear on screen.      │
+   │  Anyone watching will see it.                     │
+   │                                                    │
+   │  [Cancel]                          [Show phrase]  │
+   └────────────────────────────────────────────────────┘
+   ```
+3. **Privy `exportWallet()` modal** — handled by Privy SDK. Requires email/passkey verification. Phrase displayed within Privy's secure iframe, not our DOM.
+
+We don't ever render the phrase in our UI — Privy's modal handles display + auto-hide. Our role is the friction wrapper before triggering Privy's flow.
+
+**Implementation note:** Privy SDK's `usePrivy().exportWallet()` does the heavy lifting. Wrap with our confirm modal.
+
+---
+
+## 5. Top-Rated 8-axis dropdown
+
+Reuses Comp Dropdown (pill mode). Different option list — 8 stat axes including the placeholder-comp stats (Cards, Setpiece) since those stats exist in nature regardless of which comp scores them.
+
+```
+┌─ Top Rated section ────────────────────────────────────────┐
+│                                                             │
+│  TOP RATED                              [POINTS ▾]          │   ← Pill (comp dropdown reused)
+│  Best point earners                                         │
+│                                                             │
+│  ┌─ Open menu ─────────────────────────┐                    │
+│  │  ● Points    (Vicente's)             │   ← Currently selected (green dot)
+│  │    Goals     (Cristiano's)           │
+│  │    Assists   (Lionel's)              │
+│  │    Saves     (Thibaut's)             │
+│  │    Cards     (Sergio's)              │
+│  │    Setpiece  (Juninho's)             │
+│  │    Defense   (Ngolo's)               │
+│  │    Passing   (Luka's)                │
+│  └──────────────────────────────────────┘                    │
+│                                                             │
+│  [card grid: top 10 cards in selected stat, mode = inline]  │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**Per-row menu item:**
+- Stat name (left, primary text)
+- Comp name in parens (right, mono uppercase 9px, muted) — disambiguates "which stat is this"
+- Selected: green dot left + primary color text
+- Hover: bg-foreground/5
+
+**Sub-sentence below "Top Rated" header changes per axis:**
+
+| Axis | Sub-sentence |
+|---|---|
+| Points | Best point earners |
+| Goals | Top scorers this tournament |
+| Assists | Most assists this tournament |
+| Saves | Busiest GKs |
+| Cards | Yellow + red card leaders |
+| Setpiece | Setpiece specialists |
+| Defense | Top defenders |
+| Passing | Top creators |
+
+---
+
+## 6. Marketplace player-row inline expand
+
+Browse default = player-rows. Tap row to expand; expanded row reveals listings stack horizontally.
+
+```
+┌─ Browse view ──────────────────────────────────────────────┐
+│                                                             │
+│  ┌────────────────────────────────────────────────────┐    │
+│  │  Search [...........................]      ▽       │    │   ← Search + sort funnel
+│  └──────────────────────────────────────────────────────┘    │
+│                                                             │
+│  Filters:                                                   │
+│  Position: [All] [GK] [DEF] [MID] [FWD]                     │
+│  Rank:     [WC] [EL] [FT] [SP]                              │
+│  [Listed only ○ off]                                        │
+│                                                             │
+│  ─────────────────────────────────────────────────────      │
+│                                                             │
+│  ┌─ Row (collapsed) ──────────────────────────────────┐    │
+│  │ [👤] M.Salah          EGY · MID · WC                │    │
+│  │ Floor $87  ·  12 listed  ·  Last round 23 pts       │    │   ← Collapsed: floor + count + last-round pts
+│  │                                                  ▽   │    │   ← Expand chevron
+│  └──────────────────────────────────────────────────────┘    │
+│                                                             │
+│  ┌─ Row (expanded) ───────────────────────────────────┐    │
+│  │ [👤] K.Mbappé         FRA · FWD · WC                │    │
+│  │ Floor $124 · 8 listed · Last round 31 pts           │    │
+│  │                                                  ▲   │    │
+│  │ ─────────────────────────────────────────────────  │    │
+│  │ [card $124] [card $135] [card $140] [card $148] →  │    │   ← Listings stack (horizontal scroll)
+│  │  mint #847   #623        #891        #455           │    │   ← Mint number under each
+│  │ ─────────────────────────────────────────────────  │    │
+│  │ Recent sales · 24h                                   │    │   ← Optional sub-section if data available
+│  │ Avg $129 · 3 sold                                    │    │
+│  └──────────────────────────────────────────────────────┘    │
+│                                                             │
+│  ┌─ Row (no listings, lower opacity) ─────────────────┐    │
+│  │ [👤] R.Lewandowski   POL · FWD · WC                 │    │
+│  │ —  ·  No active listings  ·  Last round 8 pts       │    │
+│  │  (tap → synthesised CardDetailModal preview)         │    │
+│  └──────────────────────────────────────────────────────┘    │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**Row spec:**
+- 56px tall mobile / 48px desktop
+- Avatar/silhouette 32×32 left
+- Name + nation/pos/rank chips center, two lines stacked mobile, single line desktop
+- Right-aligned: Floor / listings count / last-round pts
+- Tap area = whole row
+- Tap → expand inline (animated, max-height transition)
+- Expand chevron right side (▼ collapsed → ▲ expanded)
+- Only one row expanded at a time (tap another row collapses the previous)
+
+**Expanded content:**
+- Horizontal scroll of listing cards (existing PlayerCardComponent at sm size)
+- Price tag under each card (serif tab)
+- Mint number under price (mono)
+- Tap any card → opens existing `CardDetailModal`
+- Optional: 24h sales stats sub-line if ≥1 sale in window
+
+**No-listings rows:**
+- Lower opacity (60%)
+- Floor shows "—"
+- Listings count "No active listings"
+- Tap → opens synthesised `CardDetailModal` in preview mode (reuses existing pattern in `dashboard.tsx:openPlayerFloor` — builds a preview PlayerCard with mintNumber=0, isListed=false, ownerId="", so the modal renders face/stats/bio normally and the viewer can still make an open offer or barter proposal)
+- "Listed only" toggle hides these entirely
+
+**Sort interaction:**
+- Floor low→high: sort by floor, no-listing rows fall to end (or hidden if "Listed only" on)
+- Floor high→low: same, reversed
+- Last-round points: sort by last-round, no-listing rows sort by their points value
+- Total points: sort by total
+- Rating: sort by static base rating
+
+---
+
+## Round 2 implementation notes
+
+1. **Comp dropdown reused on Profile** — same `<CompDropdown>` component as Homepage rails and Team page heading. Pill mode here.
+2. **Pool Share Estimate** is a derived calc — `src/lib/pool-share-estimate.ts` with `estimateUserShare(compId, userRank, accruedPool, stage): number`. Used by Profile stats mosaic and (optionally) the Carousel slide bottom row for stat comps.
+3. **Sidebar drawer state** lives in Zustand (`sidebarOpen: boolean`, `setSidebarOpen`). Mobile chrome's avatar onClick → `setSidebarOpen(true)`. Drawer + backdrop only render when `sidebarOpen` on mobile.
+4. **`/settings/keys` reveal** — wraps Privy's `usePrivy().exportWallet()` with the confirm modal. No phrase ever touches our DOM.
+5. **Player-row drilldown** is a refactor of the existing card-grid in `marketplace.tsx:Browse`. Aggregate listings by `playerId` server-side via a new `/api/marketplace/players` endpoint that returns one row per WC player with `floor`, `listingCount`, `lastRoundPoints`, `totalPoints` pre-computed. Saves N×M client-side aggregation.
+6. **Synthesised modal preview** for no-listings rows — call signature already exists in `dashboard.tsx:openPlayerFloor`. Extract to `src/lib/preview-card.ts` so both dashboard and marketplace use the same builder.

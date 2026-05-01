@@ -46,20 +46,44 @@ const FEATURED_PLAYERS = ALL_PLAYERS.filter((p) => p.rank === "world-class")
   .sort((a, b) => b.rating - a.rating)
   .slice(0, 10)
 
-const POSITION_GROUPS: { position: Position; label: string; short: string }[] = [
-  { position: "GK",  label: "Goalkeepers", short: "GK" },
-  { position: "DEF", label: "Defenders",   short: "DEF" },
-  { position: "MID", label: "Midfielders", short: "MID" },
-  { position: "FWD", label: "Forwards",    short: "FWD" },
+// Top Rated 8-axis configuration — design spec round 2 §5.
+//
+// Each axis maps to one of the 7 stat comps + Vicente's points. Pre-
+// tournament without live data the rail uses position-affinity ×
+// rating as the fallback ranker, same logic as the pre-fill heuristic.
+type TopRatedAxis = "points" | "goals" | "assists" | "saves" | "cards" | "setpiece" | "defense" | "passing"
+
+const TOP_RATED_AXES: { key: TopRatedAxis; label: string; comp: string; sub: string; positionWeights: Record<Position, number> }[] = [
+  { key: "points",   label: "Points",   comp: "Vicente's",   sub: "Best point earners",
+    positionWeights: { FWD: 1.0, MID: 1.0, DEF: 1.0, GK: 1.0 } },
+  { key: "goals",    label: "Goals",    comp: "Cristiano's", sub: "Top scorers this tournament",
+    positionWeights: { FWD: 1.0, MID: 0.7, DEF: 0.3, GK: 0.1 } },
+  { key: "assists",  label: "Assists",  comp: "Lionel's",    sub: "Most assists this tournament",
+    positionWeights: { MID: 1.0, FWD: 0.9, DEF: 0.7, GK: 0.1 } },
+  { key: "saves",    label: "Saves",    comp: "Thibaut's",   sub: "Busiest GKs",
+    positionWeights: { GK: 1.0, DEF: 0, MID: 0, FWD: 0 } },
+  { key: "cards",    label: "Cards",    comp: "Sergio's",    sub: "Yellow + red card leaders",
+    positionWeights: { DEF: 1.0, MID: 0.9, FWD: 0.5, GK: 0.2 } },
+  { key: "setpiece", label: "Setpiece", comp: "Juninho's",   sub: "Setpiece specialists",
+    positionWeights: { MID: 1.0, FWD: 0.7, DEF: 0.4, GK: 0.1 } },
+  { key: "defense",  label: "Defense",  comp: "Ngolo's",     sub: "Top defenders",
+    positionWeights: { DEF: 1.0, MID: 0.8, FWD: 0.2, GK: 0.1 } },
+  { key: "passing",  label: "Passing",  comp: "Luka's",      sub: "Top creators",
+    positionWeights: { MID: 1.0, FWD: 0.8, DEF: 0.5, GK: 0.1 } },
 ]
 
-// Top Rated ranks by *performance* (per-player season rating, 6.0–9.5
-// Opta-style scale), not by the static base rating. Means a fan-favorite
-// 99 who's underperformed can drop below an 84 who's been on fire.
-function topByPosition(position: Position) {
-  return ALL_PLAYERS.filter((p) => p.position === position)
-    .sort((a, b) => getSeasonRating(b) - getSeasonRating(a))
+// Pre-tournament fallback: rank by position-affinity × rating. Once
+// paid-API stats land, swap to a backend-driven /api/players/featured
+// endpoint that reads competition_scores per axis.
+function topByAxis(axis: TopRatedAxis): typeof ALL_PLAYERS {
+  const cfg = TOP_RATED_AXES.find((a) => a.key === axis)
+  if (!cfg) return []
+  return [...ALL_PLAYERS]
+    .map((p) => ({ p, score: p.rating * (cfg.positionWeights[p.position] ?? 0) }))
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score)
     .slice(0, 10)
+    .map((entry) => entry.p)
 }
 
 // Rank → token name the rest of the file uses for chip backgrounds /
@@ -117,7 +141,10 @@ export function Dashboard() {
   const [dashError, setDashError] = useState(false)
   const [selectedCard, setSelectedCard] = useState<PlayerCard | null>(null)
   const [openingCard, setOpeningCard] = useState<string | null>(null)
-  const [positionTab, setPositionTab] = useState<Position>("MID")
+  // Top Rated axis (8 stats, design spec round 2 §5). Default Points
+  // (Vicente's). Switching axes changes the ranking + sub-sentence;
+  // pre-tournament data falls back to position-affinity × rating.
+  const [topRatedAxis, setTopRatedAxis] = useState<TopRatedAxis>("points")
   // Comp scope for the Wunderkinds rail. Default Vicente's; toggling
   // changes which comp's top managers display (and where "View all"
   // routes). Backend support for per-comp manager queries lives in a
@@ -263,7 +290,8 @@ export function Dashboard() {
       ? "Earn points in matches"
       : "Build a squad"
 
-  const currentPositionTop = useMemo(() => topByPosition(positionTab), [positionTab])
+  const currentTopRatedAxis = useMemo(() => TOP_RATED_AXES.find((a) => a.key === topRatedAxis)!, [topRatedAxis])
+  const currentTopRatedPlayers = useMemo(() => topByAxis(topRatedAxis), [topRatedAxis])
 
   const dateLabel = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })
 
@@ -429,35 +457,31 @@ export function Dashboard() {
               )}
             </section>
 
-            {/* ---- Top rated by position (tabbed) ------------------------ */}
-            <Section
-              title={`Top rated · ${POSITION_GROUPS.find((g) => g.position === positionTab)?.label}`}
-              linkHref="/marketplace"
-              linkText="Browse market"
-            >
-              <div className="flex gap-1 mb-5">
-                {POSITION_GROUPS.map((g) => (
-                  <button
-                    key={g.position}
-                    onClick={() => setPositionTab(g.position)}
-                    className={cn(
-                      "mono tab text-[11px] font-semibold px-3 py-1.5 rounded-sm transition-colors",
-                      positionTab === g.position
-                        ? "bg-surface-elevated text-text-primary border border-border-soft"
-                        : "text-muted border border-transparent hover:text-text-primary",
-                    )}
-                  >
-                    {g.short}
-                  </button>
-                ))}
+            {/* ---- Top rated · 8-axis stat dropdown (design spec round 2 §5)
+                Points (Vicente's) · Goals (Cristiano's) · Assists
+                (Lionel's) · Saves (Thibaut's) · Cards (Sergio's) ·
+                Setpiece (Juninho's) · Defense (Ngolo's) · Passing
+                (Luka's). Sub-sentence under the title swaps per axis. */}
+            <section className="tf-card p-5">
+              <div className="mb-3.5 flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="font-display text-[22px]">Top rated</h3>
+                  <p className="mono text-[10px] text-muted tracking-[0.14em] uppercase mt-1">
+                    {currentTopRatedAxis.sub}
+                  </p>
+                </div>
+                <CompDropdown
+                  mode="pill"
+                  selectedKey={topRatedAxis}
+                  options={TOP_RATED_AXES.map((a) => ({
+                    key: a.key,
+                    label: `${a.label} · ${a.comp}`,
+                  }))}
+                  onChange={(k) => setTopRatedAxis(k as TopRatedAxis)}
+                />
               </div>
-              {/* Same horizontal-scroll pattern as Your Collection. Each
-                  card is followed by the player's season match-rating
-                  (6.0–9.5 Opta-style scale) — performance, not base
-                  rating, drives this rail. The leader is tinted with
-                  the World Class rank colour, the rest stay muted. */}
               <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">
-                {currentPositionTop.map((p, i) => (
+                {currentTopRatedPlayers.map((p, i) => (
                   <button
                     key={p.id}
                     type="button"
@@ -475,7 +499,7 @@ export function Dashboard() {
                   </button>
                 ))}
               </div>
-            </Section>
+            </section>
 
             {/* ---- Your collection strip --------------------------------- */}
             {isAuthenticated && hasClaimed && cards.length > 0 && (

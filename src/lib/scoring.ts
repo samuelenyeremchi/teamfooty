@@ -32,6 +32,17 @@ export interface RawMatchStats {
   dribbledPast: number
   errorsLeadingToGoal: number
   manOfTheMatch: boolean
+  // ---- Paid-API-only fields (default 0 until API-Football paid tier
+  // is wired). The 6-comp pivot scorers consume these; Vicente's
+  // scoring (calculateMatchPoints) ignores them. Defaulting to 0 keeps
+  // mock data + free-tier fixtures working — those comps just score 0
+  // for every match until real data arrives.
+  goalsInBox: number          // Cristiano's: 3 pts each
+  goalsOutsideBox: number     // Cristiano's: 4 pts each
+  freekickGoals: number       // Cristiano's: 5 pts each (subset of goals)
+  penaltyGoals: number        // Cristiano's: 2 pts each (subset of goals)
+  bigChancesCreated: number   // Luka's: 5 pts each (separate from chancesCreated)
+  goalLineClearances: number  // Ngolo's: 3 pts each (subset of clearances)
 }
 
 export function calculateMatchPoints(stats: RawMatchStats): number {

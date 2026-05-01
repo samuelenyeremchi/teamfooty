@@ -17,28 +17,28 @@ const steps: Step[] = [
     number: "01",
     title: "Claim your free pack",
     description:
-      "Sign up and get 11 random player cards instantly — plus $100 in trading credit. No purchase needed.",
+      "Sign up and get 11 random player cards instantly — plus $100 in trading credit. One pack per user during Season Zero.",
     Icon: Package,
   },
   {
     number: "02",
-    title: "Build your squad",
+    title: "Six competitions, one squad",
     description:
-      "Pick 8 starters in a 1-3-3-1 formation and name your captain for 1.5× points. Bench three reserves.",
+      "Build Vicente's lineup (8 starters + captain). Stat-comp picks pre-fill from your pack — pick goalscorers for Cristiano's, busy GKs for Thibaut's, etc.",
     Icon: Users,
   },
   {
     number: "03",
-    title: "Trade to improve",
+    title: "Trade for fit",
     description:
-      "Buy and sell on the marketplace, or barter card-for-card with zero fees. 5% fee on cash trades builds the Season Pool — cards now, cash from S26/27.",
+      "Buy, sell, barter — one marketplace serves all six competitions. 6% fee on cash trades funds each comp's pool. Barter is zero-fee.",
     Icon: Repeat,
   },
   {
     number: "04",
-    title: "Earn rewards",
+    title: "Test-USDC payouts",
     description:
-      "Rack up fantasy points from real World Cup matches. Top performers earn exclusive packs + guaranteed Elite cards for 2026/27.",
+      "Each comp pays test-USDC at end of group + final stages. Top 10% of each comp earn — same mechanic that pays real cash starting Season 26/27.",
     Icon: Trophy,
   },
 ]
@@ -52,7 +52,7 @@ export function HowItWorks() {
             How it works
           </h2>
           <p className="text-muted text-lg max-w-xl mx-auto">
-            From sign-up to Season Zero rewards in four steps.
+            One pack, six competitions, test-USDC payouts. From sign-up to Season Zero rewards.
           </p>
         </div>
 

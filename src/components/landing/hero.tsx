@@ -29,13 +29,13 @@ export function Hero() {
         {/* Headline — display face. Tighter tracking + slightly compressed
             leading so the two-line hero reads as one block. */}
         <h1 className="font-display text-4xl sm:text-6xl lg:text-7xl font-bold text-foreground mb-4 leading-[1.05] tracking-tight">
-          Play fantasy.{" "}
-          <span className="gradient-text">Own your players.</span>
+          Six ways to win the{" "}
+          <span className="gradient-text">World Cup.</span>
         </h1>
 
         <p className="text-lg sm:text-xl text-muted max-w-2xl mx-auto mb-8 leading-relaxed">
-          Claim your pack. Build your squad.
-          Trade for unnoticed gems. Compete for exclusive cards.
+          Claim your free pack of 11 players. Build a lineup, pick goalscorers,
+          assisters, defenders — your cards work in every competition.
         </p>
 
         {/* CTA buttons — sentence case across the board, primary CTA

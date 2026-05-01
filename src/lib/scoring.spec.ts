@@ -45,6 +45,12 @@ function zeroStats(position: Position, minutesPlayed: number = 90): RawMatchStat
     dribbledPast: 0,
     errorsLeadingToGoal: 0,
     manOfTheMatch: false,
+    goalsInBox: 0,
+    goalsOutsideBox: 0,
+    freekickGoals: 0,
+    penaltyGoals: 0,
+    bigChancesCreated: 0,
+    goalLineClearances: 0,
   }
 }
 

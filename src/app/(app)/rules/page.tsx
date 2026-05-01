@@ -13,8 +13,19 @@ import { PageHeader } from "@/components/ui/page-header"
 //   - Marketplace (6% fee split)
 //   - Burn / Combine / Replace
 //
-// Single long-form page, no TOC sidebar yet. Per-comp scoring tables
-// match the locked rules in src/lib/scoring/*.ts and WC_BUILD_PLAN.md.
+// TOC sidebar (sticky desktop, collapsed dropdown mobile) per design
+// spec round 6. Each section has an anchor id matching its slug so
+// HelpButton deep-links land on the right block.
+
+const TOC_ITEMS = [
+  { id: "the-game", label: "The game" },
+  { id: "competitions", label: "Competitions" },
+  { id: "how-it-works", label: "How it works" },
+  { id: "cards-packs", label: "Cards & packs" },
+  { id: "payouts", label: "Payouts" },
+  { id: "marketplace", label: "Marketplace" },
+  { id: "burn", label: "Burn, combine & replace" },
+]
 
 export default function RulesPage() {
   return (
@@ -30,10 +41,42 @@ export default function RulesPage() {
         subtitle="One pack, six competitions, test-USDC payouts. Last updated 2026-04-30."
       />
 
-      <div className="px-5 md:px-10 pt-5 md:pt-6 pb-16 max-w-3xl mx-auto flex flex-col gap-7">
+      <div className="px-5 md:px-10 pt-5 md:pt-6 pb-16 max-w-6xl mx-auto md:flex md:gap-8">
+        {/* TOC sidebar — sticky on desktop, top-of-page jumplist on mobile. */}
+        <aside className="md:sticky md:top-5 md:self-start md:w-52 md:shrink-0 mb-6 md:mb-0">
+          <div className="md:block hidden">
+            <p className="eyebrow mb-2.5">Contents</p>
+            <ul className="space-y-1">
+              {TOC_ITEMS.map((item) => (
+                <li key={item.id}>
+                  <a
+                    href={`#${item.id}`}
+                    className="block px-2 py-1.5 text-sm text-muted hover:text-text-primary hover:bg-foreground/5 rounded-md transition-colors"
+                  >
+                    {item.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+          {/* Mobile: collapsed jumplist as a flex-wrap of pills. */}
+          <div className="md:hidden flex flex-wrap gap-1.5">
+            {TOC_ITEMS.map((item) => (
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                className="mono uppercase text-[10px] tracking-[0.06em] font-semibold px-2.5 py-1 rounded-md border border-border-subtle text-muted hover:text-text-primary"
+              >
+                {item.label}
+              </a>
+            ))}
+          </div>
+        </aside>
+
+      <div className="flex-1 max-w-3xl flex flex-col gap-7">
 
         {/* THE GAME ----------------------------------------------------- */}
-        <Section title="The game">
+        <Section id="the-game" title="The game">
           <p className="text-sm text-text-secondary leading-relaxed">
             TeamFooty has six competitions running across the World Cup. One
             free pack of 11 cards lets you compete in all of them. Each card
@@ -58,7 +101,7 @@ export default function RulesPage() {
         </Section>
 
         {/* COMPETITIONS ------------------------------------------------- */}
-        <Section title="Competitions">
+        <Section id="competitions" title="Competitions">
           <CompCard
             name="Vicente's Patience"
             kind="Lineup competition"
@@ -153,7 +196,7 @@ export default function RulesPage() {
         </Section>
 
         {/* HOW IT WORKS ------------------------------------------------- */}
-        <Section title="How it works">
+        <Section id="how-it-works" title="How it works">
           <Subhead>Submission cadence</Subhead>
           <p className="text-sm text-text-secondary leading-relaxed">
             One round per matchday: <strong>MD1, MD2, MD3</strong> (group
@@ -177,7 +220,7 @@ export default function RulesPage() {
         </Section>
 
         {/* CARDS & PACKS ----------------------------------------------- */}
-        <Section title="Cards &amp; packs">
+        <Section id="cards-packs" title="Cards &amp; packs">
           <div className="grid grid-cols-2 gap-3 text-sm mb-2">
             <Stat label="Starting pack" value="11 cards" />
             <Stat label="Pulls per Season Zero" value="1 (free)" />
@@ -194,7 +237,7 @@ export default function RulesPage() {
         </Section>
 
         {/* PAYOUTS ------------------------------------------------------ */}
-        <Section title="Payouts">
+        <Section id="payouts" title="Payouts">
           <Subhead>Test-USDC during WC</Subhead>
           <p className="text-sm text-text-secondary leading-relaxed">
             Each competition pays <strong>10% of pool at end of group stage</strong>{" "}
@@ -239,7 +282,7 @@ export default function RulesPage() {
         </Section>
 
         {/* MARKETPLACE -------------------------------------------------- */}
-        <Section title="Marketplace">
+        <Section id="marketplace" title="Marketplace">
           <Subhead>Fees</Subhead>
           <table className="w-full text-sm mt-1 border border-border-subtle rounded-md overflow-hidden">
             <thead className="bg-surface-elevated">
@@ -269,7 +312,7 @@ export default function RulesPage() {
         </Section>
 
         {/* BURN -------------------------------------------------------- */}
-        <Section title="Burn, combine &amp; replace">
+        <Section id="burn" title="Burn, combine &amp; replace">
           <p className="text-sm text-text-secondary leading-relaxed">
             <strong>Burn:</strong> Once the group stage ends, cards belonging
             to eliminated teams can be burned for a knockout-team mini-pack.
@@ -285,15 +328,21 @@ export default function RulesPage() {
           </p>
         </Section>
       </div>
+      </div>
     </>
   )
 }
 
 // ---- primitives -------------------------------------------------------
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ id, title, children }: { id?: string; title: string; children: React.ReactNode }) {
   return (
-    <section className="bg-surface-raised border border-border-subtle rounded-lg p-5 md:p-6 flex flex-col gap-3">
+    <section
+      id={id}
+      // scroll-mt accounts for the sticky page-header offset on
+      // anchor jumps so titles aren't hidden under the chrome.
+      className="bg-surface-raised border border-border-subtle rounded-lg p-5 md:p-6 flex flex-col gap-3 scroll-mt-24"
+    >
       <h2 className="font-display text-2xl text-text-primary tracking-tight">{title}</h2>
       {children}
     </section>

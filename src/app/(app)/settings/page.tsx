@@ -21,6 +21,9 @@ import { UserAvatar } from "@/components/ui/user-avatar"
 import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
+import { cn } from "@/lib/utils"
+
+const LOCK_REMINDER_KEY = "tf-round-lock-reminder"
 
 export default function SettingsPage() {
   const router = useRouter()
@@ -32,6 +35,24 @@ export default function SettingsPage() {
   const [nameInput, setNameInput] = useState("")
   const [nameStatus, setNameStatus] = useState<string | null>(null)
   const [showSignoutConfirm, setShowSignoutConfirm] = useState(false)
+
+  // Round-lock reminder preference (design spec round 5 / settings).
+  // Single toggle: on = 2h + 1h push notifications fire before each
+  // round lock. Stored in localStorage for v0; backend column is a
+  // post-WC ticket.
+  const [lockReminderOn, setLockReminderOn] = useState(true)
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    const stored = window.localStorage.getItem(LOCK_REMINDER_KEY)
+    if (stored != null) setLockReminderOn(stored === "1")
+  }, [])
+  const toggleLockReminder = () => {
+    const next = !lockReminderOn
+    setLockReminderOn(next)
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(LOCK_REMINDER_KEY, next ? "1" : "0")
+    }
+  }
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -153,6 +174,34 @@ export default function SettingsPage() {
                 </p>
               </div>
               <PushToggle userId={userId} hideBeforeClaim hasClaimed={hasClaimed} />
+            </div>
+          )}
+          {hasClaimed && (
+            <div className="flex items-center justify-between gap-4 pt-3 border-t border-border-subtle">
+              <div>
+                <p className="text-text-primary text-sm">Round-lock reminders</p>
+                <p className="text-muted text-xs mt-0.5">
+                  Single toggle. On = 2h + 1h reminders fire before each round lock.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={toggleLockReminder}
+                role="switch"
+                aria-checked={lockReminderOn}
+                className={cn(
+                  "relative w-11 h-6 rounded-full transition-colors shrink-0",
+                  lockReminderOn ? "bg-primary" : "bg-muted/30",
+                )}
+                aria-label="Round-lock reminders"
+              >
+                <span
+                  className={cn(
+                    "absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform",
+                    lockReminderOn && "translate-x-5",
+                  )}
+                />
+              </button>
             </div>
           )}
         </div>

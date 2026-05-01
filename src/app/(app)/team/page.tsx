@@ -198,8 +198,9 @@ export default function TeamPage() {
 
   return (
     <div className="relative">
-      {/* Comp switcher header — title + subtitle + lock countdown chip
-          on the right per design spec round 1. */}
+      {/* Comp switcher — full-width dropdown title. No trailing lock
+          chip (banner above main handles "lock approaching" globally).
+          Comp options capitalized in the menu. */}
       <div className="px-5 md:px-10 pt-5 md:pt-6 pb-3 border-b border-border-subtle">
         <CompDropdown
           mode="page"
@@ -207,29 +208,28 @@ export default function TeamPage() {
           options={compOptions}
           onChange={setSelectedCompId}
           subtitle={comp?.subtitle}
-          trailing={<LockCountdown lockAt={currentLockAt} />}
+          fullWidth
         />
       </div>
 
       {/* Comp body */}
       {comp?.kind === "lineup" ? (
         <>
-          {/* Toolbar: Lineup Fill toggle. Edit Formation + Save Lineup
-              live inside TeamBuilder's chrome (existing). */}
-          <div className="px-5 md:px-10 pt-3 flex items-center justify-end gap-2">
-            <LineupFillToggle compId={comp.id} />
-          </div>
-          <TeamBuilder cards={cards} onSave={handleSaveVicentes} initialSquad={initialSquad} />
-          {/* Vicente's: details band (6 fields) + Logs + Analyze.
-              Sits below the TeamBuilder so the pitch + bench stay together
-              as the primary build surface and the details/logs/analyze
-              sit as supplementary context. */}
+          <TeamBuilder
+            cards={cards}
+            onSave={handleSaveVicentes}
+            initialSquad={initialSquad}
+            extraToolbarChildren={<LineupFillToggle compId={comp.id} />}
+          />
+          {/* Available + Logs + Analyze sit below TeamBuilder. The
+              6-field details band lives inside TeamBuilder's body so
+              it sits between bench and the rest of the page. */}
           <div className="px-5 md:px-10 pb-16 space-y-6">
             <DetailsBand
               variant="vicentes"
               fields={{
                 lastRoundPoints: null,
-                currentRoundLabel: currentRoundLabel ? `Round · ${currentRoundLabel}` : null,
+                currentRoundLabel: currentRoundLabel,
                 currentRoundPoints: null,
                 projectedPoints: null,
                 captainName,
@@ -254,13 +254,12 @@ export default function TeamPage() {
               roundLabel={currentRoundLabel}
               lockAt={currentLockAt}
             />
-            {/* Stat-comp: 2-field details band + Logs + Analyze. */}
             <div className="px-5 md:px-10 pb-16 space-y-6">
               <DetailsBand
                 variant="stat"
                 fields={{
                   lastRoundPoints: null,
-                  currentRoundLabel: currentRoundLabel ? `Round · ${currentRoundLabel}` : null,
+                  currentRoundLabel: currentRoundLabel,
                   currentRoundPoints: null,
                   projectedPoints: null,
                 }}

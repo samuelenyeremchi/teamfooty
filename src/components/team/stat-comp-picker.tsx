@@ -223,31 +223,50 @@ export function StatCompPicker({ comp, roundId, roundLabel, lockAt }: StatCompPi
         <LineupFillToggle compId={comp.id} />
       </div>
 
-      {/* Lineup grid (starters) */}
+      {/* Lineup — green pitch with mowed-turf stripes; shorts silhouettes
+          for empty slots. Same visual language as Vicente's pitch so
+          stat comps feel like fielding a team rather than picking from
+          a list. Bench sits below the pitch. */}
       <section>
         <div className="eyebrow mb-2.5">Lineup</div>
-        <div className={cn("grid gap-3", comp.starterSlots === 2 ? "grid-cols-2" : "grid-cols-3")}>
-          {starterSlotIds.map((slot, idx) => {
-            const cardId = localPicks[slot]
-            const card = cardId ? cardById.get(cardId) : null
-            const wasPreFilled = serverPicks.find((r) => r.slot === slot)?.isPreFilled
-            return (
-              <SlotTile
-                key={slot}
-                slot={slot}
-                index={idx + 1}
-                card={card}
-                disabled={locked}
-                isPreFilled={Boolean(wasPreFilled && card)}
-                onClick={() => handleSlotClick(slot)}
-                onClear={() => handleSlotClear(slot)}
-              />
-            )
-          })}
+        <div
+          className="relative overflow-hidden rounded-md p-4 md:p-5 -mx-1 md:mx-0"
+          style={{
+            background: `
+              radial-gradient(80% 60% at 50% 30%, rgba(34,197,94,0.20) 0%, transparent 65%),
+              linear-gradient(180deg, #0d1811 0%, #0a120d 100%)
+            `,
+          }}
+        >
+          <div className="pitch-stripes absolute inset-0 opacity-50" aria-hidden />
+          {/* Center-circle accent — same broadcast vocabulary as
+              the Vicente's pitch. */}
+          <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 flex justify-center pointer-events-none" aria-hidden>
+            <div className="w-32 h-32 rounded-full border border-white/10" />
+          </div>
+          <div className={cn("relative grid gap-3", comp.starterSlots === 2 ? "grid-cols-2" : "grid-cols-3")}>
+            {starterSlotIds.map((slot, idx) => {
+              const cardId = localPicks[slot]
+              const card = cardId ? cardById.get(cardId) : null
+              const wasPreFilled = serverPicks.find((r) => r.slot === slot)?.isPreFilled
+              return (
+                <SlotTile
+                  key={slot}
+                  slot={slot}
+                  index={idx + 1}
+                  card={card}
+                  disabled={locked}
+                  isPreFilled={Boolean(wasPreFilled && card)}
+                  onClick={() => handleSlotClick(slot)}
+                  onClear={() => handleSlotClear(slot)}
+                />
+              )
+            })}
+          </div>
         </div>
       </section>
 
-      {/* Bench */}
+      {/* Bench — sits below the pitch per spec. */}
       <section>
         <div className="eyebrow mb-2.5">Bench</div>
         <div className={cn("grid gap-3", comp.benchSlots === 1 ? "grid-cols-1 max-w-[140px]" : "grid-cols-2")}>
@@ -418,17 +437,34 @@ function SlotTile({
       disabled={disabled}
       className={cn(
         "aspect-[63/88] flex flex-col items-center justify-center rounded-md",
-        "border-2 border-dashed border-border-subtle text-muted",
+        // Bench tiles are off-pitch (no green wash behind) so they
+        // get a regular dashed border. Pitch tiles render against a
+        // green field so we use a translucent white border to read
+        // against the turf.
+        bench
+          ? "border-2 border-dashed border-border-subtle text-muted"
+          : "border-2 border-dashed border-white/30 text-white/70",
         "transition-colors",
-        !disabled && "hover:border-primary/40 hover:text-primary cursor-pointer",
+        !disabled && (bench
+          ? "hover:border-primary/40 hover:text-primary cursor-pointer"
+          : "hover:border-white/60 cursor-pointer"),
         disabled && "opacity-50 cursor-not-allowed",
       )}
       aria-label={`Empty slot — tap to pick`}
     >
-      <span className="mono uppercase text-[10px] tracking-[0.14em] font-semibold opacity-60">
+      {/* Shorts silhouette — kit-on-pitch read. Same vocab as
+          Vicente's pitch where empty slots show a player-cut SVG. */}
+      <svg
+        viewBox="0 0 24 24"
+        className="w-7 h-7 opacity-60"
+        fill="currentColor"
+        aria-hidden
+      >
+        <path d="M6 3h12l-1 8h-3v10h-4V11H7L6 3z" />
+      </svg>
+      <span className="mono uppercase text-[10px] tracking-[0.14em] font-semibold opacity-70 mt-2">
         {bench ? `Bench ${index}` : `Pick ${index}`}
       </span>
-      <span className="text-[20px] mt-1.5 opacity-40">+</span>
     </button>
   )
 }

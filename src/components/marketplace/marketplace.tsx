@@ -86,7 +86,11 @@ export function Marketplace() {
   })
   const [sortBy, setSortBy] = useState<SortBy>(() => {
     const s = searchParams.get("sort")
-    return VALID_SORTS.includes(s as any) ? (s as SortBy) : "price-high"
+    // Default = rating per design spec ("default browse setting are
+    // all the players, sorted by rating"). Browse view fans across
+    // every WC player; rating gives a meaningful first ordering pre-
+    // tournament without requiring live points data.
+    return VALID_SORTS.includes(s as any) ? (s as SortBy) : "rating"
   })
   const { balance: prizePoolBalance } = usePrizePool()
   const [selectedListing, setSelectedListing] = useState<ListingData | null>(null)
@@ -118,7 +122,7 @@ export function Marketplace() {
       q: search || null,
       pos: posFilter !== "ALL" ? posFilter : null,
       rarity: rarityFilter !== "ALL" ? rarityFilter : null,
-      sort: sortBy !== "price-high" ? sortBy : null,
+      sort: sortBy !== "rating" ? sortBy : null,
       tab: tab !== "browse" ? tab : null,
       ...overrides,
     }
@@ -370,10 +374,7 @@ export function Marketplace() {
       <div className="px-5 md:px-10 pt-5">
         <div className="grid grid-cols-3 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden">
           <div className="bg-surface-raised px-3 py-3 md:px-[18px] md:py-[14px]">
-            <div className="flex items-center gap-1.5">
-              <span className="eyebrow text-[9px]">Season Pool</span>
-              <HelpButton name="marketplace" size="sm" />
-            </div>
+            <div className="eyebrow text-[9px]">Season Pool</div>
             <div
               className="serif tab text-[18px] md:text-2xl leading-none mt-1.5"
               style={{ color: "var(--brand)" }}
@@ -1100,13 +1101,13 @@ export function Marketplace() {
                 clear when it differs from the default. Helps users who
                 applied a deep-stack sort (Goals · Cristiano's, etc.)
                 remember what's active when they scroll. */}
-            {sortBy !== "total-points" && (
+            {sortBy !== "rating" && (
               <div className="flex items-center gap-2 text-[11px] mono uppercase tracking-[0.06em] text-muted">
                 <span>Sorted by</span>
                 <span className="text-text-primary">{getSortLabel(sortBy as SortKey)}</span>
                 <button
                   type="button"
-                  onClick={() => setSortBy("total-points")}
+                  onClick={() => setSortBy("rating")}
                   className="ml-auto text-[11px] hover:text-text-primary transition-colors"
                   aria-label="Clear sort"
                 >

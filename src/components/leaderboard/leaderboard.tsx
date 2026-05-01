@@ -183,12 +183,7 @@ export function Leaderboard() {
           options={compOptions}
           onChange={(k) => { setSelectedCompId(k); setTab(TOTAL_TAB) }}
           subtitle={subtitle}
-          trailing={
-            <div className="flex items-center gap-3">
-              {liveChip}
-              <HelpButton name="leaderboard" size="sm" />
-            </div>
-          }
+          fullWidth
         />
       </div>
 

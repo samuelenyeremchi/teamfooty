@@ -141,7 +141,7 @@ export function SortMenu({ value, onChange, defaultKey = "rating" }: SortMenuPro
           role="listbox"
           aria-label="Sort listings"
           className={cn(
-            "absolute right-0 top-full mt-2 z-30 w-56",
+            "absolute right-0 top-full mt-2 z-30 w-[260px]",
             "rounded-md border border-border-subtle bg-surface-raised shadow-lg",
             "overflow-hidden",
           )}

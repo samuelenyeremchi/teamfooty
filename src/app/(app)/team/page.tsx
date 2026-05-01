@@ -6,14 +6,22 @@ import { Squad } from "@/types"
 import { TeamBuilder } from "@/components/team/team-builder"
 import { StatCompPicker } from "@/components/team/stat-comp-picker"
 import { CompDropdown } from "@/components/ui/comp-dropdown"
+import { LineupFillToggle } from "@/components/team/lineup-fill-toggle"
+import { DetailsBand } from "@/components/team/details-band"
+import { LogsSection } from "@/components/team/logs-section"
+import { AnalyzeSection } from "@/components/team/analyze-section"
+import { LockCountdown } from "@/components/team/lock-countdown"
 import { Button } from "@/components/ui/button"
 import { useRouter } from "next/navigation"
 import { useAuthFetch } from "@/lib/auth-fetch"
+import { calculateSquadStrength } from "@/lib/scoring"
+import { getStarterSlotKeys } from "@/lib/formations"
 import {
   ACTIVE_COMPETITIONS,
   DEFAULT_COMP_ID,
   getCompMeta,
 } from "@/lib/competitions-meta"
+import type { PlayerCard } from "@/types"
 
 interface RoundInfo {
   id: string
@@ -24,7 +32,7 @@ interface RoundInfo {
 export default function TeamPage() {
   const router = useRouter()
   const authFetch = useAuthFetch()
-  const { cards, hasClaimed, squad, setSquadSlot, setCaptain } = useAppStore()
+  const { cards, hasClaimed, squad, setSquadSlot, setCaptain, userId } = useAppStore()
   const [selectedCompId, setSelectedCompId] = useState<string>(DEFAULT_COMP_ID)
   const [saveToast, setSaveToast] = useState<"saving" | "saved" | "error" | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -162,9 +170,36 @@ export default function TeamPage() {
   const currentRoundLabel = currentRound?.roundLabel ?? null
   const currentLockAt = currentRound ? new Date(currentRound.lockAt) : null
 
+  // Squad strength for Vicente's details band.
+  const squadStrength = useMemo(() => {
+    const cardById = new Map<string, PlayerCard>(cards.map((c) => [c.id, c]))
+    const slotKeys = getStarterSlotKeys(squad.formationId || "1-3-3-1")
+    type SquadRec = Record<string, string | null | unknown>
+    const squadRec = squad as SquadRec
+    const starters = slotKeys
+      .map((k) => squadRec[k])
+      .filter((v): v is string => typeof v === "string")
+      .map((id) => cardById.get(id))
+      .filter((c): c is PlayerCard => Boolean(c))
+    const benchIds = (squad.bench ?? []) as (string | null)[]
+    const benchCards = benchIds
+      .filter((id): id is string => typeof id === "string")
+      .map((id) => cardById.get(id))
+      .filter((c): c is PlayerCard => Boolean(c))
+    return calculateSquadStrength(starters, benchCards, squad.captainCardId ?? null)
+  }, [cards, squad])
+
+  // Captain name for Vicente's details band.
+  const captainName = useMemo(() => {
+    if (!squad.captainCardId) return null
+    const c = cards.find((card) => card.id === squad.captainCardId)
+    return c?.player.shortName ?? null
+  }, [cards, squad.captainCardId])
+
   return (
     <div className="relative">
-      {/* Comp switcher header */}
+      {/* Comp switcher header — title + subtitle + lock countdown chip
+          on the right per design spec round 1. */}
       <div className="px-5 md:px-10 pt-5 md:pt-6 pb-3 border-b border-border-subtle">
         <CompDropdown
           mode="page"
@@ -172,25 +207,68 @@ export default function TeamPage() {
           options={compOptions}
           onChange={setSelectedCompId}
           subtitle={comp?.subtitle}
+          trailing={<LockCountdown lockAt={currentLockAt} />}
         />
       </div>
 
       {/* Comp body */}
       {comp?.kind === "lineup" ? (
-        // Vicente's Patience — existing TeamBuilder, no logic change.
-        <TeamBuilder cards={cards} onSave={handleSaveVicentes} initialSquad={initialSquad} />
+        <>
+          {/* Toolbar: Lineup Fill toggle. Edit Formation + Save Lineup
+              live inside TeamBuilder's chrome (existing). */}
+          <div className="px-5 md:px-10 pt-3 flex items-center justify-end gap-2">
+            <LineupFillToggle compId={comp.id} />
+          </div>
+          <TeamBuilder cards={cards} onSave={handleSaveVicentes} initialSquad={initialSquad} />
+          {/* Vicente's: details band (6 fields) + Logs + Analyze.
+              Sits below the TeamBuilder so the pitch + bench stay together
+              as the primary build surface and the details/logs/analyze
+              sit as supplementary context. */}
+          <div className="px-5 md:px-10 pb-16 space-y-6">
+            <DetailsBand
+              variant="vicentes"
+              fields={{
+                lastRoundPoints: null,
+                currentRoundLabel: currentRoundLabel ? `Round · ${currentRoundLabel}` : null,
+                currentRoundPoints: null,
+                projectedPoints: null,
+                captainName,
+                formationId: squad.formationId || "1-3-3-1",
+                squadStrength,
+              }}
+            />
+            <LogsSection compId={comp.id} userId={userId} />
+            <AnalyzeSection comp={comp} />
+          </div>
+        </>
       ) : comp ? (
         roundLoading ? (
           <div className="px-5 md:px-10 py-12 text-center text-muted text-sm">
             Loading round…
           </div>
         ) : roundInfo?.currentRoundId ? (
-          <StatCompPicker
-            comp={comp}
-            roundId={roundInfo.currentRoundId}
-            roundLabel={currentRoundLabel}
-            lockAt={currentLockAt}
-          />
+          <>
+            <StatCompPicker
+              comp={comp}
+              roundId={roundInfo.currentRoundId}
+              roundLabel={currentRoundLabel}
+              lockAt={currentLockAt}
+            />
+            {/* Stat-comp: 2-field details band + Logs + Analyze. */}
+            <div className="px-5 md:px-10 pb-16 space-y-6">
+              <DetailsBand
+                variant="stat"
+                fields={{
+                  lastRoundPoints: null,
+                  currentRoundLabel: currentRoundLabel ? `Round · ${currentRoundLabel}` : null,
+                  currentRoundPoints: null,
+                  projectedPoints: null,
+                }}
+              />
+              <LogsSection compId={comp.id} userId={userId} />
+              <AnalyzeSection comp={comp} />
+            </div>
+          </>
         ) : (
           <div className="px-5 md:px-10 py-12 text-center text-muted text-sm">
             All rounds for {comp.name} are locked. Picks open at the next round.

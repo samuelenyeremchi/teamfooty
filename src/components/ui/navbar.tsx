@@ -1,11 +1,15 @@
 "use client"
 
-// Mobile-only chrome — glass-backed 52px top bar + iOS-style bottom
-// tab bar. Desktop uses `Sidebar` instead.
+// Top-bar chrome — renders on both mobile and desktop, but with
+// different layouts:
+//   * Mobile (<md): wordmark + help + bell + avatar (avatar opens
+//     the right-edge Sidebar drawer).
+//   * Desktop (md+): wordmark + inline primary nav (Home/Market/
+//     Team/Profile) + help + bell + UserMenu dropdown.
 //
-// Top bar layout (design spec round 2): wordmark on left, bell +
-// avatar on the right. Avatar tap opens the Sidebar as a left-edge
-// drawer; settings drawer is gone (route now lives at /settings).
+// Mobile also gets the iOS-style bottom tab bar with the same
+// primary nav. Desktop has no left rail anymore — primary nav lives
+// inline in this top bar.
 
 import { usePathname } from "next/navigation"
 import { GuardedLink } from "./guarded-link"
@@ -19,17 +23,12 @@ import { cn } from "@/lib/utils"
 import { Button } from "./button"
 import { NotificationBell } from "./notification-bell"
 import { UserAvatar } from "./user-avatar"
+import { UserMenu } from "./user-menu"
 import { HelpButton } from "./help-button"
 import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
 import { helpKeyForPathname } from "@/lib/help-key-for-pathname"
 
-// Primary nav order matches the desktop Sidebar's. "You" is last because
-// it's the low-frequency "me" destination — Home / Market / Team are
-// the daily-use tabs. Icons via Lucide so the whole nav shares one
-// stroke weight + visual vocabulary; FootballPitchIcon is a custom
-// inline SVG matching that vocabulary so the Team tab reads as a
-// pitch rather than a generic "people" affordance.
 const navItems: { href: string; label: string; Icon: React.ComponentType<{ className?: string; strokeWidth?: number }> }[] = [
   { href: "/",            label: "Home",    Icon: HomeIcon },
   { href: "/marketplace", label: "Market",  Icon: Store },
@@ -45,37 +44,61 @@ export function Navbar() {
 
   return (
     <>
-      {/* Mobile top bar — 52px glass-backed. `md:hidden` because Sidebar
-          renders the wordmark + notifications + settings on desktop.
-          Uses a raw rgba background with `backdrop-blur-xl` so content
-          behind the bar subtly reads through. */}
+      {/* Top bar — visible on all breakpoints. Glass-backed 52px on
+          mobile, 56px on desktop. Mobile shows only quick actions on
+          the right; desktop adds inline primary nav between the
+          wordmark and the right-side controls. */}
       <nav
         aria-label="Primary"
-        className="md:hidden fixed top-0 left-0 right-0 z-40 border-b border-border-subtle backdrop-blur-xl"
+        className="fixed top-0 left-0 right-0 z-40 border-b border-border-subtle backdrop-blur-xl"
         style={{ background: "rgba(11,11,12,0.72)", height: 52 }}
       >
-        <div className="h-full flex items-center justify-between px-4">
+        <div className="h-full md:h-[56px] flex items-center justify-between px-4 md:px-6 max-w-screen-2xl mx-auto">
           <GuardedLink href="/" className="flex items-baseline gap-px min-w-0">
-            {/* Anton wordmark — keep two-tone (white "TEAM", acid "FOOTY"). */}
             <span className="font-display text-[22px] leading-none text-text-primary">Team</span>
             <span className="font-display text-[22px] leading-none text-primary">Footy</span>
           </GuardedLink>
 
-          <div className="flex items-center gap-1">
-            {/* Help icon — page-aware. Sits before the bell per spec.
-                Renders for signed-out users too so the landing/help
-                surface is reachable. */}
+          {/* Desktop primary nav — inline. Hidden on mobile (bottom
+              tab bar covers that breakpoint). */}
+          <div className="hidden md:flex items-center gap-1 ml-8">
+            {navItems.map(({ href, label, Icon }) => {
+              const active = pathname === href
+              return (
+                <GuardedLink
+                  key={href}
+                  href={href}
+                  className={cn(
+                    "flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors",
+                    active
+                      ? "text-text-primary bg-foreground/5"
+                      : "text-muted hover:text-text-primary hover:bg-foreground/5",
+                  )}
+                >
+                  <Icon className="w-4 h-4" strokeWidth={active ? 2.25 : 1.75} />
+                  <span>{label}</span>
+                </GuardedLink>
+              )
+            })}
+          </div>
+
+          <div className="flex items-center gap-1 md:ml-auto">
             <HelpButton name={helpKeyForPathname(pathname)} size="md" className="px-2" />
             {isAuthenticated ? (
               <>
                 <NotificationBell variant="icon" />
+                {/* Mobile: avatar opens the right drawer. Desktop:
+                    UserMenu popover handles it. */}
                 <button
                   onClick={() => setSidebarOpen(true)}
                   aria-label="Open menu"
-                  className="w-9 h-9 flex items-center justify-center rounded-[10px] hover:bg-foreground/5 transition-colors"
+                  className="md:hidden w-9 h-9 flex items-center justify-center rounded-[10px] hover:bg-foreground/5 transition-colors"
                 >
                   <UserAvatar src={avatarUrl} name={displayName} size="sm" />
                 </button>
+                <div className="hidden md:block">
+                  <UserMenu />
+                </div>
               </>
             ) : (
               <Button size="sm" onClick={login}>Sign in</Button>
@@ -84,10 +107,7 @@ export function Navbar() {
         </div>
       </nav>
 
-      {/* Mobile bottom tab bar — v3 Stadium pattern. Active tab is a
-          full-fill acid-on-ink cell, inactive tabs are quiet ink with
-          muted icon + mono uppercase label. Hairline dividers between
-          tabs match the broadcast scoreboard chrome. */}
+      {/* Mobile bottom tab bar — primary nav for <md only. */}
       <nav
         aria-label="Mobile"
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-border-subtle"

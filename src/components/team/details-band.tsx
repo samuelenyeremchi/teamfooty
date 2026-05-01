@@ -3,11 +3,12 @@
 // Team page details band.
 //
 // Two variants per design spec:
-//   - Vicente's: 6 fields (Last Round / Round X / Projected /
-//     Captain / Formation / Squad Strength). Desktop: 6 cols × 1 row.
-//     Mobile: 3 rows × 2 cols.
-//   - Stat comps: 2 fields (Last Round / Round X). 2 cols at all
-//     breakpoints.
+//   - Vicente's: 6 cells in a 3 rows × 2 cols grid:
+//       Last Round Points  |  Captain
+//       Total Points       |  Formation
+//       Projected Points   |  Squad Strength
+//   - Stat comps: 2 cells (Last Round / Total Points or current
+//     Round X label).
 //
 // Values are passed in from the parent — page owns the data fetch
 // and projection math; this component is presentation-only.
@@ -16,6 +17,8 @@ import { cn } from "@/lib/utils"
 
 export interface DetailsBandFields {
   lastRoundPoints: number | null
+  /** Tournament-long total points the user has earned in this comp. */
+  totalPoints?: number | null
   currentRoundLabel: string | null
   currentRoundPoints: number | null
   projectedPoints: number | null
@@ -31,7 +34,7 @@ interface DetailsBandProps {
   className?: string
 }
 
-function fmtPts(n: number | null): string {
+function fmtPts(n: number | null | undefined): string {
   if (n == null) return "—"
   const r = Math.round(n * 10) / 10
   return Number.isInteger(r) ? String(r) : r.toFixed(1)
@@ -39,9 +42,10 @@ function fmtPts(n: number | null): string {
 
 export function DetailsBand({ variant, fields, className }: DetailsBandProps) {
   const lastRound = fmtPts(fields.lastRoundPoints)
-  const currentRound = fmtPts(fields.currentRoundPoints)
+  const totalPts = fmtPts(fields.totalPoints)
   const projected = fmtPts(fields.projectedPoints)
-  const currentLabel = fields.currentRoundLabel ?? "Round —"
+  const currentRound = fmtPts(fields.currentRoundPoints)
+  const currentLabel = fields.currentRoundLabel ?? "Current round"
 
   if (variant === "stat") {
     return (
@@ -55,18 +59,21 @@ export function DetailsBand({ variant, fields, className }: DetailsBandProps) {
     )
   }
 
+  // Vicente's: 3 rows × 2 cols. Same layout across breakpoints — the
+  // grid stays 2-wide on desktop and mobile so the pairings (last
+  // round/captain, total/formation, projected/squad-str) read as
+  // statline:metadata pairs.
   return (
     <div className={cn(
-      // Mobile: 2 cols × 3 rows. Desktop: 6 cols × 1 row.
-      "grid grid-cols-2 md:grid-cols-6 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden",
+      "grid grid-cols-2 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden",
       className,
     )}>
-      <Cell label="Last round" value={lastRound} />
-      <Cell label={currentLabel} value={currentRound} tone="brand" />
-      <Cell label="Projected" value={projected} />
+      <Cell label="Last round points" value={lastRound} />
       <Cell label="Captain" value={fields.captainName ?? "—"} text />
+      <Cell label="Total points" value={totalPts} tone="brand" />
       <Cell label="Formation" value={fields.formationId ?? "1-3-3-1"} text />
-      <Cell label="Squad str" value={fields.squadStrength != null ? String(fields.squadStrength) : "—"} />
+      <Cell label="Projected points" value={projected} />
+      <Cell label="Squad strength" value={fields.squadStrength != null ? String(fields.squadStrength) : "—"} />
     </div>
   )
 }
@@ -77,8 +84,6 @@ function Cell({
   label: string
   value: string
   tone?: "brand"
-  /** When true, render value as text (not tabular numerals) — used
-   *  for non-numeric fields like Captain / Formation. */
   text?: boolean
 }) {
   return (

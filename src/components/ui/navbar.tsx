@@ -19,8 +19,10 @@ import { cn } from "@/lib/utils"
 import { Button } from "./button"
 import { NotificationBell } from "./notification-bell"
 import { UserAvatar } from "./user-avatar"
+import { HelpButton } from "./help-button"
 import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
+import { helpKeyForPathname } from "@/lib/help-key-for-pathname"
 
 // Primary nav order matches the desktop Sidebar's. "You" is last because
 // it's the low-frequency "me" destination — Home / Market / Team are
@@ -60,6 +62,10 @@ export function Navbar() {
           </GuardedLink>
 
           <div className="flex items-center gap-1">
+            {/* Help icon — page-aware. Sits before the bell per spec.
+                Renders for signed-out users too so the landing/help
+                surface is reachable. */}
+            <HelpButton name={helpKeyForPathname(pathname)} size="md" className="px-2" />
             {isAuthenticated ? (
               <>
                 <NotificationBell variant="icon" />

@@ -2,14 +2,12 @@
 
 // Shared comp-switcher dropdown. Two render modes:
 //   - "page"  Display typography. Used as the page title on /team
-//             and /leaderboard. Tap title (font-display) to toggle.
+//             and /leaderboard. Tap title to toggle. With fullWidth,
+//             the trigger spans the parent and the menu drops to the
+//             same width.
 //   - "pill"  Compact mono-uppercase pill. Used inline next to
 //             section headers on Homepage rails (Wunderkinds,
 //             Top-Rated) and Profile section toggles.
-//
-// Generic in option shape — caller passes an array of {key, label}.
-// Selected option marked with a brand-color dot; menu closes on
-// outside click (handled via mousedown listener).
 
 import { useEffect, useRef, useState } from "react"
 import { ChevronDown } from "lucide-react"
@@ -27,9 +25,9 @@ interface CompDropdownProps {
   onChange: (key: string) => void
   /** Page-mode only — subtitle displayed beneath the title. */
   subtitle?: React.ReactNode
-  /** Page-mode only — additional content rendered to the right of the
-   *  title (e.g. lock-countdown chip). */
-  trailing?: React.ReactNode
+  /** Page-mode only — render the trigger + menu at parent width
+   *  rather than hugging content. */
+  fullWidth?: boolean
   className?: string
 }
 
@@ -39,14 +37,12 @@ export function CompDropdown({
   options,
   onChange,
   subtitle,
-  trailing,
+  fullWidth,
   className,
 }: CompDropdownProps) {
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement | null>(null)
 
-  // Close on outside click. Capture mousedown so the menu closes
-  // before the click reaches another interactive element underneath.
   useEffect(() => {
     if (!open) return
     const handler = (e: MouseEvent) => {
@@ -59,32 +55,42 @@ export function CompDropdown({
   }, [open])
 
   const selected = options.find((o) => o.key === selectedKey)
-  const label = selected?.label ?? selectedKey
+  // Page mode capitalizes the comp name to read as a wordmark.
+  const label = mode === "page"
+    ? (selected?.label ?? selectedKey).toUpperCase()
+    : (selected?.label ?? selectedKey)
 
   return (
-    <div ref={containerRef} className={cn("relative inline-block", className)}>
+    <div
+      ref={containerRef}
+      className={cn(
+        "relative",
+        mode === "page" && fullWidth ? "block w-full" : "inline-block",
+        className,
+      )}
+    >
       {mode === "page" ? (
-        <div className="flex items-start justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => setOpen((v) => !v)}
-            className="group flex items-center gap-2 text-left"
-            aria-haspopup="listbox"
-            aria-expanded={open}
-          >
-            <span className="font-display text-[22px] md:text-[28px] leading-none text-text-primary">
-              {label}
-            </span>
-            <ChevronDown
-              className={cn(
-                "w-5 h-5 md:w-6 md:h-6 text-muted transition-transform",
-                open && "rotate-180",
-              )}
-              strokeWidth={2}
-            />
-          </button>
-          {trailing && <div className="shrink-0">{trailing}</div>}
-        </div>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className={cn(
+            "flex items-center gap-2 text-left",
+            fullWidth && "w-full justify-between",
+          )}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+        >
+          <span className="font-display text-[22px] md:text-[28px] leading-none text-text-primary tracking-tight whitespace-nowrap">
+            {label}
+          </span>
+          <ChevronDown
+            className={cn(
+              "w-5 h-5 md:w-6 md:h-6 text-muted transition-transform shrink-0",
+              open && "rotate-180",
+            )}
+            strokeWidth={2}
+          />
+        </button>
       ) : (
         <button
           type="button"
@@ -115,13 +121,22 @@ export function CompDropdown({
           role="listbox"
           aria-label="Choose competition"
           className={cn(
-            "absolute z-30 mt-2 min-w-[200px] rounded-md border border-border-subtle",
+            "absolute z-30 mt-2 rounded-md border border-border-subtle",
             "bg-surface-raised shadow-lg overflow-hidden",
-            mode === "pill" ? "right-0" : "left-0",
+            fullWidth && mode === "page"
+              ? "left-0 right-0"
+              : mode === "pill"
+                ? "right-0 min-w-[200px]"
+                : "left-0 min-w-[260px]",
           )}
         >
           {options.map((option) => {
             const isSelected = option.key === selectedKey
+            // Always render comp-name menu items in caps so the
+            // dropdown reads as a wordmark list.
+            const displayLabel = mode === "page"
+              ? option.label.toUpperCase()
+              : option.label
             return (
               <button
                 key={option.key}
@@ -133,9 +148,10 @@ export function CompDropdown({
                   setOpen(false)
                 }}
                 className={cn(
-                  "flex items-center gap-2.5 w-full px-3 py-2 text-left text-sm",
+                  "flex items-center gap-2.5 w-full px-3 py-2.5 text-left",
+                  mode === "page" ? "mono text-[13px] tracking-[0.04em] font-semibold whitespace-nowrap" : "text-sm",
                   "hover:bg-foreground/5 transition-colors",
-                  isSelected ? "text-primary font-semibold" : "text-text-primary",
+                  isSelected ? "text-primary" : "text-text-primary",
                 )}
               >
                 <span
@@ -145,7 +161,7 @@ export function CompDropdown({
                   )}
                   aria-hidden
                 />
-                <span>{option.label}</span>
+                <span>{displayLabel}</span>
               </button>
             )
           })}

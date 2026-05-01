@@ -1,22 +1,56 @@
 "use client"
 
+import { ACTIVE_COMPETITIONS } from "@/lib/competitions-meta"
+
 export function Features() {
   return (
     <section className="py-24 px-4 sm:px-6 bg-gradient-to-b from-background via-card/30 to-background">
       <div className="max-w-6xl mx-auto">
-        {/* Season Zero Rewards Banner (rebranded from Prize Pool — WC 2026
-            pays out cards, not cash; renamed for copy consistency) */}
+        {/* Season Zero Rewards Banner — test-USDC payouts during WC,
+            preview of the cash mechanic launching S26/27. */}
         <div className="relative bg-gradient-to-r from-primary/20 via-primary/10 to-primary/20 border border-primary/30 rounded-xl p-8 sm:p-12 mb-20 overflow-hidden">
           <div className="relative z-10 text-center">
             <p className="text-brand text-sm font-semibold uppercase tracking-[0.18em] mb-3">
               Season Zero rewards
             </p>
             <p className="font-display text-5xl sm:text-7xl font-bold text-foreground mb-3 tracking-tight leading-[1.05]">
-              Packs + Elite Cards
+              Test-USDC payouts
             </p>
             <p className="text-muted text-sm max-w-md mx-auto leading-relaxed">
-              World Cup 2026 is Season Zero — play free, compete for exclusive packs and guaranteed Elite cards. No cash prizes this season.
+              Each competition pays test-USDC at end of group + final stages. Real cash launches Season 26/27 — same mechanic, same wallet.
             </p>
+          </div>
+        </div>
+
+        {/* The Six Competitions — landing-only showcase. Each comp gets
+            a one-line description; tiles route into onboarding via the
+            primary "Claim your free pack" CTA above. */}
+        <div className="mb-20">
+          <h3 className="font-display text-2xl sm:text-3xl font-bold text-foreground text-center mb-3 tracking-tight">
+            The competitions
+          </h3>
+          <p className="text-muted text-sm text-center max-w-md mx-auto mb-10">
+            One inventory, six competitions. Each card works in every comp — trade for the players who fit how you want to win.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {ACTIVE_COMPETITIONS.map((comp) => (
+              <div
+                key={comp.id}
+                className="bg-card border border-card-border rounded-md p-5 hover:border-primary/40 transition-colors"
+              >
+                <div className="mono uppercase text-[10px] tracking-[0.14em] text-primary font-semibold mb-2">
+                  {comp.name}
+                </div>
+                <p className="text-foreground/85 text-sm leading-relaxed mb-2">
+                  {comp.subtitle}
+                </p>
+                <p className="mono uppercase text-[9px] tracking-[0.1em] text-muted">
+                  {comp.kind === "lineup"
+                    ? "8 starters · 3 bench · captain"
+                    : `${comp.starterSlots} starters · ${comp.benchSlots} bench`}
+                </p>
+              </div>
+            ))}
           </div>
         </div>
 
@@ -24,23 +58,23 @@ export function Features() {
             (the rank colour tokens do the visual differentiation). */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           <div className="text-center p-6">
+            <h3 className="font-display text-xl font-semibold text-foreground mb-2 tracking-tight">Multi-use cards</h3>
+            <p className="text-muted text-sm leading-relaxed">
+              One Mbappé works in Vicente&apos;s lineup AND Cristiano&apos;s goalscorer picks AND Lionel&apos;s assist picks. Trade for the players who fit how you want to win.
+            </p>
+          </div>
+
+          <div className="text-center p-6">
             <h3 className="font-display text-xl font-semibold text-foreground mb-2 tracking-tight">Real performance</h3>
             <p className="text-muted text-sm leading-relaxed">
-              Points come from real World Cup match stats. Goals, assists, tackles, saves — position-specific scoring rewards players for what they actually do.
+              Points come from real World Cup match stats. Per-comp scoring: goals for Cristiano&apos;s, assists for Lionel&apos;s, defensive actions for Ngolo&apos;s.
             </p>
           </div>
 
           <div className="text-center p-6">
-            <h3 className="font-display text-xl font-semibold text-foreground mb-2 tracking-tight">Free for Season Zero</h3>
+            <h3 className="font-display text-xl font-semibold text-foreground mb-2 tracking-tight">Free Season Zero</h3>
             <p className="text-muted text-sm leading-relaxed">
-              Every user gets a free starter pack. No entry fee, no hidden costs. Trading is optional — you can compete with just your starter pack, but trading makes it better.
-            </p>
-          </div>
-
-          <div className="text-center p-6">
-            <h3 className="font-display text-xl font-semibold text-foreground mb-2 tracking-tight">Exclusive rewards</h3>
-            <p className="text-muted text-sm leading-relaxed">
-              Top performers earn exclusive packs and guaranteed Elite cards for Season 1 (2026/27). Season Zero rewards are cards, not cash.
+              Free pack. No entry fee. Test-USDC payouts at group + final stages. Real cash launches Season 26/27 with the same mechanic.
             </p>
           </div>
         </div>

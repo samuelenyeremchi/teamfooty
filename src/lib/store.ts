@@ -227,6 +227,19 @@ export const useAppStore = create<AppState>()(
             console.warn("store.claimPack: background mint rejected", e)
           })
 
+          // Seed stat-comp picks via the heuristic. Fire-and-forget — the
+          // user lands on the pack-open "competitions" phase with their
+          // pre-fills visible. A failure here just leaves stat-comp slots
+          // empty; the user can fill them manually on /team. Vicente's
+          // is intentionally NOT pre-filled (user-driven by design).
+          doFetch("/api/picks/prefill", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ userId }),
+          }).catch((e) => {
+            console.warn("store.claimPack: stat-comp prefill rejected", e)
+          })
+
           return { success: true, pack }
         } catch (err) {
           return { success: false, error: err instanceof Error ? err.message : String(err) }

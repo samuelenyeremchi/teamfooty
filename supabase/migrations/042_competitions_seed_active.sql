@@ -64,23 +64,36 @@ ON CONFLICT (id) DO NOTHING;
 
 -- ---- Backfill competition_entries for existing users ----
 --
--- Migration 041 created competition_entries and backfilled every user
--- into 'wc2026'. With 8 scoped rows now seeded, opt every existing user
--- into all 6 active comps (the 2 placeholders stay opt-out — users
--- can't enter them until S26/27).
+-- Migration 041 creates competition_entries. If 041 hasn't been applied
+-- yet, this backfill skips silently — when 041 finally runs, it'll do
+-- its own backfill into 'wc2026', and a re-run of 042 (idempotent) will
+-- then populate the scoped rows.
 --
--- New users will get this entry list at signup via /api/user POST.
+-- With 8 scoped rows now seeded, opt every existing user into the 6
+-- active comps (placeholders stay opt-out — users can't enter Juninho's
+-- or Sergio's until S26/27).
+--
+-- New users get this entry list at signup via /api/user POST.
 
-INSERT INTO competition_entries (user_id, competition_id)
-SELECT u.id, c.id
-  FROM users u
-  CROSS JOIN competitions c
- WHERE c.id IN (
-   'wc2026-vicentes',
-   'wc2026-cristianos',
-   'wc2026-lionels',
-   'wc2026-lukas',
-   'wc2026-ngolos',
-   'wc2026-thibauts'
- )
-ON CONFLICT (user_id, competition_id) DO NOTHING;
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables
+     WHERE table_schema = 'public'
+       AND table_name = 'competition_entries'
+  ) THEN
+    INSERT INTO competition_entries (user_id, competition_id)
+    SELECT u.id, c.id
+      FROM users u
+      CROSS JOIN competitions c
+     WHERE c.id IN (
+       'wc2026-vicentes',
+       'wc2026-cristianos',
+       'wc2026-lionels',
+       'wc2026-lukas',
+       'wc2026-ngolos',
+       'wc2026-thibauts'
+     )
+    ON CONFLICT (user_id, competition_id) DO NOTHING;
+  END IF;
+END $$;

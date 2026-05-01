@@ -2,30 +2,35 @@
 
 import { useState } from "react"
 import { motion, AnimatePresence } from "framer-motion"
-import { ArrowRight, TrendingUp, X } from "lucide-react"
+import { ArrowRight, TrendingUp, X, Check, AlertCircle } from "lucide-react"
 import type { Pack, Player, PlayerRank } from "@/types"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Button } from "@/components/ui/button"
 import { calculatePackValue } from "@/lib/pack-generator"
 import { cn } from "@/lib/utils"
+import { ACTIVE_COMPETITIONS } from "@/lib/competitions-meta"
 
 interface PackOpeningProps {
   pack: Pack
   onComplete: () => void
 }
 
-type Phase = "sealed" | "opening" | "revealing" | "complete"
+type Phase = "sealed" | "opening" | "revealing" | "complete" | "competitions"
 
 /**
- * Pack opening — one card at a time with per-card commentary.
+ * Pack opening — one card at a time with per-card commentary, then a
+ * "you're in 6 competitions" handoff before the user lands on /team.
  *
  * Phases:
- *   sealed    — pack art, user taps to open
- *   opening   — brief dramatic animation
- *   revealing — each card revealed one-at-a-time; rank-tinted backdrop
- *               (radial glow + ray burst) so a rare pull actually feels
- *               rare. User advances manually via sticky-bottom CTA.
- *   complete  — grid summary of all cards + "Build your team" CTA
+ *   sealed       — pack art, user taps to open
+ *   opening      — brief dramatic animation
+ *   revealing    — each card revealed one-at-a-time; rank-tinted
+ *                  backdrop (radial glow + ray burst). User advances
+ *                  manually via sticky-bottom CTA.
+ *   complete     — grid summary of all cards + "Continue" CTA
+ *   competitions — 6-comp tile grid showing prefill status; primary
+ *                  CTA "Build my Vicente's →" fires onComplete which
+ *                  routes user to /team.
  */
 export function PackOpening({ pack, onComplete }: PackOpeningProps) {
   const [phase, setPhase] = useState<Phase>("sealed")
@@ -46,6 +51,8 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
     setCurrentIndex(pack.cards.length - 1)
     setPhase("complete")
   }
+
+  const handleContinue = () => setPhase("competitions")
 
   const currentCard = pack.cards[currentIndex]
   const isLast = currentIndex === pack.cards.length - 1
@@ -283,11 +290,137 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
                   </motion.div>
                 ))}
               </div>
-              <Button onClick={onComplete} size="lg">Build your team</Button>
+              <Button onClick={handleContinue} size="lg">Continue</Button>
             </div>
           </motion.div>
         )}
+
+        {/* COMPETITIONS — handoff to /team after showing the 6-comp
+            picture. Tiles are static / informational; the actual
+            prefill happens server-side after mint, so by the time
+            the user reaches /team their picks are already saved. */}
+        {phase === "competitions" && (
+          <motion.div
+            key="competitions"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="absolute inset-0 overflow-y-auto px-4 py-8"
+          >
+            <CompetitionsHandoff onContinue={onComplete} />
+          </motion.div>
+        )}
       </AnimatePresence>
+    </div>
+  )
+}
+
+// ---------- CompetitionsHandoff ----------
+// Shown after the card-reveal sequence completes. Six tiles describing
+// each WC competition + their prefill status. Vicente's gets a
+// "build it yourself" empty-state badge; stat comps show "✓ Pre-filled"
+// when the heuristic ran. Two CTAs: skip (fires onContinue) and
+// "Build my Vicente's →" (also fires onContinue, routes to /team).
+
+function CompetitionsHandoff({ onContinue }: { onContinue: () => void }) {
+  return (
+    <div className="max-w-3xl mx-auto pb-8">
+      <div className="text-center mb-7">
+        <motion.h2
+          initial={{ y: 8, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ delay: 0.1 }}
+          className="font-display text-2xl md:text-3xl font-bold text-white tracking-tight"
+        >
+          You&apos;re in 6 competitions
+        </motion.h2>
+        <motion.p
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.2 }}
+          className="text-white/70 text-sm mt-2 max-w-md mx-auto"
+        >
+          We picked your stat-comp lineups from your pack. Customize anytime
+          before each round&apos;s lock.
+        </motion.p>
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-2 mb-7">
+        {ACTIVE_COMPETITIONS.map((comp, i) => (
+          <motion.div
+            key={comp.id}
+            initial={{ y: 16, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={{ delay: 0.3 + i * 0.06, duration: 0.32 }}
+          >
+            <CompetitionTile comp={comp} />
+          </motion.div>
+        ))}
+      </div>
+
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ delay: 0.8 }}
+        className="flex flex-col items-center gap-3"
+      >
+        <Button onClick={onContinue} size="lg" className="min-w-[220px]">
+          Build my Vicente&apos;s →
+        </Button>
+        <button
+          type="button"
+          onClick={onContinue}
+          className="text-white/50 text-xs hover:text-white/80 transition-colors"
+        >
+          Skip — I&apos;ll set up later
+        </button>
+      </motion.div>
+    </div>
+  )
+}
+
+// ---------- CompetitionTile ----------
+// One card in the 2x3 grid. Vicente's gets an Empty / "build it
+// yourself" badge; stat comps get the Pre-filled badge.
+
+function CompetitionTile({
+  comp,
+}: {
+  comp: typeof ACTIVE_COMPETITIONS[number]
+}) {
+  const isLineup = comp.kind === "lineup"
+  const slotSummary = isLineup
+    ? "8 starters · 3 bench · captain"
+    : `${comp.starterSlots} starters · ${comp.benchSlots} bench`
+
+  return (
+    <div
+      className={cn(
+        "rounded-md border px-4 py-3.5",
+        "bg-white/[0.04] border-white/10",
+      )}
+    >
+      <div className="flex items-start justify-between gap-3 mb-1.5">
+        <div className="mono uppercase text-[10px] tracking-[0.14em] text-white font-semibold">
+          {comp.name}
+        </div>
+        {isLineup ? (
+          <span className="inline-flex items-center gap-1 text-[10px] text-amber-300 mono uppercase tracking-[0.06em] font-semibold shrink-0">
+            <AlertCircle className="w-3 h-3" strokeWidth={2.4} />
+            Build it
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 text-[10px] text-emerald-300 mono uppercase tracking-[0.06em] font-semibold shrink-0">
+            <Check className="w-3 h-3" strokeWidth={2.8} />
+            Pre-filled
+          </span>
+        )}
+      </div>
+      <p className="text-white/70 text-xs leading-relaxed mb-1.5">
+        {comp.subtitle}
+      </p>
+      <p className="mono uppercase text-[9px] tracking-[0.1em] text-white/40">
+        {slotSummary}
+      </p>
     </div>
   )
 }

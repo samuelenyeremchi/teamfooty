@@ -28,6 +28,20 @@ function deepLinkForType(type: string, data?: Record<string, unknown>): string {
       return "/team"
     case "reward_queued":
       return "/profile"
+    case "settlement_paid":
+      // Settlement notification — link to /leaderboard with the comp
+      // pre-selected so the user can see their final placement.
+      if (data && typeof data.compId === "string") {
+        return `/leaderboard?compId=${encodeURIComponent(data.compId)}`
+      }
+      return "/leaderboard"
+    case "round_lock_approaching":
+      // Lock-imminent push — sends user to /team to customize their
+      // picks while there's still time. Comp pre-selected if known.
+      if (data && typeof data.compId === "string") {
+        return `/team?compId=${encodeURIComponent(data.compId)}`
+      }
+      return "/team"
     default:
       if (data && typeof data.playerName === "string") {
         return `/marketplace?q=${encodeURIComponent(data.playerName)}`
@@ -113,4 +127,51 @@ export async function notifyOfferAccepted(buyerId: string, playerName: string, a
 
 export async function notifyScoringUpdate(userId: string, points: number) {
   await notifyUser(userId, "scoring_update", "Points Updated", `Your squad earned ${points} points from recent matches`, { points })
+}
+
+/** Settlement complete — payout worker fires this after a successful
+ *  on-chain mint. Title + body match the design-spec push copy. */
+export async function notifySettlementDelivered(opts: {
+  userId: string
+  compId: string
+  compName: string
+  stage: "group" | "final"
+  rank: number
+  totalEntries: number
+  amountUsdc: number
+  txHash: string
+}) {
+  const { userId, compId, compName, stage, rank, totalEntries, amountUsdc, txHash } = opts
+  const stageLabel = stage === "group" ? "Group stage" : "Final"
+  await notifyUser(
+    userId,
+    "settlement_paid",
+    `${stageLabel} settled · ${compName}`,
+    `You placed #${rank.toLocaleString()} of ${totalEntries.toLocaleString()} · earned $${amountUsdc.toFixed(2)} test USDC`,
+    { compId, compName, stage, rank, totalEntries, amountUsdc, txHash },
+  )
+}
+
+/** Round-lock approaching — round-lock-reminder cron fires this at 2h
+ *  and 1h thresholds. Threshold passed in so the body copy matches
+ *  the user's perceived urgency.
+ *
+ *  Payload includes compId so the deep-link routes the user straight
+ *  to /team scoped to that comp. */
+export async function notifyRoundLockApproaching(opts: {
+  userId: string
+  compId: string
+  compName: string
+  roundLabel: string
+  hoursRemaining: 1 | 2
+}) {
+  const { userId, compId, compName, roundLabel, hoursRemaining } = opts
+  const urgency = hoursRemaining === 1 ? "1 hour" : "2 hours"
+  await notifyUser(
+    userId,
+    "round_lock_approaching",
+    `${roundLabel} locks in ${urgency}`,
+    `${compName} picks freeze when the round locks. Customize now to lock in your lineup.`,
+    { compId, compName, roundLabel, hoursRemaining },
+  )
 }

@@ -167,6 +167,21 @@ function compositeScore(
 
 // ---- Public API ----
 
+/** Return a comp-fit score for a single player. Higher = better fit
+ *  for the comp's scoring profile. Used by the team-page picker UI to
+ *  rank inventory cards by relevance to the active stat comp. Same
+ *  formula as the internal heuristic so picker order matches pre-fill
+ *  selections. Returns 0 for comp ids that don't have a heuristic
+ *  (Vicente's, placeholders). */
+export function compFitScore(
+  player: Player,
+  competitionId: string,
+  history?: StatsHistory,
+): number {
+  if (!(competitionId in POSITION_AFFINITY)) return 0
+  return compositeScore(competitionId as CompId, player, history)
+}
+
 export interface PickResult {
   starters: PlayerCard[]
   bench: PlayerCard[]

@@ -1,35 +1,83 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useAppStore } from "@/lib/store"
 import { Squad } from "@/types"
 import { TeamBuilder } from "@/components/team/team-builder"
+import { StatCompPicker } from "@/components/team/stat-comp-picker"
+import { CompDropdown } from "@/components/ui/comp-dropdown"
 import { Button } from "@/components/ui/button"
 import { useRouter } from "next/navigation"
 import { useAuthFetch } from "@/lib/auth-fetch"
+import {
+  ACTIVE_COMPETITIONS,
+  DEFAULT_COMP_ID,
+  getCompMeta,
+} from "@/lib/competitions-meta"
+
+interface RoundInfo {
+  id: string
+  roundLabel: string
+  lockAt: string
+}
 
 export default function TeamPage() {
   const router = useRouter()
   const authFetch = useAuthFetch()
   const { cards, hasClaimed, squad, setSquadSlot, setCaptain } = useAppStore()
+  const [selectedCompId, setSelectedCompId] = useState<string>(DEFAULT_COMP_ID)
   const [saveToast, setSaveToast] = useState<"saving" | "saved" | "error" | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
 
-  // Auto-dismiss toast
+  // Per-comp round metadata — fetched on comp change so the StatComp
+  // picker knows which round to scope picks to + when it locks.
+  const [roundInfo, setRoundInfo] = useState<{ currentRoundId: string | null; rounds: RoundInfo[] } | null>(null)
+  const [roundLoading, setRoundLoading] = useState(false)
+
+  // Comp metadata for the active selection. Drives the page title
+  // (via CompDropdown) + which sub-component renders below.
+  const comp = getCompMeta(selectedCompId)
+
+  // Auto-dismiss save toast (only relevant on Vicente's; stat comps
+  // surface their own status row).
   useEffect(() => {
     if (saveToast === "saved") {
-      const timer = setTimeout(() => setSaveToast(null), 2000)
-      return () => clearTimeout(timer)
+      const t = setTimeout(() => setSaveToast(null), 2000)
+      return () => clearTimeout(t)
     }
     if (saveToast === "error") {
-      const timer = setTimeout(() => setSaveToast(null), 4000)
-      return () => clearTimeout(timer)
+      const t = setTimeout(() => setSaveToast(null), 4000)
+      return () => clearTimeout(t)
     }
   }, [saveToast])
 
-  // Build initial starters from saved squad (all possible slots)
+  // Fetch rounds whenever comp changes. Stat comps need round + lock
+  // info; Vicente's also benefits (lock countdown chip alongside the
+  // existing builder header) but currently only StatCompPicker reads it.
+  useEffect(() => {
+    let cancelled = false
+    setRoundLoading(true)
+    fetch(`/api/competition-rounds?compId=${selectedCompId}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (cancelled) return
+        setRoundInfo({
+          currentRoundId: d.currentRoundId ?? null,
+          rounds: d.rounds ?? [],
+        })
+      })
+      .catch(() => {
+        if (!cancelled) setRoundInfo({ currentRoundId: null, rounds: [] })
+      })
+      .finally(() => {
+        if (!cancelled) setRoundLoading(false)
+      })
+    return () => { cancelled = true }
+  }, [selectedCompId])
+
+  // Vicente's-only: build initial squad shape from store
   const allSlots = ["gk", "def1", "def2", "def3", "def4", "mid1", "mid2", "mid3", "mid4", "fwd1", "fwd2", "fwd3"] as const
-  const initialSquad = {
+  const initialSquad = useMemo(() => ({
     formationId: squad.formationId || "1-3-3-1",
     starters: Object.fromEntries(
       allSlots.map((slot) => {
@@ -41,9 +89,9 @@ export default function TeamPage() {
     ),
     bench: squad.bench.map((id) => id ? cards.find((c) => c.id === id) || null : null),
     captainCardId: squad.captainCardId,
-  }
+  }), [squad, cards])
 
-  // If user hasn't claimed a pack yet, redirect them
+  // Empty-state — same gate as before, applies regardless of comp.
   if (!hasClaimed || cards.length === 0) {
     return (
       <div className="max-w-2xl mx-auto p-4 pt-20 text-center">
@@ -59,38 +107,31 @@ export default function TeamPage() {
     )
   }
 
-  const handleSave = async (newSquad: Squad) => {
+  // ---- Vicente's save (existing flow, unchanged behaviour) ---------------
+
+  const handleSaveVicentes = async (newSquad: Squad) => {
     setSaveToast("saving")
     setSaveError(null)
-
-    // Persist each slot to the store
     const allSlotKeys = ["gk", "def1", "def2", "def3", "def4", "mid1", "mid2", "mid3", "mid4", "fwd1", "fwd2", "fwd3"]
     for (const slot of allSlotKeys) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const card = (newSquad.starters as any)[slot]
       setSquadSlot(slot, card?.id || null)
     }
-    // Save formation ID
     useAppStore.setState((state) => ({
-      squad: { ...state.squad, formationId: (newSquad as unknown as { formationId?: string }).formationId || "1-3-3-1" }
+      squad: { ...state.squad, formationId: (newSquad as unknown as { formationId?: string }).formationId || "1-3-3-1" },
     }))
-
-    // Bench
     newSquad.bench.forEach((card, i) => {
       setSquadSlot(`bench${i}`, card?.id || null)
     })
-
-    // Captain
     setCaptain(newSquad.captainCardId)
 
-    // Read updated state and persist to server with auth token
     const state = useAppStore.getState()
     if (!state.userId) {
       setSaveToast("error")
       setSaveError("Not signed in")
       return
     }
-
     try {
       const res = await authFetch("/api/squad", {
         method: "POST",
@@ -107,23 +148,69 @@ export default function TeamPage() {
       setSaveError("Network error")
       return
     }
-
     setSaveToast("saved")
   }
 
+  // ---- Render ------------------------------------------------------------
+
+  const compOptions = ACTIVE_COMPETITIONS.map((c) => ({
+    key: c.id,
+    label: c.name,
+  }))
+
+  const currentRound = roundInfo?.rounds.find((r) => r.id === roundInfo.currentRoundId) ?? null
+  const currentRoundLabel = currentRound?.roundLabel ?? null
+  const currentLockAt = currentRound ? new Date(currentRound.lockAt) : null
+
   return (
     <div className="relative">
-      <TeamBuilder cards={cards} onSave={handleSave} initialSquad={initialSquad} />
+      {/* Comp switcher header */}
+      <div className="px-5 md:px-10 pt-5 md:pt-6 pb-3 border-b border-border-subtle">
+        <CompDropdown
+          mode="page"
+          selectedKey={selectedCompId}
+          options={compOptions}
+          onChange={setSelectedCompId}
+          subtitle={comp?.subtitle}
+        />
+      </div>
 
-      {/* Save toast */}
-      {saveToast && (
+      {/* Comp body */}
+      {comp?.kind === "lineup" ? (
+        // Vicente's Patience — existing TeamBuilder, no logic change.
+        <TeamBuilder cards={cards} onSave={handleSaveVicentes} initialSquad={initialSquad} />
+      ) : comp ? (
+        roundLoading ? (
+          <div className="px-5 md:px-10 py-12 text-center text-muted text-sm">
+            Loading round…
+          </div>
+        ) : roundInfo?.currentRoundId ? (
+          <StatCompPicker
+            comp={comp}
+            roundId={roundInfo.currentRoundId}
+            roundLabel={currentRoundLabel}
+            lockAt={currentLockAt}
+          />
+        ) : (
+          <div className="px-5 md:px-10 py-12 text-center text-muted text-sm">
+            All rounds for {comp.name} are locked. Picks open at the next round.
+          </div>
+        )
+      ) : (
+        <div className="px-5 md:px-10 py-12 text-center text-muted text-sm">
+          Unknown competition.
+        </div>
+      )}
+
+      {/* Save toast — Vicente's only */}
+      {saveToast && comp?.kind === "lineup" && (
         <div className="fixed top-20 left-1/2 z-50 toast-animate">
           <div className={`px-4 py-2 rounded-lg shadow-lg flex items-center gap-2 text-sm font-medium ${
             saveToast === "saving"
               ? "bg-card border border-card-border text-muted"
               : saveToast === "saved"
-              ? "bg-card border border-primary/40 text-primary"
-              : "bg-card border border-state-danger/40 text-state-danger"
+                ? "bg-card border border-primary/40 text-primary"
+                : "bg-card border border-state-danger/40 text-state-danger"
           }`}>
             {saveToast === "saving" && (
               <>

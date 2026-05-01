@@ -11,6 +11,14 @@ import { cn } from "@/lib/utils"
 //     browse, notifications panel).
 //   - sm: inline / slim empty states inside modal slides or tabs.
 
+/** Tone matrix per design spec round 7:
+ *   - default      neutral void ("nothing here yet")
+ *   - encouraging  pre-event, action available — brand-tinted
+ *   - calm         post-event / completed — muted
+ *   - warning      failure / retry available — state-warning amber
+ */
+export type EmptyStateTone = "default" | "encouraging" | "calm" | "warning"
+
 interface EmptyStateProps {
   /** Lucide icon at w-5 h-5 (sm) or w-6 h-6 (md). Optional — if absent
    *  we show a thin surface puck without an icon. */
@@ -23,7 +31,16 @@ interface EmptyStateProps {
   action?: ReactNode
   /** Size variant. Defaults to md. */
   size?: "sm" | "md"
+  /** Tone variant — drives icon + body color. Defaults to "default". */
+  tone?: EmptyStateTone
   className?: string
+}
+
+const TONE_STYLES: Record<EmptyStateTone, { iconBg: string; iconText: string; body: string }> = {
+  default:     { iconBg: "bg-foreground/5",    iconText: "text-muted",         body: "text-muted" },
+  encouraging: { iconBg: "bg-primary/10",      iconText: "text-primary",       body: "text-text-secondary" },
+  calm:        { iconBg: "bg-foreground/5",    iconText: "text-muted",         body: "text-muted" },
+  warning:     { iconBg: "bg-state-warning/10", iconText: "text-state-warning", body: "text-text-secondary" },
 }
 
 export function EmptyState({
@@ -32,9 +49,11 @@ export function EmptyState({
   description,
   action,
   size = "md",
+  tone = "default",
   className,
 }: EmptyStateProps) {
   const isSm = size === "sm"
+  const styles = TONE_STYLES[tone]
   return (
     <div
       className={cn(
@@ -46,7 +65,8 @@ export function EmptyState({
       {icon && (
         <div
           className={cn(
-            "flex items-center justify-center rounded-full bg-foreground/5 text-muted",
+            "flex items-center justify-center rounded-full",
+            styles.iconBg, styles.iconText,
             isSm ? "w-9 h-9 [&>svg]:w-4 [&>svg]:h-4" : "w-12 h-12 [&>svg]:w-5 [&>svg]:h-5",
           )}
           aria-hidden
@@ -63,7 +83,7 @@ export function EmptyState({
         {title}
       </p>
       {description && (
-        <p className="text-muted text-sm max-w-xs leading-relaxed">{description}</p>
+        <p className={cn("text-sm max-w-xs leading-relaxed", styles.body)}>{description}</p>
       )}
       {action && <div className="mt-1">{action}</div>}
     </div>

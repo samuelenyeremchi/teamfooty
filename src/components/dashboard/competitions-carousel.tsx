@@ -31,11 +31,16 @@ interface CompSlideData {
   // Comp-wide
   prizePool: number
   activeManagers: number
+  // Best performance (Vicente's: top USER this round; stat comps:
+  // top CARD this round). Pre-tournament: null.
+  bestPerformer: { name: string; suffix: string } | null
   // user-personal
   yourPoints: number
   yourRank: number | null
   // optional comp-specific
   squadStrength?: number
+  // Round label for the slide header
+  currentRoundLabel: string | null
 }
 
 const ROTATION_MS = 6000
@@ -69,9 +74,8 @@ export function CompetitionsCarousel() {
     return calculateSquadStrength(starters, benchCards, squad.captainCardId ?? null)
   }, [cards, squad])
 
-  // Fetch pool + leaderboard for each active comp. One round-trip per
-  // comp; six total, all in parallel. Cached in dataByComp; refetched
-  // only when userId changes (auth flips).
+  // Fetch pool + leaderboard + rounds for each active comp. Three
+  // requests per comp in parallel × six comps. Cached in dataByComp.
   useEffect(() => {
     let cancelled = false
     const fetchAll = async () => {
@@ -79,25 +83,42 @@ export function CompetitionsCarousel() {
       await Promise.all(
         ACTIVE_COMPETITIONS.map(async (comp) => {
           try {
-            const [poolRes, lbRes] = await Promise.all([
+            const [poolRes, lbRes, roundsRes] = await Promise.all([
               fetch(`/api/competition-pool?compId=${comp.id}`).then((r) => r.json()),
               userId
                 ? fetch(`/api/leaderboard?compId=${comp.id}&userId=${userId}&limit=1`).then((r) => r.json())
-                : Promise.resolve({ entries: [], userEntry: null }),
+                : fetch(`/api/leaderboard?compId=${comp.id}&limit=1`).then((r) => r.json()),
+              fetch(`/api/competition-rounds?compId=${comp.id}`).then((r) => r.json()),
             ])
+            // Best performance — Vicente's = top user this round (we
+            // proxy with Total leaderboard top entry); stat comps =
+            // top CARD which would need a per-comp player-stats
+            // endpoint. For v0 we surface the top user for both;
+            // upgrade stat-comp variant when /api/players/featured
+            // lands with comp-axis support.
+            const topEntry = (lbRes?.entries ?? [])[0]
+            const bestPerformer = topEntry
+              ? { name: topEntry.displayName as string, suffix: `${Math.round((topEntry.points || 0) * 10) / 10}` }
+              : null
+            const currentRound = roundsRes?.rounds?.find((r: { id: string }) => r.id === roundsRes?.currentRoundId)
+              ?? roundsRes?.rounds?.[0]
             results[comp.id] = {
               prizePool: Number(poolRes?.accruedUsdc) || 0,
               activeManagers: Number(poolRes?.activeUsers) || 0,
+              bestPerformer,
               yourPoints: Number(lbRes?.userEntry?.points) || 0,
               yourRank: lbRes?.userEntry?.rank ?? null,
               squadStrength: comp.kind === "lineup" ? squadStrength : undefined,
+              currentRoundLabel: currentRound?.roundLabel ?? null,
             }
           } catch {
             results[comp.id] = {
               prizePool: 0,
               activeManagers: 0,
+              bestPerformer: null,
               yourPoints: 0,
               yourRank: null,
+              currentRoundLabel: null,
             }
           }
         }),
@@ -190,12 +211,13 @@ export function CompetitionsCarousel() {
 
 function CompSlide({ comp, data }: { comp: CompMeta; data: CompSlideData | null }) {
   const isLineup = comp.kind === "lineup"
+  const roundLabel = data?.currentRoundLabel ?? "Pre-tournament"
   return (
     <div className="rounded-xl border border-border-subtle bg-surface-elevated p-5 md:p-6">
       <div className="flex items-center justify-between mb-3">
         <div className="mono uppercase text-[10px] tracking-[0.14em] text-muted">
           <span className="text-primary mr-1">▸</span>
-          Matchday 1 · <span className="text-text-primary font-semibold">{comp.name}</span>
+          {roundLabel} · <span className="text-text-primary font-semibold">{comp.name}</span>
         </div>
         <Link
           href={`/leaderboard?compId=${comp.id}`}
@@ -208,7 +230,11 @@ function CompSlide({ comp, data }: { comp: CompMeta; data: CompSlideData | null 
       <div className="border-t border-border-subtle pt-4 grid grid-cols-3 gap-3">
         <SlideStat label="Prize Pool" value={data ? formatCurrency(data.prizePool) : "—"} />
         <SlideStat label="Active Mgrs" value={data && data.activeManagers > 0 ? data.activeManagers.toLocaleString() : "—"} />
-        <SlideStat label="Best Perf." value="—" sub="match pending" />
+        <SlideStat
+          label="Best Perf."
+          value={data?.bestPerformer?.name ?? "—"}
+          sub={data?.bestPerformer ? `${data.bestPerformer.suffix} pts` : "match pending"}
+        />
       </div>
 
       <div className="border-t border-border-subtle/40 mt-4 pt-3" />

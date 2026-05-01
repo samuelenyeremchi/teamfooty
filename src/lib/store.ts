@@ -11,6 +11,7 @@ interface AppState {
   avatarUrl: string | null     // Provider profile picture (Google / Twitter / Line / Farcaster / Telegram). null → render gradient-letter fallback.
   isAuthenticated: boolean
   isSyncing: boolean         // true while resolveUser is in progress
+  sidebarOpen: boolean       // mobile drawer state — toggled by avatar tap in Navbar top chrome
   hasClaimed: boolean
   /** null = unknown (not yet synced). true/false = known. */
   onboardingCompleted: boolean | null
@@ -62,6 +63,7 @@ interface AppState {
   demoLogin: () => void
   logout: () => void
   setUser: (userId: string, displayName: string) => void
+  setSidebarOpen: (open: boolean) => void
   claimPack: (fetchFn?: (url: string, options?: RequestInit) => Promise<Response>) => Promise<{ success: boolean; error?: string; pack?: Pack }>
   openPack: () => void
   setSquadSlot: (slot: string, cardId: string | null) => void
@@ -82,6 +84,7 @@ export const useAppStore = create<AppState>()(
       avatarUrl: null,
       isAuthenticated: false,
       isSyncing: false,
+      sidebarOpen: false,
       hasClaimed: false,
       onboardingCompleted: null,
       // Undefined = "haven't heard from server yet". Flips to null once
@@ -144,6 +147,10 @@ export const useAppStore = create<AppState>()(
 
       setUser: (userId, displayName) => {
         set({ userId, displayName, isAuthenticated: true })
+      },
+
+      setSidebarOpen: (open) => {
+        set({ sidebarOpen: open })
       },
 
       claimPack: async (fetchFn) => {

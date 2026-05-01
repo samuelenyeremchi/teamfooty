@@ -1,15 +1,15 @@
 "use client"
 
 // Mobile-only chrome — glass-backed 52px top bar + iOS-style bottom
-// tab bar. Desktop uses `Sidebar` instead; both variants share
-// `NotificationBell` and `SettingsDrawer` so the polling/drawer logic
-// lives in one place.
+// tab bar. Desktop uses `Sidebar` instead.
+//
+// Top bar layout (design spec round 2): wordmark on left, bell +
+// avatar on the right. Avatar tap opens the Sidebar as a left-edge
+// drawer; settings drawer is gone (route now lives at /settings).
 
 import { usePathname } from "next/navigation"
-import { useState } from "react"
 import { GuardedLink } from "./guarded-link"
 import {
-  Settings as SettingsIcon,
   Home as HomeIcon,
   Store,
   User as UserIcon,
@@ -18,8 +18,9 @@ import { FootballPitchIcon } from "./icons/football-pitch"
 import { cn } from "@/lib/utils"
 import { Button } from "./button"
 import { NotificationBell } from "./notification-bell"
-import { SettingsDrawer } from "./settings-drawer"
+import { UserAvatar } from "./user-avatar"
 import { useAuth } from "@/lib/auth"
+import { useAppStore } from "@/lib/store"
 
 // Primary nav order matches the desktop Sidebar's. "You" is last because
 // it's the low-frequency "me" destination — Home / Market / Team are
@@ -36,8 +37,9 @@ const navItems: { href: string; label: string; Icon: React.ComponentType<{ class
 
 export function Navbar() {
   const pathname = usePathname()
-  const { isAuthenticated, login } = useAuth()
-  const [settingsOpen, setSettingsOpen] = useState(false)
+  const { isAuthenticated, login, displayName } = useAuth()
+  const avatarUrl = useAppStore((s) => s.avatarUrl)
+  const setSidebarOpen = useAppStore((s) => s.setSidebarOpen)
 
   return (
     <>
@@ -62,11 +64,11 @@ export function Navbar() {
               <>
                 <NotificationBell variant="icon" />
                 <button
-                  onClick={() => setSettingsOpen(true)}
-                  aria-label="Settings"
+                  onClick={() => setSidebarOpen(true)}
+                  aria-label="Open menu"
                   className="w-9 h-9 flex items-center justify-center rounded-[10px] hover:bg-foreground/5 transition-colors"
                 >
-                  <SettingsIcon className="w-[19px] h-[19px] text-text-secondary" strokeWidth={1.75} />
+                  <UserAvatar src={avatarUrl} name={displayName} size="sm" />
                 </button>
               </>
             ) : (
@@ -118,8 +120,6 @@ export function Navbar() {
           })}
         </div>
       </nav>
-
-      <SettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </>
   )
 }

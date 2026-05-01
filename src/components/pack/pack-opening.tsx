@@ -1,14 +1,17 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { motion, AnimatePresence } from "framer-motion"
+import { useRouter } from "next/navigation"
 import { ArrowRight, TrendingUp, X, Check, AlertCircle } from "lucide-react"
-import type { Pack, Player, PlayerRank } from "@/types"
+import type { Pack, Player, PlayerCard, PlayerRank } from "@/types"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Button } from "@/components/ui/button"
 import { calculatePackValue } from "@/lib/pack-generator"
 import { cn } from "@/lib/utils"
-import { ACTIVE_COMPETITIONS } from "@/lib/competitions-meta"
+import { ACTIVE_COMPETITIONS, type CompMeta } from "@/lib/competitions-meta"
+import { useAppStore } from "@/lib/store"
+import { useAuthFetch } from "@/lib/auth-fetch"
 
 interface PackOpeningProps {
   pack: Pack
@@ -322,6 +325,58 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
 // "Build my Vicente's →" (also fires onContinue, routes to /team).
 
 function CompetitionsHandoff({ onContinue }: { onContinue: () => void }) {
+  const router = useRouter()
+  const { userId, cards } = useAppStore()
+  const authFetch = useAuthFetch()
+  // Per-comp prefill picks (pulled from /api/picks once mint + prefill
+  // have settled server-side). Vicente's stays empty by design.
+  const [picksByComp, setPicksByComp] = useState<Record<string, string[]>>({})
+
+  useEffect(() => {
+    if (!userId) return
+    let cancelled = false
+    // Pre-fill happens server-side after pack mint completes; first
+    // request might race the prefill insert. Retry once after 1s if
+    // any stat comp comes back empty — the heuristic ran and the
+    // rows are about to land.
+    const fetchAll = async (attempt: number) => {
+      const compsToFetch = ACTIVE_COMPETITIONS.filter((c) => c.kind === "stat")
+      const results = await Promise.all(
+        compsToFetch.map(async (c) => {
+          // Need the round id — call competition-rounds for each comp
+          // (current round). For pack-open we can use the first round.
+          try {
+            const r = await fetch(`/api/competition-rounds?compId=${c.id}`)
+            const d = await r.json()
+            const roundId = d?.currentRoundId ?? d?.rounds?.[0]?.id
+            if (!roundId) return [c.id, [] as string[]] as const
+            const picksRes = await authFetch(`/api/picks?compId=${c.id}&roundId=${roundId}&userId=${userId}`)
+            const pd = await picksRes.json()
+            const cardIds = (pd?.picks ?? [])
+              .filter((p: { isBench: boolean }) => !p.isBench)
+              .map((p: { cardId: string }) => p.cardId)
+            return [c.id, cardIds] as const
+          } catch {
+            return [c.id, [] as string[]] as const
+          }
+        }),
+      )
+      if (cancelled) return
+      const map: Record<string, string[]> = {}
+      for (const [k, v] of results) map[k] = v
+      setPicksByComp(map)
+      // Retry once if every stat comp is empty — prefill might have
+      // not landed yet.
+      if (attempt === 0 && Object.values(map).every((v) => v.length === 0)) {
+        setTimeout(() => fetchAll(1), 1000)
+      }
+    }
+    fetchAll(0)
+    return () => { cancelled = true }
+  }, [userId, authFetch])
+
+  const cardById = new Map<string, PlayerCard>(cards.map((c) => [c.id, c]))
+
   return (
     <div className="max-w-3xl mx-auto pb-8">
       <div className="text-center mb-7">
@@ -345,16 +400,24 @@ function CompetitionsHandoff({ onContinue }: { onContinue: () => void }) {
       </div>
 
       <div className="grid gap-3 md:grid-cols-2 mb-7">
-        {ACTIVE_COMPETITIONS.map((comp, i) => (
-          <motion.div
-            key={comp.id}
-            initial={{ y: 16, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ delay: 0.3 + i * 0.06, duration: 0.32 }}
-          >
-            <CompetitionTile comp={comp} />
-          </motion.div>
-        ))}
+        {ACTIVE_COMPETITIONS.map((comp, i) => {
+          const pickIds = picksByComp[comp.id] ?? []
+          const pickedCards = pickIds.map((id) => cardById.get(id)).filter((c): c is PlayerCard => Boolean(c))
+          return (
+            <motion.div
+              key={comp.id}
+              initial={{ y: 16, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ delay: 0.3 + i * 0.06, duration: 0.32 }}
+            >
+              <CompetitionTile
+                comp={comp}
+                pickedCards={pickedCards}
+                onTap={() => router.push(`/team?compId=${comp.id}`)}
+              />
+            </motion.div>
+          )
+        })}
       </div>
 
       <motion.div
@@ -380,23 +443,30 @@ function CompetitionsHandoff({ onContinue }: { onContinue: () => void }) {
 
 // ---------- CompetitionTile ----------
 // One card in the 2x3 grid. Vicente's gets an Empty / "build it
-// yourself" badge; stat comps get the Pre-filled badge.
+// yourself" badge; stat comps get the Pre-filled badge + mini cards.
 
 function CompetitionTile({
-  comp,
+  comp, pickedCards, onTap,
 }: {
-  comp: typeof ACTIVE_COMPETITIONS[number]
+  comp: CompMeta
+  pickedCards: PlayerCard[]
+  onTap: () => void
 }) {
   const isLineup = comp.kind === "lineup"
   const slotSummary = isLineup
     ? "8 starters · 3 bench · captain"
     : `${comp.starterSlots} starters · ${comp.benchSlots} bench`
+  // Treat as pre-filled when at least one starter pick is present.
+  const isPreFilled = !isLineup && pickedCards.length > 0
 
   return (
-    <div
+    <button
+      type="button"
+      onClick={onTap}
       className={cn(
-        "rounded-md border px-4 py-3.5",
-        "bg-white/[0.04] border-white/10",
+        "rounded-md border px-4 py-3.5 w-full text-left",
+        "bg-white/[0.04] border-white/10 hover:border-white/30 hover:bg-white/[0.06]",
+        "transition-colors",
       )}
     >
       <div className="flex items-start justify-between gap-3 mb-1.5">
@@ -408,20 +478,41 @@ function CompetitionTile({
             <AlertCircle className="w-3 h-3" strokeWidth={2.4} />
             Build it
           </span>
-        ) : (
+        ) : isPreFilled ? (
           <span className="inline-flex items-center gap-1 text-[10px] text-emerald-300 mono uppercase tracking-[0.06em] font-semibold shrink-0">
             <Check className="w-3 h-3" strokeWidth={2.8} />
             Pre-filled
           </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 text-[10px] text-amber-300 mono uppercase tracking-[0.06em] font-semibold shrink-0">
+            <AlertCircle className="w-3 h-3" strokeWidth={2.4} />
+            Trade for fits
+          </span>
         )}
       </div>
-      <p className="text-white/70 text-xs leading-relaxed mb-1.5">
+      <p className="text-white/70 text-xs leading-relaxed mb-2">
         {comp.subtitle}
       </p>
+      {/* Mini card row — surfaces the actual prefill picks per spec
+          round 3 §"Tile spec" so users see who got picked, not just
+          a pre-filled badge. xs size = ~40×56px. */}
+      {pickedCards.length > 0 && (
+        <div className="flex gap-1 mb-2 overflow-hidden">
+          {pickedCards.slice(0, 3).map((card) => (
+            <div
+              key={card.id}
+              className="shrink-0 origin-top-left"
+              style={{ width: 48, transform: "scale(0.4)", transformOrigin: "top left", height: 67 }}
+            >
+              <PlayerCardComponent player={card.player} card={card} size="sm" />
+            </div>
+          ))}
+        </div>
+      )}
       <p className="mono uppercase text-[9px] tracking-[0.1em] text-white/40">
         {slotSummary}
       </p>
-    </div>
+    </button>
   )
 }
 

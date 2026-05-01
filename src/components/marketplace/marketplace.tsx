@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { Store, Inbox, SendHorizontal, Handshake, Package, Search, Plus } from "lucide-react"
+import { SortMenu, getSortLabel, type SortKey } from "./sort-menu"
 import { type Position, type PlayerRank, type PlayerCard, type Player, RANK_LABELS } from "@/types"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { BarterBuilder } from "@/components/ui/barter-builder"
@@ -45,11 +46,27 @@ interface BarterOffer {
   perceivedValue?: number
 }
 
-type SortBy = "price-high" | "price-low" | "rating" | "recent"
+// Sort axes — extended in design spec round 5 with comp-stat axes
+// (Goals/Assists/Saves/etc.). Existing legacy keys (price-high/low,
+// rating, recent) preserved for backward compat with bookmarked
+// URLs; the SortMenu component prefers the new floor-* keys for
+// fresh navigations.
+type SortBy =
+  | "floor-low" | "floor-high"
+  | "total-points" | "last-round"
+  | "rating"
+  | "goals" | "assists" | "chances-created" | "saves" | "defense" | "setpieces" | "cards"
+  | "price-high" | "price-low" | "recent"  // legacy aliases
 
 const VALID_POSITIONS = ["ALL", "GK", "DEF", "MID", "FWD"] as const
 const VALID_RANKS = ["ALL", "world-class", "elite", "first-team", "squad"] as const
-const VALID_SORTS = ["price-high", "price-low", "rating", "recent"] as const
+const VALID_SORTS = [
+  "floor-low", "floor-high",
+  "total-points", "last-round",
+  "rating",
+  "goals", "assists", "chances-created", "saves", "defense", "setpieces", "cards",
+  "price-high", "price-low", "recent",
+] as const
 const VALID_TABS = ["browse", "my-cards", "open-offers", "barter", "activity"] as const
 
 export function Marketplace() {
@@ -256,10 +273,18 @@ export function Marketplace() {
 
   filtered.sort((a, b) => {
     switch (sortBy) {
-      case "price-high": return b.price - a.price
-      case "price-low": return a.price - b.price
-      case "rating": return b.card.player.rating - a.card.player.rating
-      default: return 0
+      case "price-high":
+      case "floor-high":
+        return b.price - a.price
+      case "price-low":
+      case "floor-low":
+        return a.price - b.price
+      case "rating":
+        return b.card.player.rating - a.card.player.rating
+      // total-points / last-round / goals / etc. need server-side
+      // comp-stat support — fall through to default order until then.
+      default:
+        return 0
     }
   })
 
@@ -280,10 +305,16 @@ export function Marketplace() {
     }
     groups.sort((a, b) => {
       switch (sortBy) {
-        case "price-high": return b.floor.price - a.floor.price
-        case "price-low": return a.floor.price - b.floor.price
-        case "rating": return b.floor.card.player.rating - a.floor.card.player.rating
-        default: return 0
+        case "price-high":
+        case "floor-high":
+          return b.floor.price - a.floor.price
+        case "price-low":
+        case "floor-low":
+          return a.floor.price - b.floor.price
+        case "rating":
+          return b.floor.card.player.rating - a.floor.card.player.rating
+        default:
+          return 0
       }
     })
     return groups
@@ -320,56 +351,37 @@ export function Marketplace() {
 
   return (
     <>
-      <PageHeader
-        breadcrumb={`Marketplace · ${totalListings.toLocaleString()} listings`}
-        title={
-          <span className="flex items-baseline gap-3">
-            Open market
-            <HelpButton name="marketplace" size="sm" />
-          </span>
-        }
-        subtitle="5% platform fee funds the Season Pool · barters are fee-free"
-        actions={
-          <>
-            <Button variant="outline" size="sm" onClick={() => setTab("barter")}>
-              <Handshake className="w-4 h-4 mr-2" /> Propose barter
-            </Button>
-            <Button size="sm" onClick={() => setTab("my-cards")}>
-              <Plus className="w-4 h-4 mr-2" /> List a card
-            </Button>
-          </>
-        }
-      />
-
-      {/* Market stats strip — five hairline-divided cells on desktop,
-          the top three (Season Pool / Volume / Listings) on mobile so
-          the row doesn't wrap or crowd at 320px. Avg WC price + Trades
-          are hidden below md so we keep a single flush row. */}
+      {/* Marketplace stats strip — Season Pool / 24h Vol / Sales.
+          Replaces the pre-pivot "Open Market" PageHeader + barter/list
+          shortcuts (per design spec round 1: marketplace is comp-
+          agnostic; one inventory, one strip). HelpButton lives inside
+          the strip's first cell so the page chrome stays clean. */}
       <div className="px-5 md:px-10 pt-5">
-        <div className="grid grid-cols-3 md:grid-cols-5 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden">
-          {[
-            { l: "Season Pool", v: `$${stats.prizePool > 0 ? stats.prizePool.toFixed(0) : prizePoolBalance}`, tone: "brand" as const, mobile: true },
-            { l: "24h volume", v: totalVolumeFormatted, mobile: true },
-            { l: "Listings", v: totalListings.toLocaleString(), mobile: true },
-            { l: "Avg WC price", v: avgWcPrice, mobile: false },
-            { l: "Trades", v: stats.totalTrades.toLocaleString(), mobile: false },
-          ].map((s, i) => (
-            <div
-              key={i}
-              className={cn(
-                "bg-surface-raised px-3 py-3 md:px-[18px] md:py-[14px]",
-                !s.mobile && "hidden md:block",
-              )}
-            >
-              <div className="eyebrow text-[9px]">{s.l}</div>
-              <div
-                className="serif tab text-[18px] md:text-2xl leading-none mt-1.5"
-                style={{ color: s.tone === "brand" ? "var(--brand)" : "var(--text-primary)" }}
-              >
-                {s.v}
-              </div>
+        <div className="grid grid-cols-3 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden">
+          <div className="bg-surface-raised px-3 py-3 md:px-[18px] md:py-[14px]">
+            <div className="flex items-center gap-1.5">
+              <span className="eyebrow text-[9px]">Season Pool</span>
+              <HelpButton name="marketplace" size="sm" />
             </div>
-          ))}
+            <div
+              className="serif tab text-[18px] md:text-2xl leading-none mt-1.5"
+              style={{ color: "var(--brand)" }}
+            >
+              ${stats.prizePool > 0 ? stats.prizePool.toFixed(0) : prizePoolBalance}
+            </div>
+          </div>
+          <div className="bg-surface-raised px-3 py-3 md:px-[18px] md:py-[14px]">
+            <div className="eyebrow text-[9px]">24h Vol</div>
+            <div className="serif tab text-[18px] md:text-2xl leading-none mt-1.5 text-text-primary">
+              {totalVolumeFormatted}
+            </div>
+          </div>
+          <div className="bg-surface-raised px-3 py-3 md:px-[18px] md:py-[14px]">
+            <div className="eyebrow text-[9px]">Sales</div>
+            <div className="serif tab text-[18px] md:text-2xl leading-none mt-1.5 text-text-primary">
+              {stats.totalTrades.toLocaleString()}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1067,31 +1079,30 @@ export function Marketplace() {
                   className="flex-1 min-w-0 bg-transparent text-foreground text-sm placeholder:font-mono placeholder:uppercase placeholder:text-[11px] placeholder:tracking-[0.14em] placeholder:text-muted focus:outline-none"
                 />
               </div>
-              <div className="relative w-10 h-10 flex-shrink-0">
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as SortBy)}
-                  aria-label="Sort listings"
-                  className="absolute inset-0 w-full h-full appearance-none cursor-pointer bg-primary text-transparent border-0 focus:outline-none"
-                >
-                  <option value="price-high" style={{ color: "var(--text-primary)", background: "var(--surface-raised)" }}>Price · High</option>
-                  <option value="price-low"  style={{ color: "var(--text-primary)", background: "var(--surface-raised)" }}>Price · Low</option>
-                  <option value="rating"     style={{ color: "var(--text-primary)", background: "var(--surface-raised)" }}>Rating</option>
-                </select>
-                {/* Acid filter glyph — matches the v3 prototype's
-                    3-line "decreasing filter" icon. Pointer-events
-                    none so the click reaches the select underneath. */}
-                <div
-                  className="absolute inset-0 flex items-center justify-center pointer-events-none"
-                  style={{ color: "var(--brand-foreground)" }}
-                  aria-hidden
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                    <path d="M3 6h18M6 12h12M9 18h6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-                  </svg>
-                </div>
-              </div>
+              <SortMenu
+                value={sortBy as SortKey}
+                onChange={(next) => setSortBy(next as SortBy)}
+              />
             </div>
+
+            {/* Sort hint — shows the current sort axis with a one-tap
+                clear when it differs from the default. Helps users who
+                applied a deep-stack sort (Goals · Cristiano's, etc.)
+                remember what's active when they scroll. */}
+            {sortBy !== "total-points" && (
+              <div className="flex items-center gap-2 text-[11px] mono uppercase tracking-[0.06em] text-muted">
+                <span>Sorted by</span>
+                <span className="text-text-primary">{getSortLabel(sortBy as SortKey)}</span>
+                <button
+                  type="button"
+                  onClick={() => setSortBy("total-points")}
+                  className="ml-auto text-[11px] hover:text-text-primary transition-colors"
+                  aria-label="Clear sort"
+                >
+                  Clear
+                </button>
+              </div>
+            )}
 
             {/* Position grid — uniform widths via 5-col grid. */}
             <div className="grid grid-cols-5 gap-1.5">

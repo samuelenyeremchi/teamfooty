@@ -8,6 +8,8 @@ import { ServiceWorkerNavigator } from "@/components/notifications/sw-navigator"
 import { OnboardingGate } from "@/components/onboarding/onboarding-gate"
 import { AgeGate } from "@/components/onboarding/age-gate"
 import { GeoBanner } from "@/components/onboarding/geo-banner"
+import { WelcomeBack } from "@/components/onboarding/welcome-back"
+import { ToastContainer } from "@/components/ui/toast-container"
 import { AuthSyncProvider } from "@/lib/auth-sync"
 import { isPrivyConfigured } from "@/lib/env"
 
@@ -35,6 +37,8 @@ export default function AppLayout({
       <AgeGate />
       <GeoBanner />
       <OnboardingGate />
+      <WelcomeBack />
+      <ToastContainer />
 
       {/* Desktop persistent left rail (hidden below md). */}
       <Sidebar />

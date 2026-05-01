@@ -172,47 +172,13 @@ export function NotificationBell({ variant = "icon", className }: NotificationBe
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-12 w-[calc(100vw-2rem)] sm:w-80 max-w-80 bg-card border border-card-border rounded-lg shadow-2xl z-50 overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-card-border">
-              <h3 className="text-foreground font-bold text-sm">Notifications</h3>
-              {unreadCount > 0 && (
-                <button onClick={markAllRead} className="text-primary text-xs font-medium hover:underline">
-                  Mark all read
-                </button>
-              )}
-            </div>
-            <div className="max-h-80 overflow-y-auto">
-              {notifications.length === 0 ? (
-                <EmptyState
-                  icon={<Bell />}
-                  title="All caught up"
-                  description="We'll ping you when your captain scores, an offer lands, or a barter moves."
-                  size="sm"
-                />
-              ) : (
-                notifications.slice(0, 20).map((notif) => (
-                  <button
-                    key={notif.id}
-                    onClick={() => handleClick(notif)}
-                    className={cn(
-                      "w-full text-left px-4 py-3 border-b border-card-border/50 hover:bg-foreground/5 transition-colors",
-                      !notif.read && "bg-primary/5",
-                    )}
-                  >
-                    <div className="flex items-start gap-2">
-                      {!notif.read && <span className="w-1.5 h-1.5 bg-primary rounded-full mt-1.5 flex-shrink-0" />}
-                      <div className="flex-1 min-w-0">
-                        <p className="text-foreground text-sm font-medium">{notif.title}</p>
-                        <p className="text-muted text-xs truncate">{notif.message}</p>
-                        <p className="text-muted text-[10px] mt-0.5">
-                          {new Date(notif.created_at).toLocaleDateString()}
-                        </p>
-                      </div>
-                    </div>
-                  </button>
-                ))
-              )}
-            </div>
+          <div className="absolute right-0 top-12 w-[calc(100vw-2rem)] sm:w-[360px] bg-card border border-card-border rounded-lg shadow-2xl z-50 overflow-hidden">
+            <NotificationsPanel
+              notifications={notifications}
+              unreadCount={unreadCount}
+              onItemClick={handleClick}
+              onMarkAllRead={markAllRead}
+            />
           </div>
         </>
       )}
@@ -224,6 +190,194 @@ export function NotificationBell({ variant = "icon", className }: NotificationBe
           onClose={() => setNotifCard(null)}
         />
       )}
+    </div>
+  )
+}
+
+// ============================================================
+// NotificationsPanel — filter tabs + time-grouped list
+// ============================================================
+//
+// Per design spec round 6: bell drawer fills up fast with 6 comps ×
+// 8 rounds × settlement / lock / marketplace activity. Adds filter
+// tabs (All / Comps / Market / System), TODAY / YESTERDAY / THIS
+// WEEK / EARLIER time buckets, auto-archive of >30d entries.
+
+type FilterTab = "all" | "comps" | "market" | "system"
+
+const COMP_TYPES = new Set([
+  "settlement_paid",
+  "round_lock_approaching",
+  "captain_scored",
+  "scoring_update",
+  "match_starting",
+  "reward_queued",
+])
+
+const MARKET_TYPES = new Set([
+  "trade_sold",
+  "trade_bought",
+  "offer_received",
+  "offer_accepted",
+  "offer_countered",
+  "offer_expiring_soon",
+  "barter_offer_received",
+  "barter_counter_received",
+  "barter_update",
+])
+
+function categorize(type: string): FilterTab {
+  if (COMP_TYPES.has(type)) return "comps"
+  if (MARKET_TYPES.has(type)) return "market"
+  return "system"
+}
+
+function bucketAge(createdAtIso: string): "today" | "yesterday" | "thisWeek" | "earlier" | "archived" {
+  const ageMs = Date.now() - new Date(createdAtIso).getTime()
+  const day = 24 * 60 * 60_000
+  if (ageMs < day) return "today"
+  if (ageMs < 2 * day) return "yesterday"
+  if (ageMs < 7 * day) return "thisWeek"
+  if (ageMs < 30 * day) return "earlier"
+  return "archived"
+}
+
+function NotificationsPanel({
+  notifications, unreadCount, onItemClick, onMarkAllRead,
+}: {
+  notifications: Notification[]
+  unreadCount: number
+  onItemClick: (n: Notification) => void
+  onMarkAllRead: () => void
+}) {
+  const [tab, setTab] = useState<FilterTab>("all")
+  const [showArchived, setShowArchived] = useState(false)
+
+  // Filter by category + archive visibility.
+  const filtered = notifications.filter((n) => {
+    const bucket = bucketAge(n.created_at)
+    if (bucket === "archived" && !showArchived) return false
+    if (tab === "all") return true
+    return categorize(n.type) === tab
+  })
+
+  // Group filtered notifications into time buckets, preserving order.
+  const buckets = (() => {
+    const groups: Record<string, Notification[]> = {
+      today: [], yesterday: [], thisWeek: [], earlier: [], archived: [],
+    }
+    for (const n of filtered) {
+      groups[bucketAge(n.created_at)].push(n)
+    }
+    return groups
+  })()
+
+  const tabs: { key: FilterTab; label: string; count: number }[] = [
+    { key: "all", label: "All", count: notifications.length },
+    { key: "comps", label: "Comps", count: notifications.filter((n) => categorize(n.type) === "comps").length },
+    { key: "market", label: "Market", count: notifications.filter((n) => categorize(n.type) === "market").length },
+    { key: "system", label: "System", count: notifications.filter((n) => categorize(n.type) === "system").length },
+  ]
+
+  const archivedCount = notifications.filter((n) => bucketAge(n.created_at) === "archived").length
+
+  return (
+    <>
+      <div className="px-4 py-3 border-b border-card-border">
+        <div className="flex items-center justify-between mb-2.5">
+          <h3 className="text-foreground font-bold text-sm">Notifications</h3>
+          {unreadCount > 0 && (
+            <button onClick={onMarkAllRead} className="text-primary text-xs font-medium hover:underline">
+              Mark all read
+            </button>
+          )}
+        </div>
+        <div className="flex gap-3 -mb-px">
+          {tabs.map((t) => (
+            <button
+              key={t.key}
+              onClick={() => setTab(t.key)}
+              className={cn(
+                "mono uppercase text-[10px] tracking-[0.06em] font-semibold pb-1.5 border-b-2 transition-colors",
+                tab === t.key
+                  ? "text-text-primary border-primary"
+                  : "text-muted border-transparent hover:text-text-primary",
+              )}
+            >
+              {t.label}
+              {t.count > 0 && <span className="ml-1 tab text-[10px] opacity-70">{t.count}</span>}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="max-h-[420px] overflow-y-auto">
+        {filtered.length === 0 ? (
+          <EmptyState
+            icon={<Bell />}
+            title="All caught up"
+            description="Settlements, offers, and lock reminders will land here."
+            size="sm"
+          />
+        ) : (
+          <>
+            <BucketSection label="Today" items={buckets.today} onItemClick={onItemClick} />
+            <BucketSection label="Yesterday" items={buckets.yesterday} onItemClick={onItemClick} />
+            <BucketSection label="This week" items={buckets.thisWeek} onItemClick={onItemClick} />
+            <BucketSection label="Earlier" items={buckets.earlier} onItemClick={onItemClick} dimmed />
+            {showArchived && (
+              <BucketSection label="Archived" items={buckets.archived} onItemClick={onItemClick} dimmed />
+            )}
+            {!showArchived && archivedCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowArchived(true)}
+                className="w-full text-center px-4 py-3 text-muted text-xs hover:text-text-primary transition-colors border-t border-card-border/50"
+              >
+                Show archived ({archivedCount}) ↗
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    </>
+  )
+}
+
+function BucketSection({
+  label, items, onItemClick, dimmed,
+}: {
+  label: string
+  items: Notification[]
+  onItemClick: (n: Notification) => void
+  dimmed?: boolean
+}) {
+  if (items.length === 0) return null
+  return (
+    <div className={cn(dimmed && "opacity-70")}>
+      <div className="px-4 pt-2.5 pb-1 mono uppercase text-[9px] tracking-[0.14em] text-muted bg-surface-elevated/50">
+        {label}
+      </div>
+      {items.map((n) => (
+        <button
+          key={n.id}
+          onClick={() => onItemClick(n)}
+          className={cn(
+            "w-full text-left px-4 py-3 border-b border-card-border/50 hover:bg-foreground/5 transition-colors",
+            !n.read && "bg-primary/5",
+          )}
+        >
+          <div className="flex items-start gap-2">
+            {!n.read && <span className="w-1.5 h-1.5 bg-primary rounded-full mt-1.5 flex-shrink-0" />}
+            <div className="flex-1 min-w-0">
+              <p className="text-foreground text-sm font-medium">{n.title}</p>
+              <p className="text-muted text-xs line-clamp-2">{n.message}</p>
+              <p className="text-muted text-[10px] mt-0.5">
+                {new Date(n.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+              </p>
+            </div>
+          </div>
+        </button>
+      ))}
     </div>
   )
 }

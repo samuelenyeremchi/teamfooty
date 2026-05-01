@@ -28,6 +28,9 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { HelpButton } from "@/components/ui/help-button"
 import { TodoBar } from "@/components/dashboard/todo-bar"
 import { HotNewsCarousel } from "@/components/dashboard/hot-news-carousel"
+import { CompetitionsCarousel } from "@/components/dashboard/competitions-carousel"
+import { CompDropdown } from "@/components/ui/comp-dropdown"
+import { ACTIVE_COMPETITIONS, DEFAULT_COMP_ID } from "@/lib/competitions-meta"
 import { ManagerCard, type ManagerCardData } from "@/components/dashboard/manager-card"
 import { fetchCardById, fetchListings } from "@/lib/marketplace"
 import { getStarterSlotKeys } from "@/lib/formations"
@@ -115,6 +118,11 @@ export function Dashboard() {
   const [selectedCard, setSelectedCard] = useState<PlayerCard | null>(null)
   const [openingCard, setOpeningCard] = useState<string | null>(null)
   const [positionTab, setPositionTab] = useState<Position>("MID")
+  // Comp scope for the Wunderkinds rail. Default Vicente's; toggling
+  // changes which comp's top managers display (and where "View all"
+  // routes). Backend support for per-comp manager queries lives in a
+  // follow-up — for now the dropdown updates state, scopes the link.
+  const [wunderComp, setWunderComp] = useState<string>(DEFAULT_COMP_ID)
 
   // Open the composite modal for a card the viewer doesn't necessarily own
   // (Recent Sales / notification deep-link). Resolution order: local store
@@ -261,127 +269,60 @@ export function Dashboard() {
 
   return (
     <>
-      {/* ---- Mobile hero band (md-down) ----------------------------------
-          v3 Stadium hero: acid-stripe wash + Anton welcome (the wordmark-
-          style headline), then a giant tabular countdown where the
-          d/h/m unit letters are acid-tinted to match the prototype's
-          "47D 12H 34M" treatment. */}
+      {/* ---- Compact countdown header (replaces welcome-back band) -------
+          Per design spec round 1: scrap the "Welcome back" headline, keep
+          the countdown only. Same on mobile + desktop — the homepage's
+          headline weight has moved to the competitions carousel below. */}
       <div
-        className="md:hidden relative overflow-hidden border-b border-border-subtle"
+        className="relative overflow-hidden border-b border-border-subtle"
         style={{
-          padding: "20px 16px 22px",
+          padding: "16px 20px 18px",
           background: "var(--surface-base)",
         }}
       >
         <div className="tex-stripes absolute inset-0" aria-hidden />
-        <div className="relative">
-          <div className="eyebrow mb-2">
-            <span className="eyebrow-acid">▸</span> {dateLabel}
+        <div className="relative max-w-3xl mx-auto md:px-4">
+          <div className="mono uppercase eyebrow-acid" style={{ fontSize: 9, letterSpacing: "0.22em" }}>
+            ▸ Kickoff · Los Angeles
           </div>
-          <h1
-            className="font-display text-text-primary"
-            style={{ fontSize: 26, lineHeight: 0.95, letterSpacing: "0.005em" }}
+          <div
+            className="font-display tab text-text-primary mt-1"
+            style={{ fontSize: 36, lineHeight: 0.9, letterSpacing: "-0.01em" }}
           >
-            {isAuthenticated ? (
-              <>
-                Welcome back, <span className="text-primary">{displayName}.</span>
-              </>
-            ) : (
-              "Welcome to TeamFooty"
-            )}
-          </h1>
-
-          {/* Big-numerals countdown — Anton tabular, acid-tinted unit
-              suffixes. Reads as a scoreboard, not a pill. */}
-          <div className="mt-4">
-            <div className="mono uppercase eyebrow-acid" style={{ fontSize: 9, letterSpacing: "0.22em" }}>
-              ▸ Kickoff · Los Angeles
-            </div>
-            <div
-              className="font-display tab text-text-primary mt-1"
-              style={{ fontSize: 44, lineHeight: 0.9, letterSpacing: "-0.01em" }}
-            >
-              {countdown.days}
-              <span className="text-primary">D</span>{" "}
-              {countdown.hours}
-              <span className="text-primary">H</span>{" "}
-              {countdown.minutes}
-              <span className="text-primary">M</span>
-            </div>
-            <div className="mono uppercase text-muted mt-1.5" style={{ fontSize: 10, letterSpacing: "0.14em" }}>
-              Jun 11 · 2026 · World Cup opens
-            </div>
+            {countdown.days}
+            <span className="text-primary">D</span>{" "}
+            {countdown.hours}
+            <span className="text-primary">H</span>{" "}
+            {countdown.minutes}
+            <span className="text-primary">M</span>
+          </div>
+          <div className="mono uppercase text-muted mt-1.5" style={{ fontSize: 10, letterSpacing: "0.14em" }}>
+            Jun 11 · 2026 · World Cup opens
           </div>
         </div>
       </div>
 
-      {/* ---- Desktop PageHeader (md-up) ---------------------------------
-          Actions intentionally empty — notifications live in the sidebar
-          chip, and the primary onboarding CTA is the gradient pill
-          rendered just below the stat strip (handles both claim-pack
-          and build-squad states). Keeping the header clean avoids
-          three competing calls-to-action on first paint. */}
-      <div className="hidden md:block">
-        <PageHeader
-          breadcrumb={isAuthenticated ? `Dashboard · ${dateLabel}` : "Dashboard"}
-          title={
-            <span className="flex items-baseline gap-3">
-              {isAuthenticated ? `Welcome back, ${displayName}` : "Welcome to TeamFooty"}
-              <HelpButton name="dashboard" size="sm" />
-            </span>
-          }
-          subtitle="Matchday-by-matchday fantasy football · World Cup 2026"
-        />
-      </div>
-
-      {/* ---- Mobile 3-up stat strip (md-down) ---------------------------
-          Compact density for phones — drops the Days-to-Kickoff cell
-          since the hero kickoff pill already shows that. Hairline
-          dividers sit directly under the hero band with no rounded
-          corners on mobile so the strip reads as part of the header. */}
-      <div className="md:hidden grid grid-cols-3 gap-px bg-border-subtle border-b border-border-subtle">
-        <HeroStat
-          label="Points"
-          value={userPoints.weighted ? userPoints.weighted.toLocaleString() : "0"}
-          sub={userPoints.weighted ? "Weighted score" : "+0 wk"}
-          tone="brand"
-          compact
-        />
-        <HeroStat
-          label="Rank"
-          value={rankDisplay}
-          sub={rankSub}
-          compact
-        />
-        <HeroStat
-          label="Squad Str"
-          value={String(squadStrength)}
-          sub={`${cards.length} card${cards.length === 1 ? "" : "s"}`}
-          compact
-        />
-      </div>
-
-      {/* Hot-News carousel — edge-to-edge ticker. Sits directly under
-          the stat strip so it reads as part of the masthead chrome
-          rather than a separate widget. Consumption-only: tap
-          anywhere advances to the next slide; no routing out (news
-          is a passive feed, not a navigation). */}
+      {/* Hot-news ticker — continuous horizontal marquee. Sits directly
+          below the countdown so it reads as part of the masthead chrome.
+          Consumption-only — no interaction, no dwell, no chevron. */}
       <HotNewsCarousel />
 
       {/* Lightweight to-do strip. Auto-hides chips as their underlying
-          state resolves. Sits BELOW the carousel so the read-first /
+          state resolves. Sits BELOW the ticker so the read-first /
           act-second flow matches the visual hierarchy: news pulls you
           in, todos surface what's outstanding, then the rest of the
           dashboard. */}
       <TodoBar />
 
       <div className="px-5 md:px-10 pt-4 md:pt-6 pb-16">
-        {/* ---- Desktop 4-up stat strip (md-up) -------------------------- */}
-        <div className="hidden md:grid grid-cols-4 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden mb-7">
-          <HeroStat label="Your Points" value={userPoints.weighted ? userPoints.weighted.toLocaleString() : "0"} sub={userPoints.weighted ? "Weighted score" : "Earn in matches"} tone="brand" />
-          <HeroStat label="Squad Str" value={String(squadStrength)} sub={`${cards.length} cards · ${startersAssigned}/8 starters`} />
-          <HeroStat label="Global Rank" value={rankDisplay} sub={rankSub} />
-          <HeroStat label="Days to Kickoff" value={String(countdown.days)} sub="June 11, 2026" tone="wc" />
+        {/* ---- Competitions carousel (replaces 4-up stat strip) -----------
+            Auto-advance vertical-slide carousel cycles through the 6
+            active comps. Each slide shows comp-wide stats (pool / active
+            mgrs / best perf) on top, the user's personal stats (your
+            points / rank / squad-str-for-Vicente's) below. Replaces the
+            single-comp stat strip from the pre-pivot dashboard. */}
+        <div className="max-w-3xl mx-auto mb-7">
+          <CompetitionsCarousel />
         </div>
 
         {dashError && (
@@ -405,8 +346,8 @@ export function Dashboard() {
                 number these aren't owned instances. */}
             <Section
               title="In form this week"
-              subtitle="Highest point winners last week"
-              linkHref="/marketplace?rank=world-class"
+              subtitle="Best cards last round"
+              linkHref="/marketplace?sort=last-round"
               linkText="View all"
             >
               <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">
@@ -433,11 +374,27 @@ export function Dashboard() {
                 Pre-tournament the rail renders an empty state since
                 weighted_score > 0 is the server-side gate. */}
             <section className="tf-card p-5">
-              <div className="mb-3.5">
-                <h3 className="font-display text-[22px]">Wunderkinds</h3>
-                <p className="mono text-[10px] text-muted tracking-[0.14em] uppercase mt-1">
-                  Best managers last week
-                </p>
+              <div className="mb-3.5 flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="font-display text-[22px]">Wunderkinds</h3>
+                  <p className="mono text-[10px] text-muted tracking-[0.14em] uppercase mt-1">
+                    Best managers last round
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <CompDropdown
+                    mode="pill"
+                    selectedKey={wunderComp}
+                    options={ACTIVE_COMPETITIONS.map((c) => ({ key: c.id, label: c.name }))}
+                    onChange={setWunderComp}
+                  />
+                  <Link
+                    href={`/leaderboard?compId=${wunderComp}`}
+                    className="mono text-[10px] uppercase tracking-[0.14em] text-primary hover:text-brand-emphasis transition-colors whitespace-nowrap"
+                  >
+                    View all →
+                  </Link>
+                </div>
               </div>
               {managers == null ? (
                 <div className="flex gap-3 overflow-x-auto -mx-2 px-2">

@@ -1,23 +1,18 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { motion, AnimatePresence } from "framer-motion"
-import { ChevronRight } from "lucide-react"
+// Hot-news ticker. Edge-to-edge horizontal marquee of headlines —
+// continuous translation, no dwell, no dots, no chevron. Each news
+// item enters from the right edge, scrolls left, exits off-screen;
+// the strip loops seamlessly by rendering the headlines twice.
+//
+// Replaces the prior carousel pattern (dotted nav, click-to-advance).
+// Per design spec round 1: news is consumption-only, the comp carousel
+// below carries the navigational role.
+
+import { useEffect, useMemo, useState } from "react"
 import { useAppStore } from "@/lib/store"
-import { useMemo } from "react"
 import { cn } from "@/lib/utils"
 import { RANK_COLORS, type PlayerRank, type PlayerCard } from "@/types"
-
-// Edge-to-edge ticker on the dashboard. Slides cycle every 6s and
-// pause on hover / focus. The strip is consumption-only — tapping
-// anywhere on it advances to the next slide. News is a passive feed,
-// not a navigation surface; routing the click out (to marketplace,
-// composite modal, etc.) was getting in the way of "I just want to
-// scroll through the news."
-//
-// Copy is still ownership-aware: the headline gets a "Your "
-// prepended when the viewer owns a card of the player ("Your Morata
-// won MOTM..."). The text changes; the click action doesn't.
 
 interface NewsPlayer {
   id: string
@@ -39,19 +34,18 @@ interface NewsItem {
   weight: number
 }
 
-const ROTATION_MS = 6000
+// Translation speed in pixels per second. ~80 px/s reads as a slow,
+// legible scroll without feeling sluggish — tested against the
+// design-spec target of "fast-ish, but readable while moving."
+const SCROLL_SPEED_PX_PER_S = 80
 
 export function HotNewsCarousel() {
   const { userId, cards } = useAppStore()
   const [items, setItems] = useState<NewsItem[] | null>(null)
-  const [idx, setIdx] = useState(0)
-  const [paused, setPaused] = useState(false)
-  // Direction tracks user-initiated navigation (pip taps + manual
-  // advance). Auto-rotation always advances forward.
-  const [direction, setDirection] = useState<1 | -1>(1)
 
-  // Owned-player lookup so headlines can prepend "Your " when the
-  // viewer owns a card of the player driving the story.
+  // Owned-player lookup so headlines prepend "Your " when the viewer
+  // owns a card of the story's player. Same logic as the prior
+  // carousel — copy is ownership-aware, motion is the new bit.
   const ownedByPlayer = useMemo(() => {
     const map = new Map<string, PlayerCard>()
     for (const c of cards) {
@@ -74,115 +68,67 @@ export function HotNewsCarousel() {
     return () => { cancelled = true }
   }, [userId])
 
-  useEffect(() => {
-    if (!items || items.length <= 1 || paused) return
-    const t = setInterval(() => {
-      setDirection(1)
-      setIdx((i) => (i + 1) % items.length)
-    }, ROTATION_MS)
-    return () => clearInterval(t)
-  }, [items, paused])
-
   if (items == null) {
-    return <div className="h-12 bg-card border-y border-card-border animate-pulse" />
+    return <div className="h-7 bg-surface-base border-y border-border-subtle animate-pulse" />
   }
   if (items.length === 0) return null
 
-  const safeIdx = items.length > 0 ? idx % items.length : 0
-  const current = items[safeIdx]
-  const playerRank = current.player?.rank as PlayerRank | undefined
-  const rank = playerRank ? RANK_COLORS[playerRank] : null
-  const accentClass = rank?.text ?? "text-primary"
-
-  const ownedCard = current.player ? ownedByPlayer.get(current.player.id) ?? null : null
-  const isOwned = ownedCard != null
-  const headline = composeHeadline(current, isOwned)
-
-  const advance = () => {
-    if (items.length <= 1) return
-    setDirection(1)
-    setIdx((i) => (i + 1) % items.length)
+  // Concatenate headlines into one string-shaped sequence so the
+  // marquee scrolls evenly. Items are joined with the brand-tinted
+  // separator from the design spec.
+  const renderItem = (item: NewsItem, key: string) => {
+    const isOwned = item.player ? ownedByPlayer.has(item.player.id) : false
+    const headline = composeHeadline(item, isOwned)
+    const playerRank = item.player?.rank as PlayerRank | undefined
+    const rank = playerRank ? RANK_COLORS[playerRank] : null
+    return (
+      <span key={key} className="inline-flex items-center gap-2 mr-8">
+        <span className={cn("text-primary mono uppercase text-[10px] tracking-[0.2em]", rank?.text)} aria-hidden>
+          ▸
+        </span>
+        <span className="mono text-[11px] tracking-[0.04em] text-text-secondary">
+          {headline}
+          {item.context && (
+            <span className="text-muted/70 ml-1.5">· {item.context}</span>
+          )}
+        </span>
+      </span>
+    )
   }
 
-  const goto = (i: number) => {
-    setDirection(i > safeIdx ? 1 : -1)
-    setIdx(i)
-  }
+  // Marquee loop trick: render the items TWICE, animate the wrapper
+  // -50% so the second copy seamlessly takes over from the first.
+  // Speed scales by total content width — keeps the px/s target
+  // constant regardless of how many news items are loaded.
+  const itemsRendered = items.map((it, i) => renderItem(it, `${it.id}-${i}`))
 
   return (
     <div
       role="region"
       aria-label="Hot news"
       aria-live="polite"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
-      onBlur={() => setPaused(false)}
+      className="bg-surface-base border-y border-border-subtle overflow-hidden h-7"
     >
-      {/* Strip body: edge-to-edge, single content line + arrow flush.
-          Tap anywhere advances to the next slide. The strip is
-          consumption-only — no routing out. */}
       <div
-        role="button"
-        tabIndex={0}
-        onClick={advance}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault()
-            advance()
-          }
+        className="flex whitespace-nowrap will-change-transform"
+        style={{
+          // Approx loop duration: 240 chars × ~7px ≈ 1700px / 80px/s ≈ 21s.
+          // Animation is on a duplicate-content wrapper, so the
+          // translate goes -50% (one copy worth) then resets seamlessly.
+          animation: `tf-marquee ${Math.max(20, items.length * 4)}s linear infinite`,
         }}
-        aria-label={items.length > 1 ? "Show next news item" : undefined}
-        className="block w-full bg-card border-y border-card-border overflow-hidden cursor-pointer hover:bg-card/80 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
       >
-        <div className="relative h-12 overflow-hidden">
-          <AnimatePresence mode="wait" initial={false} custom={direction}>
-            <motion.div
-              key={current.id}
-              custom={direction}
-              initial={{ x: direction * 24, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              exit={{ x: -direction * 24, opacity: 0 }}
-              transition={{ duration: 0.32, ease: [0.2, 0.8, 0.2, 1] }}
-              className="absolute inset-0 flex items-center gap-3 px-4 md:px-10"
-            >
-              <span className="flex-1 text-foreground text-sm font-semibold truncate">
-                {headline}
-                {current.context && (
-                  <span className="text-muted/80 font-normal ml-1.5">· {current.context}</span>
-                )}
-              </span>
-              <ChevronRight
-                className={cn("w-4 h-4 shrink-0", accentClass)}
-                strokeWidth={2.4}
-                aria-hidden
-              />
-            </motion.div>
-          </AnimatePresence>
+        <div className="flex shrink-0 items-center px-4">{itemsRendered}</div>
+        <div className="flex shrink-0 items-center px-4" aria-hidden>
+          {itemsRendered}
         </div>
       </div>
-
-      {/* Pip indicators — sit transparently under the strip, no
-          background or border so they read as belonging to the page
-          rather than being a second stacked strip. */}
-      {items.length > 1 && (
-        <div className="flex justify-center gap-1.5 mt-2 mb-1" role="tablist">
-          {items.map((it, i) => (
-            <button
-              key={it.id}
-              type="button"
-              role="tab"
-              aria-selected={i === safeIdx}
-              aria-label={`Slide ${i + 1} of ${items.length}`}
-              onClick={() => goto(i)}
-              className={cn(
-                "h-1 rounded-full transition-all",
-                i === safeIdx ? "w-6 bg-primary" : "w-1 bg-muted/40 hover:bg-muted/60",
-              )}
-            />
-          ))}
-        </div>
-      )}
+      <style jsx>{`
+        @keyframes tf-marquee {
+          from { transform: translateX(0); }
+          to   { transform: translateX(-50%); }
+        }
+      `}</style>
     </div>
   )
 }

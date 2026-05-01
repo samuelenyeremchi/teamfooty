@@ -89,6 +89,15 @@ function generatePlayerStats(
     dribbledPast: (position === "DEF" || position === "MID") && Math.random() < 0.3 ? 1 : 0,
     errorsLeadingToGoal: Math.random() < 0.03 ? 1 : 0,
     manOfTheMatch: Math.random() < 0.05,
+    // Paid-API fields default to 0 in mock data — paid-tier scorers
+    // (Cristiano's, Luka's big-CC, Ngolo's GLC) will score 0 against
+    // mock fixtures until real data wires in.
+    goalsInBox: 0,
+    goalsOutsideBox: 0,
+    freekickGoals: 0,
+    penaltyGoals: 0,
+    bigChancesCreated: 0,
+    goalLineClearances: 0,
   }
 }
 
@@ -102,6 +111,8 @@ function emptyStats(playerId: string, matchId: string, position: Position): RawM
     dribblesCompleted: 0, passCompletionPct: 0, shotsOnTarget: 0,
     bigChancesMissed: 0, dribbledPast: 0, errorsLeadingToGoal: 0,
     manOfTheMatch: false,
+    goalsInBox: 0, goalsOutsideBox: 0, freekickGoals: 0, penaltyGoals: 0,
+    bigChancesCreated: 0, goalLineClearances: 0,
   }
 }
 

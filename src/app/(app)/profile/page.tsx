@@ -7,6 +7,7 @@ import { CompositeCardModal } from "@/components/ui/composite-card-modal"
 import { TradeTab } from "@/components/profile/trade-tab"
 import { PortfolioBlock } from "@/components/profile/portfolio-block"
 import { ProfileCompMosaic } from "@/components/profile/comp-mosaic"
+import { EarningsSection } from "@/components/profile/earnings-section"
 import { PackOpening } from "@/components/pack/pack-opening"
 import { Button } from "@/components/ui/button"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -360,6 +361,12 @@ function ProfilePageInner() {
 
       {/* To Do List */}
       <ProfileTodoList userId={userId} cards={cards} squad={squad} hasClaimed={hasClaimed} authFetch={authFetch} />
+
+      {/* Earnings — settlement payout history grouped by stage.
+          Empty pre-tournament; populates as group / final settle. */}
+      <div className="mt-7 mb-2">
+        <EarningsSection />
+      </div>
 
       {/* Get started CTA — claim pack inline. Header stays in-card; the
           redundant "one free per user" tagline + emoji were cut in the

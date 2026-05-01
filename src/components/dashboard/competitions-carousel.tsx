@@ -110,15 +110,20 @@ export function CompetitionsCarousel() {
       onBlur={() => setPaused(false)}
       className="relative"
     >
-      <div className="overflow-hidden" style={{ minHeight: 180 }}>
-        <AnimatePresence mode="wait" initial={false} custom={direction}>
+      {/* Outgoing + incoming slides occupy the same absolutely-positioned
+          stack so the next slide is already animating in before the
+          previous finishes leaving. `popLayout` keeps the exiting slide
+          present until its exit transition completes, eliminating the
+          blank-gap dropout that `mode="wait"` produces. */}
+      <div className="relative overflow-hidden" style={{ minHeight: 180 }}>
+        <AnimatePresence mode="popLayout" initial={false} custom={direction}>
           <motion.div
             key={comp.id}
             custom={direction}
-            initial={{ x: direction * 32, opacity: 0 }}
+            initial={{ x: direction * 60, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
-            exit={{ x: -direction * 32, opacity: 0 }}
-            transition={{ duration: 0.42, ease: [0.32, 0.72, 0, 1] }}
+            exit={{ x: -direction * 60, opacity: 0 }}
+            transition={{ duration: 0.7, ease: [0.32, 0.72, 0, 1] }}
             drag="x"
             dragSnapToOrigin
             dragElastic={0.2}
@@ -130,6 +135,7 @@ export function CompetitionsCarousel() {
                 setDirection(-1); setIdx(idx - 1)
               }
             }}
+            className="absolute inset-0"
           >
             <CompSlide comp={comp} data={data ?? null} />
           </motion.div>

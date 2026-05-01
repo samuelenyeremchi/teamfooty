@@ -50,6 +50,19 @@ const FEATURED_PLAYERS = ALL_PLAYERS.filter((p) => p.rank === "world-class")
 // axes capitalized in the option label.
 type TopRatedAxis = "goals" | "assists" | "saves" | "cards" | "setpiece" | "defense" | "passing"
 
+// Maps the Top Rated stat axis to the marketplace sort key used by
+// the View All link. The marketplace catalogue ships with these
+// sorts already (see src/components/marketplace/sort-menu.tsx).
+const TOP_RATED_TO_SORT: Record<TopRatedAxis, string> = {
+  goals: "goals",
+  assists: "assists",
+  saves: "saves",
+  cards: "cards",
+  setpiece: "setpieces",
+  defense: "defense",
+  passing: "chances-created",
+}
+
 type StatIconCmp = React.ComponentType<{ className?: string; strokeWidth?: number }>
 
 const TOP_RATED_AXES: {
@@ -386,14 +399,23 @@ export function Dashboard() {
                 <p className="mono text-[10px] text-muted tracking-[0.14em] uppercase mt-1 leading-snug">
                   Best managers last round, ranked by weighted comp points
                 </p>
-                <div className="mt-2.5 w-[220px] max-w-full">
-                  <CompDropdown
-                    mode="pill"
-                    fullWidth
-                    selectedKey={wunderComp}
-                    options={ACTIVE_COMPETITIONS.map((c) => ({ key: c.id, label: c.name.toUpperCase() }))}
-                    onChange={setWunderComp}
-                  />
+                <div className="mt-2.5 flex items-center gap-3">
+                  <div className="w-[220px] max-w-[60%]">
+                    <CompDropdown
+                      mode="pill"
+                      fullWidth
+                      selectedKey={wunderComp}
+                      options={ACTIVE_COMPETITIONS.map((c) => ({ key: c.id, label: c.name.toUpperCase() }))}
+                      onChange={setWunderComp}
+                    />
+                  </div>
+                  <Link
+                    href={`/leaderboard?compId=${wunderComp}`}
+                    className="inline-flex items-center gap-1 mono text-[11px] text-primary hover:text-brand-emphasis uppercase tracking-[0.08em]"
+                  >
+                    <span>View all</span>
+                    <ChevronRight className="w-3.5 h-3.5" strokeWidth={2.4} />
+                  </Link>
                 </div>
               </div>
               {managers == null ? (
@@ -438,14 +460,23 @@ export function Dashboard() {
                 <p className="mono text-[10px] text-muted tracking-[0.14em] uppercase mt-1 leading-snug">
                   Best stats point earners across the active rounds
                 </p>
-                <div className="mt-2.5 w-[220px] max-w-full">
-                  <CompDropdown
-                    mode="pill"
-                    fullWidth
-                    selectedKey={topRatedAxis}
-                    options={TOP_RATED_AXES.map((a) => ({ key: a.key, label: a.label }))}
-                    onChange={(k) => setTopRatedAxis(k as TopRatedAxis)}
-                  />
+                <div className="mt-2.5 flex items-center gap-3">
+                  <div className="w-[220px] max-w-[60%]">
+                    <CompDropdown
+                      mode="pill"
+                      fullWidth
+                      selectedKey={topRatedAxis}
+                      options={TOP_RATED_AXES.map((a) => ({ key: a.key, label: a.label }))}
+                      onChange={(k) => setTopRatedAxis(k as TopRatedAxis)}
+                    />
+                  </div>
+                  <Link
+                    href={`/marketplace?sort=${TOP_RATED_TO_SORT[topRatedAxis]}`}
+                    className="inline-flex items-center gap-1 mono text-[11px] text-primary hover:text-brand-emphasis uppercase tracking-[0.08em]"
+                  >
+                    <span>View all</span>
+                    <ChevronRight className="w-3.5 h-3.5" strokeWidth={2.4} />
+                  </Link>
                 </div>
               </div>
               <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">
@@ -477,7 +508,12 @@ export function Dashboard() {
 
             {/* ---- Your collection strip --------------------------------- */}
             {isAuthenticated && hasClaimed && cards.length > 0 && (
-              <Section title="Your collection" linkHref="/profile" linkText="View all" eyebrow={`${cards.length} / 22 cards`}>
+              <Section
+                title="Your collection"
+                subtitle={`${cards.length} / 22 cards`}
+                linkHref="/marketplace?tab=my-cards"
+                linkText="View all"
+              >
                 <div className="flex gap-3 overflow-x-auto pb-1">
                   {[...cards]
                     .sort((a, b) => {
@@ -500,7 +536,12 @@ export function Dashboard() {
             )}
 
             {/* ---- Recent sales ---------------------------------------- */}
-            <Section title="Recent sales" linkHref="/marketplace" linkText="Marketplace" eyebrow="Last 24h">
+            <Section
+              title="Recent sales"
+              subtitle="Last 24h sales"
+              linkHref="/marketplace?tab=activity"
+              linkText="Activity"
+            >
               {/* Scrolls vertically inside a fixed cap so up to 20
                   sales are reachable without the section taking over
                   the dashboard. ~5 visible at a time matches the prior
@@ -645,18 +686,17 @@ export function Dashboard() {
 
 // ---- Local components -----------------------------------------------------
 
-function Section({ title, subtitle, linkHref, linkText, eyebrow, children }: {
+function Section({ title, subtitle, linkHref, linkText, children }: {
   title: string
   subtitle?: string
   linkHref?: string
   linkText?: string
-  eyebrow?: string
   children: React.ReactNode
 }) {
   return (
     <section className="tf-card p-5 md:p-6">
-      <div className="flex items-baseline justify-between mb-4">
-        <div>
+      <div className="flex items-baseline justify-between gap-3 mb-4">
+        <div className="min-w-0">
           <h2 className="font-display text-[22px] md:text-[26px] leading-tight">{title}</h2>
           {subtitle && (
             <p className="mono text-[10px] text-muted tracking-[0.14em] uppercase mt-1">
@@ -664,10 +704,13 @@ function Section({ title, subtitle, linkHref, linkText, eyebrow, children }: {
             </p>
           )}
         </div>
-        {eyebrow && <span className="eyebrow">{eyebrow}</span>}
         {linkHref && linkText && (
-          <Link href={linkHref} className="mono text-[11px] text-primary hover:underline uppercase tracking-[0.08em]">
-            {linkText} →
+          <Link
+            href={linkHref}
+            className="inline-flex items-center gap-1 mono text-[11px] text-primary hover:text-brand-emphasis uppercase tracking-[0.08em] shrink-0"
+          >
+            <span>{linkText}</span>
+            <ChevronRight className="w-3.5 h-3.5" strokeWidth={2.4} />
           </Link>
         )}
       </div>

@@ -44,8 +44,6 @@ export function DetailsBand({ variant, fields, className }: DetailsBandProps) {
   const lastRound = fmtPts(fields.lastRoundPoints)
   const totalPts = fmtPts(fields.totalPoints)
   const projected = fmtPts(fields.projectedPoints)
-  const currentRound = fmtPts(fields.currentRoundPoints)
-  const currentLabel = fields.currentRoundLabel ?? "Current round"
 
   if (variant === "stat") {
     return (
@@ -53,8 +51,8 @@ export function DetailsBand({ variant, fields, className }: DetailsBandProps) {
         "grid grid-cols-2 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden",
         className,
       )}>
-        <Cell label="Last round" value={lastRound} />
-        <Cell label={currentLabel} value={currentRound} tone="brand" />
+        <Cell label="Last round points" value={lastRound} />
+        <Cell label="Total points" value={totalPts} tone="brand" />
       </div>
     )
   }

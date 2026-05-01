@@ -11,7 +11,6 @@ import { cn } from "@/lib/utils"
 import { FORMATIONS, type FormationConfig } from "@/lib/formations"
 import { getNationGradient } from "@/lib/nation-colors"
 import { useAppStore } from "@/lib/store"
-import { calculateSquadStrength } from "@/lib/scoring"
 import { LineupFillToggle } from "./lineup-fill-toggle"
 
 interface TeamBuilderProps {
@@ -27,6 +26,10 @@ interface TeamBuilderProps {
    *  right per-comp localStorage key. Optional so the builder still
    *  works without it (toggle is hidden in that case). */
   compId?: string
+  /** Page-owned content rendered between Bench and Available so the
+   *  linear flow reads pitch → bench → details → available. The page
+   *  passes the DetailsBand here. */
+  detailsBand?: React.ReactNode
 }
 
 interface Slot {
@@ -83,7 +86,7 @@ function buildSlots(formation: FormationConfig): Slot[] {
   return slots
 }
 
-export function TeamBuilder({ cards, onSave, initialSquad, compId }: TeamBuilderProps) {
+export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }: TeamBuilderProps) {
   const savedFormation = initialSquad?.formationId
     ? FORMATIONS.find((f) => f.id === initialSquad.formationId) || FORMATIONS[0]
     : FORMATIONS[0]
@@ -388,33 +391,6 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId }: TeamBuilder
     ? availableCards.filter((c) => c.player.position === positionFilter)
     : availableCards
 
-  // Right-rail summary stats
-  const startersArr = slots.map((s) => starters[s.key]).filter(Boolean) as PlayerCard[]
-  const avgRating = startersArr.length > 0
-    ? (startersArr.reduce((sum, c) => sum + c.player.rating, 0) / startersArr.length).toFixed(1)
-    : "—"
-  // Squad Strength replaces the old $-value figure. 0–1000 score.
-  // See calculateSquadStrength in src/lib/scoring.ts for the algo.
-  const squadStrength = calculateSquadStrength(
-    startersArr,
-    bench.filter((c): c is PlayerCard => c !== null),
-    captainId,
-  )
-  const projectedPoints = Math.round(
-    startersArr.reduce((sum, c) => sum + c.player.rating * 1.8, 0) +
-    (captainId ? (startersArr.find((c) => c.id === captainId)?.player.rating ?? 0) * 0.9 : 0),
-  )
-  const captainCard = captainId ? startersArr.find((c) => c.id === captainId) : null
-
-  // Coverage bars: avg rating per position group.
-  const coverage = (["GK", "DEF", "MID", "FWD"] as const).map((pos) => {
-    const group = startersArr.filter((c) => c.player.position === pos)
-    const avg = group.length > 0
-      ? Math.round(group.reduce((s, c) => s + c.player.rating, 0) / group.length)
-      : 0
-    return { pos, avg, count: group.length }
-  })
-
   return (
     <>
       {/* Toolbar — Edit formation + Save lineup, side by side. Lineup
@@ -542,7 +518,7 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId }: TeamBuilder
         })}
       </section>
 
-      <div className="px-5 md:px-10 pt-4 md:pt-6 pb-16 lg:grid lg:grid-cols-[1fr_360px] lg:gap-6">
+      <div className="px-5 md:px-10 pt-4 md:pt-6 pb-6 space-y-6">
         {/* ---- Desktop pitch (md-up) ------------------------------------- */}
         <section
           className="hidden md:block relative rounded-2xl border border-border-subtle p-5 md:p-8 overflow-hidden"
@@ -619,140 +595,93 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId }: TeamBuilder
           </div>
         </section>
 
-        {/* ---- Right rail --------------------------------------------------- */}
-        <aside className="flex flex-col gap-5">
-          {/* Projected points + summary */}
-          <section className="tf-card p-5">
-            <div className="eyebrow">Projected points</div>
-            <div className="flex items-baseline gap-2.5 mt-2">
-              <div className="serif tab text-[56px] leading-[0.9] text-text-primary">{projectedPoints}</div>
-              {isSquadComplete && (
-                <div className="mono text-[13px] text-state-success">ready</div>
-              )}
-            </div>
-            <div className="grid grid-cols-2 gap-3.5 mt-5 pt-4.5 border-t border-border-subtle">
-              <Summary label="Avg rating" value={avgRating} />
-              <Summary label="Squad strength" value={String(squadStrength)} />
-              <Summary
-                label="Captain"
-                value={captainCard ? captainCard.player.shortName : "—"}
-                tone={captainCard ? "brand" : undefined}
-              />
-              <Summary label="Formation" value={formation.label} />
-            </div>
-          </section>
-
-          {/* Bench */}
-          <section className="tf-card p-5">
-            <div className="flex items-baseline justify-between mb-3.5">
-              <h3 className="font-display text-[22px]">Bench</h3>
-              <span className="eyebrow">No points earned</span>
-            </div>
-            <div className="flex gap-2.5">
-              {bench.map((card, i) => {
-                const benchSlot = `bench${i}`
-                return card ? (
-                  <div key={i} className="relative">
-                    <PlayerCardComponent
-                      player={card.player}
-                      card={card}
-                      size="sm"
-                      // Tap a filled bench card → `handleCardSelect` which
-                      // swaps with the selected lineup slot (or auto-fills
-                      // when nothing is selected), matching the v2 UX.
-                      onClick={() => handleCardSelect(card)}
-                      selected={selectedSlot === benchSlot}
-                    />
-                    <button
-                      onClick={() => handleRemoveCard(benchSlot)}
-                      className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-state-danger rounded-full text-white flex items-center justify-center"
-                      aria-label="Remove"
-                    >
-                      <XIcon className="w-3 h-3" />
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    key={i}
-                    onClick={() => handleSlotClick(benchSlot)}
-                    className={cn(
-                      "w-24 aspect-[63/88] rounded-lg border border-dashed flex items-center justify-center transition-colors",
-                      selectedSlot === benchSlot
-                        ? "border-primary bg-primary/10"
-                        : "border-border-subtle hover:border-border-soft",
-                    )}
-                  >
-                    <span className="text-muted text-[11px]">Bench {i + 1}</span>
-                  </button>
-                )
-              })}
-            </div>
-          </section>
-
-          {/* Coverage */}
-          <section className="tf-card p-5">
-            <h3 className="font-display text-[22px] mb-3.5">Coverage</h3>
-            {coverage.map((g) => (
-              <div
-                key={g.pos}
-                className="grid grid-cols-[38px_1fr_auto] gap-3 items-center py-2 border-b border-border-subtle last:border-0"
-              >
-                <span className="mono text-[11px] font-bold" style={{ color: `var(--position-${g.pos.toLowerCase()})` }}>
-                  {g.pos}
-                </span>
-                <div className="h-1 rounded-full bg-surface-elevated overflow-hidden">
-                  <div
-                    className="h-full"
-                    style={{
-                      width: `${g.avg}%`,
-                      background: `var(--position-${g.pos.toLowerCase()})`,
-                    }}
-                  />
-                </div>
-                <span className="mono tab text-[11px] text-text-secondary">{g.avg || "—"}</span>
-              </div>
-            ))}
-          </section>
-
-          {/* Available — filtered by selectedSlot position. */}
-          <section className="tf-card p-5">
-            <div className="flex items-baseline justify-between mb-2">
-              <h3 className="font-display text-[22px]">
-                {selectedSlot
-                  ? `Pick a ${positionFilter || "card"}`
-                  : "Available"}
-              </h3>
-              <span className="mono text-[11px] text-primary">{filteredAvailable.length} cards</span>
-            </div>
-            <p className="text-[11px] text-muted mb-3.5 leading-snug">
-              {selectedSlot
-                ? "Tap a card below to fill this slot."
-                : "Tap a pitch slot to filter by position."}
-            </p>
-
-            {filteredAvailable.length === 0 ? (
-              <div className="text-center py-5">
-                <p className="text-text-primary text-sm">No {positionFilter || ""} cards available</p>
-                <p className="text-muted text-[12px] mt-1 mb-3">Head to the marketplace to trade for more.</p>
-                <Button variant="outline" size="sm" onClick={() => window.location.href = "/marketplace"}>
-                  Go to Marketplace
-                </Button>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-2.5 max-h-[420px] overflow-y-auto">
-                {filteredAvailable.slice(0, 20).map((card) => (
+        {/* Bench — inline below the pitch on every breakpoint per spec
+            (was previously stuffed into a desktop right rail). Title
+            stays bare; no "no points earned" sass. */}
+        <section className="tf-card p-5">
+          <h3 className="font-display text-[22px] mb-3.5">Bench</h3>
+          <div className="flex gap-2.5">
+            {bench.map((card, i) => {
+              const benchSlot = `bench${i}`
+              return card ? (
+                <div key={i} className="relative">
                   <PlayerCardComponent
-                    key={card.id}
                     player={card.player}
                     card={card}
                     size="sm"
                     onClick={() => handleCardSelect(card)}
+                    selected={selectedSlot === benchSlot}
                   />
-                ))}
-              </div>
-            )}
-          </section>
-        </aside>
+                  <button
+                    onClick={() => handleRemoveCard(benchSlot)}
+                    className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-state-danger rounded-full text-white flex items-center justify-center"
+                    aria-label="Remove"
+                  >
+                    <XIcon className="w-3 h-3" />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  key={i}
+                  onClick={() => handleSlotClick(benchSlot)}
+                  className={cn(
+                    "w-24 aspect-[63/88] rounded-lg border border-dashed flex items-center justify-center transition-colors",
+                    selectedSlot === benchSlot
+                      ? "border-primary bg-primary/10"
+                      : "border-border-subtle hover:border-border-soft",
+                  )}
+                >
+                  <span className="text-muted text-[11px]">Bench {i + 1}</span>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+
+        {/* Slot for the page-owned details band — sits between Bench and
+            Available so the linear flow reads pitch → bench → details
+            → available. */}
+        {detailsBand}
+
+        {/* Available — owned cards not in lineup or bench. Filtered by
+            the currently selected slot's position when one is active. */}
+        <section className="tf-card p-5">
+          <div className="flex items-baseline justify-between mb-2">
+            <h3 className="font-display text-[22px]">
+              {selectedSlot
+                ? `Pick a ${positionFilter || "card"}`
+                : "Available"}
+            </h3>
+            <span className="mono text-[11px] text-primary">{filteredAvailable.length} cards</span>
+          </div>
+          <p className="text-[11px] text-muted mb-3.5 leading-snug">
+            {selectedSlot
+              ? "Tap a card below to fill this slot."
+              : "Tap a pitch slot to filter by position."}
+          </p>
+
+          {filteredAvailable.length === 0 ? (
+            <div className="text-center py-5">
+              <p className="text-text-primary text-sm">No {positionFilter || ""} cards available</p>
+              <p className="text-muted text-[12px] mt-1 mb-3">Head to the marketplace to trade for more.</p>
+              <Button variant="outline" size="sm" onClick={() => window.location.href = "/marketplace"}>
+                Go to Marketplace
+              </Button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
+              {filteredAvailable.slice(0, 20).map((card) => (
+                <PlayerCardComponent
+                  key={card.id}
+                  player={card.player}
+                  card={card}
+                  size="sm"
+                  onClick={() => handleCardSelect(card)}
+                />
+              ))}
+            </div>
+          )}
+        </section>
       </div>
 
       {/* ---- Unsaved-changes save prompt ---------------------------------
@@ -986,19 +915,6 @@ function PitchMetricToggle({
           {label}
         </button>
       ))}
-    </div>
-  )
-}
-
-function Summary({ label, value, tone }: { label: string; value: string; tone?: "brand" }) {
-  return (
-    <div>
-      <div className="eyebrow">{label}</div>
-      <div
-        className={cn("tab text-[15px] font-semibold mt-1 truncate", tone === "brand" ? "text-primary" : "text-text-primary")}
-      >
-        {value}
-      </div>
     </div>
   )
 }

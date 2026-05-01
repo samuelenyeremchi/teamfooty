@@ -214,28 +214,30 @@ export default function TeamPage() {
       {/* Comp body */}
       {comp?.kind === "lineup" ? (
         <>
+          {/* Linear flow per spec: pitch → bench → details band →
+              available, all rendered inside TeamBuilder. Logs and
+              Analyze sit below. */}
           <TeamBuilder
             cards={cards}
             onSave={handleSaveVicentes}
             initialSquad={initialSquad}
             compId={comp.id}
+            detailsBand={
+              <DetailsBand
+                variant="vicentes"
+                fields={{
+                  lastRoundPoints: null,
+                  currentRoundLabel: currentRoundLabel,
+                  currentRoundPoints: null,
+                  projectedPoints: null,
+                  captainName,
+                  formationId: squad.formationId || "1-3-3-1",
+                  squadStrength,
+                }}
+              />
+            }
           />
-          {/* Available + Logs + Analyze sit below TeamBuilder. The
-              6-field details band lives inside TeamBuilder's body so
-              it sits between bench and the rest of the page. */}
           <div className="px-5 md:px-10 pb-16 space-y-6">
-            <DetailsBand
-              variant="vicentes"
-              fields={{
-                lastRoundPoints: null,
-                currentRoundLabel: currentRoundLabel,
-                currentRoundPoints: null,
-                projectedPoints: null,
-                captainName,
-                formationId: squad.formationId || "1-3-3-1",
-                squadStrength,
-              }}
-            />
             <LogsSection compId={comp.id} userId={userId} />
             <AnalyzeSection comp={comp} />
           </div>

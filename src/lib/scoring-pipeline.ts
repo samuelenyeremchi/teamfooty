@@ -18,6 +18,7 @@ import { getMatchDataProvider } from "./match-data"
 import { generateMockTournament, MockMatch } from "./mock-tournament"
 import { getServiceClient } from "./supabase-server"
 import { logger } from "./logger"
+import { recomputeCompetitionScoresForMatchday } from "./competition-scoring"
 
 // Set of TLAs we've already warned about, so a single mismatch doesn't
 // spam the log on every cron tick.
@@ -74,6 +75,9 @@ async function processLiveMatches(): Promise<{ matchesScored: number; playersSco
   let matchesScored = 0
   let playersScored = 0
   let failedRows = 0
+  // Track unique matchdays touched in this pass so we can recompute
+  // competition_scores once per matchday rather than once per fixture.
+  const touchedMatchdays = new Set<number>()
 
   for (const match of matches) {
     const matchId = match.id.toString()
@@ -158,10 +162,24 @@ async function processLiveMatches(): Promise<{ matchesScored: number; playersSco
     }
 
     matchesScored++
+    touchedMatchdays.add(matchday)
   }
 
   if (matchesScored > 0) {
     await updateAllUserScores()
+    // Recompute per-comp leaderboard scores for every matchday touched
+    // in this pass. Idempotent — safe even if a matchday is re-scored.
+    // Errors are logged but don't fail the pipeline.
+    for (const md of touchedMatchdays) {
+      const result = await recomputeCompetitionScoresForMatchday(md)
+      if (result.errors.length > 0) {
+        logger.warn("Scoring: competition_scores recompute had errors", {
+          matchday: md,
+          rowsWritten: result.rowsWritten,
+          errors: result.errors,
+        })
+      }
+    }
   }
 
   return { matchesScored, playersScored, failedRows }
@@ -178,6 +196,10 @@ async function processMockTournament(): Promise<{ matchesScored: number; players
   let matchesScored = 0
   let playersScored = 0
   let failedRows = 0
+
+  // Track unique matchdays touched so competition_scores recomputes
+  // once per matchday after the loop, not per fixture.
+  const touchedMatchdays = new Set<number>()
 
   for (const match of matches) {
     // Check if already scored
@@ -212,10 +234,21 @@ async function processMockTournament(): Promise<{ matchesScored: number; players
       )
     }
     matchesScored++
+    touchedMatchdays.add(match.matchday)
   }
 
   if (matchesScored > 0) {
     await updateAllUserScores()
+    for (const md of touchedMatchdays) {
+      const result = await recomputeCompetitionScoresForMatchday(md)
+      if (result.errors.length > 0) {
+        logger.warn("Scoring: competition_scores recompute had errors (mock)", {
+          matchday: md,
+          rowsWritten: result.rowsWritten,
+          errors: result.errors,
+        })
+      }
+    }
   }
 
   return { matchesScored, playersScored, failedRows }

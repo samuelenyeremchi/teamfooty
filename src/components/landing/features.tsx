@@ -133,6 +133,32 @@ export function Features() {
             </div>
           </div>
         </div>
+
+        {/* Per-comp prize pools — design spec round 4 §"Landing".
+            Each comp has its own prize pool, fed by 5% of marketplace
+            fees. Test-USDC during WC; real cash from S26/27. */}
+        <div className="mt-20">
+          <h3 className="font-display text-2xl sm:text-3xl font-bold text-foreground text-center mb-3 tracking-tight">
+            Prize pools
+          </h3>
+          <p className="text-muted text-sm text-center max-w-md mx-auto mb-8">
+            Each competition has its own pool, fed by 5% of marketplace fees. Test-USDC payouts at group stage and final.
+          </p>
+          <div className="max-w-md mx-auto bg-card border border-card-border rounded-lg overflow-hidden divide-y divide-card-border">
+            {ACTIVE_COMPETITIONS.map((comp) => (
+              <div
+                key={comp.id}
+                className="flex items-center justify-between px-4 py-3"
+              >
+                <span className="text-foreground text-sm font-semibold">{comp.name}</span>
+                <span className="serif tab text-text-secondary">$—</span>
+              </div>
+            ))}
+          </div>
+          <p className="text-muted text-xs text-center mt-4">
+            Real cash launches Season 26/27.
+          </p>
+        </div>
       </div>
     </section>
   )

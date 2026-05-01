@@ -69,7 +69,9 @@ export function HotNewsCarousel() {
   }, [userId])
 
   if (items == null) {
-    return <div className="h-7 bg-surface-base border-y border-border-subtle animate-pulse" />
+    // Skeleton matches the no-border target shape so the layout
+    // doesn't shift when items load.
+    return <div className="h-7 bg-surface-base animate-pulse" />
   }
   if (items.length === 0) return null
 
@@ -107,7 +109,7 @@ export function HotNewsCarousel() {
       role="region"
       aria-label="Hot news"
       aria-live="polite"
-      className="bg-surface-base border-y border-border-subtle overflow-hidden h-7"
+      className="bg-surface-base overflow-hidden h-7"
     >
       <div
         className="flex whitespace-nowrap will-change-transform"

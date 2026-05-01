@@ -35,6 +35,7 @@ import { useAppStore } from "@/lib/store"
 import { Button } from "./button"
 import { NotificationBell } from "./notification-bell"
 import { UserAvatar } from "./user-avatar"
+import { Package as PackageIcon } from "lucide-react"
 
 const primaryNav: { href: string; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
   { href: "/",            label: "Home",    Icon: HomeIcon },
@@ -61,6 +62,7 @@ export function Sidebar() {
   const { isAuthenticated, displayName, login } = useAuth()
   const avatarUrl = useAppStore((s) => s.avatarUrl)
   const userId = useAppStore((s) => s.userId)
+  const hasClaimed = useAppStore((s) => s.hasClaimed)
   const sidebarOpen = useAppStore((s) => s.sidebarOpen)
   const setSidebarOpen = useAppStore((s) => s.setSidebarOpen)
   const [portfolio, setPortfolio] = useState<PortfolioSnapshot | null>(null)
@@ -194,6 +196,29 @@ export function Sidebar() {
           Test-USDC payouts during WC. Real cash launches Season 26/27.
         </p>
       </div>
+
+      {/* Persistent claim-pack banner — design spec round 6
+          ("Persistent claim-pack prompt"). Renders only for
+          signed-in users who haven't claimed; vanishes once
+          the pack is claimed. */}
+      {isAuthenticated && !hasClaimed && (
+        <GuardedLink
+          href="/profile"
+          className={cn(
+            "flex items-center gap-2.5 p-2.5 rounded-md border-2 border-dashed",
+            "border-state-warning/50 bg-state-warning/10",
+            "hover:bg-state-warning/15 transition-colors",
+          )}
+        >
+          <PackageIcon className="w-4 h-4 text-state-warning shrink-0" strokeWidth={2} />
+          <div className="flex-1 min-w-0">
+            <div className="mono uppercase text-[10px] tracking-[0.06em] font-semibold text-state-warning">
+              Claim your free pack
+            </div>
+            <div className="text-[11px] text-muted truncate">11 cards · one per user</div>
+          </div>
+        </GuardedLink>
+      )}
 
       {/* User chip — avatar + (name + portfolio inline / S0·Founder
           chip below) + bell + pencil to /settings. Per design spec

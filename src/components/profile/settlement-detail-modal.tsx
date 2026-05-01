@@ -1,0 +1,177 @@
+"use client"
+
+// Settlement detail modal — opens from notifications, profile
+// earnings rows, leaderboard "View settlement" CTA.
+//
+// Per design spec round 4. Two reframes per outcome:
+//   - Paid: shows placement card with rank + amount, "How it
+//     breaks down" math, optional curve viz.
+//   - Outside paying ranks: reframes "what got paid · top N
+//     paid · keep going for the final."
+//
+// Wallet address is captured at settlement time and stored on the
+// prize_distributions row, so we always know where the airdrop
+// landed even if Privy rotates the user's wallet later.
+
+import Link from "next/link"
+import { X as XIcon } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { cn, formatCurrency } from "@/lib/utils"
+
+export interface SettlementDetail {
+  id: string
+  compId: string | null
+  compName: string
+  phase: "group" | "final"
+  rank: number
+  amountUsdc: number
+  status: string
+  deliveredAt: string | null
+  txHash: string | null
+  walletAddress: string | null
+  totalEntries: number
+  placesPaid: number
+}
+
+interface SettlementDetailModalProps {
+  detail: SettlementDetail | null
+  onClose: () => void
+}
+
+function shortenAddress(addr: string | null): string {
+  if (!addr) return "—"
+  if (addr.length < 10) return addr
+  return `${addr.slice(0, 6)}…${addr.slice(-4)}`
+}
+
+export function SettlementDetailModal({ detail, onClose }: SettlementDetailModalProps) {
+  if (!detail) return null
+  const stageLabel = detail.phase === "group" ? "Group stage" : "Final"
+  const isPaid = detail.amountUsdc > 0
+  const stagePct = detail.phase === "group" ? 0.10 : 0.90
+  // Approximate the comp's accrued pool — derived from amount × stage% × distribution ratio
+  // is non-trivial without the full payout curve; we just surface the rank context here.
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${detail.compName} settlement detail`}
+    >
+      <div
+        className="bg-card border border-card-border rounded-xl max-w-md w-full overflow-hidden shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="px-5 pt-5 pb-3 flex items-start justify-between gap-3 border-b border-border-subtle">
+          <div>
+            <div className="eyebrow eyebrow-acid">{detail.compName} · {stageLabel}</div>
+            <h2 className="font-display text-2xl mt-1.5 text-text-primary">
+              {isPaid ? "Settlement complete" : "Outside paying ranks"}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-muted hover:text-text-primary transition-colors -mr-1 -mt-1 p-1"
+            aria-label="Close"
+          >
+            <XIcon className="w-5 h-5" strokeWidth={1.75} />
+          </button>
+        </div>
+
+        {/* Placement card */}
+        <div className="px-5 py-5 border-b border-border-subtle">
+          <div className="text-center">
+            <p className="serif tab text-5xl text-text-primary leading-none">
+              #{detail.rank.toLocaleString()}
+            </p>
+            <p className="mono uppercase text-[10px] tracking-[0.14em] text-muted mt-2">
+              {detail.totalEntries > 0
+                ? `of ${detail.totalEntries.toLocaleString()} · top ${Math.max(1, Math.round((detail.rank / detail.totalEntries) * 100))}%`
+                : `placed`}
+            </p>
+          </div>
+          {isPaid && (
+            <div className="mt-5 pt-5 border-t border-border-subtle/60 text-center">
+              <p className="eyebrow text-[10px]">You earned</p>
+              <p className="serif tab text-3xl text-primary leading-none mt-1.5">
+                {formatCurrency(detail.amountUsdc)}
+              </p>
+              <p className="mono text-[10px] text-muted tracking-[0.06em] mt-2">
+                Sent to {shortenAddress(detail.walletAddress)}
+              </p>
+              {detail.txHash && (
+                <a
+                  href={`https://sepolia.basescan.org/tx/${detail.txHash}`}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="inline-block text-primary text-[11px] hover:text-brand-emphasis transition-colors mt-1.5"
+                >
+                  View tx ↗
+                </a>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* How it breaks down */}
+        <div className="px-5 py-4 border-b border-border-subtle space-y-2 text-sm">
+          <p className="eyebrow text-[10px] mb-2">How it breaks down</p>
+          <Row
+            label={`Pool accrued (${detail.phase} ${(stagePct * 100).toFixed(0)}%)`}
+            value="see leaderboard"
+          />
+          <Row
+            label="Top paid this stage"
+            value={detail.placesPaid > 0 ? `Top ${detail.placesPaid.toLocaleString()}` : "—"}
+          />
+          <Row
+            label="You're ranked"
+            value={`#${detail.rank.toLocaleString()}`}
+          />
+          {!isPaid && (
+            <p className="text-muted text-xs leading-relaxed pt-2">
+              Top {detail.placesPaid.toLocaleString()} paid this stage. $1 minimum
+              floor was respected.
+              {detail.phase === "group" && " Final stage pays 90% — keep going."}
+            </p>
+          )}
+          {isPaid && (
+            <div className="pt-2 border-t border-border-subtle/40 flex items-baseline justify-between">
+              <span className="text-text-primary text-sm font-semibold">Your share</span>
+              <span className="serif tab text-text-primary text-sm">
+                {formatCurrency(detail.amountUsdc)}
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="px-5 py-4 flex items-center gap-3">
+          <Link href="/rules#payouts" onClick={onClose} className="flex-1">
+            <Button variant="outline" className="w-full" size="sm">How payouts work ↗</Button>
+          </Link>
+          {detail.compId && (
+            <Link
+              href={`/leaderboard?compId=${detail.compId}`}
+              onClick={onClose}
+              className="flex-1"
+            >
+              <Button className="w-full" size="sm">View leaderboard →</Button>
+            </Link>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-2">
+      <span className="text-text-secondary text-xs">{label}</span>
+      <span className="mono tab text-text-primary text-xs">{value}</span>
+    </div>
+  )
+}

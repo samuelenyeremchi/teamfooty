@@ -1,12 +1,16 @@
 "use client"
 
-// Desktop-only persistent left sidebar — the v2 primary chrome.
-// Mobile uses the bottom nav + top chrome rendered by `Navbar` instead
-// (see `md:hidden` guards there).
+// Persistent left sidebar — single component scaling across breakpoints.
+//
+// Desktop (md+): always visible as a sticky 240px rail.
+// Mobile (md-): hidden by default, opens as a left-edge drawer when
+// `sidebarOpen` is set in the Zustand store. The Navbar's avatar tap
+// flips that flag.
 //
 // Post-pivot updates (design spec round 2):
-//   - User chip: avatar + name + portfolio balance (replaces S0·Founder
-//     chip). Bell stays inline; gear → pencil that routes to /settings.
+//   - User chip: avatar + name + portfolio balance + S0·Founder chip
+//     below name. Bell stays inline; gear → pencil that routes to
+//     /settings.
 //   - "Account Keys" added under More so the recovery-phrase flow has
 //     a deep-link from the sidebar nav.
 //   - SettingsDrawer trigger removed — /settings is a full route now.
@@ -31,6 +35,7 @@ import { useAppStore } from "@/lib/store"
 import { Button } from "./button"
 import { NotificationBell } from "./notification-bell"
 import { UserAvatar } from "./user-avatar"
+import { Package as PackageIcon } from "lucide-react"
 
 const primaryNav: { href: string; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
   { href: "/",            label: "Home",    Icon: HomeIcon },
@@ -57,7 +62,28 @@ export function Sidebar() {
   const { isAuthenticated, displayName, login } = useAuth()
   const avatarUrl = useAppStore((s) => s.avatarUrl)
   const userId = useAppStore((s) => s.userId)
+  const hasClaimed = useAppStore((s) => s.hasClaimed)
+  const sidebarOpen = useAppStore((s) => s.sidebarOpen)
+  const setSidebarOpen = useAppStore((s) => s.setSidebarOpen)
   const [portfolio, setPortfolio] = useState<PortfolioSnapshot | null>(null)
+
+  // Close drawer on route change so navigating doesn't leave it
+  // hanging open behind the next page.
+  useEffect(() => {
+    setSidebarOpen(false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname])
+
+  // ESC key closes the drawer (mobile only — desktop sidebar is
+  // always visible regardless of state).
+  useEffect(() => {
+    if (!sidebarOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSidebarOpen(false)
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [sidebarOpen, setSidebarOpen])
 
   // Pull portfolio for the user-chip balance display. Refreshed when
   // userId flips. Same endpoint the profile page uses; small enough
@@ -82,10 +108,28 @@ export function Sidebar() {
   const isOnSettings = pathname === "/settings" || pathname?.startsWith("/settings/")
 
   return (
-    <aside
-      className="hidden md:flex w-60 flex-shrink-0 border-r border-border-subtle bg-surface-base p-4 pt-5 flex-col gap-6 sticky top-0 h-screen z-30"
-      aria-label="Primary"
-    >
+    <>
+      {/* Mobile drawer backdrop. Only mounts when the drawer is open;
+          tap closes the drawer. md+ renders nothing because the
+          sidebar is always visible there. */}
+      {sidebarOpen && (
+        <div
+          className="md:hidden fixed inset-0 z-40 bg-black/60"
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden
+        />
+      )}
+      <aside
+        className={cn(
+          // Desktop: sticky 240px rail, always visible.
+          "md:flex md:static md:sticky md:top-0 md:h-screen md:translate-x-0",
+          // Mobile: fixed-position drawer; off-screen when sidebarOpen=false.
+          "fixed inset-y-0 left-0 z-50 transition-transform duration-200",
+          sidebarOpen ? "flex translate-x-0" : "hidden md:flex",
+          "w-60 flex-shrink-0 border-r border-border-subtle bg-surface-base p-4 pt-5 flex-col gap-6 z-30",
+        )}
+        aria-label="Primary"
+      >
       {/* Wordmark */}
       <GuardedLink href="/" className="px-2.5 block">
         <div className="flex items-baseline gap-1">
@@ -153,9 +197,33 @@ export function Sidebar() {
         </p>
       </div>
 
-      {/* User chip — avatar + name + portfolio balance + bell + pencil
-          to /settings. Pencil replaces the legacy gear (settings is a
-          route now, not a drawer). */}
+      {/* Persistent claim-pack banner — design spec round 6
+          ("Persistent claim-pack prompt"). Renders only for
+          signed-in users who haven't claimed; vanishes once
+          the pack is claimed. */}
+      {isAuthenticated && !hasClaimed && (
+        <GuardedLink
+          href="/profile"
+          className={cn(
+            "flex items-center gap-2.5 p-2.5 rounded-md border-2 border-dashed",
+            "border-state-warning/50 bg-state-warning/10",
+            "hover:bg-state-warning/15 transition-colors",
+          )}
+        >
+          <PackageIcon className="w-4 h-4 text-state-warning shrink-0" strokeWidth={2} />
+          <div className="flex-1 min-w-0">
+            <div className="mono uppercase text-[10px] tracking-[0.06em] font-semibold text-state-warning">
+              Claim your free pack
+            </div>
+            <div className="text-[11px] text-muted truncate">11 cards · one per user</div>
+          </div>
+        </GuardedLink>
+      )}
+
+      {/* User chip — avatar + (name + portfolio inline / S0·Founder
+          chip below) + bell + pencil to /settings. Per design spec
+          round 2 line 387-388. Pencil replaces the legacy gear
+          (settings is a route now, not a drawer). */}
       {isAuthenticated ? (
         <div
           className={cn(
@@ -167,10 +235,18 @@ export function Sidebar() {
         >
           <UserAvatar src={avatarUrl} name={displayName} size="sm" />
           <div className="flex-1 min-w-0">
-            <div className="text-[13px] font-semibold text-text-primary truncate">{displayName}</div>
-            <div className="mono tab text-[11px] mt-0.5 text-primary">
-              {portfolio ? formatCurrency(portfolio.total) : "—"}
+            <div className="flex items-baseline gap-2">
+              <span className="text-[13px] font-semibold text-text-primary truncate flex-1">{displayName}</span>
+              <span className="mono tab text-[11px] text-primary shrink-0">
+                {portfolio ? formatCurrency(portfolio.total) : "—"}
+              </span>
             </div>
+            <span
+              className="mono text-[10px] tracking-[0.04em] px-1.5 py-0.5 rounded-full inline-block mt-1"
+              style={{ background: "var(--brand-soft)", color: "var(--brand)" }}
+            >
+              S0 · Founder
+            </span>
           </div>
           <NotificationBell variant="icon" />
           <GuardedLink
@@ -185,5 +261,6 @@ export function Sidebar() {
         <Button size="sm" onClick={login} className="w-full">Sign in</Button>
       )}
     </aside>
+    </>
   )
 }

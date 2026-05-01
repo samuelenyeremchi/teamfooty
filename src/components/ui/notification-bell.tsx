@@ -261,12 +261,26 @@ function NotificationsPanel({
     return categorize(n.type) === tab
   })
 
-  // Group filtered notifications into time buckets, preserving order.
+  // Pinning per design spec round 6: round-lock approaching events
+  // auto-promote to a sticky pinned section while the lock window is
+  // still open. Once locked the event ages back into time grouping.
+  // Heuristic: a round_lock_approaching notification within the last
+  // 4 hours is "live"; older ones drop off the pinned section.
+  const PIN_WINDOW_MS = 4 * 60 * 60_000
+  const pinnedItems = filtered.filter((n) => {
+    if (n.type !== "round_lock_approaching") return false
+    return Date.now() - new Date(n.created_at).getTime() <= PIN_WINDOW_MS
+  })
+  const pinnedIds = new Set(pinnedItems.map((n) => n.id))
+
+  // Group remaining (non-pinned) notifications into time buckets,
+  // preserving order.
   const buckets = (() => {
     const groups: Record<string, Notification[]> = {
       today: [], yesterday: [], thisWeek: [], earlier: [], archived: [],
     }
     for (const n of filtered) {
+      if (pinnedIds.has(n.id)) continue
       groups[bucketAge(n.created_at)].push(n)
     }
     return groups
@@ -320,6 +334,14 @@ function NotificationsPanel({
           />
         ) : (
           <>
+            {pinnedItems.length > 0 && (
+              <BucketSection
+                label="Pinned · lock approaching"
+                items={pinnedItems}
+                onItemClick={onItemClick}
+                pinned
+              />
+            )}
             <BucketSection label="Today" items={buckets.today} onItemClick={onItemClick} />
             <BucketSection label="Yesterday" items={buckets.yesterday} onItemClick={onItemClick} />
             <BucketSection label="This week" items={buckets.thisWeek} onItemClick={onItemClick} />
@@ -344,18 +366,25 @@ function NotificationsPanel({
 }
 
 function BucketSection({
-  label, items, onItemClick, dimmed,
+  label, items, onItemClick, dimmed, pinned,
 }: {
   label: string
   items: Notification[]
   onItemClick: (n: Notification) => void
   dimmed?: boolean
+  /** Pinned section gets a brand-tinted band + sticky-on-scroll. */
+  pinned?: boolean
 }) {
   if (items.length === 0) return null
   return (
-    <div className={cn(dimmed && "opacity-70")}>
-      <div className="px-4 pt-2.5 pb-1 mono uppercase text-[9px] tracking-[0.14em] text-muted bg-surface-elevated/50">
-        {label}
+    <div className={cn(dimmed && "opacity-70", pinned && "bg-state-warning/5")}>
+      <div className={cn(
+        "px-4 pt-2.5 pb-1 mono uppercase text-[9px] tracking-[0.14em]",
+        pinned
+          ? "text-state-warning bg-state-warning/10 sticky top-0 z-[1]"
+          : "text-muted bg-surface-elevated/50",
+      )}>
+        {pinned && "📌 "}{label}
       </div>
       {items.map((n) => (
         <button

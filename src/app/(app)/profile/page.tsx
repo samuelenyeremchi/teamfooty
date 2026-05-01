@@ -247,7 +247,7 @@ function ProfilePageInner() {
           on selected comp. Cards stays global (count is comp-agnostic);
           everything else scopes per-comp. */}
       <div
-        className="px-5 md:px-10 pt-6 md:pt-8 pb-6 border-b border-border-subtle"
+        className="px-5 md:px-10 pt-5 md:pt-6 pb-6 border-b border-border-subtle"
         style={{
           background: `
             radial-gradient(80% 60% at 20% 0%, rgba(34,197,94,0.08) 0%, transparent 50%),
@@ -256,19 +256,18 @@ function ProfilePageInner() {
           `,
         }}
       >
-        <div className="flex items-start justify-between gap-3 mb-3">
-          <div>
-            <div className="eyebrow">TeamFooty Manager{isDemoMode ? " · Demo mode" : ""}</div>
-            <h1 className="font-display text-[22px] md:text-[28px] leading-none mt-1.5 text-text-primary">
-              {displayName || "You"}
-              <HelpButton name="profile" size="sm" className="ml-2 align-middle" />
-            </h1>
-          </div>
+        {/* No username header — scrapped per spec. Share button
+            floats top-right above the portfolio block; demo-mode
+            chip is the only header text. */}
+        <div className="flex items-start justify-between gap-3 mb-2">
+          {isDemoMode ? (
+            <div className="eyebrow">Demo mode</div>
+          ) : <span aria-hidden />}
           <ShareProfileButton userId={userId} />
         </div>
 
-        {/* Portfolio block — elevated to first position in the page.
-            Renders Portfolio total + Cash side-by-side. */}
+        {/* Portfolio block — first thing on the page. Renders
+            Portfolio total + Cash side-by-side. */}
         <PortfolioBlock />
 
         {/* Comp toggle — drives the stats mosaic below. Cards count

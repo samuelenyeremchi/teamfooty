@@ -32,12 +32,7 @@ export default function RulesPage() {
     <>
       <PageHeader
         breadcrumb="How the game works"
-        title={
-          <span className="flex items-baseline gap-3">
-            Rules &amp; scoring
-            <HelpButton name="rules" size="sm" />
-          </span>
-        }
+        title="Rules & scoring"
         subtitle="One pack, six competitions, test-USDC payouts. Last updated 2026-04-30."
       />
 

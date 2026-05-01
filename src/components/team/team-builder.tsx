@@ -24,6 +24,9 @@ interface TeamBuilderProps {
     bench: (PlayerCard | null)[]
     captainCardId: string | null
   }
+  /** Injected into the actions toolbar (between Edit formation and
+   *  Save lineup). Used by the team page to mount Lineup Fill. */
+  extraToolbarChildren?: React.ReactNode
 }
 
 interface Slot {
@@ -80,7 +83,7 @@ function buildSlots(formation: FormationConfig): Slot[] {
   return slots
 }
 
-export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
+export function TeamBuilder({ cards, onSave, initialSquad, extraToolbarChildren }: TeamBuilderProps) {
   const savedFormation = initialSquad?.formationId
     ? FORMATIONS.find((f) => f.id === initialSquad.formationId) || FORMATIONS[0]
     : FORMATIONS[0]
@@ -414,28 +417,20 @@ export function TeamBuilder({ cards, onSave, initialSquad }: TeamBuilderProps) {
 
   return (
     <>
-      <PageHeader
-        breadcrumb={`Your squad · ${formation.label}`}
-        title={
-          <span className="flex items-baseline gap-3">
-            Tactics board
-            <HelpButton name="team" size="sm" />
-          </span>
-        }
-        subtitle="Pick 8 starters · assign a captain for 1.5× points · bench earns no points"
-        actions={
-          <>
-            <Button variant="outline" size="sm" onClick={() => setShowFormationPicker((v) => !v)}>
-              <Pencil className="w-4 h-4 mr-2" />
-              {showFormationPicker ? "Hide" : "Edit formation"}
-            </Button>
-            <Button size="sm" disabled={!isSquadComplete} onClick={handleSave}>
-              <Check className="w-4 h-4 mr-2" />
-              {isSquadComplete ? "Save lineup" : `${filledCount}/${totalStarters}`}
-            </Button>
-          </>
-        }
-      />
+      {/* Toolbar — Edit formation · Lineup Fill · Save lineup all in
+          one row per spec. Tactics-board PageHeader scrapped: the
+          comp dropdown above on /team is the page title. */}
+      <div className="px-5 md:px-10 pt-3 pb-3 flex items-center gap-2 flex-wrap">
+        <Button variant="outline" size="sm" onClick={() => setShowFormationPicker((v) => !v)}>
+          <Pencil className="w-4 h-4 mr-2" />
+          {showFormationPicker ? "Hide" : "Edit formation"}
+        </Button>
+        {extraToolbarChildren}
+        <Button size="sm" disabled={!isSquadComplete} onClick={handleSave} className="ml-auto">
+          <Check className="w-4 h-4 mr-2" />
+          {isSquadComplete ? "Save lineup" : `${filledCount}/${totalStarters}`}
+        </Button>
+      </div>
 
       {showFormationPicker && (
         <div className="px-5 md:px-10 pt-5 pb-1">

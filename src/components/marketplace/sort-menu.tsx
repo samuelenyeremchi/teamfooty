@@ -31,9 +31,6 @@ export type SortKey =
 interface SortOption {
   key: SortKey
   label: string
-  // Optional comp tag rendered right-aligned in the menu (Comp Stats
-  // section). Helps users disambiguate "Goals (Cristiano's)" etc.
-  compTag?: string
 }
 
 interface Section {
@@ -52,7 +49,7 @@ const SECTIONS: Section[] = [
   {
     label: "Performance",
     options: [
-      { key: "total-points", label: "Total points · this season" },
+      { key: "total-points", label: "Total points" },
       { key: "last-round",   label: "Last-round points" },
       { key: "rating",       label: "Rating" },
     ],
@@ -60,13 +57,13 @@ const SECTIONS: Section[] = [
   {
     label: "Comp Stats",
     options: [
-      { key: "goals",            label: "Goals",             compTag: "Cristiano's" },
-      { key: "assists",          label: "Assists",           compTag: "Lionel's" },
-      { key: "chances-created",  label: "Chances created",   compTag: "Luka's" },
-      { key: "saves",            label: "Saves",             compTag: "Thibaut's" },
-      { key: "defense",          label: "Defense",           compTag: "Ngolo's" },
-      { key: "setpieces",        label: "Setpieces",         compTag: "Juninho's" },
-      { key: "cards",            label: "Cards",             compTag: "Sergio's" },
+      { key: "goals",            label: "Goals" },
+      { key: "assists",          label: "Assists" },
+      { key: "chances-created",  label: "Chances created" },
+      { key: "saves",            label: "Saves" },
+      { key: "defense",          label: "Defense" },
+      { key: "setpieces",        label: "Setpieces" },
+      { key: "cards",            label: "Cards" },
     ],
   },
 ]
@@ -75,8 +72,7 @@ const ALL_OPTIONS: SortOption[] = SECTIONS.flatMap((s) => s.options)
 
 export function getSortLabel(key: SortKey): string {
   const opt = ALL_OPTIONS.find((o) => o.key === key)
-  if (!opt) return key
-  return opt.compTag ? `${opt.label} · ${opt.compTag}` : opt.label
+  return opt?.label ?? key
 }
 
 interface SortMenuProps {
@@ -87,7 +83,7 @@ interface SortMenuProps {
   defaultKey?: SortKey
 }
 
-export function SortMenu({ value, onChange, defaultKey = "total-points" }: SortMenuProps) {
+export function SortMenu({ value, onChange, defaultKey = "rating" }: SortMenuProps) {
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement | null>(null)
 
@@ -187,11 +183,6 @@ export function SortMenu({ value, onChange, defaultKey = "total-points" }: SortM
                       aria-hidden
                     />
                     <span className="flex-1">{opt.label}</span>
-                    {opt.compTag && (
-                      <span className="mono uppercase text-[9px] tracking-[0.06em] text-muted shrink-0">
-                        {opt.compTag}
-                      </span>
-                    )}
                   </button>
                 )
               })}

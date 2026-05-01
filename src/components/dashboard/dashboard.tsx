@@ -46,30 +46,19 @@ const FEATURED_PLAYERS = ALL_PLAYERS.filter((p) => p.rank === "world-class")
   .sort((a, b) => b.rating - a.rating)
   .slice(0, 10)
 
-// Top Rated 8-axis configuration — design spec round 2 §5.
-//
-// Each axis maps to one of the 7 stat comps + Vicente's points. Pre-
-// tournament without live data the rail uses position-affinity ×
-// rating as the fallback ranker, same logic as the pre-fill heuristic.
-type TopRatedAxis = "points" | "goals" | "assists" | "saves" | "cards" | "setpiece" | "defense" | "passing"
+// Top Rated stat axes. Drops Points (covered by In Form This Week)
+// and the comp suffixes (just the stat name in the dropdown). All
+// axes capitalized in the option label.
+type TopRatedAxis = "goals" | "assists" | "saves" | "cards" | "setpiece" | "defense" | "passing"
 
-const TOP_RATED_AXES: { key: TopRatedAxis; label: string; comp: string; sub: string; positionWeights: Record<Position, number> }[] = [
-  { key: "points",   label: "Points",   comp: "Vicente's",   sub: "Best point earners",
-    positionWeights: { FWD: 1.0, MID: 1.0, DEF: 1.0, GK: 1.0 } },
-  { key: "goals",    label: "Goals",    comp: "Cristiano's", sub: "Top scorers this tournament",
-    positionWeights: { FWD: 1.0, MID: 0.7, DEF: 0.3, GK: 0.1 } },
-  { key: "assists",  label: "Assists",  comp: "Lionel's",    sub: "Most assists this tournament",
-    positionWeights: { MID: 1.0, FWD: 0.9, DEF: 0.7, GK: 0.1 } },
-  { key: "saves",    label: "Saves",    comp: "Thibaut's",   sub: "Busiest GKs",
-    positionWeights: { GK: 1.0, DEF: 0, MID: 0, FWD: 0 } },
-  { key: "cards",    label: "Cards",    comp: "Sergio's",    sub: "Yellow + red card leaders",
-    positionWeights: { DEF: 1.0, MID: 0.9, FWD: 0.5, GK: 0.2 } },
-  { key: "setpiece", label: "Setpiece", comp: "Juninho's",   sub: "Setpiece specialists",
-    positionWeights: { MID: 1.0, FWD: 0.7, DEF: 0.4, GK: 0.1 } },
-  { key: "defense",  label: "Defense",  comp: "Ngolo's",     sub: "Top defenders",
-    positionWeights: { DEF: 1.0, MID: 0.8, FWD: 0.2, GK: 0.1 } },
-  { key: "passing",  label: "Passing",  comp: "Luka's",      sub: "Top creators",
-    positionWeights: { MID: 1.0, FWD: 0.8, DEF: 0.5, GK: 0.1 } },
+const TOP_RATED_AXES: { key: TopRatedAxis; label: string; positionWeights: Record<Position, number> }[] = [
+  { key: "goals",    label: "GOALS",    positionWeights: { FWD: 1.0, MID: 0.7, DEF: 0.3, GK: 0.1 } },
+  { key: "assists",  label: "ASSISTS",  positionWeights: { MID: 1.0, FWD: 0.9, DEF: 0.7, GK: 0.1 } },
+  { key: "saves",    label: "SAVES",    positionWeights: { GK: 1.0, DEF: 0, MID: 0, FWD: 0 } },
+  { key: "cards",    label: "CARDS",    positionWeights: { DEF: 1.0, MID: 0.9, FWD: 0.5, GK: 0.2 } },
+  { key: "setpiece", label: "SETPIECE", positionWeights: { MID: 1.0, FWD: 0.7, DEF: 0.4, GK: 0.1 } },
+  { key: "defense",  label: "DEFENSE",  positionWeights: { DEF: 1.0, MID: 0.8, FWD: 0.2, GK: 0.1 } },
+  { key: "passing",  label: "PASSING",  positionWeights: { MID: 1.0, FWD: 0.8, DEF: 0.5, GK: 0.1 } },
 ]
 
 // Pre-tournament fallback: rank by position-affinity × rating. Once
@@ -144,7 +133,7 @@ export function Dashboard() {
   // Top Rated axis (8 stats, design spec round 2 §5). Default Points
   // (Vicente's). Switching axes changes the ranking + sub-sentence;
   // pre-tournament data falls back to position-affinity × rating.
-  const [topRatedAxis, setTopRatedAxis] = useState<TopRatedAxis>("points")
+  const [topRatedAxis, setTopRatedAxis] = useState<TopRatedAxis>("goals")
   // Comp scope for the Wunderkinds rail. Default Vicente's; toggling
   // changes which comp's top managers display (and where "View all"
   // routes). Backend support for per-comp manager queries lives in a
@@ -290,7 +279,6 @@ export function Dashboard() {
       ? "Earn points in matches"
       : "Build a squad"
 
-  const currentTopRatedAxis = useMemo(() => TOP_RATED_AXES.find((a) => a.key === topRatedAxis)!, [topRatedAxis])
   const currentTopRatedPlayers = useMemo(() => topByAxis(topRatedAxis), [topRatedAxis])
 
   const dateLabel = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })
@@ -335,24 +323,17 @@ export function Dashboard() {
           Consumption-only — no interaction, no dwell, no chevron. */}
       <HotNewsCarousel />
 
+      {/* Comps carousel — full-bleed across the viewport, unrounded.
+          Horizontal slide with 3s dwell, drops Best Performance and
+          View All per spec. Sits between hot-news and TodoBar so it's
+          the visual anchor of the page. */}
+      <CompetitionsCarousel />
+
       {/* Lightweight to-do strip. Auto-hides chips as their underlying
-          state resolves. Sits BELOW the ticker so the read-first /
-          act-second flow matches the visual hierarchy: news pulls you
-          in, todos surface what's outstanding, then the rest of the
-          dashboard. */}
+          state resolves. */}
       <TodoBar />
 
       <div className="px-5 md:px-10 pt-4 md:pt-6 pb-16">
-        {/* ---- Competitions carousel (replaces 4-up stat strip) -----------
-            Auto-advance vertical-slide carousel cycles through the 6
-            active comps. Each slide shows comp-wide stats (pool / active
-            mgrs / best perf) on top, the user's personal stats (your
-            points / rank / squad-str-for-Vicente's) below. Replaces the
-            single-comp stat strip from the pre-pivot dashboard. */}
-        <div className="max-w-3xl mx-auto mb-7">
-          <CompetitionsCarousel />
-        </div>
-
         {dashError && (
           <div className="bg-state-danger/10 border border-state-danger/20 rounded-md px-4 py-2 mb-5 text-center">
             <p className="text-state-danger text-sm">
@@ -402,26 +383,25 @@ export function Dashboard() {
                 Pre-tournament the rail renders an empty state since
                 weighted_score > 0 is the server-side gate. */}
             <section className="tf-card p-5">
-              <div className="mb-3.5 flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="font-display text-[22px]">Wunderkinds</h3>
-                  <p className="mono text-[10px] text-muted tracking-[0.14em] uppercase mt-1">
-                    Best managers last round
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <CompDropdown
-                    mode="pill"
-                    selectedKey={wunderComp}
-                    options={ACTIVE_COMPETITIONS.map((c) => ({ key: c.id, label: c.name }))}
-                    onChange={setWunderComp}
-                  />
-                  <Link
-                    href={`/leaderboard?compId=${wunderComp}`}
-                    className="mono text-[10px] uppercase tracking-[0.14em] text-primary hover:text-brand-emphasis transition-colors whitespace-nowrap"
-                  >
-                    View all →
-                  </Link>
+              {/* Wunderkinds header — stacked on mobile (title /
+                  subtitle / dropdown), inline on desktop. Comp names
+                  capitalized. */}
+              <div className="mb-3.5">
+                <div className="md:flex md:items-start md:justify-between md:gap-3">
+                  <div>
+                    <h3 className="font-display text-[22px]">Wunderkinds</h3>
+                    <p className="mono text-[10px] text-muted tracking-[0.14em] uppercase mt-1">
+                      Best managers last round
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 mt-2.5 md:mt-0 md:shrink-0">
+                    <CompDropdown
+                      mode="pill"
+                      selectedKey={wunderComp}
+                      options={ACTIVE_COMPETITIONS.map((c) => ({ key: c.id, label: c.name.toUpperCase() }))}
+                      onChange={setWunderComp}
+                    />
+                  </div>
                 </div>
               </div>
               {managers == null ? (
@@ -457,28 +437,27 @@ export function Dashboard() {
               )}
             </section>
 
-            {/* ---- Top rated · 8-axis stat dropdown (design spec round 2 §5)
-                Points (Vicente's) · Goals (Cristiano's) · Assists
-                (Lionel's) · Saves (Thibaut's) · Cards (Sergio's) ·
-                Setpiece (Juninho's) · Defense (Ngolo's) · Passing
-                (Luka's). Sub-sentence under the title swaps per axis. */}
+            {/* ---- Top rated — stat dropdown without comp suffix.
+                Points axis dropped (covered by In Form This Week).
+                Stacked on mobile (title / subtitle / dropdown). */}
             <section className="tf-card p-5">
-              <div className="mb-3.5 flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="font-display text-[22px]">Top rated</h3>
-                  <p className="mono text-[10px] text-muted tracking-[0.14em] uppercase mt-1">
-                    {currentTopRatedAxis.sub}
-                  </p>
+              <div className="mb-3.5">
+                <div className="md:flex md:items-start md:justify-between md:gap-3">
+                  <div>
+                    <h3 className="font-display text-[22px]">Top rated</h3>
+                    <p className="mono text-[10px] text-muted tracking-[0.14em] uppercase mt-1">
+                      Best stats point earners
+                    </p>
+                  </div>
+                  <div className="mt-2.5 md:mt-0 md:shrink-0">
+                    <CompDropdown
+                      mode="pill"
+                      selectedKey={topRatedAxis}
+                      options={TOP_RATED_AXES.map((a) => ({ key: a.key, label: a.label }))}
+                      onChange={(k) => setTopRatedAxis(k as TopRatedAxis)}
+                    />
+                  </div>
                 </div>
-                <CompDropdown
-                  mode="pill"
-                  selectedKey={topRatedAxis}
-                  options={TOP_RATED_AXES.map((a) => ({
-                    key: a.key,
-                    label: `${a.label} · ${a.comp}`,
-                  }))}
-                  onChange={(k) => setTopRatedAxis(k as TopRatedAxis)}
-                />
               </div>
               <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">
                 {currentTopRatedPlayers.map((p, i) => (

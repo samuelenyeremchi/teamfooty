@@ -20,11 +20,9 @@ export default function AppLayout({
   children: React.ReactNode
 }) {
   return (
-    // Single column at every breakpoint — desktop now uses an inline
-    // top-bar primary nav (in Navbar) instead of a left rail. The
-    // mobile right-drawer Sidebar is overlay-only, mounted as a
-    // sibling for portal-style stacking.
-    <div className="min-h-screen flex flex-col">
+    // Flex row on desktop (sticky left rail + main), column on mobile
+    // (Navbar renders its own fixed top/bottom chrome).
+    <div className="min-h-screen flex flex-col md:flex-row">
       <a href="#main-content" className="skip-link">Skip to content</a>
 
       {isPrivyConfigured() && <AuthSyncProvider />}
@@ -36,20 +34,20 @@ export default function AppLayout({
       <WelcomeBack />
       <ToastContainer />
 
-      {/* Top chrome — renders on every breakpoint. Mobile bottom-tab
-          bar lives inside Navbar (md:hidden). */}
-      <Navbar />
-
-      {/* Mobile-only right-edge drawer. Hidden on md+ via internal
-          `md:hidden`. Desktop's analogous surface is the UserMenu
-          dropdown anchored in the top bar. */}
+      {/* Desktop persistent left rail + mobile-only right drawer (both
+          mounted by Sidebar; the rail uses `hidden md:flex` and the
+          drawer uses `md:hidden`). */}
       <Sidebar />
 
-      {/* Top bar is 52px on mobile, 56px on desktop. Bottom tab bar
-          is 90px (mobile only, includes 34px iOS safe-area). */}
+      {/* Mobile chrome — top bar + bottom tab bar (both `md:hidden`). */}
+      <Navbar />
+
+      {/* Top bar clearance on mobile only (52px). Bottom tab bar clearance
+          on mobile only (90px including iOS safe-area). Desktop has no
+          top/bottom chrome — the sidebar alone governs horizontal layout. */}
       <main
         id="main-content"
-        className="flex-1 min-w-0 pt-[52px] md:pt-[56px] pb-[90px] md:pb-0"
+        className="flex-1 min-w-0 pt-[52px] md:pt-0 pb-[90px] md:pb-0"
       >
         <RoundLockBanner />
         <ErrorBoundary>

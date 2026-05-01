@@ -20,46 +20,37 @@ export default function AppLayout({
   children: React.ReactNode
 }) {
   return (
-    // Flex row on desktop: sticky sidebar + main. Column on mobile: the
-    // Navbar renders its own fixed top/bottom chrome; main just needs to
-    // clear those.
-    <div className="min-h-screen flex flex-col md:flex-row">
-      {/* Skip-link — first focusable element on the page. Lets keyboard
-          users bypass the nav chrome and land directly in content. */}
+    // Single column at every breakpoint — desktop now uses an inline
+    // top-bar primary nav (in Navbar) instead of a left rail. The
+    // mobile right-drawer Sidebar is overlay-only, mounted as a
+    // sibling for portal-style stacking.
+    <div className="min-h-screen flex flex-col">
       <a href="#main-content" className="skip-link">Skip to content</a>
 
-      {/* Only mount AuthSyncProvider when Privy is configured */}
       {isPrivyConfigured() && <AuthSyncProvider />}
       <OfflineIndicator />
       <ServiceWorkerNavigator />
-      {/* AgeGate blocks UI until the 18+ / free-to-play notice is
-          acknowledged. OnboardingGate only fires AFTER that, since the
-          gate flips termsAcceptedAt which the next /api/user sync reads. */}
       <AgeGate />
       <GeoBanner />
       <OnboardingGate />
       <WelcomeBack />
       <ToastContainer />
 
-      {/* Desktop persistent left rail (hidden below md). */}
-      <Sidebar />
-
-      {/* Mobile chrome — top bar + bottom nav (both `md:hidden`). */}
+      {/* Top chrome — renders on every breakpoint. Mobile bottom-tab
+          bar lives inside Navbar (md:hidden). */}
       <Navbar />
 
-      {/* `pt-[52px]` clears the glass-backed mobile top bar (new v2
-          mobile chrome); desktop has no top bar so the sidebar alone
-          governs horizontal layout. `pb-[90px]` clears the iOS-style
-          mobile bottom tab bar (56px interactive + 34px safe-area
-          strip); desktop gets `pb-0`. */}
+      {/* Mobile-only right-edge drawer. Hidden on md+ via internal
+          `md:hidden`. Desktop's analogous surface is the UserMenu
+          dropdown anchored in the top bar. */}
+      <Sidebar />
+
+      {/* Top bar is 52px on mobile, 56px on desktop. Bottom tab bar
+          is 90px (mobile only, includes 34px iOS safe-area). */}
       <main
         id="main-content"
-        className="flex-1 min-w-0 pt-[52px] md:pt-0 pb-[90px] md:pb-0"
+        className="flex-1 min-w-0 pt-[52px] md:pt-[56px] pb-[90px] md:pb-0"
       >
-        {/* Round-lock banner sits at the top of <main> so it pins
-            below the mobile top chrome and above page content. Auto
-            hides when >4h to next lock or once the active round
-            settles. */}
         <RoundLockBanner />
         <ErrorBoundary>
           {children}

@@ -12,7 +12,6 @@
 // the user's intent across sessions.
 
 import { useEffect, useState } from "react"
-import { Sparkles } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 interface LineupFillToggleProps {
@@ -64,7 +63,8 @@ export function LineupFillToggle({ compId, className }: LineupFillToggleProps) {
       role="switch"
       aria-checked={enabled}
       className={cn(
-        "inline-flex items-center gap-2 rounded-md px-3 py-2 border text-xs font-semibold transition-colors",
+        "inline-flex items-center gap-1.5 rounded-md px-2 py-1 border",
+        "mono uppercase text-[10px] tracking-[0.06em] font-semibold transition-colors",
         enabled
           ? "border-primary/40 bg-primary/10 text-primary"
           : "border-border-subtle bg-surface-elevated text-muted hover:text-text-primary",
@@ -74,11 +74,10 @@ export function LineupFillToggle({ compId, className }: LineupFillToggleProps) {
         ? "Auto-fill empty slots from your inventory before lock"
         : "Manual picks only — empty slots stay empty at lock"}
     >
-      <Sparkles className="w-3.5 h-3.5" strokeWidth={2} />
       <span>Lineup Fill</span>
       <span
         className={cn(
-          "w-2 h-2 rounded-full transition-colors",
+          "w-1.5 h-1.5 rounded-full transition-colors",
           enabled ? "bg-primary" : "bg-muted/40",
         )}
       />

@@ -17,10 +17,9 @@
 // all interaction disables.
 
 import { useEffect, useMemo, useState } from "react"
-import { X } from "lucide-react"
+import { X, Plus } from "lucide-react"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Button } from "@/components/ui/button"
-import { LockCountdown } from "./lock-countdown"
 import { LineupFillToggle } from "./lineup-fill-toggle"
 import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
@@ -34,9 +33,13 @@ interface StatCompPickerProps {
   /** Current round id for this comp. UI fetches picks scoped to this
    *  round; locked rounds disable editing (read-only display). */
   roundId: string | null
-  roundLabel: string | null         // 'MD1', 'R32', etc.
   lockAt: Date | null
 }
+
+// Jersey silhouette — same path as the Vicente's mobile pitch so the
+// "kit on grass" empty-slot read is consistent across comps.
+const JERSEY_PATH =
+  "M 24 8 Q 18 8 13 10 Q 8 11 5 16 Q 3 22 4 26 Q 5 28 10 27 Q 14 26 14 22 L 14 54 Q 30 60 46 54 L 46 22 Q 46 26 50 27 Q 55 28 56 26 Q 57 22 55 16 Q 52 11 47 10 Q 42 8 36 8 Q 30 13 24 8 Z"
 
 interface PickRow {
   slot: string
@@ -52,7 +55,7 @@ interface SaveStatus {
 const SLOT_NAMES = ["pick_1", "pick_2", "pick_3"] as const
 const BENCH_NAMES = ["bench_1", "bench_2"] as const
 
-export function StatCompPicker({ comp, roundId, roundLabel, lockAt }: StatCompPickerProps) {
+export function StatCompPicker({ comp, roundId, lockAt }: StatCompPickerProps) {
   const { cards, userId } = useAppStore()
   const authFetch = useAuthFetch()
 
@@ -211,24 +214,17 @@ export function StatCompPicker({ comp, roundId, roundLabel, lockAt }: StatCompPi
 
   return (
     <div className="px-5 md:px-10 pt-2 pb-16 space-y-6">
-      {/* Round + lock countdown + Lineup Fill toggle */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <span className="mono uppercase text-[10px] tracking-[0.14em] text-muted">
-            Round
-          </span>
-          <span className="serif text-text-primary text-base">{roundLabel ?? "—"}</span>
-          <LockCountdown lockAt={lockAt} />
-        </div>
-        <LineupFillToggle compId={comp.id} />
-      </div>
-
-      {/* Lineup — green pitch with mowed-turf stripes; shorts silhouettes
-          for empty slots. Same visual language as Vicente's pitch so
-          stat comps feel like fielding a team rather than picking from
-          a list. Bench sits below the pitch. */}
+      {/* Lineup — green pitch with mowed-turf stripes; jersey
+          silhouettes for empty slots. Same visual language as
+          Vicente's pitch so stat comps feel like fielding a team
+          rather than picking from a list. Lineup Fill toggle sits
+          top-right ABOVE the lineup box, mirroring its placement on
+          Vicente's pitch (top-left there, top-right here per spec). */}
       <section>
-        <div className="eyebrow mb-2.5">Lineup</div>
+        <div className="flex items-end justify-between mb-2.5">
+          <div className="eyebrow">Lineup</div>
+          <LineupFillToggle compId={comp.id} />
+        </div>
         <div
           className="relative overflow-hidden rounded-md p-4 md:p-5 -mx-1 md:mx-0"
           style={{
@@ -452,16 +448,23 @@ function SlotTile({
       )}
       aria-label={`Empty slot — tap to pick`}
     >
-      {/* Shorts silhouette — kit-on-pitch read. Same vocab as
-          Vicente's pitch where empty slots show a player-cut SVG. */}
-      <svg
-        viewBox="0 0 24 24"
-        className="w-7 h-7 opacity-60"
-        fill="currentColor"
-        aria-hidden
-      >
-        <path d="M6 3h12l-1 8h-3v10h-4V11H7L6 3z" />
-      </svg>
+      {/* Jersey silhouette — same path as Vicente's pitch slots so
+          stat-comp empty slots read with the same kit-on-grass
+          vocabulary. Plus glyph + Pick/Bench label sit centred over
+          the shirt. */}
+      <div className="relative w-12 h-12 flex items-center justify-center opacity-80">
+        <svg viewBox="0 0 60 60" className="absolute inset-0 w-full h-full" aria-hidden>
+          <path
+            d={JERSEY_PATH}
+            fill="rgba(11,11,12,0.4)"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeDasharray="3 2"
+            strokeLinejoin="round"
+          />
+        </svg>
+        <Plus className="relative w-4 h-4" strokeWidth={2.25} />
+      </div>
       <span className="mono uppercase text-[10px] tracking-[0.14em] font-semibold opacity-70 mt-2">
         {bench ? `Bench ${index}` : `Pick ${index}`}
       </span>

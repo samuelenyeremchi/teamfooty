@@ -7,13 +7,12 @@ import { Plus } from "lucide-react"
 import { PlayerCard, Position, Squad } from "@/types"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Button } from "@/components/ui/button"
-import { PageHeader } from "@/components/ui/page-header"
-import { HelpButton } from "@/components/ui/help-button"
 import { cn } from "@/lib/utils"
 import { FORMATIONS, type FormationConfig } from "@/lib/formations"
 import { getNationGradient } from "@/lib/nation-colors"
 import { useAppStore } from "@/lib/store"
 import { calculateSquadStrength } from "@/lib/scoring"
+import { LineupFillToggle } from "./lineup-fill-toggle"
 
 interface TeamBuilderProps {
   cards: PlayerCard[]
@@ -24,9 +23,10 @@ interface TeamBuilderProps {
     bench: (PlayerCard | null)[]
     captainCardId: string | null
   }
-  /** Injected into the actions toolbar (between Edit formation and
-   *  Save lineup). Used by the team page to mount Lineup Fill. */
-  extraToolbarChildren?: React.ReactNode
+  /** Vicente's comp id — wires the in-pitch Lineup Fill toggle to the
+   *  right per-comp localStorage key. Optional so the builder still
+   *  works without it (toggle is hidden in that case). */
+  compId?: string
 }
 
 interface Slot {
@@ -83,7 +83,7 @@ function buildSlots(formation: FormationConfig): Slot[] {
   return slots
 }
 
-export function TeamBuilder({ cards, onSave, initialSquad, extraToolbarChildren }: TeamBuilderProps) {
+export function TeamBuilder({ cards, onSave, initialSquad, compId }: TeamBuilderProps) {
   const savedFormation = initialSquad?.formationId
     ? FORMATIONS.find((f) => f.id === initialSquad.formationId) || FORMATIONS[0]
     : FORMATIONS[0]
@@ -417,16 +417,16 @@ export function TeamBuilder({ cards, onSave, initialSquad, extraToolbarChildren 
 
   return (
     <>
-      {/* Toolbar — Edit formation · Lineup Fill · Save lineup all in
-          one row per spec. Tactics-board PageHeader scrapped: the
-          comp dropdown above on /team is the page title. */}
-      <div className="px-5 md:px-10 pt-3 pb-3 flex items-center gap-2 flex-wrap">
+      {/* Toolbar — Edit formation + Save lineup, side by side. Lineup
+          Fill has been pulled out of this row and now lives at the
+          top-left of the pitch itself (mirroring the rating / avg-pts
+          toggle on the right). */}
+      <div className="px-5 md:px-10 pt-3 pb-3 flex items-center gap-2">
         <Button variant="outline" size="sm" onClick={() => setShowFormationPicker((v) => !v)}>
           <Pencil className="w-4 h-4 mr-2" />
           {showFormationPicker ? "Hide" : "Edit formation"}
         </Button>
-        {extraToolbarChildren}
-        <Button size="sm" disabled={!isSquadComplete} onClick={handleSave} className="ml-auto">
+        <Button size="sm" disabled={!isSquadComplete} onClick={handleSave}>
           <Check className="w-4 h-4 mr-2" />
           {isSquadComplete ? "Save lineup" : `${filledCount}/${totalStarters}`}
         </Button>
@@ -474,6 +474,9 @@ export function TeamBuilder({ cards, onSave, initialSquad, extraToolbarChildren 
             from "rating" (FIFA card overall) to "avg pts" (sum / matches
             played). Pre-tournament avg renders as "—" everywhere. */}
         <PitchMetricToggle metric={pitchMetric} onChange={setPitchMetric} className="absolute top-2 right-2 z-20" />
+        {/* Lineup Fill — top-left, mirrored against the metric toggle.
+            Compact pill so it doesn't compete with the lineup cards. */}
+        {compId && <LineupFillToggle compId={compId} className="absolute top-2 left-2 z-20" />}
         {/* Vertical stripes — mowed-turf for the portrait orientation. */}
         <div
           className="absolute inset-0"
@@ -549,6 +552,7 @@ export function TeamBuilder({ cards, onSave, initialSquad, extraToolbarChildren 
               header — sits flush in the top-right corner above the
               forwards row. */}
           <PitchMetricToggle metric={pitchMetric} onChange={setPitchMetric} className="absolute top-3 right-3 z-20" />
+          {compId && <LineupFillToggle compId={compId} className="absolute top-3 left-3 z-20" />}
 
           {/* Broadcast layers: mowed-turf stripes + subtle grid overlay. */}
           <div className="pitch-stripes absolute inset-0 opacity-60" aria-hidden />
@@ -567,12 +571,14 @@ export function TeamBuilder({ cards, onSave, initialSquad, extraToolbarChildren 
             </g>
           </svg>
 
-          {/* Broadcast labels — top-left: "Formation · 1-3-3-1", top-right: starter count. */}
-          <div className="absolute top-4 left-5 flex items-center gap-2.5 z-10">
+          {/* Broadcast labels — pushed below the toggles so the top
+              edge of the pitch is clear (Lineup Fill on the left,
+              rating/avg-pts on the right). */}
+          <div className="absolute top-12 left-5 flex items-center gap-2.5 z-10">
             <span className="w-1.5 h-1.5 rounded-full bg-primary" />
             <span className="eyebrow text-text-secondary">Formation · {formation.label}</span>
           </div>
-          <div className="absolute top-4 right-5 mono text-[10px] text-muted tracking-[0.1em] z-10">
+          <div className="absolute top-12 right-5 mono text-[10px] text-muted tracking-[0.1em] z-10">
             {filledCount} / {totalStarters} STARTERS
           </div>
 

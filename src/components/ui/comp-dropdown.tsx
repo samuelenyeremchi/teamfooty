@@ -25,8 +25,10 @@ interface CompDropdownProps {
   onChange: (key: string) => void
   /** Page-mode only — subtitle displayed beneath the title. */
   subtitle?: React.ReactNode
-  /** Page-mode only — render the trigger + menu at parent width
-   *  rather than hugging content. */
+  /** Render the trigger + menu at parent width rather than hugging
+   *  content. Supported on both page and pill modes — pill mode uses
+   *  this on the homepage rails so the Wunderkinds + Top Rated
+   *  dropdowns share a fixed shell width regardless of label length. */
   fullWidth?: boolean
   className?: string
 }
@@ -65,7 +67,7 @@ export function CompDropdown({
       ref={containerRef}
       className={cn(
         "relative",
-        mode === "page" && fullWidth ? "block w-full" : "inline-block",
+        fullWidth ? "block w-full" : "inline-block",
         className,
       )}
     >
@@ -96,17 +98,20 @@ export function CompDropdown({
           type="button"
           onClick={() => setOpen((v) => !v)}
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5",
+            "rounded-md px-3 py-1.5",
             "border border-border-subtle bg-surface-elevated",
             "mono uppercase text-[11px] tracking-[0.06em] font-semibold",
             "text-text-primary hover:bg-surface-raised transition-colors",
+            fullWidth
+              ? "flex w-full items-center justify-between gap-1.5"
+              : "inline-flex items-center gap-1.5",
           )}
           aria-haspopup="listbox"
           aria-expanded={open}
         >
-          <span>{label}</span>
+          <span className="truncate">{label}</span>
           <ChevronDown
-            className={cn("w-3.5 h-3.5 text-muted transition-transform", open && "rotate-180")}
+            className={cn("w-3.5 h-3.5 text-muted transition-transform shrink-0", open && "rotate-180")}
             strokeWidth={2.4}
           />
         </button>
@@ -123,7 +128,7 @@ export function CompDropdown({
           className={cn(
             "absolute z-30 mt-2 rounded-md border border-border-subtle",
             "bg-surface-raised shadow-lg overflow-hidden",
-            fullWidth && mode === "page"
+            fullWidth
               ? "left-0 right-0"
               : mode === "pill"
                 ? "right-0 min-w-[200px]"

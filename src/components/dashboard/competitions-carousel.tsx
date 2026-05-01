@@ -17,7 +17,7 @@ interface CompSlideData {
   currentRoundLabel: string | null
 }
 
-const ROTATION_MS = 3000
+const ROTATION_MS = 4000
 
 export function CompetitionsCarousel() {
   const { userId, cards, squad } = useAppStore()
@@ -115,10 +115,10 @@ export function CompetitionsCarousel() {
           <motion.div
             key={comp.id}
             custom={direction}
-            initial={{ x: direction * 32, opacity: 0 }}
+            initial={{ x: direction * 24, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
-            exit={{ x: -direction * 32, opacity: 0 }}
-            transition={{ duration: 0.4, ease: [0.2, 0.8, 0.2, 1] }}
+            exit={{ x: -direction * 24, opacity: 0 }}
+            transition={{ duration: 0.6, ease: [0.32, 0.72, 0, 1] }}
             drag="x"
             dragSnapToOrigin
             dragElastic={0.2}
@@ -160,9 +160,14 @@ function CompSlide({ comp, data }: { comp: CompMeta; data: CompSlideData | null 
   const roundLabel = data?.currentRoundLabel ?? "Pre-tournament"
   return (
     <div className="border-y border-border-subtle bg-surface-elevated p-5 md:p-6">
-      <div className="mono uppercase text-[10px] tracking-[0.14em] text-muted mb-3">
-        <span className="text-primary mr-1">▸</span>
-        {roundLabel} · <span className="text-text-primary font-semibold uppercase">{comp.name}</span>
+      <div className="mb-3">
+        <div className="mono uppercase text-[10px] tracking-[0.14em] text-muted mb-1.5">
+          <span className="text-primary mr-1">▸</span>
+          {roundLabel}
+        </div>
+        <div className="font-display uppercase text-xl md:text-2xl leading-none text-text-primary tracking-tight">
+          {comp.name}
+        </div>
       </div>
 
       <div className="border-t border-border-subtle pt-4 grid grid-cols-2 gap-3">

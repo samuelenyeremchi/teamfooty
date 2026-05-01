@@ -1,15 +1,11 @@
 "use client"
 
-// Top-bar chrome — renders on both mobile and desktop, but with
-// different layouts:
-//   * Mobile (<md): wordmark + help + bell + avatar (avatar opens
-//     the right-edge Sidebar drawer).
-//   * Desktop (md+): wordmark + inline primary nav (Home/Market/
-//     Team/Profile) + help + bell + UserMenu dropdown.
+// Mobile-only chrome — glass-backed 52px top bar + iOS-style bottom
+// tab bar. Desktop uses `Sidebar` (the persistent left rail) instead.
 //
-// Mobile also gets the iOS-style bottom tab bar with the same
-// primary nav. Desktop has no left rail anymore — primary nav lives
-// inline in this top bar.
+// Top bar: wordmark on left, help + bell + avatar on the right. Avatar
+// tap opens the mobile right-edge drawer (rendered by Sidebar). The
+// bottom tab bar carries primary nav (Home / Market / Team / You).
 
 import { usePathname } from "next/navigation"
 import { GuardedLink } from "./guarded-link"
@@ -23,7 +19,6 @@ import { cn } from "@/lib/utils"
 import { Button } from "./button"
 import { NotificationBell } from "./notification-bell"
 import { UserAvatar } from "./user-avatar"
-import { UserMenu } from "./user-menu"
 import { HelpButton } from "./help-button"
 import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
@@ -44,61 +39,29 @@ export function Navbar() {
 
   return (
     <>
-      {/* Top bar — visible on all breakpoints. Glass-backed 52px on
-          mobile, 56px on desktop. Mobile shows only quick actions on
-          the right; desktop adds inline primary nav between the
-          wordmark and the right-side controls. */}
       <nav
         aria-label="Primary"
-        className="fixed top-0 left-0 right-0 z-40 border-b border-border-subtle backdrop-blur-xl"
+        className="md:hidden fixed top-0 left-0 right-0 z-40 border-b border-border-subtle backdrop-blur-xl"
         style={{ background: "rgba(11,11,12,0.72)", height: 52 }}
       >
-        <div className="h-full md:h-[56px] flex items-center justify-between px-4 md:px-6 max-w-screen-2xl mx-auto">
+        <div className="h-full flex items-center justify-between px-4">
           <GuardedLink href="/" className="flex items-baseline gap-px min-w-0">
             <span className="font-display text-[22px] leading-none text-text-primary">Team</span>
             <span className="font-display text-[22px] leading-none text-primary">Footy</span>
           </GuardedLink>
 
-          {/* Desktop primary nav — inline. Hidden on mobile (bottom
-              tab bar covers that breakpoint). */}
-          <div className="hidden md:flex items-center gap-1 ml-8">
-            {navItems.map(({ href, label, Icon }) => {
-              const active = pathname === href
-              return (
-                <GuardedLink
-                  key={href}
-                  href={href}
-                  className={cn(
-                    "flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors",
-                    active
-                      ? "text-text-primary bg-foreground/5"
-                      : "text-muted hover:text-text-primary hover:bg-foreground/5",
-                  )}
-                >
-                  <Icon className="w-4 h-4" strokeWidth={active ? 2.25 : 1.75} />
-                  <span>{label}</span>
-                </GuardedLink>
-              )
-            })}
-          </div>
-
-          <div className="flex items-center gap-1 md:ml-auto">
+          <div className="flex items-center gap-1">
             <HelpButton name={helpKeyForPathname(pathname)} size="md" className="px-2" />
             {isAuthenticated ? (
               <>
                 <NotificationBell variant="icon" />
-                {/* Mobile: avatar opens the right drawer. Desktop:
-                    UserMenu popover handles it. */}
                 <button
                   onClick={() => setSidebarOpen(true)}
                   aria-label="Open menu"
-                  className="md:hidden w-9 h-9 flex items-center justify-center rounded-[10px] hover:bg-foreground/5 transition-colors"
+                  className="w-9 h-9 flex items-center justify-center rounded-[10px] hover:bg-foreground/5 transition-colors"
                 >
                   <UserAvatar src={avatarUrl} name={displayName} size="sm" />
                 </button>
-                <div className="hidden md:block">
-                  <UserMenu />
-                </div>
               </>
             ) : (
               <Button size="sm" onClick={login}>Sign in</Button>
@@ -107,7 +70,6 @@ export function Navbar() {
         </div>
       </nav>
 
-      {/* Mobile bottom tab bar — primary nav for <md only. */}
       <nav
         aria-label="Mobile"
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-border-subtle"

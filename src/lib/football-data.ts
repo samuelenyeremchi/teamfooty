@@ -275,6 +275,16 @@ export function buildMatchStatsFromBasicData(
     dribbledPast: 0,
     errorsLeadingToGoal: 0,
     manOfTheMatch: false,
+    // Paid-API fields default to 0 — free-tier football-data.org doesn't
+    // expose shot location, FK/penalty flags, big-CC, or goal-line
+    // clearances. Stat-comp scorers consuming these fields produce 0
+    // points against free-tier matches.
+    goalsInBox: 0,
+    goalsOutsideBox: 0,
+    freekickGoals: 0,
+    penaltyGoals: 0,
+    bigChancesCreated: 0,
+    goalLineClearances: 0,
   }
 }
 

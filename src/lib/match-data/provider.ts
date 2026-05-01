@@ -37,6 +37,15 @@ export const ESTIMATED_STAT_FIELDS: readonly (keyof RawMatchStats)[] = [
   "errorsLeadingToGoal",
   "manOfTheMatch",
   "ownGoals",
+  // Paid-API fields — populated only when API-Football paid tier (or
+  // similar) is wired. Free-tier providers leave these at 0; the
+  // 6-comp scorers consuming them produce 0 points in that mode.
+  "goalsInBox",
+  "goalsOutsideBox",
+  "freekickGoals",
+  "penaltyGoals",
+  "bigChancesCreated",
+  "goalLineClearances",
 ] as const
 
 /** Fields always sourced from real API data. goals, assists, cards, and

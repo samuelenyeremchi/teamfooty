@@ -6,6 +6,7 @@ import { PlayerCardComponent } from "@/components/ui/player-card"
 import { CompositeCardModal } from "@/components/ui/composite-card-modal"
 import { TradeTab } from "@/components/profile/trade-tab"
 import { PortfolioBlock } from "@/components/profile/portfolio-block"
+import { ProfileCompMosaic } from "@/components/profile/comp-mosaic"
 import { PackOpening } from "@/components/pack/pack-opening"
 import { Button } from "@/components/ui/button"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -238,9 +239,14 @@ function ProfilePageInner() {
 
   return (
     <>
-      {/* ---- Editorial hero ---- */}
+      {/* ---- Profile top — Portfolio + comp-aware stats ---------------
+          Per design spec round 2: scrap profile-image + name header.
+          Portfolio + Cash elevated to top. Comp dropdown drives the
+          stats block below — Points / Cards / Pool / Tier swap based
+          on selected comp. Cards stays global (count is comp-agnostic);
+          everything else scopes per-comp. */}
       <div
-        className="px-5 md:px-10 pt-8 md:pt-12 pb-6 border-b border-border-subtle"
+        className="px-5 md:px-10 pt-6 md:pt-8 pb-6 border-b border-border-subtle"
         style={{
           background: `
             radial-gradient(80% 60% at 20% 0%, rgba(34,197,94,0.08) 0%, transparent 50%),
@@ -249,78 +255,40 @@ function ProfilePageInner() {
           `,
         }}
       >
-        <div className="eyebrow">TeamFooty Manager{isDemoMode ? " · Demo mode" : ""}</div>
-        <div className="flex flex-row items-center md:items-end gap-3.5 sm:gap-7 mt-3">
-          {/* Avatar — provider profile picture when available, gradient
-              letter fallback otherwise. Smaller on mobile (64px) so the
-              name can read inline with it. */}
-          <UserAvatar
-            src={avatarUrl}
-            name={displayName}
-            size="xl"
-            className="border-2 border-surface-base shadow-[0_8px_30px_rgba(34,197,94,0.18)]"
-          />
-
-          <div className="flex-1 min-w-0">
-            <h1 className="font-display leading-none md:leading-none text-text-primary text-[24px] md:text-[56px] truncate">
-              {displayName}
+        <div className="flex items-start justify-between gap-3 mb-3">
+          <div>
+            <div className="eyebrow">TeamFooty Manager{isDemoMode ? " · Demo mode" : ""}</div>
+            <h1 className="font-display text-[22px] md:text-[28px] leading-none mt-1.5 text-text-primary">
+              {displayName || "You"}
               <HelpButton name="profile" size="sm" className="ml-2 align-middle" />
             </h1>
-            <div className="mt-2 md:mt-2.5 flex flex-wrap items-center gap-2 md:gap-5 text-[11px] md:text-[13px] text-text-secondary">
-              <span
-                className="mono px-2 py-0.5 rounded-full text-[10px] md:text-[11px]"
-                style={{
-                  background: "var(--brand-soft)",
-                  color: "var(--brand)",
-                  letterSpacing: "0.04em",
-                }}
-              >
-                S0 · Founder
-              </span>
-              {!hasClaimed && (
-                <span className="mono uppercase tracking-[0.06em] text-[10px] md:text-[13px] text-muted">
-                  No pack
-                </span>
-              )}
-              {startersAssigned > 0 && (
-                <span className="hidden md:inline mono">{startersAssigned}/8 starters</span>
-              )}
-              {userPoints.total > 0 && (
-                <span className="hidden md:inline mono">
-                  {userPoints.total.toLocaleString()} pts
-                </span>
-              )}
-            </div>
           </div>
-
-          <div className="hidden md:flex items-center gap-2">
-            {/* ShareProfileButton is already a styled button — render it
-                directly rather than wrapping in another Button. */}
-            <ShareProfileButton userId={userId} />
-          </div>
+          <ShareProfileButton userId={userId} />
         </div>
 
-        {/* Stat mosaic — 3 cells across both breakpoints (Points /
-            Cards / Squad). Elite count and cash Balance moved out:
-            Elite is duplicated by the rank chips above the
-            collection grid; Balance now lives in the Portfolio block
-            below, alongside the cards-floor valuation. */}
-        <div className="mt-5 md:mt-7 grid grid-cols-3 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden">
-          <MosaicStat label="Points" value={(userPoints.total || 0).toLocaleString()} tone="brand" sub="S0" />
-          <MosaicStat label="Cards" value={String(cards.length)} sub={cards.length === 22 ? "at cap" : "/22"} />
-          <MosaicStat label="Squad" value={`${startersAssigned}/8`} sub={`${benchFilled}/3 bench`} />
-        </div>
-
-        {/* Portfolio + Cash block — Season 0 preview of the S26/27
-            cash-on / cash-off mechanic. Deposit + Withdraw greyed
-            out until S1; the numbers show live valuation today so
-            users see what the rail will look like once it opens. */}
+        {/* Portfolio block — elevated to first position in the page.
+            Renders Portfolio total + Cash side-by-side. */}
         <PortfolioBlock />
 
-        {/* Season Pool tier card (mobile-only, md-down).
-            Surfaces the reward tier + progress-to-next-tier in one tile
-            since we dropped the desktop Balance / Elite-count cells that
-            the mosaic carries on larger screens. */}
+        {/* Comp toggle — drives the stats mosaic below. Cards count
+            stays global (inventory size doesn't scope per-comp);
+            Points / Pool / Tier read from the selected comp. */}
+        <div className="mt-5 md:mt-7">
+          <ProfileCompMosaic
+            cards={cards}
+            startersAssigned={startersAssigned}
+            benchFilled={benchFilled}
+            userPoints={userPoints}
+          />
+        </div>
+
+        {/* Tier card removed — Tier now lives inside ProfileCompMosaic
+            as one of the 4 cells, comp-aware. Mobile-only redundant
+            tile dropped per design spec round 2.
+
+            Below: legacy stub kept until ProfileCompMosaic is verified
+            in production. Gated `false` so it doesn't render. */}
+        {false && (
         <div
           className="md:hidden mt-5 rounded-lg border p-4"
           style={{
@@ -371,6 +339,7 @@ function ProfilePageInner() {
             </div>
           </div>
         </div>
+        )}
 
         {/* Faucet + demo banner — kept below the mosaic so the hero itself
             stays clean; faucet is a one-time onboarding action. */}

@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { Store, Inbox, SendHorizontal, Handshake, Package, Search, Plus } from "lucide-react"
 import { SortMenu, getSortLabel, type SortKey } from "./sort-menu"
+import { MarketPlayerRow } from "./player-row"
 import { type Position, type PlayerRank, type PlayerCard, type Player, RANK_LABELS } from "@/types"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { BarterBuilder } from "@/components/ui/barter-builder"
@@ -92,6 +93,16 @@ export function Marketplace() {
   const [listings, setListings] = useState<ListingData[]>([])
   const [stats, setStats] = useState({ totalListings: 0, totalVolume: 0, totalTrades: 0, prizePool: 0 })
   const [isLoading, setIsLoading] = useState(true)
+  // "Listed only" filter — when off, every WC player is shown (rows
+  // with 0 listings render lower-opacity, route to a synthesised
+  // CardDetailModal preview on tap). When on, rows hidden.
+  const [listedOnly, setListedOnly] = useState<boolean>(searchParams.get("listed") === "1")
+  // Player-row inline expand: at most one row open at a time.
+  const [expandedPlayerId, setExpandedPlayerId] = useState<string | null>(null)
+  // Synthesised preview card when user taps a no-listings row. Reuses
+  // the dashboard.tsx:openPlayerFloor pattern (preview PlayerCard with
+  // mintNumber=0, isListed=false, ownerId="").
+  const [previewListing, setPreviewListing] = useState<ListingData | null>(null)
   const { isAuthenticated } = useAuth()
   const { cards, userId } = useAppStore()
   type TabValue = "browse" | "my-cards" | "open-offers" | "barter" | "activity"
@@ -1173,69 +1184,127 @@ export function Marketplace() {
             </>
           ) : (
             <>
-              <p className="mono uppercase text-[11px] text-muted tracking-[0.14em] mb-4">
-                {groupedListings.length} player{groupedListings.length !== 1 ? "s" : ""} · {filtered.length} listing{filtered.length !== 1 ? "s" : ""}
-              </p>
+              {(() => {
+                // Player-row pattern (design spec round 2 §6). Build a
+                // unified row list across ALL_PLAYERS so 0-listings
+                // players render too. Apply the same search / position /
+                // rank filters as before; "Listed only" toggle hides the
+                // 0-listings rows when on.
+                const grouped = new Map(groupedListings.map((g) => [g.playerId, g]))
+                const candidatePlayers = ALL_PLAYERS.filter((p) => {
+                  if (search) {
+                    const q = search.toLowerCase()
+                    if (!p.shortName.toLowerCase().includes(q) && !p.name.toLowerCase().includes(q) && !p.nationality.toLowerCase().includes(q)) return false
+                  }
+                  if (posFilter !== "ALL" && p.position !== posFilter) return false
+                  if (rarityFilter !== "ALL" && p.rank !== rarityFilter) return false
+                  return true
+                })
+                const rows = candidatePlayers
+                  .filter((p) => !listedOnly || grouped.has(p.id))
+                  .map((p) => ({
+                    player: p,
+                    listings: grouped.get(p.id)?.listings ?? [],
+                  }))
+                // Sort: floor-low/high anchored on min price; floor-less
+                // rows trail. Other axes fall through to existing client
+                // sort.
+                rows.sort((a, b) => {
+                  const aFloor = a.listings[0]?.price ?? Number.POSITIVE_INFINITY
+                  const bFloor = b.listings[0]?.price ?? Number.POSITIVE_INFINITY
+                  switch (sortBy) {
+                    case "price-low":
+                    case "floor-low":
+                      return aFloor - bFloor
+                    case "price-high":
+                    case "floor-high":
+                      return bFloor - aFloor
+                    case "rating":
+                      return b.player.rating - a.player.rating
+                    default:
+                      return 0
+                  }
+                })
+                const visible = rows.slice(0, displayCount)
+                return (
+                  <>
+                    <div className="flex items-center justify-between gap-3 mb-3">
+                      <p className="mono uppercase text-[11px] text-muted tracking-[0.14em]">
+                        {rows.length} player{rows.length !== 1 ? "s" : ""} · {filtered.length} listing{filtered.length !== 1 ? "s" : ""}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setListedOnly((v) => !v)}
+                        role="switch"
+                        aria-checked={listedOnly}
+                        className={cn(
+                          "inline-flex items-center gap-1.5 mono uppercase text-[10px] tracking-[0.06em] font-semibold",
+                          "px-3 py-1.5 rounded-md border transition-colors",
+                          listedOnly
+                            ? "border-primary/40 bg-primary/10 text-primary"
+                            : "border-border-subtle text-muted hover:text-text-primary",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "w-2 h-2 rounded-full",
+                            listedOnly ? "bg-primary" : "bg-muted/40",
+                          )}
+                        />
+                        Listed only
+                      </button>
+                    </div>
 
-              {/* Mobile list view (md-down) — the v2 MPlayerRow pattern.
-                  Denser than a card grid and scans faster one-handed.
-                  Each row: 44px rating tile (rank-bordered, nation-tinted)
-                  + name/club/rank stack + right-aligned serif price and
-                  offer count. */}
-              <div className="md:hidden -mx-5 border-y border-border-subtle divide-y divide-border-subtle bg-surface-base">
-                {groupedListings.slice(0, displayCount).map((group) => (
-                  <MarketListRow
-                    key={group.playerId}
-                    player={group.floor.card.player}
-                    price={group.floor.price}
-                    offerCount={group.floor.offerCount}
-                    copyCount={group.count}
-                    onClick={() => {
-                      if (group.count === 1) setSelectedListing(group.floor)
-                      else setListingGroupPicker(group.listings)
-                    }}
-                  />
-                ))}
-              </div>
+                    <div className="-mx-5 md:-mx-10 border-y border-border-subtle bg-surface-base">
+                      {visible.map(({ player, listings: rowListings }) => (
+                        <MarketPlayerRow
+                          key={player.id}
+                          player={player}
+                          listings={rowListings}
+                          expanded={expandedPlayerId === player.id}
+                          onToggle={() => setExpandedPlayerId((cur) => cur === player.id ? null : player.id)}
+                          onListingClick={setSelectedListing}
+                          onPreviewClick={(p) => {
+                            // Synthesised preview per spec — modal renders
+                            // face/stats/bio normally with no listing.
+                            setPreviewListing({
+                              cardId: `preview:${p.id}`,
+                              playerId: p.id,
+                              sellerId: "",
+                              sellerName: "",
+                              price: 0,
+                              mintNumber: 0,
+                              offerCount: 0,
+                              highestOffer: null,
+                              listExpiresAt: null,
+                              card: {
+                                id: `preview:${p.id}`,
+                                playerId: p.id,
+                                player: p,
+                                mintNumber: 0,
+                                ownerId: "",
+                                isListed: false,
+                                acquiredAt: new Date(),
+                              },
+                            })
+                          }}
+                        />
+                      ))}
+                    </div>
 
-              {/* Desktop grid view (md-up) — player cards at full v2
-                  treatment. */}
-              <div className="hidden md:grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 sm:gap-4">
-                {groupedListings.slice(0, displayCount).map((group) => (
-                  <div key={group.playerId} className="relative group">
-                    <PlayerCardComponent
-                      player={group.floor.card.player}
-                      card={group.floor.card}
-                      size="sm"
-                      showPrice
-                      price={group.floor.price}
-                      onClick={() => {
-                        if (group.count === 1) setSelectedListing(group.floor)
-                        else setListingGroupPicker(group.listings)
-                      }}
-                    />
-                    {group.count > 1 && (
-                      <span className="absolute top-1 right-1 bg-foreground/95 text-black text-[10px] font-bold px-1.5 py-0.5 rounded-md shadow">
-                        ×{group.count}
-                      </span>
+                    {rows.length > displayCount && (
+                      <div className="mt-6 text-center">
+                        <Button
+                          variant="outline"
+                          onClick={() => setDisplayCount((n) => n + 36)}
+                        >
+                          Load more ({rows.length - displayCount} remaining)
+                        </Button>
+                      </div>
                     )}
-                    {group.floor.offerCount > 0 && (
-                      <p className="text-accent text-[10px] text-center mt-1">{group.floor.offerCount} offer{group.floor.offerCount > 1 ? "s" : ""}</p>
-                    )}
-                  </div>
-                ))}
-              </div>
-
-              {groupedListings.length > displayCount && (
-                <div className="mt-6 text-center">
-                  <Button
-                    variant="outline"
-                    onClick={() => setDisplayCount((n) => n + 36)}
-                  >
-                    Load more ({groupedListings.length - displayCount} remaining)
-                  </Button>
-                </div>
-              )}
+                  </>
+                )
+              })()}
 
               {filtered.length === 0 && listings.length === 0 && (
                 <EmptyState
@@ -1413,6 +1482,17 @@ export function Marketplace() {
           sellerName={selectedListing.sellerId !== userId && selectedListing.sellerName !== "You" ? selectedListing.sellerName : undefined}
           topOffer={selectedListing.highestOffer ?? null}
           onAction={handleAction}
+        />
+      )}
+
+      {/* Synthesised preview — fired when user taps a 0-listings row.
+          Shows face / stats / bio normally; viewer can still make an
+          open offer or barter proposal even though there's no listing. */}
+      {previewListing && (
+        <CardDetailModal
+          card={previewListing.card}
+          onClose={() => setPreviewListing(null)}
+          isOwned={false}
         />
       )}
 

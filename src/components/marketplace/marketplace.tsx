@@ -373,27 +373,13 @@ export function Marketplace() {
           the strip's first cell so the page chrome stays clean. */}
       <div className="px-5 md:px-10 pt-5">
         <div className="grid grid-cols-3 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden">
-          <div className="bg-surface-raised px-3 py-3 md:px-[18px] md:py-[14px]">
-            <div className="eyebrow text-[9px]">Season Pool</div>
-            <div
-              className="serif tab text-[18px] md:text-2xl leading-none mt-1.5"
-              style={{ color: "var(--brand)" }}
-            >
-              ${stats.prizePool > 0 ? stats.prizePool.toFixed(0) : prizePoolBalance}
-            </div>
-          </div>
-          <div className="bg-surface-raised px-3 py-3 md:px-[18px] md:py-[14px]">
-            <div className="eyebrow text-[9px]">24h Vol</div>
-            <div className="serif tab text-[18px] md:text-2xl leading-none mt-1.5 text-text-primary">
-              {totalVolumeFormatted}
-            </div>
-          </div>
-          <div className="bg-surface-raised px-3 py-3 md:px-[18px] md:py-[14px]">
-            <div className="eyebrow text-[9px]">Sales</div>
-            <div className="serif tab text-[18px] md:text-2xl leading-none mt-1.5 text-text-primary">
-              {stats.totalTrades.toLocaleString()}
-            </div>
-          </div>
+          <StatStripCell
+            label="Season Pool"
+            value={`$${stats.prizePool > 0 ? stats.prizePool.toFixed(0) : prizePoolBalance}`}
+            tone="brand"
+          />
+          <StatStripCell label="24hr Vol" value={totalVolumeFormatted} />
+          <StatStripCell label="24hr Sales" value={stats.totalTrades.toLocaleString()} />
         </div>
       </div>
 
@@ -2207,3 +2193,28 @@ function ActivityFeed() {
     </div>
   )
 }
+
+// Stats strip cell — uniform 2-line layout regardless of label
+// length so "Season Pool" and "24hr Vol" don't push the value rows
+// to different baselines. The eyebrow row reserves space for two
+// lines via min-h; values are pinned to the bottom.
+function StatStripCell({
+  label, value, tone,
+}: {
+  label: string
+  value: string
+  tone?: "brand"
+}) {
+  return (
+    <div className="bg-surface-raised px-3 py-3 md:px-[18px] md:py-[14px] flex flex-col justify-between min-h-[78px] md:min-h-[88px]">
+      <div className="eyebrow text-[9px] leading-tight">{label}</div>
+      <div
+        className="serif tab text-[18px] md:text-2xl leading-none mt-1.5"
+        style={{ color: tone === "brand" ? "var(--brand)" : "var(--text-primary)" }}
+      >
+        {value}
+      </div>
+    </div>
+  )
+}
+

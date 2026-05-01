@@ -13,29 +13,28 @@ import {
   ChevronRight,
 } from "lucide-react"
 import { useAppStore } from "@/lib/store"
-import { calculateSquadStrength, getSeasonRating } from "@/lib/scoring"
 import { useAuth } from "@/lib/auth"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { CompositeCardModal } from "@/components/ui/composite-card-modal"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
-import { PageHeader } from "@/components/ui/page-header"
 import { usePrizePool } from "@/lib/use-prize-pool"
 import { ALL_PLAYERS } from "@/data/players"
 import { cn } from "@/lib/utils"
 import { WORLD_CUP_START, getCountdown, formatCurrency } from "@/lib/utils"
 import { Skeleton } from "@/components/ui/skeleton"
-import { HelpButton } from "@/components/ui/help-button"
 import { TodoBar } from "@/components/dashboard/todo-bar"
 import { HotNewsCarousel } from "@/components/dashboard/hot-news-carousel"
 import { CompetitionsCarousel } from "@/components/dashboard/competitions-carousel"
 import { CompDropdown } from "@/components/ui/comp-dropdown"
+import {
+  BallIcon, BootIcon, GloveIcon, CardsIcon, CornerFlagIcon, WallIcon, GogglesIcon,
+} from "@/components/ui/icons/stat-icons"
 import { ACTIVE_COMPETITIONS, DEFAULT_COMP_ID } from "@/lib/competitions-meta"
 import { ManagerCard, type ManagerCardData } from "@/components/dashboard/manager-card"
 import { fetchCardById, fetchListings } from "@/lib/marketplace"
 import { getStarterSlotKeys } from "@/lib/formations"
 import type { PlayerCard, Position, PlayerRank } from "@/types"
-import { RANK_LABELS } from "@/types"
 
 // ---- Static reference data ------------------------------------------------
 
@@ -51,15 +50,39 @@ const FEATURED_PLAYERS = ALL_PLAYERS.filter((p) => p.rank === "world-class")
 // axes capitalized in the option label.
 type TopRatedAxis = "goals" | "assists" | "saves" | "cards" | "setpiece" | "defense" | "passing"
 
-const TOP_RATED_AXES: { key: TopRatedAxis; label: string; positionWeights: Record<Position, number> }[] = [
-  { key: "goals",    label: "GOALS",    positionWeights: { FWD: 1.0, MID: 0.7, DEF: 0.3, GK: 0.1 } },
-  { key: "assists",  label: "ASSISTS",  positionWeights: { MID: 1.0, FWD: 0.9, DEF: 0.7, GK: 0.1 } },
-  { key: "saves",    label: "SAVES",    positionWeights: { GK: 1.0, DEF: 0, MID: 0, FWD: 0 } },
-  { key: "cards",    label: "CARDS",    positionWeights: { DEF: 1.0, MID: 0.9, FWD: 0.5, GK: 0.2 } },
-  { key: "setpiece", label: "SETPIECE", positionWeights: { MID: 1.0, FWD: 0.7, DEF: 0.4, GK: 0.1 } },
-  { key: "defense",  label: "DEFENSE",  positionWeights: { DEF: 1.0, MID: 0.8, FWD: 0.2, GK: 0.1 } },
-  { key: "passing",  label: "PASSING",  positionWeights: { MID: 1.0, FWD: 0.8, DEF: 0.5, GK: 0.1 } },
+type StatIconCmp = React.ComponentType<{ className?: string; strokeWidth?: number }>
+
+const TOP_RATED_AXES: {
+  key: TopRatedAxis
+  label: string
+  Icon: StatIconCmp
+  positionWeights: Record<Position, number>
+}[] = [
+  { key: "goals",    label: "GOALS",    Icon: BallIcon,       positionWeights: { FWD: 1.0, MID: 0.7, DEF: 0.3, GK: 0.1 } },
+  { key: "assists",  label: "ASSISTS",  Icon: BootIcon,       positionWeights: { MID: 1.0, FWD: 0.9, DEF: 0.7, GK: 0.1 } },
+  { key: "saves",    label: "SAVES",    Icon: GloveIcon,      positionWeights: { GK: 1.0, DEF: 0, MID: 0, FWD: 0 } },
+  { key: "cards",    label: "CARDS",    Icon: CardsIcon,      positionWeights: { DEF: 1.0, MID: 0.9, FWD: 0.5, GK: 0.2 } },
+  { key: "setpiece", label: "SETPIECE", Icon: CornerFlagIcon, positionWeights: { MID: 1.0, FWD: 0.7, DEF: 0.4, GK: 0.1 } },
+  { key: "defense",  label: "DEFENSE",  Icon: WallIcon,       positionWeights: { DEF: 1.0, MID: 0.8, FWD: 0.2, GK: 0.1 } },
+  { key: "passing",  label: "PASSING",  Icon: GogglesIcon,    positionWeights: { MID: 1.0, FWD: 0.8, DEF: 0.5, GK: 0.1 } },
 ]
+
+// Pre-tournament heuristic for the stat-icon × N display under each
+// Top Rated card. Once /api/players/featured returns real per-axis
+// counts, swap to the server values.
+function projectedAxisCount(player: typeof ALL_PLAYERS[number], axis: TopRatedAxis): number {
+  const cfg = TOP_RATED_AXES.find((a) => a.key === axis)
+  if (!cfg) return 0
+  const weight = cfg.positionWeights[player.position] ?? 0
+  if (weight === 0) return 0
+  const base = (player.rating / 100) * weight
+  // Per-axis scaling so each stat reads at a believable WC-tournament
+  // count (goals tend to be lower than assists/passes).
+  const scale: Record<TopRatedAxis, number> = {
+    goals: 8, assists: 8, saves: 14, cards: 6, setpiece: 10, defense: 14, passing: 18,
+  }
+  return Math.max(1, Math.round(base * scale[axis]))
+}
 
 // Pre-tournament fallback: rank by position-affinity × rating. Once
 // paid-API stats land, swap to a backend-driven /api/players/featured
@@ -120,7 +143,7 @@ interface DashboardData {
 // ---- Component ------------------------------------------------------------
 
 export function Dashboard() {
-  const { isAuthenticated, displayName, login } = useAuth()
+  const { isAuthenticated, login } = useAuth()
   const { hasClaimed, cards, squad, userId, userPoints } = useAppStore()
   const { balance: prizePool } = usePrizePool()
   const router = useRouter()
@@ -211,30 +234,10 @@ export function Dashboard() {
   // starters than actually assigned and the "Build your squad" banner
   // stayed visible forever.
   const starterSlots = getStarterSlotKeys(squad.formationId || "1-3-3-1")
-  const totalStarters = starterSlots.length
   type SquadRec = Record<string, string | null | unknown>
   const squadRec = squad as SquadRec
   const startersAssigned = starterSlots.filter((s) => squadRec[s] != null).length
   const countdown = getCountdown(WORLD_CUP_START)
-
-  // Squad Strength — 0–1000 quality score for the lineup. Resolves
-  // starter-slot card ids out of the saved squad → cards, then defers
-  // to calculateSquadStrength (src/lib/scoring.ts) for the formula.
-  // Surfaced bare ("550") on the hero stat strip — no denominator.
-  const squadStrength = useMemo(() => {
-    const cardById = new Map(cards.map((c) => [c.id, c]))
-    const starters = starterSlots
-      .map((s) => squadRec[s])
-      .filter((id): id is string => typeof id === "string")
-      .map((id) => cardById.get(id))
-      .filter((c): c is PlayerCard => Boolean(c))
-    const benchIds = (squad.bench ?? []) as (string | null)[]
-    const benchCards = benchIds
-      .filter((id): id is string => typeof id === "string")
-      .map((id) => cardById.get(id))
-      .filter((c): c is PlayerCard => Boolean(c))
-    return calculateSquadStrength(starters, benchCards, squad.captainCardId ?? null)
-  }, [cards, squad, starterSlots, squadRec])
 
   useEffect(() => {
     let cancelled = false
@@ -272,16 +275,7 @@ export function Dashboard() {
     return () => { cancelled = true }
   }, [])
 
-  const rankDisplay = data.userRank ? `#${data.userRank.toLocaleString()}` : "--"
-  const rankSub = data.userRank && data.totalUsers
-    ? `Top ${Math.round((data.userRank / data.totalUsers) * 100)}%`
-    : hasClaimed
-      ? "Earn points in matches"
-      : "Build a squad"
-
   const currentTopRatedPlayers = useMemo(() => topByAxis(topRatedAxis), [topRatedAxis])
-
-  const dateLabel = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })
 
   return (
     <>
@@ -383,25 +377,23 @@ export function Dashboard() {
                 Pre-tournament the rail renders an empty state since
                 weighted_score > 0 is the server-side gate. */}
             <section className="tf-card p-5">
-              {/* Wunderkinds header — stacked on mobile (title /
-                  subtitle / dropdown), inline on desktop. Comp names
-                  capitalized. */}
+              {/* Wunderkinds header — stacked at every breakpoint:
+                  title → subtitle (allowed to wrap) → fixed-width
+                  dropdown. The dropdown's shell width is shared with
+                  Top Rated below so the two rails read as a pair. */}
               <div className="mb-3.5">
-                <div className="md:flex md:items-start md:justify-between md:gap-3">
-                  <div>
-                    <h3 className="font-display text-[22px]">Wunderkinds</h3>
-                    <p className="mono text-[10px] text-muted tracking-[0.14em] uppercase mt-1">
-                      Best managers last round
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 mt-2.5 md:mt-0 md:shrink-0">
-                    <CompDropdown
-                      mode="pill"
-                      selectedKey={wunderComp}
-                      options={ACTIVE_COMPETITIONS.map((c) => ({ key: c.id, label: c.name.toUpperCase() }))}
-                      onChange={setWunderComp}
-                    />
-                  </div>
+                <h3 className="font-display text-[22px]">Wunderkinds</h3>
+                <p className="mono text-[10px] text-muted tracking-[0.14em] uppercase mt-1 leading-snug">
+                  Best managers last round, ranked by weighted comp points
+                </p>
+                <div className="mt-2.5 w-[220px] max-w-full">
+                  <CompDropdown
+                    mode="pill"
+                    fullWidth
+                    selectedKey={wunderComp}
+                    options={ACTIVE_COMPETITIONS.map((c) => ({ key: c.id, label: c.name.toUpperCase() }))}
+                    onChange={setWunderComp}
+                  />
                 </div>
               </div>
               {managers == null ? (
@@ -442,41 +434,44 @@ export function Dashboard() {
                 Stacked on mobile (title / subtitle / dropdown). */}
             <section className="tf-card p-5">
               <div className="mb-3.5">
-                <div className="md:flex md:items-start md:justify-between md:gap-3">
-                  <div>
-                    <h3 className="font-display text-[22px]">Top rated</h3>
-                    <p className="mono text-[10px] text-muted tracking-[0.14em] uppercase mt-1">
-                      Best stats point earners
-                    </p>
-                  </div>
-                  <div className="mt-2.5 md:mt-0 md:shrink-0">
-                    <CompDropdown
-                      mode="pill"
-                      selectedKey={topRatedAxis}
-                      options={TOP_RATED_AXES.map((a) => ({ key: a.key, label: a.label }))}
-                      onChange={(k) => setTopRatedAxis(k as TopRatedAxis)}
-                    />
-                  </div>
+                <h3 className="font-display text-[22px]">Top rated</h3>
+                <p className="mono text-[10px] text-muted tracking-[0.14em] uppercase mt-1 leading-snug">
+                  Best stats point earners across the active rounds
+                </p>
+                <div className="mt-2.5 w-[220px] max-w-full">
+                  <CompDropdown
+                    mode="pill"
+                    fullWidth
+                    selectedKey={topRatedAxis}
+                    options={TOP_RATED_AXES.map((a) => ({ key: a.key, label: a.label }))}
+                    onChange={(k) => setTopRatedAxis(k as TopRatedAxis)}
+                  />
                 </div>
               </div>
               <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">
-                {currentTopRatedPlayers.map((p, i) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => openPlayerFloor(p.id, p.shortName)}
-                    disabled={openingCard === p.id}
-                    className="flex flex-col items-center gap-2 flex-shrink-0 disabled:opacity-50"
-                  >
-                    <PlayerCardComponent player={p} size="sm" />
-                    <span className={cn(
-                      "serif tab text-[15px] leading-none",
-                      i === 0 ? "text-rank-worldclass" : "text-foreground",
-                    )}>
-                      {getSeasonRating(p).toFixed(1)}
-                    </span>
-                  </button>
-                ))}
+                {currentTopRatedPlayers.map((p, i) => {
+                  const axisCfg = TOP_RATED_AXES.find((a) => a.key === topRatedAxis)!
+                  const Icon = axisCfg.Icon
+                  const count = projectedAxisCount(p, topRatedAxis)
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => openPlayerFloor(p.id, p.shortName)}
+                      disabled={openingCard === p.id}
+                      className="flex flex-col items-center gap-2 flex-shrink-0 disabled:opacity-50"
+                    >
+                      <PlayerCardComponent player={p} size="sm" />
+                      <span className={cn(
+                        "inline-flex items-center gap-1.5",
+                        i === 0 ? "text-rank-worldclass" : "text-text-primary",
+                      )}>
+                        <Icon className="w-4 h-4" strokeWidth={1.75} />
+                        <span className="mono tab text-[13px] font-bold">×{count}</span>
+                      </span>
+                    </button>
+                  )
+                })}
               </div>
             </section>
 
@@ -649,42 +644,6 @@ export function Dashboard() {
 }
 
 // ---- Local components -----------------------------------------------------
-
-function HeroStat({ label, value, sub, tone, compact }: {
-  label: string
-  value: string
-  sub?: string
-  tone?: "brand" | "wc" | null
-  /** Compact variant for the 3-up mobile strip: smaller value + eyebrow
-   *  so three cells fit without text truncation at 320px. */
-  compact?: boolean
-}) {
-  const color = tone === "brand" ? "var(--brand)" : tone === "wc" ? "var(--rank-worldclass)" : "var(--text-primary)"
-  return (
-    <div
-      className={cn(
-        "bg-surface-base md:bg-surface-raised",
-        compact ? "px-3 py-3" : "px-5 py-5 md:px-[22px] md:py-5",
-      )}
-    >
-      <div className={cn("eyebrow", compact && "text-[9px]")}>{label}</div>
-      <div
-        className={cn(
-          "serif tab leading-none",
-          compact ? "text-[22px] mt-1.5" : "text-[32px] md:text-[40px] mt-2.5",
-        )}
-        style={{ color }}
-      >
-        {value}
-      </div>
-      {sub && (
-        <div className={cn("text-muted", compact ? "mono text-[10px] mt-1 tracking-[0.04em]" : "text-[12px] mt-2")}>
-          {sub}
-        </div>
-      )}
-    </div>
-  )
-}
 
 function Section({ title, subtitle, linkHref, linkText, eyebrow, children }: {
   title: string

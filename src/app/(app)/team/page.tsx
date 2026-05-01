@@ -6,7 +6,6 @@ import { Squad } from "@/types"
 import { TeamBuilder } from "@/components/team/team-builder"
 import { StatCompPicker } from "@/components/team/stat-comp-picker"
 import { CompDropdown } from "@/components/ui/comp-dropdown"
-import { LineupFillToggle } from "@/components/team/lineup-fill-toggle"
 import { DetailsBand } from "@/components/team/details-band"
 import { LogsSection } from "@/components/team/logs-section"
 import { AnalyzeSection } from "@/components/team/analyze-section"
@@ -219,7 +218,7 @@ export default function TeamPage() {
             cards={cards}
             onSave={handleSaveVicentes}
             initialSquad={initialSquad}
-            extraToolbarChildren={<LineupFillToggle compId={comp.id} />}
+            compId={comp.id}
           />
           {/* Available + Logs + Analyze sit below TeamBuilder. The
               6-field details band lives inside TeamBuilder's body so
@@ -251,7 +250,6 @@ export default function TeamPage() {
             <StatCompPicker
               comp={comp}
               roundId={roundInfo.currentRoundId}
-              roundLabel={currentRoundLabel}
               lockAt={currentLockAt}
             />
             <div className="px-5 md:px-10 pb-16 space-y-6">

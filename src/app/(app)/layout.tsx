@@ -9,6 +9,7 @@ import { OnboardingGate } from "@/components/onboarding/onboarding-gate"
 import { AgeGate } from "@/components/onboarding/age-gate"
 import { GeoBanner } from "@/components/onboarding/geo-banner"
 import { WelcomeBack } from "@/components/onboarding/welcome-back"
+import { RoundLockBanner } from "@/components/onboarding/round-lock-banner"
 import { ToastContainer } from "@/components/ui/toast-container"
 import { AuthSyncProvider } from "@/lib/auth-sync"
 import { isPrivyConfigured } from "@/lib/env"
@@ -55,6 +56,11 @@ export default function AppLayout({
         id="main-content"
         className="flex-1 min-w-0 pt-[52px] md:pt-0 pb-[90px] md:pb-0"
       >
+        {/* Round-lock banner sits at the top of <main> so it pins
+            below the mobile top chrome and above page content. Auto
+            hides when >4h to next lock or once the active round
+            settles. */}
+        <RoundLockBanner />
         <ErrorBoundary>
           {children}
         </ErrorBoundary>

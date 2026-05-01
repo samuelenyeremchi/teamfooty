@@ -22,6 +22,8 @@ import { mintMockUsdc } from "./chain"
 import { isMockUsdcDeployed } from "./contracts"
 import { getServiceClient } from "./supabase-server"
 import { logger } from "./logger"
+import { notifySettlementDelivered } from "./notifications"
+import { getCompMeta } from "./competitions-meta"
 
 interface QueuedRow {
   id: string
@@ -31,6 +33,26 @@ interface QueuedRow {
   rank: number
   amount_usdc: number | string | null
   wallet_address: string | null
+}
+
+// Total active entries per comp at delivery time. Cached per drain
+// pass so we don't re-query for every row of the same comp. Used by
+// the settlement push — "you placed #142 of 1,820".
+async function getTotalEntries(
+  db: ReturnType<typeof getServiceClient>,
+  compId: string,
+  cache: Map<string, number>,
+): Promise<number> {
+  if (!db) return 0
+  if (cache.has(compId)) return cache.get(compId)!
+  const { data: scoreRows } = await db
+    .from("competition_scores")
+    .select("user_id")
+    .eq("competition_id", compId)
+    .gt("points", 0)
+  const total = new Set((scoreRows ?? []).map((r) => r.user_id as string)).size
+  cache.set(compId, total)
+  return total
 }
 
 export interface PayoutWorkerResult {
@@ -90,6 +112,10 @@ export async function processPayoutQueue(opts: ProcessOpts = {}): Promise<Payout
 
   const rows = (queuedRows ?? []) as QueuedRow[]
   result.considered = rows.length
+
+  // Cache for getTotalEntries — many rows of the same comp share
+  // the same denominator. Saves one DB query per row.
+  const totalEntriesCache = new Map<string, number>()
 
   // Resolve missing wallets in one query (avoids N user lookups when
   // wallet_address wasn't captured at settlement time).
@@ -163,6 +189,30 @@ export async function processPayoutQueue(opts: ProcessOpts = {}): Promise<Payout
       acc.delivered++
       acc.deliveredUsdc += amount
       result.poolUpdates[row.competition_id] = acc
+
+      // Fire push notification — fan-out via notifyUser (which writes
+      // a notifications row + dispatches Web Push). Best-effort: a
+      // notification failure shouldn't fail the payout.
+      const compMeta = getCompMeta(row.competition_id)
+      const compName = compMeta?.name ?? row.competition_id
+      const stage = (row.phase === "group" || row.phase === "final") ? row.phase : "final"
+      const totalEntries = await getTotalEntries(db, row.competition_id, totalEntriesCache)
+      try {
+        await notifySettlementDelivered({
+          userId: row.user_id,
+          compId: row.competition_id,
+          compName,
+          stage,
+          rank: row.rank,
+          totalEntries,
+          amountUsdc: amount,
+          txHash: mintResult.txHash || "",
+        })
+      } catch (err) {
+        result.errors.push(
+          `row ${row.id}: notify failed (payout still delivered): ${err instanceof Error ? err.message : String(err)}`,
+        )
+      }
     }
   }
 

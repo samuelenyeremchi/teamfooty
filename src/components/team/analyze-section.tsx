@@ -1,0 +1,270 @@
+"use client"
+
+// Team page Analyze section. Picker → per-player drilldown showing:
+//   - Aggregate stats line (totals across this season)
+//   - Match log bar chart (per fixture, points scaled to comp rules)
+//
+// Per design spec round 1:
+//   - Vicente's: picker scope = any owned card. Stats line shows
+//     standard fantasy summary (G · A · pts · avg rating · matches).
+//   - Stat comps: picker scope = comp-eligible cards (Thibaut's = GK
+//     only, Cristiano's = open but emphasizes scorers, etc.). Stats
+//     line shows comp-relevant breakdown (Cristiano's: in-box / out
+//     / FK / pen counts; Lionel's: assists; Luka's: CC / big-CC; etc).
+
+import { useEffect, useMemo, useState } from "react"
+import { ChevronDown } from "lucide-react"
+import { MatchLogChart, type MatchLogChartEvent } from "@/components/ui/match-log-chart"
+import { useAppStore } from "@/lib/store"
+import { type CompMeta } from "@/lib/competitions-meta"
+import { cn } from "@/lib/utils"
+import type { PlayerCard } from "@/types"
+
+interface MatchLogRow {
+  matchId: string
+  matchday: number
+  opponentTla: string | null
+  goals: number
+  assists: number
+  manOfTheMatch: boolean
+  yellowCards: number
+  redCards: number
+  totalPoints: number
+  rating: number
+  // Comp-stat fields (paid-API). Default 0 on free tier.
+  goalsInBox?: number
+  goalsOutsideBox?: number
+  freekickGoals?: number
+  penaltyGoals?: number
+  bigChancesCreated?: number
+  goalLineClearances?: number
+  saves?: number
+  goalsConceded?: number
+  cleanSheet?: boolean
+  tacklesWon?: number
+  interceptions?: number
+  clearances?: number
+  chancesCreated?: number
+  passCompletionPct?: number | null
+}
+
+interface AnalyzeSectionProps {
+  comp: CompMeta
+  className?: string
+}
+
+function matchdayLabel(md: number): string {
+  switch (md) {
+    case 4: return "R32"
+    case 5: return "R16"
+    case 6: return "QF"
+    case 7: return "SF"
+    case 8: return "F"
+    default: return `MD${md}`
+  }
+}
+
+export function AnalyzeSection({ comp, className }: AnalyzeSectionProps) {
+  const { cards } = useAppStore()
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [selectedCardId, setSelectedCardId] = useState<string | null>(null)
+  const [matchLog, setMatchLog] = useState<MatchLogRow[]>([])
+  const [loading, setLoading] = useState(false)
+
+  // Eligibility-filtered card list per design spec.
+  const eligibleCards = useMemo(() => {
+    if (comp.positionLock) {
+      return cards.filter((c) => c.player.position === comp.positionLock)
+    }
+    return cards
+  }, [cards, comp.positionLock])
+
+  // Default-select first eligible card on mount or when comp changes.
+  useEffect(() => {
+    if (eligibleCards.length === 0) {
+      setSelectedCardId(null)
+      return
+    }
+    setSelectedCardId(eligibleCards[0].id)
+  }, [comp.id, eligibleCards])
+
+  const selectedCard = selectedCardId ? cards.find((c) => c.id === selectedCardId) ?? null : null
+
+  // Fetch player's match log when selection changes.
+  useEffect(() => {
+    if (!selectedCard) {
+      setMatchLog([])
+      return
+    }
+    let cancelled = false
+    setLoading(true)
+    fetch(`/api/match-log?playerId=${encodeURIComponent(selectedCard.playerId)}`)
+      .then((r) => r.json())
+      .then((d: { matches?: MatchLogRow[] }) => {
+        if (cancelled) return
+        setMatchLog(Array.isArray(d?.matches) ? d.matches : [])
+      })
+      .catch(() => { if (!cancelled) setMatchLog([]) })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [selectedCard])
+
+  const played = matchLog.filter((r) => r.totalPoints !== undefined)
+
+  // Aggregate stats line — comp-aware.
+  const summary = (() => {
+    if (played.length === 0) return null
+    const sum = (pick: (r: MatchLogRow) => number) => played.reduce((s, r) => s + pick(r), 0)
+    switch (comp.id) {
+      case "wc2026-cristianos": {
+        const totalGoals = sum((r) => r.goals)
+        const inBox = sum((r) => r.goalsInBox ?? 0)
+        const outside = sum((r) => r.goalsOutsideBox ?? 0)
+        const fk = sum((r) => r.freekickGoals ?? 0)
+        const pen = sum((r) => r.penaltyGoals ?? 0)
+        return `${totalGoals}G · ${inBox} in-box · ${outside} outside · ${fk} FK · ${pen} pen`
+      }
+      case "wc2026-lionels":
+        return `${sum((r) => r.assists)}A · all kinds`
+      case "wc2026-lukas": {
+        const cc = sum((r) => r.chancesCreated ?? 0)
+        const bigCc = sum((r) => r.bigChancesCreated ?? 0)
+        return `${cc} chances · ${bigCc} big chances`
+      }
+      case "wc2026-ngolos": {
+        const t = sum((r) => r.tacklesWon ?? 0)
+        const i = sum((r) => r.interceptions ?? 0)
+        const c = sum((r) => r.clearances ?? 0)
+        const glc = sum((r) => r.goalLineClearances ?? 0)
+        return `${t} tackles · ${i} ints · ${c} clearances · ${glc} GLC`
+      }
+      case "wc2026-thibauts": {
+        const s = sum((r) => r.saves ?? 0)
+        const cs = played.filter((r) => r.cleanSheet).length
+        return `${s} saves · ${cs} clean sheets`
+      }
+      default: {
+        // Vicente's — standard fantasy summary
+        const g = sum((r) => r.goals)
+        const a = sum((r) => r.assists)
+        const totalPts = sum((r) => r.totalPoints)
+        const avgRating = sum((r) => r.rating) / Math.max(1, played.length)
+        return `${g}G · ${a}A · ${Math.round(totalPts * 10) / 10} pts · ${avgRating.toFixed(1)} avg · ${played.length} matches`
+      }
+    }
+  })()
+
+  const events: MatchLogChartEvent[] = played.map((r) => ({
+    matchId: r.matchId,
+    label: matchdayLabel(r.matchday),
+    opponentTla: r.opponentTla,
+    totalPoints: r.totalPoints,
+    goals: r.goals,
+    assists: r.assists,
+    manOfTheMatch: r.manOfTheMatch,
+    yellowCards: r.yellowCards,
+    redCards: r.redCards,
+    rating: r.rating,
+  }))
+
+  const eligibilityHint = comp.positionLock
+    ? `eligible: ${comp.positionLock} only`
+    : "your owned cards"
+
+  return (
+    <section className={cn("space-y-3", className)}>
+      <h3 className="eyebrow">Analyze a player</h3>
+
+      {eligibleCards.length === 0 ? (
+        <div className="bg-background border border-card-border px-4 py-6 text-center rounded-md text-muted text-sm">
+          No eligible cards in your inventory.
+          {comp.positionLock && (
+            <span className="block mono text-[9px] uppercase tracking-wider mt-2 opacity-70">
+              Trade for a {comp.positionLock} to compete in {comp.shortName}.
+            </span>
+          )}
+        </div>
+      ) : (
+        <>
+          {/* Picker — opens a flat scrollable list of eligible cards. */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setPickerOpen((v) => !v)}
+              className={cn(
+                "flex items-center gap-2 px-3 py-2 rounded-md border border-border-subtle",
+                "bg-surface-elevated hover:bg-surface-raised transition-colors",
+                "w-full text-left",
+              )}
+              aria-haspopup="listbox"
+              aria-expanded={pickerOpen}
+            >
+              <span className="text-sm text-text-primary truncate flex-1">
+                {selectedCard?.player.shortName ?? "Pick a player"}
+              </span>
+              <span className="mono uppercase text-[9px] text-muted tracking-[0.08em] shrink-0">
+                {eligibilityHint}
+              </span>
+              <ChevronDown
+                className={cn("w-4 h-4 text-muted transition-transform", pickerOpen && "rotate-180")}
+                strokeWidth={2}
+              />
+            </button>
+            {pickerOpen && (
+              <div
+                role="listbox"
+                aria-label="Pick a player to analyze"
+                className="absolute left-0 right-0 top-full mt-1 z-20 max-h-64 overflow-y-auto rounded-md border border-border-subtle bg-surface-raised shadow-lg"
+              >
+                {eligibleCards.map((card) => (
+                  <button
+                    key={card.id}
+                    type="button"
+                    role="option"
+                    aria-selected={card.id === selectedCardId}
+                    onClick={() => {
+                      setSelectedCardId(card.id)
+                      setPickerOpen(false)
+                    }}
+                    className={cn(
+                      "flex items-center gap-2 w-full px-3 py-2 text-left text-sm hover:bg-foreground/5 transition-colors",
+                      card.id === selectedCardId && "text-primary font-semibold",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "w-1.5 h-1.5 rounded-full shrink-0",
+                        card.id === selectedCardId ? "bg-primary" : "bg-transparent",
+                      )}
+                      aria-hidden
+                    />
+                    <span className="flex-1 truncate">{card.player.shortName}</span>
+                    <span className="mono uppercase text-[9px] text-muted">
+                      {card.player.position} · {card.player.nationalityCode}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Stats line */}
+          {summary && (
+            <p className="text-text-secondary text-sm">
+              {summary}
+            </p>
+          )}
+
+          {/* Bar chart per match */}
+          <MatchLogChart
+            events={events}
+            rank={selectedCard?.player.rank}
+            loading={loading}
+            emptyTitle="No matches played yet"
+            emptySubtitle={selectedCard ? "Updates after each fixture" : "Pick a player to analyze"}
+          />
+        </>
+      )}
+    </section>
+  )
+}

@@ -21,6 +21,7 @@ import { X } from "lucide-react"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Button } from "@/components/ui/button"
 import { LockCountdown } from "./lock-countdown"
+import { LineupFillToggle } from "./lineup-fill-toggle"
 import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { compFitScore } from "@/lib/competition-heuristic"
@@ -210,15 +211,16 @@ export function StatCompPicker({ comp, roundId, roundLabel, lockAt }: StatCompPi
 
   return (
     <div className="px-5 md:px-10 pt-2 pb-16 space-y-6">
-      {/* Round + lock countdown */}
-      <div className="flex items-center justify-between gap-3">
+      {/* Round + lock countdown + Lineup Fill toggle */}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-3">
           <span className="mono uppercase text-[10px] tracking-[0.14em] text-muted">
             Round
           </span>
           <span className="serif text-text-primary text-base">{roundLabel ?? "—"}</span>
+          <LockCountdown lockAt={lockAt} />
         </div>
-        <LockCountdown lockAt={lockAt} />
+        <LineupFillToggle compId={comp.id} />
       </div>
 
       {/* Lineup grid (starters) */}

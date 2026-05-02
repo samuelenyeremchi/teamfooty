@@ -235,10 +235,44 @@ export async function settleWc2026Cycle(opts: {
   )
 
   // ---- Snapshot pool balance ----
+  // Read once. The on-chain settleCycle() snapshots `balanceOf(this)` at
+  // tx time; minor drift between this read and that block is recovered
+  // by the contract's `Exceeds allocation` guard (off-chain alloc ≤
+  // on-chain alloc, so no over-pay) and by sweepUnclaimed for any
+  // dust left behind.
   const snapshotUsdc = await readRewardsPoolBalance()
   result.poolSnapshotUsdc = snapshotUsdc
   if (snapshotUsdc <= 0) {
     result.errors.push("Pool balance is zero — nothing to settle")
+    return result
+  }
+
+  // ---- Idempotency: all-or-nothing pre-check ----
+  //
+  // The contract requires `sum(sharesBps) + platformShareBps == 10_000`.
+  // We can't recover from a partially-published cycle by re-running
+  // with only the missing comps — the math wouldn't sum to 100%. So
+  // either every active comp is unsettled (proceed) or every active
+  // comp is already on-chain (return alreadySettled). Anything in
+  // between is a fatal state requiring manual intervention.
+  let onChainCount = 0
+  let offChainCount = 0
+  for (const comp of ACTIVE_COMPETITIONS) {
+    const existing = await readCompAlloc(cycleIdBytes32, bytes32Key(comp.id))
+    if (existing && existing.settledAt > 0) onChainCount++
+    else offChainCount++
+  }
+  if (onChainCount === ACTIVE_COMPETITIONS.length) {
+    result.alreadySettled = true
+    return result
+  }
+  if (onChainCount > 0 && offChainCount > 0) {
+    result.errors.push(
+      `Mixed cycle state: ${onChainCount} comps already on-chain, ${offChainCount} unsettled. ` +
+      `Cannot recover automatically — settleCycle requires sum(shares)=10_000. ` +
+      `Manual intervention required: either amendRoot the on-chain comps to a no-op root and sweepUnclaimed after 90d, ` +
+      `or let the on-chain settled comps stand and seal the missing allocations off-chain.`,
+    )
     return result
   }
 
@@ -251,25 +285,25 @@ export async function settleWc2026Cycle(opts: {
   for (const comp of ACTIVE_COMPETITIONS) {
     const shareBps = compShareBps(comp.id)
     if (shareBps == null) {
-      result.errors.push(`No share configured for ${comp.id} — skipping`)
-      continue
+      // Active comp without a share-bps mapping — fatal for the cycle
+      // because shares wouldn't sum to 10_000.
+      result.errors.push(`No share configured for active comp ${comp.id}`)
+      return result
     }
-    const allocationUsdc = Math.round(snapshotUsdc * shareBps) / 10_000
 
-    // If this comp is already settled on-chain, skip writing a new
-    // alloc. This makes the function idempotent against partial
-    // failure (some comps written, some not).
-    const existing = await readCompAlloc(cycleIdBytes32, bytes32Key(comp.id))
-    if (existing && existing.settledAt > 0) {
-      result.errors.push(`${comp.id} already settled on-chain at ${new Date(existing.settledAt * 1000).toISOString()}`)
-      continue
-    }
+    // Compute allocation using the same integer math the contract
+    // uses, in 6-decimal token units, then convert back to USD for
+    // computePayouts. This keeps the off-chain mirror exactly aligned
+    // with the on-chain alloc (no float drift).
+    const snapshotUnits = toUnits(snapshotUsdc)
+    const allocUnits = (snapshotUnits * BigInt(shareBps)) / BigInt(10_000)
+    const allocationUsdc = Number(allocUnits) / 1_000_000
 
     const ranked = await rankedUsersForComp(db, comp.id, walletByUserId)
     if (ranked.length === 0) {
       result.errors.push(`${comp.id} has no entrants with wallets — alloc will sit unclaimed`)
-      // Still publish an empty root so the on-chain alloc is sealed
-      // and sweepUnclaimed can recover it after 90 days.
+      // Still publish an empty-tree root so the on-chain alloc is
+      // sealed and sweepUnclaimed can recover it after 90 days.
     }
 
     const plan = buildCompPlan(comp, cycleIdBytes32, shareBps, allocationUsdc, ranked)
@@ -277,11 +311,6 @@ export async function settleWc2026Cycle(opts: {
     compIds.push(plan.compIdBytes32)
     sharesBps.push(plan.shareBps)
     roots.push(plan.merkleRoot)
-  }
-
-  if (plans.length === 0) {
-    result.alreadySettled = true
-    return result
   }
 
   // ---- On-chain settle ----
@@ -352,20 +381,24 @@ export async function settleWc2026Cycle(opts: {
     }
   }
 
-  // ---- Update competition_prize_pools paid_out + last_settled_at ----
+  // ---- Update competition_prize_pools paid_out + pending + last_settled_at ----
+  // Both columns ACCUMULATE — read-then-write so a re-settle (or a
+  // future multi-cycle world) doesn't clobber prior unclaimed pending.
   for (const plan of plans) {
     const totalPaid = plan.payouts.reduce((s, p) => s + p.amountUsdc, 0)
     const { data: pool } = await db
       .from("competition_prize_pools")
-      .select("paid_out_usdc")
+      .select("paid_out_usdc, pending_payout_usdc")
       .eq("competition_id", plan.comp.id)
       .maybeSingle()
-    const prevPaid = Number((pool as { paid_out_usdc?: number | string } | null)?.paid_out_usdc) || 0
+    const prev = (pool as { paid_out_usdc?: number | string; pending_payout_usdc?: number | string } | null) ?? {}
+    const prevPaid = Number(prev.paid_out_usdc) || 0
+    const prevPending = Number(prev.pending_payout_usdc) || 0
     await db
       .from("competition_prize_pools")
       .update({
         paid_out_usdc: prevPaid + totalPaid,
-        pending_payout_usdc: totalPaid,
+        pending_payout_usdc: prevPending + totalPaid,
         last_settled_at: new Date().toISOString(),
       })
       .eq("competition_id", plan.comp.id)

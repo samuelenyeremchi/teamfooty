@@ -189,15 +189,18 @@ export async function processPayoutQueue(opts: ProcessOpts = {}): Promise<Payout
 
     if (!claimResult.success) {
       result.failed++
-      result.errors.push(`row ${row.id}: ${claimResult.error || "claim failed"}`)
-      // Bump attempts + capture last error so admin can triage.
-      await db
-        .from("prize_distributions")
-        .update({
-          claim_attempts: 0, // server-side increment via RPC would be safer; for now overwrite-mark
-          last_claim_error: (claimResult.error || "claim failed").slice(0, 500),
-        })
-        .eq("id", row.id)
+      const errMsg = claimResult.error || "claim failed"
+      result.errors.push(`row ${row.id}: ${errMsg}`)
+      // Atomic increment of claim_attempts via Postgres RPC — the
+      // worker may run concurrently and a read-modify-write here
+      // would race. mig 054 declares the RPC.
+      const { error: bumpErr } = await db.rpc("bump_claim_attempts", {
+        p_id: row.id,
+        p_last_error: errMsg,
+      })
+      if (bumpErr) {
+        result.errors.push(`row ${row.id}: claim_attempts bump failed: ${bumpErr.message}`)
+      }
       continue
     }
 

@@ -125,3 +125,34 @@ export function getCompMeta(competitionId: string): CompMeta | null {
 }
 
 export const DEFAULT_COMP_ID = "wc2026-vicentes" as const
+
+/**
+ * Resolve the per-comp accent CSS variable for a competition. Returns
+ * a `var(--c-*)` string suitable for inline styles, theme-aware via
+ * the underlying CSS custom property (dark vs light variants live in
+ * src/app/globals.css under the `--c-*` token group).
+ *
+ * Used by per-comp UI surfaces — pitch lighting wash, scoreboard
+ * chrome border, settlement-receipt side stripes, mini-card frames
+ * scoped to a comp. Falls back to `--brand` for unknown ids so
+ * consumers can pass through a string they're not 100% sure about
+ * without lighting up the wrong colour.
+ *
+ * Vicente's reuses --brand under the hood (the lineup comp keeps the
+ * canonical brand identity). Juninho's + Sergio's are muted greys
+ * during WC because they're placeholder comps and shouldn't draw
+ * attention until they activate post-WC.
+ */
+export function compAccent(competitionId: string): string {
+  switch (competitionId) {
+    case "wc2026-vicentes":   return "var(--c-vicentes)"
+    case "wc2026-cristianos": return "var(--c-cristianos)"
+    case "wc2026-lionels":    return "var(--c-lionels)"
+    case "wc2026-lukas":      return "var(--c-lukas)"
+    case "wc2026-ngolos":     return "var(--c-ngolos)"
+    case "wc2026-thibauts":   return "var(--c-thibauts)"
+    case "wc2026-juninhos":   return "var(--c-juninhos)"
+    case "wc2026-sergios":    return "var(--c-sergios)"
+    default:                  return "var(--brand)"
+  }
+}

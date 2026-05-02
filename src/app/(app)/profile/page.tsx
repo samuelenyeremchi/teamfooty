@@ -256,15 +256,12 @@ function ProfilePageInner() {
           `,
         }}
       >
-        {/* No username header — scrapped per spec. Share button
-            floats top-right above the portfolio block; demo-mode
-            chip is the only header text. */}
-        <div className="flex items-start justify-between gap-3 mb-2">
-          {isDemoMode ? (
-            <div className="eyebrow">Demo mode</div>
-          ) : <span aria-hidden />}
-          <ShareProfileButton userId={userId} />
-        </div>
+        {/* No username header. Demo-mode chip is the only header text;
+            share affordance moved into the Collection tab so the page
+            top stays clean. */}
+        {isDemoMode && (
+          <div className="mb-2 eyebrow">Demo mode</div>
+        )}
 
         {/* Portfolio block — first thing on the page. Renders
             Portfolio total + Cash side-by-side. */}
@@ -355,17 +352,16 @@ function ProfilePageInner() {
 
     <div className="px-5 md:px-10 pt-6 pb-16">
 
-      {/* Match-alert opt-in lives in the settings drawer now — it's a
-          notification preference, sits alongside the theme toggle. */}
+      {/* Earnings — settlement payout history. Lifted above the To Do
+          list so the headline number is the first thing past the
+          standing block. Empty pre-tournament; populates as
+          group / final settle. */}
+      <div className="mb-7">
+        <EarningsSection />
+      </div>
 
       {/* To Do List */}
       <ProfileTodoList userId={userId} cards={cards} squad={squad} hasClaimed={hasClaimed} authFetch={authFetch} />
-
-      {/* Earnings — settlement payout history grouped by stage.
-          Empty pre-tournament; populates as group / final settle. */}
-      <div className="mt-7 mb-2">
-        <EarningsSection />
-      </div>
 
       {/* Get started CTA — claim pack inline. Header stays in-card; the
           redundant "one free per user" tagline + emoji were cut in the

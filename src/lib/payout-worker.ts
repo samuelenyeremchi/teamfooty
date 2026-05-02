@@ -26,12 +26,19 @@
 //   - On-chain revert (invalid proof, root not set, etc.): row stays
 //     queued, claim_attempts++, error captured in last_claim_error.
 
-import { claimRewardsOnBehalf } from "./chain"
+import { claimRewardsOnBehalf, simulateClaim } from "./chain"
 import { isRewardsPoolDeployed } from "./contracts"
 import { getServiceClient } from "./supabase-server"
 import { logger } from "./logger"
 import { notifySettlementDelivered } from "./notifications"
 import { getCompMeta } from "./competitions-meta"
+
+// Cap consecutive failed claim attempts before flipping the row to
+// `failed_permanent`. Stale-proof / sweep-after / wrong-wallet rows
+// would otherwise burn admin gas on every drain pass forever. After
+// the cap, admin must intervene (regenerate proofs, manual claim, or
+// requeue with status='queued').
+const MAX_CLAIM_ATTEMPTS = 5
 
 interface QueuedRow {
   id: string
@@ -45,6 +52,7 @@ interface QueuedRow {
   comp_id_bytes32: string | null
   merkle_proof: string[] | null
   wallet_address: string | null
+  claim_attempts: number | null
 }
 
 // Total active entries per comp at delivery time. Cached per drain
@@ -112,7 +120,7 @@ export async function processPayoutQueue(opts: ProcessOpts = {}): Promise<Payout
   const { data: queuedRows, error: queueErr } = await db
     .from("prize_distributions")
     .select(
-      "id, user_id, competition_id, phase, rank, amount_usdc, cumulative_usdc, cycle_id_bytes32, comp_id_bytes32, merkle_proof, wallet_address",
+      "id, user_id, competition_id, phase, rank, amount_usdc, cumulative_usdc, cycle_id_bytes32, comp_id_bytes32, merkle_proof, wallet_address, claim_attempts",
     )
     .eq("reward_type", "usdc")
     .eq("status", "queued")
@@ -179,6 +187,70 @@ export async function processPayoutQueue(opts: ProcessOpts = {}): Promise<Payout
     // admin EOA. Cumulative semantics in the contract handle the
     // diff against any prior partial claim under the same root.
     const proof = row.merkle_proof.map((p) => (p.startsWith("0x") ? p : `0x${p}`)) as `0x${string}`[]
+
+    // Simulate first via eth_call — short-circuits stale-proof,
+    // already-swept, and front-run-self-claim cases without burning
+    // admin gas on a guaranteed revert. Front-runners can grief by
+    // self-claiming entitled users between batches; sim catches that
+    // before broadcast and saves the gas.
+    const sim = await simulateClaim(
+      wallet,
+      row.cycle_id_bytes32 as `0x${string}`,
+      row.comp_id_bytes32 as `0x${string}`,
+      cumulative,
+      proof,
+    )
+    if (!sim.ok) {
+      const reason = sim.reason || "simulate reverted"
+      // "Nothing new to claim" specifically means someone already
+      // claimed for this user (front-run or external claimer). Mark
+      // the row delivered without burning gas — they got their money.
+      if (reason.includes("Nothing new to claim")) {
+        const { error: markErr } = await db
+          .from("prize_distributions")
+          .update({
+            status: "delivered",
+            delivered_at: new Date().toISOString(),
+            wallet_address: wallet,
+            last_claim_error: "claimed externally before worker reached row",
+          })
+          .eq("id", row.id)
+        if (markErr) {
+          result.errors.push(`row ${row.id}: external-claim mark failed: ${markErr.message}`)
+        }
+        // Don't count toward result.delivered (we didn't pay gas);
+        // skip notification (whoever claimed it didn't go through us).
+        result.skipped++
+        continue
+      }
+      // Any other revert path: bump attempts; if we're at the cap,
+      // flip to failed_permanent so the worker stops retrying. Admin
+      // refresh / requeue restores it.
+      const attempts = (row.claim_attempts ?? 0) + 1
+      const status = attempts >= MAX_CLAIM_ATTEMPTS ? "failed_permanent" : "queued"
+      result.failed++
+      result.errors.push(`row ${row.id}: simulate failed (${reason}); attempts=${attempts}`)
+      const { error: bumpErr } = await db.rpc("bump_claim_attempts", {
+        p_id: row.id,
+        p_last_error: reason,
+      })
+      if (bumpErr) {
+        result.errors.push(`row ${row.id}: claim_attempts bump failed: ${bumpErr.message}`)
+      }
+      if (status === "failed_permanent") {
+        const { error: flipErr } = await db
+          .from("prize_distributions")
+          .update({ status: "failed_permanent" })
+          .eq("id", row.id)
+        if (flipErr) {
+          result.errors.push(`row ${row.id}: failed_permanent flip failed: ${flipErr.message}`)
+        } else {
+          logger.warn("payout-worker: row marked failed_permanent", { id: row.id, attempts, reason })
+        }
+      }
+      continue
+    }
+
     const claimResult = await claimRewardsOnBehalf(
       wallet,
       row.cycle_id_bytes32 as `0x${string}`,
@@ -188,18 +260,30 @@ export async function processPayoutQueue(opts: ProcessOpts = {}): Promise<Payout
     )
 
     if (!claimResult.success) {
+      // Sim passed but broadcast still failed — usually RPC flake or
+      // tx replacement. Bump but don't auto-promote to failed_permanent
+      // unless we hit the cap, since the next batch may succeed.
       result.failed++
       const errMsg = claimResult.error || "claim failed"
       result.errors.push(`row ${row.id}: ${errMsg}`)
-      // Atomic increment of claim_attempts via Postgres RPC — the
-      // worker may run concurrently and a read-modify-write here
-      // would race. mig 054 declares the RPC.
+      const attempts = (row.claim_attempts ?? 0) + 1
       const { error: bumpErr } = await db.rpc("bump_claim_attempts", {
         p_id: row.id,
         p_last_error: errMsg,
       })
       if (bumpErr) {
         result.errors.push(`row ${row.id}: claim_attempts bump failed: ${bumpErr.message}`)
+      }
+      if (attempts >= MAX_CLAIM_ATTEMPTS) {
+        const { error: flipErr } = await db
+          .from("prize_distributions")
+          .update({ status: "failed_permanent" })
+          .eq("id", row.id)
+        if (flipErr) {
+          result.errors.push(`row ${row.id}: failed_permanent flip failed: ${flipErr.message}`)
+        } else {
+          logger.warn("payout-worker: row marked failed_permanent post-broadcast", { id: row.id, attempts })
+        }
       }
       continue
     }

@@ -42,7 +42,7 @@ export const HELP_COPY: Record<string, HelpContent> = {
       "Vicente's Patience — 8 starters in 1-3-3-1 + 3 bench. Captain earns 1.5×.",
       "5 stat competitions — pick 3 starters + 2 bench (Thibaut's Wall = 2+1 GK only).",
       "Stat-comp picks are pre-filled by our heuristic when you open your pack. Customize anytime.",
-      "Picks lock 1h before each round's first match. WC has 8 rounds: MD1-3, R32, R16, QF, SF, F.",
+      "Toggle on Lineup Fill so our agent helps you fill your lineup if you missed it.",
     ],
     link: { label: "Scoring explained →", href: "/rules" },
   },

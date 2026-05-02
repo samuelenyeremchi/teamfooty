@@ -84,9 +84,14 @@ function Cell({
   tone?: "brand"
   text?: boolean
 }) {
+  // Reserve a 2-line slot for every label so cells with single-word
+  // labels (Captain, Formation, Total Points) render their values on
+  // the same baseline as cells with wrapping labels (Last Round
+  // Points, Projected Points, Squad Strength). Without this the value
+  // rows in adjacent cells skew vertically.
   return (
-    <div className="bg-surface-raised px-3 py-2.5 md:px-4 md:py-3">
-      <div className="eyebrow text-[9px]">{label}</div>
+    <div className="bg-surface-raised px-3 py-2.5 md:px-4 md:py-3 flex flex-col">
+      <div className="eyebrow text-[9px] min-h-[2.4em] leading-tight">{label}</div>
       <div
         className={cn(
           "leading-none mt-1.5 truncate",

@@ -110,13 +110,13 @@ export function CompetitionsCarousel() {
       onBlur={() => setPaused(false)}
       className="relative"
     >
-      {/* Outgoing + incoming slides occupy the same absolutely-positioned
-          stack so the next slide is already animating in before the
-          previous finishes leaving. `popLayout` keeps the exiting slide
-          present until its exit transition completes, eliminating the
-          blank-gap dropout that `mode="wait"` produces. */}
-      <div className="relative overflow-hidden" style={{ minHeight: 180 }}>
-        <AnimatePresence mode="popLayout" initial={false} custom={direction}>
+      {/* Slides share grid-cell 1/1 so the outgoing + incoming overlap
+          during the transition without forcing a fixed height — the
+          parent grows to fit the tallest slide. AnimatePresence keeps
+          both mounted while the swap animates so there's no blank
+          dropout between dwells. */}
+      <div className="grid overflow-hidden">
+        <AnimatePresence initial={false} custom={direction}>
           <motion.div
             key={comp.id}
             custom={direction}
@@ -135,7 +135,7 @@ export function CompetitionsCarousel() {
                 setDirection(-1); setIdx(idx - 1)
               }
             }}
-            className="absolute inset-0"
+            style={{ gridArea: "1 / 1" }}
           >
             <CompSlide comp={comp} data={data ?? null} />
           </motion.div>

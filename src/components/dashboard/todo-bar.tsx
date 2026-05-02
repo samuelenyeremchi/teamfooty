@@ -76,7 +76,7 @@ export function TodoBar() {
 
   return (
     <div className="px-4 md:px-6 py-3 border-b border-border-subtle bg-surface-elevated/40">
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
+      <div className="flex items-center gap-2 md:overflow-x-auto md:pb-1 md:scrollbar-thin">
         <span className="mono uppercase text-[10px] text-muted tracking-[0.18em] mr-1 shrink-0">
           Next up
         </span>
@@ -84,15 +84,20 @@ export function TodoBar() {
           <div
             key={todo.key}
             className={cn(
-              "flex items-center gap-2 shrink-0",
+              // On mobile the chip stretches edge-to-edge so the
+              // single outstanding action reads as the page's primary
+              // CTA. Desktop keeps the original hug-content shape so
+              // multiple chips can sit side-by-side.
+              "flex items-center gap-2",
+              "flex-1 min-w-0 md:flex-initial md:shrink-0",
               "bg-card border border-card-border rounded-full pl-3 pr-1 py-1",
               "text-xs",
             )}
           >
-            <span className="text-foreground/85">{todo.label}</span>
+            <span className="flex-1 min-w-0 text-foreground/85 truncate">{todo.label}</span>
             <Link
               href={todo.href}
-              className="px-2.5 py-0.5 rounded-full bg-primary text-primary-foreground text-[11px] font-semibold hover:bg-brand-emphasis transition-colors"
+              className="shrink-0 px-2.5 py-0.5 rounded-full bg-primary text-primary-foreground text-[11px] font-semibold hover:bg-brand-emphasis transition-colors"
             >
               {todo.cta}
             </Link>

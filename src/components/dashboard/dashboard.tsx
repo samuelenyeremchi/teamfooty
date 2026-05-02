@@ -27,9 +27,6 @@ import { TodoBar } from "@/components/dashboard/todo-bar"
 import { HotNewsCarousel } from "@/components/dashboard/hot-news-carousel"
 import { CompetitionsCarousel } from "@/components/dashboard/competitions-carousel"
 import { CompDropdown } from "@/components/ui/comp-dropdown"
-import {
-  BallIcon, BootIcon, GloveIcon, CardsIcon, CornerFlagIcon, WallIcon, GogglesIcon,
-} from "@/components/ui/icons/stat-icons"
 import { ACTIVE_COMPETITIONS, DEFAULT_COMP_ID } from "@/lib/competitions-meta"
 import { ManagerCard, type ManagerCardData } from "@/components/dashboard/manager-card"
 import { fetchCardById, fetchListings } from "@/lib/marketplace"
@@ -51,51 +48,32 @@ const FEATURED_PLAYERS = ALL_PLAYERS.filter((p) => p.rank === "world-class")
 type TopRatedAxis = "goals" | "assists" | "saves" | "cards" | "setpiece" | "defense" | "passing"
 
 // Maps the Top Rated stat axis to the marketplace sort key used by
-// the View All link. The marketplace catalogue ships with these
-// sorts already (see src/components/marketplace/sort-menu.tsx).
+// the View All link. Always pairs with the "last-round" period so
+// the user lands on a market sorted by last-round performance for
+// the chosen stat.
 const TOP_RATED_TO_SORT: Record<TopRatedAxis, string> = {
-  goals: "goals",
-  assists: "assists",
-  saves: "saves",
-  cards: "cards",
-  setpiece: "setpieces",
-  defense: "defense",
-  passing: "chances-created",
+  goals: "goals-last-round",
+  assists: "assists-last-round",
+  saves: "saves-last-round",
+  cards: "cards-last-round",
+  setpiece: "setpieces-last-round",
+  defense: "defense-last-round",
+  passing: "chances-created-last-round",
 }
-
-type StatIconCmp = React.ComponentType<{ className?: string; strokeWidth?: number }>
 
 const TOP_RATED_AXES: {
   key: TopRatedAxis
   label: string
-  Icon: StatIconCmp
   positionWeights: Record<Position, number>
 }[] = [
-  { key: "goals",    label: "GOALS",    Icon: BallIcon,       positionWeights: { FWD: 1.0, MID: 0.7, DEF: 0.3, GK: 0.1 } },
-  { key: "assists",  label: "ASSISTS",  Icon: BootIcon,       positionWeights: { MID: 1.0, FWD: 0.9, DEF: 0.7, GK: 0.1 } },
-  { key: "saves",    label: "SAVES",    Icon: GloveIcon,      positionWeights: { GK: 1.0, DEF: 0, MID: 0, FWD: 0 } },
-  { key: "cards",    label: "CARDS",    Icon: CardsIcon,      positionWeights: { DEF: 1.0, MID: 0.9, FWD: 0.5, GK: 0.2 } },
-  { key: "setpiece", label: "SETPIECE", Icon: CornerFlagIcon, positionWeights: { MID: 1.0, FWD: 0.7, DEF: 0.4, GK: 0.1 } },
-  { key: "defense",  label: "DEFENSE",  Icon: WallIcon,       positionWeights: { DEF: 1.0, MID: 0.8, FWD: 0.2, GK: 0.1 } },
-  { key: "passing",  label: "PASSING",  Icon: GogglesIcon,    positionWeights: { MID: 1.0, FWD: 0.8, DEF: 0.5, GK: 0.1 } },
+  { key: "goals",    label: "GOALS",    positionWeights: { FWD: 1.0, MID: 0.7, DEF: 0.3, GK: 0.1 } },
+  { key: "assists",  label: "ASSISTS",  positionWeights: { MID: 1.0, FWD: 0.9, DEF: 0.7, GK: 0.1 } },
+  { key: "saves",    label: "SAVES",    positionWeights: { GK: 1.0, DEF: 0, MID: 0, FWD: 0 } },
+  { key: "cards",    label: "CARDS",    positionWeights: { DEF: 1.0, MID: 0.9, FWD: 0.5, GK: 0.2 } },
+  { key: "setpiece", label: "SETPIECE", positionWeights: { MID: 1.0, FWD: 0.7, DEF: 0.4, GK: 0.1 } },
+  { key: "defense",  label: "DEFENSE",  positionWeights: { DEF: 1.0, MID: 0.8, FWD: 0.2, GK: 0.1 } },
+  { key: "passing",  label: "PASSING",  positionWeights: { MID: 1.0, FWD: 0.8, DEF: 0.5, GK: 0.1 } },
 ]
-
-// Pre-tournament heuristic for the stat-icon × N display under each
-// Top Rated card. Once /api/players/featured returns real per-axis
-// counts, swap to the server values.
-function projectedAxisCount(player: typeof ALL_PLAYERS[number], axis: TopRatedAxis): number {
-  const cfg = TOP_RATED_AXES.find((a) => a.key === axis)
-  if (!cfg) return 0
-  const weight = cfg.positionWeights[player.position] ?? 0
-  if (weight === 0) return 0
-  const base = (player.rating / 100) * weight
-  // Per-axis scaling so each stat reads at a believable WC-tournament
-  // count (goals tend to be lower than assists/passes).
-  const scale: Record<TopRatedAxis, number> = {
-    goals: 8, assists: 8, saves: 14, cards: 6, setpiece: 10, defense: 14, passing: 18,
-  }
-  return Math.max(1, Math.round(base * scale[axis]))
-}
 
 // Pre-tournament fallback: rank by position-affinity × rating. Once
 // paid-API stats land, swap to a backend-driven /api/players/featured
@@ -157,7 +135,7 @@ interface DashboardData {
 
 export function Dashboard() {
   const { isAuthenticated, login } = useAuth()
-  const { hasClaimed, cards, squad, userId, userPoints } = useAppStore()
+  const { hasClaimed, cards, squad, userId } = useAppStore()
   const { balance: prizePool } = usePrizePool()
   const router = useRouter()
   const [data, setData] = useState<DashboardData>({ top10: [], recentSales: [], userRank: null, totalUsers: 0 })
@@ -399,7 +377,7 @@ export function Dashboard() {
                 <p className="mono text-[10px] text-muted tracking-[0.14em] uppercase mt-1 leading-snug">
                   Best managers last round, ranked by weighted comp points
                 </p>
-                <div className="mt-2.5 flex items-center gap-3">
+                <div className="mt-2.5 flex items-center justify-between gap-3">
                   <div className="w-[220px] max-w-[60%]">
                     <CompDropdown
                       mode="pill"
@@ -411,7 +389,7 @@ export function Dashboard() {
                   </div>
                   <Link
                     href={`/leaderboard?compId=${wunderComp}`}
-                    className="inline-flex items-center gap-1 mono text-[11px] text-primary hover:text-brand-emphasis uppercase tracking-[0.08em]"
+                    className="inline-flex items-center gap-1 mono text-[11px] text-primary hover:text-brand-emphasis uppercase tracking-[0.08em] shrink-0"
                   >
                     <span>View all</span>
                     <ChevronRight className="w-3.5 h-3.5" strokeWidth={2.4} />
@@ -425,22 +403,11 @@ export function Dashboard() {
                   ))}
                 </div>
               ) : managers.length > 0 ? (
-                <>
-                  <div className="flex gap-3 overflow-x-auto pb-1 -mx-2 px-2 scrollbar-thin">
-                    {managers.map((m) => (
-                      <ManagerCard key={m.userId} manager={m} />
-                    ))}
-                  </div>
-                  {data.userRank && data.userRank > managers.length && (
-                    <div className="mt-3 pt-2.5 border-t border-dashed border-border-subtle flex items-center gap-3 px-1">
-                      <span className="serif tab text-sm text-primary w-8">
-                        #{data.userRank > 9999 ? `${(data.userRank / 1000).toFixed(1)}k` : data.userRank.toLocaleString()}
-                      </span>
-                      <span className="flex-1 text-[14px] text-primary">you</span>
-                      <span className="mono tab text-[12px] text-primary">{userPoints.weighted.toLocaleString()}</span>
-                    </div>
-                  )}
-                </>
+                <div className="flex gap-3 overflow-x-auto pb-1 -mx-2 px-2 scrollbar-thin">
+                  {managers.map((m) => (
+                    <ManagerCard key={m.userId} manager={m} />
+                  ))}
+                </div>
               ) : (
                 <EmptyState
                   icon={<Trophy />}
@@ -460,7 +427,7 @@ export function Dashboard() {
                 <p className="mono text-[10px] text-muted tracking-[0.14em] uppercase mt-1 leading-snug">
                   Best stats point earners across the active rounds
                 </p>
-                <div className="mt-2.5 flex items-center gap-3">
+                <div className="mt-2.5 flex items-center justify-between gap-3">
                   <div className="w-[220px] max-w-[60%]">
                     <CompDropdown
                       mode="pill"
@@ -472,37 +439,28 @@ export function Dashboard() {
                   </div>
                   <Link
                     href={`/marketplace?sort=${TOP_RATED_TO_SORT[topRatedAxis]}`}
-                    className="inline-flex items-center gap-1 mono text-[11px] text-primary hover:text-brand-emphasis uppercase tracking-[0.08em]"
+                    className="inline-flex items-center gap-1 mono text-[11px] text-primary hover:text-brand-emphasis uppercase tracking-[0.08em] shrink-0"
                   >
                     <span>View all</span>
                     <ChevronRight className="w-3.5 h-3.5" strokeWidth={2.4} />
                   </Link>
                 </div>
               </div>
+              {/* Bare cards — the stat-icon × N subtitle was scrapped;
+                  cards in this rail will get a redesigned per-stat
+                  treatment in a follow-up. */}
               <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">
-                {currentTopRatedPlayers.map((p, i) => {
-                  const axisCfg = TOP_RATED_AXES.find((a) => a.key === topRatedAxis)!
-                  const Icon = axisCfg.Icon
-                  const count = projectedAxisCount(p, topRatedAxis)
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => openPlayerFloor(p.id, p.shortName)}
-                      disabled={openingCard === p.id}
-                      className="flex flex-col items-center gap-2 flex-shrink-0 disabled:opacity-50"
-                    >
-                      <PlayerCardComponent player={p} size="sm" />
-                      <span className={cn(
-                        "inline-flex items-center gap-1.5",
-                        i === 0 ? "text-rank-worldclass" : "text-text-primary",
-                      )}>
-                        <Icon className="w-4 h-4" strokeWidth={1.75} />
-                        <span className="mono tab text-[13px] font-bold">×{count}</span>
-                      </span>
-                    </button>
-                  )
-                })}
+                {currentTopRatedPlayers.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => openPlayerFloor(p.id, p.shortName)}
+                    disabled={openingCard === p.id}
+                    className="flex-shrink-0 disabled:opacity-50"
+                  >
+                    <PlayerCardComponent player={p} size="sm" />
+                  </button>
+                ))}
               </div>
             </section>
 
@@ -695,24 +653,27 @@ function Section({ title, subtitle, linkHref, linkText, children }: {
 }) {
   return (
     <section className="tf-card p-5 md:p-6">
-      <div className="flex items-baseline justify-between gap-3 mb-4">
-        <div className="min-w-0">
-          <h2 className="font-display text-[22px] md:text-[26px] leading-tight">{title}</h2>
-          {subtitle && (
-            <p className="mono text-[10px] text-muted tracking-[0.14em] uppercase mt-1">
+      <div className="mb-4">
+        <h2 className="font-display text-[22px] md:text-[26px] leading-tight">{title}</h2>
+        {/* View All sits beside the subsentence so the title row reads
+            as a single headline and the action lives on the same
+            baseline as the descriptor. */}
+        <div className="flex items-baseline justify-between gap-3 mt-1">
+          {subtitle ? (
+            <p className="mono text-[10px] text-muted tracking-[0.14em] uppercase min-w-0">
               {subtitle}
             </p>
+          ) : <span aria-hidden />}
+          {linkHref && linkText && (
+            <Link
+              href={linkHref}
+              className="inline-flex items-center gap-1 mono text-[11px] text-primary hover:text-brand-emphasis uppercase tracking-[0.08em] shrink-0"
+            >
+              <span>{linkText}</span>
+              <ChevronRight className="w-3.5 h-3.5" strokeWidth={2.4} />
+            </Link>
           )}
         </div>
-        {linkHref && linkText && (
-          <Link
-            href={linkHref}
-            className="inline-flex items-center gap-1 mono text-[11px] text-primary hover:text-brand-emphasis uppercase tracking-[0.08em] shrink-0"
-          >
-            <span>{linkText}</span>
-            <ChevronRight className="w-3.5 h-3.5" strokeWidth={2.4} />
-          </Link>
-        )}
       </div>
       {children}
     </section>

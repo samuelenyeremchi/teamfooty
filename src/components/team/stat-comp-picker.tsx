@@ -17,7 +17,7 @@
 // all interaction disables.
 
 import { useEffect, useMemo, useState } from "react"
-import { X, Plus } from "lucide-react"
+import { X } from "lucide-react"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Button } from "@/components/ui/button"
 import { LineupFillToggle } from "./lineup-fill-toggle"
@@ -240,32 +240,44 @@ export function StatCompPicker({ comp, roundId, lockAt }: StatCompPickerProps) {
           <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 flex justify-center pointer-events-none" aria-hidden>
             <div className="w-32 h-32 rounded-full border border-white/10" />
           </div>
-          <div className={cn("relative grid gap-3", comp.starterSlots === 2 ? "grid-cols-2" : "grid-cols-3")}>
+          {/* 3-col grid at every comp size so the tile footprint is
+              constant — Thibaut's Wall (2 picks) places its picks in
+              cols 1 + 3, leaving col 2 empty so the two tiles spread
+              to the pitch edges instead of inflating to fill half the
+              row each. */}
+          <div className="relative grid grid-cols-3 gap-3 place-items-center">
             {starterSlotIds.map((slot, idx) => {
               const cardId = localPicks[slot]
               const card = cardId ? cardById.get(cardId) : null
               const wasPreFilled = serverPicks.find((r) => r.slot === slot)?.isPreFilled
+              const colClass =
+                comp.starterSlots === 2
+                  ? (idx === 0 ? "col-start-1" : "col-start-3")
+                  : ""
               return (
-                <SlotTile
-                  key={slot}
-                  slot={slot}
-                  index={idx + 1}
-                  card={card}
-                  disabled={locked}
-                  isPreFilled={Boolean(wasPreFilled && card)}
-                  onClick={() => handleSlotClick(slot)}
-                  onClear={() => handleSlotClear(slot)}
-                />
+                <div key={slot} className={colClass}>
+                  <SlotTile
+                    slot={slot}
+                    index={idx + 1}
+                    card={card}
+                    disabled={locked}
+                    isPreFilled={Boolean(wasPreFilled && card)}
+                    onClick={() => handleSlotClick(slot)}
+                    onClear={() => handleSlotClear(slot)}
+                  />
+                </div>
               )
             })}
           </div>
         </div>
       </section>
 
-      {/* Bench — sits below the pitch per spec. */}
+      {/* Bench — sits below the pitch per spec. Same footprint as
+          Vicente's bench (w-24 dashed boxes with "Bench N" labels;
+          no jersey silhouette). */}
       <section>
         <div className="eyebrow mb-2.5">Bench</div>
-        <div className={cn("grid gap-3", comp.benchSlots === 1 ? "grid-cols-1 max-w-[140px]" : "grid-cols-2")}>
+        <div className="flex gap-2.5">
           {benchSlotIds.map((slot, idx) => {
             const cardId = localPicks[slot]
             const card = cardId ? cardById.get(cardId) : null
@@ -426,48 +438,58 @@ function SlotTile({
       </div>
     )
   }
+  // Bench empty tile — Vicente's style: dashed-border box with a
+  // simple "Bench N" label. No shirt silhouette.
+  if (bench) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        className={cn(
+          "w-24 aspect-[63/88] rounded-lg border border-dashed flex items-center justify-center transition-colors",
+          "border-border-subtle text-muted",
+          !disabled && "hover:border-border-soft cursor-pointer",
+          disabled && "opacity-50 cursor-not-allowed",
+        )}
+        aria-label={`Empty bench slot — tap to pick`}
+      >
+        <span className="text-muted text-[11px]">Bench {index}</span>
+      </button>
+    )
+  }
+
+  // Lineup empty tile — bare jersey silhouette sized to the filled
+  // card footprint (w-24 aspect-[63/88]). No card-outline rectangle
+  // around it; the shirt itself is the affordance.
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        "aspect-[63/88] flex flex-col items-center justify-center rounded-md",
-        // Bench tiles are off-pitch (no green wash behind) so they
-        // get a regular dashed border. Pitch tiles render against a
-        // green field so we use a translucent white border to read
-        // against the turf.
-        bench
-          ? "border-2 border-dashed border-border-subtle text-muted"
-          : "border-2 border-dashed border-white/30 text-white/70",
-        "transition-colors",
-        !disabled && (bench
-          ? "hover:border-primary/40 hover:text-primary cursor-pointer"
-          : "hover:border-white/60 cursor-pointer"),
+        "w-24 aspect-[63/88] flex items-center justify-center transition-transform",
+        !disabled && "hover:scale-[1.03] cursor-pointer",
         disabled && "opacity-50 cursor-not-allowed",
+        "text-white/70",
       )}
-      aria-label={`Empty slot — tap to pick`}
+      aria-label={`Empty pick ${index} — tap to fill`}
     >
-      {/* Jersey silhouette — same path as Vicente's pitch slots so
-          stat-comp empty slots read with the same kit-on-grass
-          vocabulary. Plus glyph + Pick/Bench label sit centred over
-          the shirt. */}
-      <div className="relative w-12 h-12 flex items-center justify-center opacity-80">
-        <svg viewBox="0 0 60 60" className="absolute inset-0 w-full h-full" aria-hidden>
-          <path
-            d={JERSEY_PATH}
-            fill="rgba(11,11,12,0.4)"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeDasharray="3 2"
-            strokeLinejoin="round"
-          />
-        </svg>
-        <Plus className="relative w-4 h-4" strokeWidth={2.25} />
-      </div>
-      <span className="mono uppercase text-[10px] tracking-[0.14em] font-semibold opacity-70 mt-2">
-        {bench ? `Bench ${index}` : `Pick ${index}`}
-      </span>
+      <svg viewBox="0 0 60 60" className="w-full h-full" aria-hidden>
+        <path
+          d={JERSEY_PATH}
+          fill="rgba(11,11,12,0.45)"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeDasharray="3 2"
+          strokeLinejoin="round"
+          opacity={0.85}
+        />
+        <g transform="translate(30 36)" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none">
+          <line x1="-4" y1="0" x2="4" y2="0" />
+          <line x1="0" y1="-4" x2="0" y2="4" />
+        </g>
+      </svg>
     </button>
   )
 }

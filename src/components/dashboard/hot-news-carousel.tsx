@@ -109,10 +109,10 @@ export function HotNewsCarousel() {
       role="region"
       aria-label="Hot news"
       aria-live="polite"
-      className="bg-surface-base overflow-hidden h-7"
+      className="bg-surface-base overflow-hidden h-7 flex items-center"
     >
       <div
-        className="flex whitespace-nowrap will-change-transform"
+        className="flex items-center whitespace-nowrap will-change-transform"
         style={{
           // Approx loop duration: 240 chars × ~7px ≈ 1700px / 80px/s ≈ 21s.
           // Animation is on a duplicate-content wrapper, so the

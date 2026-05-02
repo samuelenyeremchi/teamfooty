@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { Store, Inbox, SendHorizontal, Handshake, Package, Search, Plus } from "lucide-react"
-import { SortMenu, getSortLabel, type SortKey } from "./sort-menu"
+import { SortMenu, getSortLabel, normalizeSort, type SortKey } from "./sort-menu"
 import { MarketPlayerRow } from "./player-row"
 import { type Position, type PlayerRank, type PlayerCard, type Player, RANK_LABELS } from "@/types"
 import { PlayerCardComponent } from "@/components/ui/player-card"
@@ -52,22 +52,13 @@ interface BarterOffer {
 // rating, recent) preserved for backward compat with bookmarked
 // URLs; the SortMenu component prefers the new floor-* keys for
 // fresh navigations.
-type SortBy =
-  | "floor-low" | "floor-high"
-  | "total-points" | "last-round"
-  | "rating"
-  | "goals" | "assists" | "chances-created" | "saves" | "defense" | "setpieces" | "cards"
-  | "price-high" | "price-low" | "recent"  // legacy aliases
+// Sort axis is the canonical SortKey from sort-menu (axis-period or
+// axis-direction). Legacy URL aliases (rating, last-round, goals, etc.)
+// flow through normalizeSort() at the URL boundary.
+type SortBy = SortKey
 
 const VALID_POSITIONS = ["ALL", "GK", "DEF", "MID", "FWD"] as const
 const VALID_RANKS = ["ALL", "world-class", "elite", "first-team", "squad"] as const
-const VALID_SORTS = [
-  "floor-low", "floor-high",
-  "total-points", "last-round",
-  "rating",
-  "goals", "assists", "chances-created", "saves", "defense", "setpieces", "cards",
-  "price-high", "price-low", "recent",
-] as const
 const VALID_TABS = ["browse", "my-cards", "open-offers", "barter", "activity"] as const
 
 export function Marketplace() {
@@ -85,12 +76,9 @@ export function Marketplace() {
     return VALID_RANKS.includes(r as any) ? (r as PlayerRank | "ALL") : "ALL"
   })
   const [sortBy, setSortBy] = useState<SortBy>(() => {
-    const s = searchParams.get("sort")
-    // Default = rating per design spec ("default browse setting are
-    // all the players, sorted by rating"). Browse view fans across
-    // every WC player; rating gives a meaningful first ordering pre-
-    // tournament without requiring live points data.
-    return VALID_SORTS.includes(s as any) ? (s as SortBy) : "rating"
+    // Legacy aliases are normalised here so old URLs / shared links
+    // still land on a valid sort. Default = rating-high per spec.
+    return normalizeSort(searchParams.get("sort")) ?? "rating-high"
   })
   const { balance: prizePoolBalance } = usePrizePool()
   const [selectedListing, setSelectedListing] = useState<ListingData | null>(null)
@@ -122,7 +110,7 @@ export function Marketplace() {
       q: search || null,
       pos: posFilter !== "ALL" ? posFilter : null,
       rarity: rarityFilter !== "ALL" ? rarityFilter : null,
-      sort: sortBy !== "rating" ? sortBy : null,
+      sort: sortBy !== "rating-high" ? sortBy : null,
       tab: tab !== "browse" ? tab : null,
       ...overrides,
     }
@@ -288,16 +276,17 @@ export function Marketplace() {
 
   filtered.sort((a, b) => {
     switch (sortBy) {
-      case "price-high":
       case "floor-high":
         return b.price - a.price
-      case "price-low":
       case "floor-low":
         return a.price - b.price
-      case "rating":
+      case "rating-high":
         return b.card.player.rating - a.card.player.rating
-      // total-points / last-round / goals / etc. need server-side
-      // comp-stat support — fall through to default order until then.
+      case "rating-low":
+        return a.card.player.rating - b.card.player.rating
+      // points / goals / assists / etc. (all and last-round flavours)
+      // need server-side comp-stat support; fall through to default
+      // order until that wires up.
       default:
         return 0
     }
@@ -320,14 +309,14 @@ export function Marketplace() {
     }
     groups.sort((a, b) => {
       switch (sortBy) {
-        case "price-high":
         case "floor-high":
           return b.floor.price - a.floor.price
-        case "price-low":
         case "floor-low":
           return a.floor.price - b.floor.price
-        case "rating":
+        case "rating-high":
           return b.floor.card.player.rating - a.floor.card.player.rating
+        case "rating-low":
+          return a.floor.card.player.rating - b.floor.card.player.rating
         default:
           return 0
       }
@@ -1087,13 +1076,13 @@ export function Marketplace() {
                 clear when it differs from the default. Helps users who
                 applied a deep-stack sort (Goals · Cristiano's, etc.)
                 remember what's active when they scroll. */}
-            {sortBy !== "rating" && (
+            {sortBy !== "rating-high" && (
               <div className="flex items-center gap-2 text-[11px] mono uppercase tracking-[0.06em] text-muted">
                 <span>Sorted by</span>
-                <span className="text-text-primary">{getSortLabel(sortBy as SortKey)}</span>
+                <span className="text-text-primary">{getSortLabel(sortBy)}</span>
                 <button
                   type="button"
-                  onClick={() => setSortBy("rating")}
+                  onClick={() => setSortBy("rating-high")}
                   className="ml-auto text-[11px] hover:text-text-primary transition-colors"
                   aria-label="Clear sort"
                 >
@@ -1200,14 +1189,14 @@ export function Marketplace() {
                   const aFloor = a.listings[0]?.price ?? Number.POSITIVE_INFINITY
                   const bFloor = b.listings[0]?.price ?? Number.POSITIVE_INFINITY
                   switch (sortBy) {
-                    case "price-low":
                     case "floor-low":
                       return aFloor - bFloor
-                    case "price-high":
                     case "floor-high":
                       return bFloor - aFloor
-                    case "rating":
+                    case "rating-high":
                       return b.player.rating - a.player.rating
+                    case "rating-low":
+                      return a.player.rating - b.player.rating
                     default:
                       return 0
                   }

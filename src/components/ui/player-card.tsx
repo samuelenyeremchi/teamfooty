@@ -28,10 +28,14 @@ function tierLetter(rank: PlayerRank): string {
 }
 
 // Foil treatment per rank. Keeps the rank differentiation visual, not
-// just chromatic.
+// just chromatic. World Class is intentionally null here — its foil
+// is now the v5 animated sweep + rainbow color-dodge stack rendered
+// inline below, not the legacy `card-foil-worldclass` static layer
+// (which would double-stack and read muddy). Elite + First Team
+// retain their v3 finish classes.
 function rankFinishClass(rank: PlayerRank): string | null {
   switch (rank) {
-    case "world-class":  return "card-foil-worldclass"
+    case "world-class":  return null
     case "elite":        return "card-finish-elite"
     case "first-team":   return "card-finish-firstteam"
     case "squad-player": return null
@@ -235,10 +239,11 @@ export function PlayerCardComponent({
   const tilt = useTilt(tiltable, rank)
   const foilOpacity = TILT_INTENSITY[rank].foilOpacity
 
-  // Frame thickness scales with card size; thicker on lg/xl so the
-  // sticker/diecut feel holds, thinner on sm so the rating still has
-  // room to breathe.
-  const frame = Math.max(2, Math.round(2.5 * scale))
+  // Frame thickness anchored to the v5 spec (4px at md). Floored at
+  // 2px so the sm size still has a visible chrome edge — the rating
+  // would have nothing to push against without it. Scales with the
+  // card so lg/xl read as proper diecut chrome.
+  const frame = Math.max(2, Math.round(4 * scale))
 
   // Side-mounted vertical nation wordmark — the v5 visual hook. Eats
   // ~18px*scale on the left edge so all left-anchored content
@@ -306,14 +311,17 @@ export function PlayerCardComponent({
         className,
       )}
     >
-      {/* Bg plate — ink black with subtle nation tint visible only at
-          the top so the rating is not fighting a saturated wash. */}
+      {/* Bg plate — v5 spec: nation tint biased to upper-right behind
+          the rating, fading to ink-black across the lower 70% so the
+          name band + stat band sit on a calm dark surface. The radial
+          focal at 60% 20% lifts the nation colour just behind the
+          rating without bleeding into the name area. */}
       <div
         className="absolute inset-0"
         style={{
           background: `
-            radial-gradient(110% 50% at 50% 0%, ${nation.from}55 0%, transparent 60%),
-            linear-gradient(180deg, #131315 0%, #0b0b0c 60%)
+            radial-gradient(120% 80% at 60% 20%, ${nation.from}28 0%, transparent 50%),
+            linear-gradient(180deg, #131315 0%, #0b0b0c 70%)
           `,
         }}
       />
@@ -363,10 +371,20 @@ export function PlayerCardComponent({
         </div>
       )}
 
-      {/* Halftone dot grid overlay on the card chrome. */}
+      {/* Halftone dot grid overlay on the inner content area only.
+          Inset on the left by `contentLeft` so the wordmark stripe
+          stays clean (the gradient panel already carries its own
+          texture via the country wordmark itself). */}
       <div
         className="tex-halftone absolute pointer-events-none"
-        style={{ inset: frame, opacity: 0.55, mixBlendMode: "screen" }}
+        style={{
+          top: frame,
+          right: frame,
+          bottom: frame,
+          left: contentLeft,
+          opacity: 0.55,
+          mixBlendMode: "screen",
+        }}
         aria-hidden
       />
 
@@ -440,24 +458,10 @@ export function PlayerCardComponent({
         aria-hidden
       />
 
-      {/* Corner registration marks — sportswear/print signature. */}
-      {([
-        ["tl", { left: frame + 4 * scale, top: frame + 4 * scale }],
-        ["tr", { right: frame + 4 * scale, top: frame + 4 * scale }],
-        ["bl", { left: frame + 4 * scale, bottom: frame + 36 * scale }],
-        ["br", { right: frame + 4 * scale, bottom: frame + 36 * scale }],
-      ] as const).map(([k, pos]) => (
-        <svg
-          key={k}
-          aria-hidden
-          className="absolute z-10 pointer-events-none"
-          style={{ ...pos, width: 10 * scale, height: 10 * scale }}
-          viewBox="0 0 14 14"
-        >
-          <path d="M0 7 H14 M7 0 V14" stroke={tColor} strokeWidth="0.7" />
-          <circle cx="7" cy="7" r="2.5" fill="none" stroke={tColor} strokeWidth="0.7" />
-        </svg>
-      ))}
+      {/* Corner registration marks — retired in the v5 pass. The
+          wordmark stripe + thicker frame + foil sweep give the card
+          enough chrome already; the corner crosshairs were reading as
+          decoration on top of a busy face. */}
 
       {/* TOP STRIP — tier letter chip + RANK label + mint cert. Shifted
           right of the wordmark stripe so the country name reads
@@ -526,7 +530,7 @@ export function PlayerCardComponent({
             lineHeight: 0.78,
             color: "var(--paper)",
             letterSpacing: "-0.02em",
-            textShadow: `${1.5 * scale}px ${1.5 * scale}px 0 ${tColor}, ${3 * scale}px ${3 * scale}px 0 var(--ink)`,
+            textShadow: `${2 * scale}px ${2 * scale}px 0 ${tColor}, ${4 * scale}px ${4 * scale}px 0 var(--ink)`,
             textTransform: "none",
           }}
         >
@@ -540,7 +544,9 @@ export function PlayerCardComponent({
         </span>
       </div>
 
-      {/* POS chip + flag, top-right column. */}
+      {/* POS chip + flag tile, top-right column. Flag emoji sits in a
+          dark tile with a hairline border so it reads as a discrete
+          chrome element rather than a free-floating glyph; matches v5. */}
       <div
         className="absolute z-[3] flex flex-col items-end"
         style={{ right: frame + 8 * scale, top: 30 * scale, gap: 5 * scale }}
@@ -558,7 +564,16 @@ export function PlayerCardComponent({
         >
           {player.position}
         </span>
-        <span style={{ fontSize: 16 * scale, lineHeight: 1 }} aria-hidden>
+        <span
+          aria-hidden
+          style={{
+            fontSize: 16 * scale,
+            lineHeight: 1,
+            padding: `${2 * scale}px ${3 * scale}px`,
+            background: "rgba(11,11,12,0.7)",
+            border: "1px solid rgba(246,246,238,0.18)",
+          }}
+        >
           {getFlagEmoji(player.nationalityCode)}
         </span>
       </div>
@@ -609,25 +624,33 @@ export function PlayerCardComponent({
             marginTop: 3 * scale,
             height: Math.max(1, 1.5 * scale),
             background: tColor,
-            width: "32%",
+            width: "40%",
           }}
         />
-        <div
-          className="mono"
-          style={{
-            fontSize: 8 * scale,
-            fontWeight: 600,
-            color: "rgba(246,246,238,0.7)",
-            letterSpacing: "0.16em",
-            marginTop: 4 * scale,
-            textTransform: "uppercase",
-            whiteSpace: "nowrap",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-          }}
-        >
-          {player.nationality}
-        </div>
+        {/* Country line under the underline — only renders when the
+            wordmark stripe is OFF (i.e. at sm). Above sm the country
+            already reads from the side wordmark + the flag tile, so a
+            third repetition here is wasted real estate. The Player
+            type doesn't carry club affiliation at WC time so we don't
+            substitute a club name; the line just collapses. */}
+        {!hasWordmark && (
+          <div
+            className="mono"
+            style={{
+              fontSize: 8 * scale,
+              fontWeight: 600,
+              color: "rgba(246,246,238,0.7)",
+              letterSpacing: "0.16em",
+              marginTop: 4 * scale,
+              textTransform: "uppercase",
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+            }}
+          >
+            {player.nationality}
+          </div>
+        )}
       </div>
 
       {/* BOTTOM STAT BAND — tier-tinted, ink text. The strongest signal

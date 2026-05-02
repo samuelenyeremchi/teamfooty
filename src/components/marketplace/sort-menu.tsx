@@ -2,77 +2,116 @@
 
 // Sectioned sort menu for the marketplace browse view.
 //
-// Per design spec round 5: 12+ sort axes can't sit in a flat menu.
-// This component opens to three labelled sections — Market /
-// Performance / Comp Stats — so users mentally group the financial,
-// composite, and per-comp stat axes separately.
+// Each row is "label + toggle pair" so users can pick both the axis
+// and the period (or direction, for Floor / Rating) in one tap. The
+// toggle buttons sit flush right; the active combo is highlighted.
 //
-// Used inline next to the search input in marketplace.tsx. Funnel
-// glyph trigger; menu anchors to its right edge. Outside-click
-// dismiss + ESC close.
+// Sections:
+//   Market         Floor / Rating          ↓ high-low | ↑ low-high
+//   Performance    Points                  All        | Last Rnd
+//   Stats          Goals … Cards           All        | Last Rnd
 
 import { useEffect, useRef, useState } from "react"
+import { ArrowUp, ArrowDown } from "lucide-react"
 import { cn } from "@/lib/utils"
 
+// New canonical sort keys. Legacy aliases (floor-low, floor-high,
+// rating, last-round, total-points, goals, etc.) remain valid in
+// URL params for back-compat — see normalizeSort() below.
 export type SortKey =
-  | "floor-low"
-  | "floor-high"
-  | "total-points"
-  | "last-round"
-  | "rating"
-  | "goals"
-  | "assists"
-  | "chances-created"
-  | "saves"
-  | "defense"
-  | "setpieces"
-  | "cards"
+  // Market — direction toggle
+  | "floor-low" | "floor-high"
+  | "rating-low" | "rating-high"
+  // Performance — period toggle
+  | "points-all" | "points-last-round"
+  // Stats — period toggle
+  | "goals-all" | "goals-last-round"
+  | "assists-all" | "assists-last-round"
+  | "saves-all" | "saves-last-round"
+  | "defense-all" | "defense-last-round"
+  | "setpieces-all" | "setpieces-last-round"
+  | "cards-all" | "cards-last-round"
+  | "chances-created-all" | "chances-created-last-round"
 
-interface SortOption {
-  key: SortKey
-  label: string
+// One axis per row.
+type Mode = "direction" | "period"
+
+interface AxisRow {
+  axis: string         // base axis name shown on the left
+  label: string        // human label
+  mode: Mode           // toggle pair shape
 }
 
-interface Section {
-  label: string
-  options: SortOption[]
-}
-
-const SECTIONS: Section[] = [
+const SECTIONS: { label: string; rows: AxisRow[] }[] = [
   {
     label: "Market",
-    options: [
-      { key: "floor-low",  label: "Floor — low to high" },
-      { key: "floor-high", label: "Floor — high to low" },
+    rows: [
+      { axis: "floor",  label: "Floor",  mode: "direction" },
+      { axis: "rating", label: "Rating", mode: "direction" },
     ],
   },
   {
     label: "Performance",
-    options: [
-      { key: "total-points", label: "Total points" },
-      { key: "last-round",   label: "Last-round points" },
-      { key: "rating",       label: "Rating" },
+    rows: [
+      { axis: "points", label: "Points", mode: "period" },
     ],
   },
   {
-    label: "Comp Stats",
-    options: [
-      { key: "goals",            label: "Goals" },
-      { key: "assists",          label: "Assists" },
-      { key: "chances-created",  label: "Chances created" },
-      { key: "saves",            label: "Saves" },
-      { key: "defense",          label: "Defense" },
-      { key: "setpieces",        label: "Setpieces" },
-      { key: "cards",            label: "Cards" },
+    label: "Stats",
+    rows: [
+      { axis: "goals",            label: "Goals",            mode: "period" },
+      { axis: "assists",          label: "Assists",          mode: "period" },
+      { axis: "saves",            label: "Saves",            mode: "period" },
+      { axis: "defense",          label: "Defense",          mode: "period" },
+      { axis: "setpieces",        label: "Setpieces",        mode: "period" },
+      { axis: "cards",            label: "Cards",            mode: "period" },
+      { axis: "chances-created",  label: "Chances created",  mode: "period" },
     ],
   },
 ]
 
-const ALL_OPTIONS: SortOption[] = SECTIONS.flatMap((s) => s.options)
+// Normalize a URL-supplied sort string to the new canonical key.
+// Keeps deep links from old emails / shared URLs alive while the menu
+// itself only emits the new format.
+export function normalizeSort(raw: string | null | undefined): SortKey | null {
+  if (!raw) return null
+  // Already-canonical keys pass through.
+  const all = SECTIONS.flatMap((s) => s.rows).flatMap((r) =>
+    r.mode === "direction" ? [`${r.axis}-low`, `${r.axis}-high`] : [`${r.axis}-all`, `${r.axis}-last-round`]
+  )
+  if ((all as string[]).includes(raw)) return raw as SortKey
+  // Legacy aliases.
+  switch (raw) {
+    case "rating":         return "rating-high"
+    case "total-points":   return "points-all"
+    case "last-round":     return "points-last-round"
+    case "goals":          return "goals-all"
+    case "assists":        return "assists-all"
+    case "saves":          return "saves-all"
+    case "defense":        return "defense-all"
+    case "setpieces":      return "setpieces-all"
+    case "cards":          return "cards-all"
+    case "chances-created": return "chances-created-all"
+    case "price-high":     return "floor-high"
+    case "price-low":      return "floor-low"
+    default:               return null
+  }
+}
 
 export function getSortLabel(key: SortKey): string {
-  const opt = ALL_OPTIONS.find((o) => o.key === key)
-  return opt?.label ?? key
+  // "goals-last-round" → "Goals · Last Rnd"
+  for (const section of SECTIONS) {
+    for (const row of section.rows) {
+      if (row.mode === "direction") {
+        if (key === `${row.axis}-high` as SortKey) return `${row.label} · High to low`
+        if (key === `${row.axis}-low` as SortKey)  return `${row.label} · Low to high`
+      } else {
+        if (key === `${row.axis}-all` as SortKey)         return `${row.label} · All`
+        if (key === `${row.axis}-last-round` as SortKey)  return `${row.label} · Last Rnd`
+      }
+    }
+  }
+  return String(key)
 }
 
 interface SortMenuProps {
@@ -83,7 +122,7 @@ interface SortMenuProps {
   defaultKey?: SortKey
 }
 
-export function SortMenu({ value, onChange, defaultKey = "rating" }: SortMenuProps) {
+export function SortMenu({ value, onChange, defaultKey = "rating-high" }: SortMenuProps) {
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement | null>(null)
 
@@ -120,9 +159,6 @@ export function SortMenu({ value, onChange, defaultKey = "rating" }: SortMenuPro
           "bg-primary text-brand-foreground hover:bg-brand-emphasis transition-colors",
         )}
       >
-        {/* Funnel glyph — three decreasing horizontal lines. Matches
-            the prior native-select trigger so the visual anchor is
-            unchanged. */}
         <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
           <line x1="2" y1="3" x2="12" y2="3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
           <line x1="3" y1="7" x2="11" y2="7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -141,7 +177,7 @@ export function SortMenu({ value, onChange, defaultKey = "rating" }: SortMenuPro
           role="listbox"
           aria-label="Sort listings"
           className={cn(
-            "absolute right-0 top-full mt-2 z-30 w-[260px]",
+            "absolute right-0 top-full mt-2 z-30 w-[320px]",
             "rounded-md border border-border-subtle bg-surface-raised shadow-lg",
             "overflow-hidden",
           )}
@@ -152,44 +188,78 @@ export function SortMenu({ value, onChange, defaultKey = "rating" }: SortMenuPro
           {SECTIONS.map((section, sectionIdx) => (
             <div key={section.label}>
               {sectionIdx > 0 && <div className="border-t border-border-subtle" />}
-              <div className="px-3 pt-2 pb-1">
+              <div className="px-3 pt-2 pb-1.5">
                 <div className="mono uppercase text-[8px] tracking-[0.16em] text-muted">
                   {section.label}
                 </div>
               </div>
-              {section.options.map((opt) => {
-                const selected = opt.key === value
-                return (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    role="option"
-                    aria-selected={selected}
-                    onClick={() => {
-                      onChange(opt.key)
-                      setOpen(false)
-                    }}
-                    className={cn(
-                      "flex items-center gap-2 w-full px-3 py-2 text-left text-sm",
-                      "hover:bg-foreground/5 transition-colors",
-                      selected ? "text-primary font-semibold" : "text-text-primary",
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "w-1.5 h-1.5 rounded-full shrink-0",
-                        selected ? "bg-primary" : "bg-transparent",
-                      )}
-                      aria-hidden
-                    />
-                    <span className="flex-1">{opt.label}</span>
-                  </button>
-                )
-              })}
+              <ul className="pb-1">
+                {section.rows.map((row) => (
+                  <SortRow
+                    key={row.axis}
+                    row={row}
+                    value={value}
+                    onPick={(next) => { onChange(next); setOpen(false) }}
+                  />
+                ))}
+              </ul>
             </div>
           ))}
         </div>
       )}
     </div>
+  )
+}
+
+function SortRow({
+  row, value, onPick,
+}: {
+  row: AxisRow
+  value: SortKey
+  onPick: (next: SortKey) => void
+}) {
+  const left =
+    row.mode === "direction"
+      ? { key: `${row.axis}-high` as SortKey, label: "High → Low", icon: <ArrowDown className="w-3 h-3" strokeWidth={2.4} /> }
+      : { key: `${row.axis}-all` as SortKey,  label: "All",        icon: null }
+  const right =
+    row.mode === "direction"
+      ? { key: `${row.axis}-low` as SortKey,         label: "Low → High", icon: <ArrowUp className="w-3 h-3" strokeWidth={2.4} /> }
+      : { key: `${row.axis}-last-round` as SortKey,  label: "Last Rnd",   icon: null }
+
+  return (
+    <li className="flex items-center gap-2 px-3 py-1.5">
+      <span className="flex-1 text-sm text-text-primary">{row.label}</span>
+      <Toggle active={value === left.key}  label={left.label}  icon={left.icon}  onClick={() => onPick(left.key)} />
+      <Toggle active={value === right.key} label={right.label} icon={right.icon} onClick={() => onPick(right.key)} />
+    </li>
+  )
+}
+
+function Toggle({
+  active, label, icon, onClick,
+}: {
+  active: boolean
+  label: string
+  icon?: React.ReactNode
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      role="option"
+      aria-selected={active}
+      onClick={onClick}
+      className={cn(
+        "inline-flex items-center gap-1 mono uppercase text-[10px] tracking-[0.06em] font-semibold",
+        "px-2 py-1 rounded-md border transition-colors",
+        active
+          ? "bg-primary text-primary-foreground border-primary"
+          : "bg-surface-base text-muted border-border-subtle hover:text-text-primary hover:border-border-soft",
+      )}
+    >
+      {icon}
+      <span>{label}</span>
+    </button>
   )
 }

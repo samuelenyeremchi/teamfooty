@@ -230,6 +230,46 @@ export async function burnMockUsdc(
   }
 }
 
+/**
+ * Simulate a `claim()` call without broadcasting. Returns
+ * `{ ok: true }` if the call would succeed, otherwise `{ ok: false,
+ * reason }` with the decoded revert string. Used by the payout worker
+ * to short-circuit doomed claims (stale proof after amendRoot, alloc
+ * already swept, user already claimed, etc.) before burning admin
+ * gas on a guaranteed revert.
+ */
+export async function simulateClaim(
+  claimant: string,
+  cycleId: `0x${string}`,
+  compId: `0x${string}`,
+  cumulativeUsdc: number,
+  proof: `0x${string}`[],
+): Promise<{ ok: boolean; reason?: string }> {
+  if (!isRewardsPoolDeployed()) return { ok: false, reason: "RewardsPool not deployed" }
+  if (!claimant?.startsWith("0x")) return { ok: false, reason: "Invalid claimant address" }
+  if (cumulativeUsdc <= 0) return { ok: false, reason: "cumulative must be positive" }
+
+  try {
+    const cumulative = toUsdcUnits(cumulativeUsdc)
+    const publicClient = getPublicClient()
+    const adminAddr = getAdminAddress() as `0x${string}` | null
+    await publicClient.simulateContract({
+      address: CONTRACTS.rewardsPool.address,
+      abi: CONTRACTS.rewardsPool.abi,
+      functionName: "claim",
+      args: [claimant as `0x${string}`, cycleId, compId, cumulative, proof],
+      account: adminAddr ?? undefined,
+    })
+    return { ok: true }
+  } catch (err) {
+    // viem decodes revert into `shortMessage`; fall back to `message`.
+    const reason = err instanceof BaseError
+      ? (err.shortMessage || err.message.split("\n")[0]).slice(0, 280)
+      : err instanceof Error ? err.message.slice(0, 280) : String(err).slice(0, 280)
+    return { ok: false, reason }
+  }
+}
+
 // ============================================
 // ERC-1155 Player Card operations
 // ============================================

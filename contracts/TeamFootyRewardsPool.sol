@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
-import "@openzeppelin/contracts/access/Ownable.sol";
+import "@openzeppelin/contracts/access/Ownable2Step.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
@@ -63,7 +63,7 @@ import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 /// @dev Leaf format: `keccak256(abi.encodePacked(claimant, cumulativeAmount))`.
 ///      Use OpenZeppelin's `MerkleProof.verify` semantics — pre-sort sibling
 ///      hashes when building the tree off-chain.
-contract TeamFootyRewardsPool is Ownable, ReentrancyGuard {
+contract TeamFootyRewardsPool is Ownable2Step, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     /// @notice Total basis points = 100% (10_000 = 100.00%).
@@ -149,9 +149,12 @@ contract TeamFootyRewardsPool is Ownable, ReentrancyGuard {
     // ───── Ownership safety ─────
 
     /// @notice Disable Ownable.renounceOwnership — the contract MUST
-    ///         have a multi-sig owner at all times (settle, amend,
-    ///         sweep, rescue all gate on it). Renouncing would
-    ///         orphan the contract permanently.
+    ///         have an owner at all times (settle, amend, sweep,
+    ///         rescue all gate on it). Renouncing would orphan it
+    ///         permanently. Ownership transfers go through
+    ///         Ownable2Step's transferOwnership + acceptOwnership
+    ///         pattern so a typo in the new owner address can't
+    ///         brick the contract.
     function renounceOwnership() public pure override {
         revert("renounce disabled");
     }
@@ -286,6 +289,13 @@ contract TeamFootyRewardsPool is Ownable, ReentrancyGuard {
         CompAlloc storage a = allocs[cycleId][compId];
         require(a.settledAt != 0, "Not settled");
         require(a.merkleRoot != bytes32(0), "Root unset");
+        // Once an alloc has been swept, its remainder is gone from the
+        // pool's balance. A late claim would otherwise pass the
+        // paidOut + owed <= a.amount guard (which doesn't decrement
+        // a.amount on sweep) and then revert opaquely on
+        // safeTransfer's "insufficient balance". Reject up front with
+        // a clear error so the caller knows the alloc is sealed.
+        require(!a.swept, "Alloc swept");
 
         bytes32 leaf = keccak256(abi.encodePacked(claimant, cumulative));
         require(MerkleProof.verify(proof, a.merkleRoot, leaf), "Invalid proof");

@@ -108,14 +108,85 @@ behavior every Uniswap-style merkle airdrop has. No on-chain fix.
 ## Roles
 
 - **Owner** (multi-sig only): `settleCycle`, `amendRoot`,
-  `sweepUnclaimed`, `proposeRescue`, `cancelRescue`, `executeRescue`.
+  `sweepUnclaimed`, `proposeRescue`, `cancelRescue`, `executeRescue`,
+  `transferOwnership` (Ownable2Step — pending owner must
+  `acceptOwnership` to take over).
 - **Admin EOA** (the worker / marketplace API): no special role on
   the pool. Calls `claim()` permissionlessly on behalf of users
   (anyone could).
 - **Users**: self-claim via `claim()` if they want to pay their own gas.
 
-`Ownable.renounceOwnership` is overridden to `revert("renounce
-disabled")` — there's no scenario where an unowned pool is desirable.
+`renounceOwnership` is overridden to `revert("renounce disabled")` —
+there's no scenario where an unowned pool is desirable.
+
+### Owner must be a multi-sig from day one (`A9`)
+
+**Do not deploy with the admin EOA as owner**, even on Sepolia.
+Admin private keys live in CI / Vercel env and are exposed to anyone
+with platform access; if compromised, an EOA-owned pool can be drained
+by `settleCycle` + a malicious merkle root. Use a Gnosis Safe or
+equivalent multi-sig with at least 2-of-N signers from the first
+deploy. Sepolia hosts MockUSDC — no real value at risk — but practising
+real ownership keeps deploy / settle muscle memory honest before
+mainnet.
+
+## Operator policy: amend additively only (`A2`)
+
+`amendRoot` rotates the merkle root for an existing alloc without
+resetting `claimedByUser`. The cumulative-leaf design means:
+
+- If the new root **increases** a user's entitlement → user can claim
+  the diff. ✓ Safe.
+- If the new root **reduces** a user's entitlement → the user's
+  `claimedByUser` may already exceed `newCumulative`, locking them
+  out of further claims. The over-payment they already received is
+  not refundable on-chain. The platform eats the difference.
+
+The mempool race makes this worse: anyone watching `amendRoot` land
+can race `claim()` ahead of it under the OLD root and lock in the
+over-payout. There is no on-chain mitigation short of pause / un-pause
+gates around amends.
+
+**Operator policy**: only ever `amendRoot` to a tree that **adds**
+entitled users or **increases** existing entitlements. Never use
+`amendRoot` to demote a user. If you discover that someone was
+over-paid by the original root, accept the loss; do not amend. Use
+`sweepUnclaimed` after 90 days for the rest.
+
+If a future scoring engine produces a tree that needs to demote, the
+right path is to **add a `pause()` gate to the contract first**, then
+pause → amend → unpause atomically.
+
+## Token compatibility (`A8`)
+
+Designed for fixed-supply, transfer-without-fee, non-rebasing ERC-20s.
+USDC and the project's MockUSDC both qualify.
+
+**Do not deploy this contract against**:
+- Fee-on-transfer tokens (the pool sends 100, recipient receives 95).
+  `claim()` would update `paidOut` by 100 but the user gets 95 — the
+  diff stays trapped between alloc and balance, and downstream
+  reconciliation breaks.
+- Rebasing tokens (token.balanceOf changes per block). The settle-time
+  snapshot would diverge from per-claim balance unpredictably.
+- Tokens with transfer hooks that re-enter (ERC-777). `nonReentrant`
+  blocks recursive calls into the pool itself, but a hook chain that
+  bounces through other contracts before re-entering would be hard to
+  reason about.
+
+The constructor accepts any `IERC20` for testability; the deployer is
+responsible for picking a compatible token.
+
+## Late claim after sweep (`A1`)
+
+`claim()` rejects with `"Alloc swept"` if the alloc has been swept,
+regardless of whether the user's proof and cumulative are still
+otherwise valid. This is intentional: the swept funds left the pool
+on the sweep tx, so any successful claim would have to come out of
+post-sweep deposits — which would be a refund of new money to a
+stale entitlement. Late claimants must contact the platform; admin
+can either re-deposit and `amendRoot` to restore the entitlement, or
+issue an off-chain reimbursement.
 
 ## Future password gate
 

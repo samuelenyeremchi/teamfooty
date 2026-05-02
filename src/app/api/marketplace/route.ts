@@ -132,20 +132,20 @@ async function mintDirectToBuyer(
 }
 
 // On-chain trade settlement: split the buyer's USDC three ways —
-//   (1) seller       gets price * 0.95
-//   (2) prize pool    gets price * MARKETPLACE_FEE_RATE * PRIZE_POOL_FEE_SHARE   (2.5%)
-//   (3) platform      gets price * MARKETPLACE_FEE_RATE * (1 - PRIZE_POOL_FEE_SHARE) (2.5%)
+//   (1) seller            gets price * 0.94
+//   (2) rewards pool      gets price * MARKETPLACE_FEE_RATE * REWARDS_FEE_SHARE   (5%)
+//   (3) platform treasury gets price * MARKETPLACE_FEE_RATE * PLATFORM_FEE_SHARE  (1%)
 // All three legs use MockUSDC's `adminTransfer` (which is what
 // `transferMockUsdc` wraps) so we don't need the buyer to pre-approve
 // any contract — the testnet shortcut. In S26/27 with real USDC, the
 // buyer would approve the pool + treasury once and we'd switch to
 // pull-style transfers.
 //
-// Legs are sequential to avoid admin-wallet nonce races. If a fee
-// leg fails after the seller leg succeeded we DON'T reverse the
-// trade — DB still records the trade as settled (matching legacy
-// behaviour) and the failed leg is captured in the on-chain error
-// log so it can be reconciled or sweeped later by an admin.
+// The pool's per-comp split (Vicente's 30% / each stat comp 10% / 20%
+// to platform overflow during WC) does NOT happen here — it happens
+// on-chain in TeamFootyRewardsPool.settleCycle() at end-of-final, off
+// of the snapshot pool balance. This trade leg just funds the single
+// pool address.
 async function settleTrade(db: SupabaseClient, buyerId: string, sellerId: string, price: number): Promise<{
   success: boolean
   txHashes: string[]
@@ -186,21 +186,23 @@ async function settleTrade(db: SupabaseClient, buyerId: string, sellerId: string
   //    user; fee-leg failures are recoverable via an admin sweep
   //    against the trades table.
 
-  // ── Leg 2: prize-pool share. Skipped (warn-only) if the pool
-  //          contract isn't deployed on this environment. ──
-  const prizePoolAddress = CONTRACTS.prizePool.address
-  if (prizePoolAddress && prizePoolAddress !== "0x0000000000000000000000000000000000000000" && prizeShare > 0) {
-    const poolLeg = await transferMockUsdc(buyerWallet, prizePoolAddress, prizeShare, { noWait: true })
+  // ── Leg 2: rewards-pool share (5% of price). Funds the single
+  //          TeamFootyRewardsPool contract; per-comp split happens
+  //          on-chain at end-of-cycle, not here. Skipped (warn-only)
+  //          if the pool contract isn't deployed on this environment. ──
+  const rewardsPoolAddress = CONTRACTS.rewardsPool.address
+  if (rewardsPoolAddress && rewardsPoolAddress !== "0x0000000000000000000000000000000000000000" && prizeShare > 0) {
+    const poolLeg = await transferMockUsdc(buyerWallet, rewardsPoolAddress, prizeShare, { noWait: true })
     if (poolLeg.txHash) txHashes.push(poolLeg.txHash)
     if (!poolLeg.success) {
       errors.push(`pool: ${poolLeg.error ?? "failed"}`)
     }
   } else {
-    logger.warn("settleTrade: prize-pool address unset, skipping pool fee leg", { prizeShare })
+    logger.warn("settleTrade: rewards-pool address unset, skipping pool fee leg", { prizeShare })
   }
 
-  // ── Leg 3: platform-treasury share. Same pattern: graceful skip
-  //          if PLATFORM_TREASURY_ADDRESS isn't configured. ──
+  // ── Leg 3: platform-treasury share (1% of price). Same pattern:
+  //          graceful skip if PLATFORM_TREASURY_ADDRESS isn't configured. ──
   const treasuryAddress = process.env.PLATFORM_TREASURY_ADDRESS
   if (treasuryAddress && treasuryAddress.startsWith("0x") && platformShare > 0) {
     const treasuryLeg = await transferMockUsdc(buyerWallet, treasuryAddress, platformShare, { noWait: true })

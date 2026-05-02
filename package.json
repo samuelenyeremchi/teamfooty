@@ -12,7 +12,8 @@
     "test:ui": "vitest --ui",
     "compile": "npx hardhat compile",
     "deploy:cards": "tsx scripts/deploy-cards.ts",
-    "deploy:prize-pool": "tsx scripts/deploy-prize-pool.ts"
+    "deploy:prize-pool": "tsx scripts/deploy-prize-pool.ts",
+    "deploy:rewards-pool": "tsx scripts/deploy-rewards-pool.ts"
   },
   "dependencies": {
     "@privy-io/react-auth": "^3.18.0",

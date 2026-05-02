@@ -86,6 +86,42 @@ interface PlayerCardProps {
    *  render an em-dash (pre-tournament / no-data state). When unset
    *  the card falls back to player.rating. */
   displayValue?: number | null
+  /** Card status overlay. `locked` / `injured` / `sold` dim the card
+   *  body and stamp a rotated label centre-card with the appropriate
+   *  signal colour. `listed` is handled separately via `showPrice` +
+   *  `price` and renders a corner ribbon instead of dimming. Default
+   *  undefined = no overlay. */
+  state?: "locked" | "injured" | "sold"
+}
+
+/** Captain stitched-ribbon graphic — replaces the legacy chip stamp.
+ *  Reads as a sewn cloth band with yellow base, ink border, and a
+ *  dotted secondary stitch line. Sized via `s` (the card's per-size
+ *  scale factor) so the ribbon stays proportionally consistent across
+ *  sm / md / lg / xl. Wrapped in a rotated absolute container by the
+ *  consumer; the SVG itself is straight. */
+function CaptainRibbon({ s = 1 }: { s?: number }) {
+  return (
+    <svg
+      width={36 * s}
+      height={28 * s}
+      viewBox="0 0 36 28"
+      style={{ filter: `drop-shadow(${1.5 * s}px ${1.5 * s}px 0 rgba(0,0,0,0.55))` }}
+      aria-hidden
+    >
+      <path d="M0 4 L 36 0 L 32 22 L 4 28 Z" fill="#f1c40f" stroke="var(--ink)" strokeWidth="1.5" />
+      <path d="M2 8 L 30 4" stroke="var(--ink)" strokeWidth="0.5" strokeDasharray="1.5 1.5" opacity="0.7" />
+      <text
+        x="18"
+        y="18"
+        textAnchor="middle"
+        fill="var(--ink)"
+        fontFamily="var(--font-mono-text), ui-monospace, monospace"
+        fontSize="14"
+        fontWeight="800"
+      >C</text>
+    </svg>
+  )
 }
 
 // Per-rank tilt + foil intensity. World Class is the only rank that
@@ -184,6 +220,7 @@ export function PlayerCardComponent({
   animationDelay = 0,
   tiltable = false,
   displayValue,
+  state,
 }: PlayerCardProps) {
   const nation = getNationGradient(player.nationalityCode)
   const rank = player.rank
@@ -202,6 +239,30 @@ export function PlayerCardComponent({
   // sticker/diecut feel holds, thinner on sm so the rating still has
   // room to breathe.
   const frame = Math.max(2, Math.round(2.5 * scale))
+
+  // Side-mounted vertical nation wordmark — the v5 visual hook. Eats
+  // ~18px*scale on the left edge so all left-anchored content
+  // (top-strip, rating, name block) shifts right by `wordmarkW`.
+  // Skipped at `sm` because the stripe gets too narrow to render the
+  // country name legibly (would compress to ~14px wide). At sm the
+  // card falls back to the v3 layout — full-width top strip, no
+  // stripe.
+  const hasWordmark = size !== "sm"
+  const wordmarkW = hasWordmark ? Math.round(18 * scale) : 0
+  // Left edge for content that sits to the right of the wordmark
+  // (top strip, rating, name block). Stat band still spans the full
+  // inner width — it overlays the bottom of the wordmark.
+  const contentLeft = frame + wordmarkW
+
+  // State stamp config — LOCKED / INJURED / SOLD all dim the card and
+  // place a rotated label centre-card. LISTED is handled by showPrice
+  // (corner ribbon, no dim).
+  const stamp = state && (
+    state === "locked"  ? { label: "LOCKED",  sub: "PRE-LOCK", color: "#7ec8ff" } :
+    state === "injured" ? { label: "INJURED", sub: "OUT",      color: "#ff8c42" } :
+    state === "sold"    ? { label: "SOLD",    sub: "OWNER",    color: "var(--state-danger)" } :
+    null
+  )
 
   const Tag = (onClick ? "button" : "div") as "button" | "div"
   const interactiveProps = onClick
@@ -268,6 +329,40 @@ export function PlayerCardComponent({
         aria-hidden
       />
 
+      {/* Side-mounted nation wordmark stripe — top-to-bottom gradient
+          panel on the left, country name set vertical-rl. Skipped at
+          sm; full-width top strip falls back to the v3 layout in that
+          case. */}
+      {hasWordmark && (
+        <div
+          aria-hidden
+          className="absolute z-[2] flex items-center justify-center"
+          style={{
+            left: frame,
+            top: frame,
+            bottom: frame,
+            width: wordmarkW,
+            background: `linear-gradient(180deg, ${nation.from} 0%, ${nation.to} 100%)`,
+            borderRight: `1px solid rgba(0,0,0,0.5)`,
+          }}
+        >
+          <span
+            className="font-display tab"
+            style={{
+              writingMode: "vertical-rl",
+              transform: "rotate(180deg)",
+              fontSize: Math.max(8, 11 * scale),
+              color: "rgba(0,0,0,0.7)",
+              letterSpacing: "0.18em",
+              whiteSpace: "nowrap",
+              textTransform: "uppercase",
+            }}
+          >
+            {player.nationality}
+          </span>
+        </div>
+      )}
+
       {/* Halftone dot grid overlay on the card chrome. */}
       <div
         className="tex-halftone absolute pointer-events-none"
@@ -280,17 +375,45 @@ export function PlayerCardComponent({
           sweep"). */}
       {finish && <div className={cn("absolute inset-0 pointer-events-none", finish)} aria-hidden />}
 
-      {/* World Class diagonal foil sweep — only on the highest tier. */}
+      {/* World Class — animated diagonal foil sweep that traverses the
+          card every 3.4s, paired with a low-opacity rainbow color-dodge
+          overlay so the foil reads premium rather than a plain shine.
+          Wrapper is `overflow:hidden` so the sweep clips to the card
+          chrome. The sweep child uses the Sprint-1 tf-foil-sweep
+          animation; CSS-only, no React state. */}
       {isWC && (
-        <div
-          className="absolute pointer-events-none"
-          style={{
-            inset: frame,
-            background: "linear-gradient(115deg, transparent 35%, rgba(241,196,15,0.18) 50%, transparent 65%)",
-            mixBlendMode: "screen",
-          }}
-          aria-hidden
-        />
+        <>
+          <div
+            aria-hidden
+            className="absolute overflow-hidden pointer-events-none"
+            style={{ inset: frame }}
+          >
+            <div
+              className="tf-foil-sweep absolute"
+              style={{
+                top: "-20%",
+                bottom: "-20%",
+                width: "50%",
+                left: 0,
+                background: "linear-gradient(115deg, transparent 0%, rgba(255,255,255,0.10) 30%, rgba(255,255,255,0.32) 50%, rgba(255,255,255,0.10) 70%, transparent 100%)",
+                mixBlendMode: "overlay",
+              }}
+            />
+          </div>
+          {/* Rainbow color-dodge tint — gives the foil a subtle holographic
+              shift without overwhelming the underlying art. Static; the
+              motion is carried entirely by the sweep above. */}
+          <div
+            aria-hidden
+            className="absolute pointer-events-none"
+            style={{
+              inset: frame,
+              background: "linear-gradient(135deg, rgba(255,200,80,0.10) 0%, rgba(255,80,180,0.10) 33%, rgba(80,160,255,0.10) 66%, rgba(255,200,80,0.10) 100%)",
+              mixBlendMode: "color-dodge",
+              opacity: 0.5,
+            }}
+          />
+        </>
       )}
 
       {/* Mouse-tilt foil shine — radial highlight tracking the cursor.
@@ -336,12 +459,14 @@ export function PlayerCardComponent({
         </svg>
       ))}
 
-      {/* TOP STRIP — tier letter chip + RANK label + mint cert. */}
+      {/* TOP STRIP — tier letter chip + RANK label + mint cert. Shifted
+          right of the wordmark stripe so the country name reads
+          uninterrupted from top to bottom. */}
       <div
         className="absolute z-10 flex items-center justify-between"
         style={{
           top: frame,
-          left: frame,
+          left: contentLeft,
           right: frame,
           height: 22 * scale,
           padding: `0 ${8 * scale}px`,
@@ -389,7 +514,7 @@ export function PlayerCardComponent({
           prototype's 130*scale, but still the dominant element. */}
       <div
         className="absolute z-[3]"
-        style={{ left: frame + 8 * scale, top: 32 * scale }}
+        style={{ left: contentLeft + 8 * scale, top: 32 * scale }}
       >
         <span
           className="font-display tab"
@@ -438,29 +563,21 @@ export function PlayerCardComponent({
         </span>
       </div>
 
-      {/* Captain stamp — rotated yellow square with hard ink shadow.
-          Displaces the position chip slightly when both render; chip
-          stays beneath. Same idea as the prototype but smaller so the
-          rating remains the hero. */}
+      {/* Captain — stitched ribbon graphic, rotated -6° so it reads as a
+          sewn band over the chrome. Sits to the LEFT of the position
+          chip (the chip stays anchored top-right; the ribbon overhangs
+          inward). Replaces the legacy yellow rotated chip. */}
       {isCaptain && (
         <div
-          className="absolute z-20 flex items-center justify-center"
+          className="absolute z-20"
           style={{
-            top: 30 * scale,
-            right: 8 * scale,
-            width: 22 * scale,
-            height: 22 * scale,
-            background: "#f1c40f",
-            color: "var(--ink)",
-            fontFamily: "var(--font-mono-text), ui-monospace, monospace",
-            fontWeight: 800,
-            fontSize: 13 * scale,
-            transform: "rotate(8deg)",
-            boxShadow: `${2 * scale}px ${2 * scale}px 0 var(--ink)`,
+            top: 28 * scale,
+            right: 56 * scale,
+            transform: "rotate(-6deg)",
           }}
           aria-label="Captain"
         >
-          C
+          <CaptainRibbon s={scale} />
         </div>
       )}
 
@@ -468,7 +585,7 @@ export function PlayerCardComponent({
       <div
         className="absolute z-[3]"
         style={{
-          left: frame + 8 * scale,
+          left: contentLeft + 8 * scale,
           right: frame + 8 * scale,
           top: showStats ? `calc(100% - ${100 * scale}px)` : `calc(100% - ${50 * scale}px)`,
         }}
@@ -565,32 +682,85 @@ export function PlayerCardComponent({
         </div>
       )}
 
-      {/* Price overlay — overrides the bottom band when the card is a
-          marketplace listing. Acid lime + ink text matches the rest of
-          the new system. */}
+      {/* LISTED — corner ribbon at the top-left, rotated -32°. Card
+          stays bright (no dimming) because a listing is still an
+          active asset, not a frozen state like LOCKED/INJURED. The
+          band-style price overlay was the v3 treatment; this ribbon
+          reads as "for sale" without obscuring the card art. */}
       {showPrice && price !== undefined && (
         <div
-          className="absolute z-20 text-center"
+          className="absolute z-[25] pointer-events-none"
           style={{
-            left: frame,
-            right: frame,
-            bottom: frame,
+            top: 32 * scale,
+            left: -22 * scale,
             background: "var(--signal)",
-            padding: `${5 * scale}px`,
+            color: "var(--ink)",
+            padding: `${4 * scale}px ${28 * scale}px`,
+            transform: "rotate(-32deg)",
+            boxShadow: `${2 * scale}px ${2 * scale}px 0 var(--ink)`,
           }}
         >
           <span
-            className="mono tab"
+            className="font-display tab"
             style={{
               fontSize: 11 * scale,
-              fontWeight: 800,
-              color: "var(--ink)",
               letterSpacing: "0.04em",
+              textTransform: "none",
+              whiteSpace: "nowrap",
             }}
           >
-            ${price.toFixed(2)}
+            LISTED · ${price.toFixed(2)}
           </span>
         </div>
+      )}
+
+      {/* LOCKED / INJURED / SOLD — full-card dim + rotated stamp
+          centre-card. Stamp colour signals the state (LOCKED blue,
+          INJURED amber, SOLD danger-red). Renders ABOVE the foil and
+          frame so a World Class card can't shimmer through a stamp. */}
+      {stamp && (
+        <>
+          <div
+            aria-hidden
+            className="absolute pointer-events-none z-[28]"
+            style={{
+              inset: frame,
+              background: "rgba(11,11,12,0.55)",
+            }}
+          />
+          <div
+            className="absolute z-[29] text-center pointer-events-none"
+            style={{
+              top: "40%",
+              left: "50%",
+              transform: "translate(-50%, -50%) rotate(-8deg)",
+              background: stamp.color,
+              color: "var(--ink)",
+              padding: `${6 * scale}px ${14 * scale}px`,
+              border: `${2 * scale}px solid var(--ink)`,
+              boxShadow: `${3 * scale}px ${3 * scale}px 0 var(--ink)`,
+              minWidth: 100 * scale,
+            }}
+          >
+            <div
+              className="font-display"
+              style={{ fontSize: 22 * scale, lineHeight: 1, letterSpacing: "0.005em" }}
+            >
+              {stamp.label}
+            </div>
+            <div
+              className="mono"
+              style={{
+                fontSize: 8.5 * scale,
+                fontWeight: 800,
+                letterSpacing: "0.12em",
+                marginTop: 2 * scale,
+              }}
+            >
+              {stamp.sub}
+            </div>
+          </div>
+        </>
       )}
 
       {/* Hover sheen — quiet hint for clickable cards. */}

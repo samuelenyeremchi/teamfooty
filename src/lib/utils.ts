@@ -60,10 +60,37 @@ export const WORLD_CUP_END = new Date("2026-07-19T23:59:59Z")
 // Game balance constants
 export const FAUCET_AMOUNT = 100 // $100 mock USDC — one-time per user for Season Zero
 export const MAX_CARDS_PER_USER = 30
-export const MARKETPLACE_FEE_RATE = 0.05 // 5% platform fee
-export const PRIZE_POOL_FEE_SHARE = 0.5 // 50% of fees go to prize pool
+
+// Marketplace fee — 6% per cash trade.
+//   1% (= MARKETPLACE_FEE_RATE × PLATFORM_FEE_SHARE) → platform wallet
+//   5% (= MARKETPLACE_FEE_RATE × REWARDS_FEE_SHARE)  → TeamFootyRewardsPool
+// Pool then splits per-comp at end-of-cycle via settleCycle() — see
+// docs/REWARDS_POOL.md for the cycle/split design.
+export const MARKETPLACE_FEE_RATE = 0.06
+export const PLATFORM_FEE_SHARE = 1 / 6   // 1% of price (16.6̄% of fee)
+export const REWARDS_FEE_SHARE  = 5 / 6   // 5% of price (83.3̄% of fee)
+// Legacy alias — pre-pivot the "prize pool" got half of a 5% fee. Kept
+// as an export only so old call sites keep compiling until they're
+// migrated; the value matches REWARDS_FEE_SHARE so the on-chain transfer
+// math is correct against the new MARKETPLACE_FEE_RATE.
+export const PRIZE_POOL_FEE_SHARE = REWARDS_FEE_SHARE
+
 export const MARKETPLACE_LOCKOUT_HOURS = 48 // New cards can't be listed for 48h
-export const SCORING_WEIGHT_GROUP = 0.35
-export const SCORING_WEIGHT_KNOCKOUT = 0.65
+
+// Leaderboard weighting — group stage vs knockout. WC has a single
+// settlement cycle at end-of-final; weights sum to 1.0 and apply to
+// every comp (Vicente's + 5 active stat comps).
+export const SCORING_WEIGHT_GROUP = 0.40
+export const SCORING_WEIGHT_KNOCKOUT = 0.60
+
 export const CAPTAIN_MULTIPLIER = 1.5
+
+// WC2026 cycle + comp basis-point shares for settleCycle().
+//   sum(comp shares) + PLATFORM_OVERFLOW_BPS = 10_000 (100%)
+// Re-export so the admin settle endpoint and any UI projection use the
+// same source of truth as the on-chain call.
+export const WC2026_CYCLE_KEY = "wc2026"
+export const WC2026_VICENTES_BPS = 3000          // 1.5 / 5.0  → Vicente's Patience
+export const WC2026_STAT_COMP_BPS = 1000         // 0.5 / 5.0  → each of 5 active stat comps
+export const WC2026_PLATFORM_OVERFLOW_BPS = 2000 // 1.0 / 5.0  → Juninho's + Sergio's absorbed to platform during WC
 // Rate limiting lives in src/lib/rate-limit.ts — per-preset limits there.

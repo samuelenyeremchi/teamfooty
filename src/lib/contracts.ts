@@ -163,11 +163,19 @@ export const CONTRACTS = {
       },
     ] as const,
   },
-  prizePool: {
-    // The deployed prize-pool contract (Base Sepolia). Holds the 2.5% pool
-    // share of every trade and pays out at season end via merkle claims.
-    // owner() must be the platform multi-sig, NOT the admin EOA.
-    address: (process.env.NEXT_PUBLIC_PRIZE_POOL_CONTRACT || "0x0000000000000000000000000000000000000000") as `0x${string}`,
+  rewardsPool: {
+    // TeamFootyRewardsPool — single-pool, multi-cycle, multi-comp escrow.
+    // Receives the 5% rewards-fee slice from every marketplace trade,
+    // settles per-cycle into per-comp merkle roots, pays out via
+    // permissionless `claim(claimant, ...)` so a worker can drop earnings
+    // to users without requiring their signature. owner() must be the
+    // platform multi-sig.
+    //
+    // Deployed at NEXT_PUBLIC_REWARDS_POOL_CONTRACT. Replaces the
+    // pre-pivot single-pool TeamFootyPrizePool (which still has its own
+    // ABI exported below for back-compat with anything reading from the
+    // old address).
+    address: (process.env.NEXT_PUBLIC_REWARDS_POOL_CONTRACT || "0x0000000000000000000000000000000000000000") as `0x${string}`,
     abi: [
       // ───── Views ─────
       {
@@ -178,53 +186,90 @@ export const CONTRACTS = {
         outputs: [{ name: "", type: "uint256" }],
       },
       {
-        name: "totalDeposited",
+        name: "lifetimeDeposited",
         type: "function",
         stateMutability: "view",
         inputs: [],
         outputs: [{ name: "", type: "uint256" }],
       },
       {
-        name: "totalClaimed",
+        name: "lifetimePaidOut",
         type: "function",
         stateMutability: "view",
         inputs: [],
         outputs: [{ name: "", type: "uint256" }],
       },
       {
-        name: "merkleRoot",
-        type: "function",
-        stateMutability: "view",
-        inputs: [],
-        outputs: [{ name: "", type: "bytes32" }],
-      },
-      {
-        name: "seasonEndTimestamp",
+        name: "lifetimePlatformRouted",
         type: "function",
         stateMutability: "view",
         inputs: [],
         outputs: [{ name: "", type: "uint256" }],
       },
       {
-        name: "claimedByAddress",
+        name: "lifetimeSwept",
         type: "function",
         stateMutability: "view",
-        inputs: [{ name: "", type: "address" }],
+        inputs: [],
         outputs: [{ name: "", type: "uint256" }],
       },
-      // ───── Writes ─────
       {
-        name: "deposit",
+        name: "compAlloc",
+        type: "function",
+        stateMutability: "view",
+        inputs: [
+          { name: "cycleId", type: "bytes32" },
+          { name: "compId", type: "bytes32" },
+        ],
+        outputs: [
+          { name: "amount", type: "uint256" },
+          { name: "merkleRoot", type: "bytes32" },
+          { name: "paidOut", type: "uint256" },
+          { name: "settledAt", type: "uint64" },
+          { name: "swept", type: "bool" },
+        ],
+      },
+      {
+        name: "claimedByUser",
+        type: "function",
+        stateMutability: "view",
+        inputs: [
+          { name: "claimant", type: "address" },
+          { name: "cycleId", type: "bytes32" },
+          { name: "compId", type: "bytes32" },
+        ],
+        outputs: [{ name: "", type: "uint256" }],
+      },
+      {
+        name: "unclaimedFor",
+        type: "function",
+        stateMutability: "view",
+        inputs: [
+          { name: "claimant", type: "address" },
+          { name: "cycleId", type: "bytes32" },
+          { name: "compId", type: "bytes32" },
+          { name: "cumulative", type: "uint256" },
+        ],
+        outputs: [{ name: "", type: "uint256" }],
+      },
+      // ───── Writes (permissionless / permissioned mix) ─────
+      {
+        name: "notifyDeposit",
         type: "function",
         stateMutability: "nonpayable",
         inputs: [{ name: "amount", type: "uint256" }],
         outputs: [],
       },
       {
+        // Anyone may call. Tokens go to `claimant`, not msg.sender.
+        // Worker invokes this on behalf of users for the auto-drop UX.
         name: "claim",
         type: "function",
         stateMutability: "nonpayable",
         inputs: [
+          { name: "claimant", type: "address" },
+          { name: "cycleId", type: "bytes32" },
+          { name: "compId", type: "bytes32" },
           { name: "cumulative", type: "uint256" },
           { name: "proof", type: "bytes32[]" },
         ],
@@ -232,10 +277,39 @@ export const CONTRACTS = {
       },
       // ───── Owner-only (via Safe) ─────
       {
-        name: "setMerkleRoot",
+        name: "settleCycle",
         type: "function",
         stateMutability: "nonpayable",
-        inputs: [{ name: "_root", type: "bytes32" }],
+        inputs: [
+          { name: "cycleId", type: "bytes32" },
+          { name: "compIds", type: "bytes32[]" },
+          { name: "sharesBps", type: "uint256[]" },
+          { name: "roots", type: "bytes32[]" },
+          { name: "platformShareBps", type: "uint256" },
+          { name: "platformWallet", type: "address" },
+        ],
+        outputs: [],
+      },
+      {
+        name: "amendRoot",
+        type: "function",
+        stateMutability: "nonpayable",
+        inputs: [
+          { name: "cycleId", type: "bytes32" },
+          { name: "compId", type: "bytes32" },
+          { name: "newRoot", type: "bytes32" },
+        ],
+        outputs: [],
+      },
+      {
+        name: "sweepUnclaimed",
+        type: "function",
+        stateMutability: "nonpayable",
+        inputs: [
+          { name: "cycleId", type: "bytes32" },
+          { name: "compId", type: "bytes32" },
+          { name: "to", type: "address" },
+        ],
         outputs: [],
       },
       // ───── Events ─────
@@ -245,14 +319,28 @@ export const CONTRACTS = {
         inputs: [
           { name: "from", type: "address", indexed: true },
           { name: "amount", type: "uint256", indexed: false },
-          { name: "newTotalDeposited", type: "uint256", indexed: false },
+          { name: "newLifetimeDeposited", type: "uint256", indexed: false },
         ],
       },
       {
-        name: "MerkleRootSet",
+        name: "CycleSettled",
         type: "event",
         inputs: [
-          { name: "root", type: "bytes32", indexed: true },
+          { name: "cycleId", type: "bytes32", indexed: true },
+          { name: "totalAllocated", type: "uint256", indexed: false },
+          { name: "platformRouted", type: "uint256", indexed: false },
+          { name: "platformWallet", type: "address", indexed: true },
+          { name: "settledAt", type: "uint256", indexed: false },
+        ],
+      },
+      {
+        name: "CompAllocated",
+        type: "event",
+        inputs: [
+          { name: "cycleId", type: "bytes32", indexed: true },
+          { name: "compId", type: "bytes32", indexed: true },
+          { name: "amount", type: "uint256", indexed: false },
+          { name: "merkleRoot", type: "bytes32", indexed: false },
         ],
       },
       {
@@ -260,8 +348,20 @@ export const CONTRACTS = {
         type: "event",
         inputs: [
           { name: "claimant", type: "address", indexed: true },
+          { name: "cycleId", type: "bytes32", indexed: true },
+          { name: "compId", type: "bytes32", indexed: true },
           { name: "amount", type: "uint256", indexed: false },
           { name: "cumulative", type: "uint256", indexed: false },
+        ],
+      },
+      {
+        name: "Swept",
+        type: "event",
+        inputs: [
+          { name: "cycleId", type: "bytes32", indexed: true },
+          { name: "compId", type: "bytes32", indexed: true },
+          { name: "to", type: "address", indexed: true },
+          { name: "amount", type: "uint256", indexed: false },
         ],
       },
     ] as const,
@@ -331,8 +431,12 @@ const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000"
 export function areContractsDeployed(): boolean {
   return (
     CONTRACTS.playerCards.address !== ZERO_ADDRESS &&
-    CONTRACTS.prizePool.address !== ZERO_ADDRESS
+    CONTRACTS.rewardsPool.address !== ZERO_ADDRESS
   )
+}
+
+export function isRewardsPoolDeployed(): boolean {
+  return CONTRACTS.rewardsPool.address !== ZERO_ADDRESS
 }
 
 export function isMockUsdcDeployed(): boolean {

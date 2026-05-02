@@ -65,10 +65,24 @@ ALTER TABLE trades DROP COLUMN IF EXISTS competition_pool_contribution;
 -- p_fee_rate / p_prize_share gets the post-pivot economics. Application
 -- code (src/app/api/marketplace/route.ts) was updated to pass the new
 -- constants from MARKETPLACE_FEE_RATE / PRIZE_POOL_FEE_SHARE.
+--
+-- DROP FUNCTION first because CREATE OR REPLACE refuses to change
+-- parameter NAMES even when types match. Earlier migrations
+-- (014/017/018/021/035) shipped these RPCs with parameter names that
+-- have diverged across the chain; rather than match each one
+-- individually we drop and recreate. CASCADE not needed — nothing in
+-- the schema references these by signature.
+
+DROP FUNCTION IF EXISTS execute_card_purchase(text, text, numeric, int);
+DROP FUNCTION IF EXISTS execute_card_purchase(text, text, numeric);
+DROP FUNCTION IF EXISTS execute_offer_accept(text, text, text, numeric, text, int);
+DROP FUNCTION IF EXISTS execute_offer_accept(text, text, text, numeric, text);
+DROP FUNCTION IF EXISTS fill_open_offer(text, text, text, numeric, numeric);
+DROP FUNCTION IF EXISTS fill_open_offer(text, text, text);
 
 -- ── execute_card_purchase ───────────────────────────────────
 
-CREATE OR REPLACE FUNCTION execute_card_purchase(
+CREATE FUNCTION execute_card_purchase(
   p_buyer_id    text,
   p_card_id     text,
   p_expected_price numeric,
@@ -161,7 +175,7 @@ GRANT EXECUTE ON FUNCTION execute_card_purchase TO service_role;
 -- Same fee shape; copies the prior body verbatim aside from the
 -- platform_fee / prize_pool_contribution math.
 
-CREATE OR REPLACE FUNCTION execute_offer_accept(
+CREATE FUNCTION execute_offer_accept(
   p_seller_id      text,
   p_offer_id       text,
   p_card_id        text,
@@ -251,7 +265,7 @@ GRANT EXECUTE ON FUNCTION execute_offer_accept TO service_role;
 -- explicitly via MARKETPLACE_FEE_RATE / PRIZE_POOL_FEE_SHARE; the
 -- defaults are the safety net for any direct caller.
 
-CREATE OR REPLACE FUNCTION fill_open_offer(
+CREATE FUNCTION fill_open_offer(
   p_seller_id       text,
   p_offer_id        text,
   p_card_id         text,

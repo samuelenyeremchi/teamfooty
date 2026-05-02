@@ -127,11 +127,10 @@ export function MarketPlayerRow({
                   player={listing.card.player}
                   card={listing.card}
                   size="sm"
+                  showPrice
+                  price={listing.price}
                 />
                 <div className="text-center">
-                  <div className="serif tab text-sm text-text-primary leading-tight">
-                    ${listing.price.toFixed(2)}
-                  </div>
                   <div className="mono text-[9px] text-muted tracking-[0.06em]">
                     Mint #{listing.card.mintNumber}
                   </div>

@@ -340,7 +340,10 @@ export function PlayerCardComponent({
       {/* Side-mounted nation wordmark stripe — top-to-bottom gradient
           panel on the left, country name set vertical-rl. Skipped at
           sm; full-width top strip falls back to the v3 layout in that
-          case. */}
+          case. Country name uses light text with an ink drop-shadow
+          so it reads against every nation gradient — most national
+          flags use saturated darks (Spain red, Germany ink, France
+          navy) that swallowed the original dark text. */}
       {hasWordmark && (
         <div
           aria-hidden
@@ -360,8 +363,10 @@ export function PlayerCardComponent({
               writingMode: "vertical-rl",
               transform: "rotate(180deg)",
               fontSize: Math.max(8, 11 * scale),
-              color: "rgba(0,0,0,0.7)",
+              fontWeight: 700,
+              color: "rgba(255,255,255,0.95)",
               letterSpacing: "0.18em",
+              textShadow: "0 1px 2px rgba(0,0,0,0.65)",
               whiteSpace: "nowrap",
               textTransform: "uppercase",
             }}

@@ -186,13 +186,6 @@ export const CONTRACTS = {
         outputs: [{ name: "", type: "uint256" }],
       },
       {
-        name: "lifetimeDeposited",
-        type: "function",
-        stateMutability: "view",
-        inputs: [],
-        outputs: [{ name: "", type: "uint256" }],
-      },
-      {
         name: "lifetimePaidOut",
         type: "function",
         stateMutability: "view",
@@ -254,13 +247,6 @@ export const CONTRACTS = {
       },
       // ───── Writes (permissionless / permissioned mix) ─────
       {
-        name: "notifyDeposit",
-        type: "function",
-        stateMutability: "nonpayable",
-        inputs: [{ name: "amount", type: "uint256" }],
-        outputs: [],
-      },
-      {
         // Anyone may call. Tokens go to `claimant`, not msg.sender.
         // Worker invokes this on behalf of users for the auto-drop UX.
         name: "claim",
@@ -314,15 +300,6 @@ export const CONTRACTS = {
       },
       // ───── Events ─────
       {
-        name: "Deposited",
-        type: "event",
-        inputs: [
-          { name: "from", type: "address", indexed: true },
-          { name: "amount", type: "uint256", indexed: false },
-          { name: "newLifetimeDeposited", type: "uint256", indexed: false },
-        ],
-      },
-      {
         name: "CycleSettled",
         type: "event",
         inputs: [
@@ -341,6 +318,16 @@ export const CONTRACTS = {
           { name: "compId", type: "bytes32", indexed: true },
           { name: "amount", type: "uint256", indexed: false },
           { name: "merkleRoot", type: "bytes32", indexed: false },
+        ],
+      },
+      {
+        name: "RootAmended",
+        type: "event",
+        inputs: [
+          { name: "cycleId", type: "bytes32", indexed: true },
+          { name: "compId", type: "bytes32", indexed: true },
+          { name: "oldRoot", type: "bytes32", indexed: false },
+          { name: "newRoot", type: "bytes32", indexed: false },
         ],
       },
       {

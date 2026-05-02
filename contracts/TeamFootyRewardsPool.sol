@@ -87,7 +87,6 @@ contract TeamFootyRewardsPool is Ownable, ReentrancyGuard {
     mapping(address => mapping(bytes32 => mapping(bytes32 => uint256))) public claimedByUser;
 
     /// @notice Lifetime totals (audit/UI helpers; ground truth is on-chain events).
-    uint256 public lifetimeDeposited;
     uint256 public lifetimePaidOut;
     uint256 public lifetimePlatformRouted;
     uint256 public lifetimeSwept;
@@ -100,7 +99,6 @@ contract TeamFootyRewardsPool is Ownable, ReentrancyGuard {
     uint256 public constant RESCUE_DELAY = 30 days;
 
     // ───── Events ─────
-    event Deposited(address indexed from, uint256 amount, uint256 newLifetimeDeposited);
     event CycleSettled(
         bytes32 indexed cycleId,
         uint256 totalAllocated,
@@ -113,6 +111,15 @@ contract TeamFootyRewardsPool is Ownable, ReentrancyGuard {
         bytes32 indexed compId,
         uint256 amount,
         bytes32 merkleRoot
+    );
+    /// @notice Emitted when an existing alloc's merkle root is replaced
+    ///         via amendRoot. Distinct from CompAllocated so indexers
+    ///         can tell a fresh settlement from a post-hoc fix.
+    event RootAmended(
+        bytes32 indexed cycleId,
+        bytes32 indexed compId,
+        bytes32 oldRoot,
+        bytes32 newRoot
     );
     event Claimed(
         address indexed claimant,
@@ -139,20 +146,26 @@ contract TeamFootyRewardsPool is Ownable, ReentrancyGuard {
         token = _token;
     }
 
+    // ───── Ownership safety ─────
+
+    /// @notice Disable Ownable.renounceOwnership — the contract MUST
+    ///         have a multi-sig owner at all times (settle, amend,
+    ///         sweep, rescue all gate on it). Renouncing would
+    ///         orphan the contract permanently.
+    function renounceOwnership() public pure override {
+        revert("renounce disabled");
+    }
+
     // ───── Deposits ─────
     //
-    // The marketplace RPC funds the pool via a direct ERC-20 transfer
-    // (no approve-then-deposit dance). This `notifyDeposit` is the
-    // event-emitting equivalent for indexers / UX surfaces; calling it
-    // is optional. Anyone can also pull tokens in via `transferFrom`
-    // if they've granted the pool an allowance — same path, same
-    // event.
-    function notifyDeposit(uint256 amount) external {
-        require(amount > 0, "Amount must be positive");
-        token.safeTransferFrom(msg.sender, address(this), amount);
-        lifetimeDeposited += amount;
-        emit Deposited(msg.sender, amount, lifetimeDeposited);
-    }
+    // The marketplace RPC funds the pool via direct ERC-20 transfers
+    // — no contract entry point needed. The pool's authoritative
+    // balance is `token.balanceOf(this)`; a previous version exposed a
+    // `notifyDeposit` helper but it was never called on the production
+    // path (admin-controlled `adminTransfer` skips approve-then-deposit
+    // entirely). The metric was misleading, so the entry point has
+    // been removed. Lifetime totals are still emitted as events on
+    // every settle / claim / sweep.
 
     // ───── Cycle settlement (owner / multi-sig only) ─────
 
@@ -185,6 +198,10 @@ contract TeamFootyRewardsPool is Ownable, ReentrancyGuard {
     ) external onlyOwner nonReentrant {
         uint256 n = compIds.length;
         require(n > 0, "No comps supplied");
+        // Cap on the loop bound so a typo can't push the tx past the
+        // block gas limit. 64 leaves headroom for the 6 WC comps + 50%
+        // expansion at S26/27 without becoming a runtime concern.
+        require(n <= 64, "Too many comps");
         require(n == sharesBps.length, "sharesBps length mismatch");
         require(n == roots.length, "roots length mismatch");
         require(platformWallet != address(0) || platformShareBps == 0, "platformWallet required");
@@ -239,8 +256,9 @@ contract TeamFootyRewardsPool is Ownable, ReentrancyGuard {
         CompAlloc storage a = allocs[cycleId][compId];
         require(a.settledAt != 0, "Not settled");
         require(!a.swept, "Already swept");
+        bytes32 oldRoot = a.merkleRoot;
         a.merkleRoot = newRoot;
-        emit CompAllocated(cycleId, compId, a.amount, newRoot);
+        emit RootAmended(cycleId, compId, oldRoot, newRoot);
     }
 
     // ───── Claims (permissionless in `claimant`) ─────

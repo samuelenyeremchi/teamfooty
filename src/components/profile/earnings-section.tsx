@@ -18,9 +18,7 @@
 // Each row tappable → opens settlement detail modal.
 
 import { useEffect, useState } from "react"
-import { Trophy } from "lucide-react"
 import { useAppStore } from "@/lib/store"
-import { EmptyState } from "@/components/ui/empty-state"
 import { SettlementDetailModal, type SettlementDetail } from "./settlement-detail-modal"
 import { cn, formatCurrency } from "@/lib/utils"
 
@@ -60,28 +58,17 @@ export function EarningsSection() {
 
   return (
     <>
-      <section className="space-y-4">
-        <div>
+      <section className="space-y-3">
+        <div className="flex items-baseline justify-between gap-3">
           <p className="eyebrow eyebrow-acid">Earnings this season</p>
-          <p className="font-display text-3xl text-text-primary mt-1.5">
+          <p className="serif tab text-xl text-text-primary">
             {data ? formatCurrency(data.totals.season) : "$0.00"}
-            <span className="mono text-[10px] text-muted ml-2 tracking-[0.06em]">
-              {data ? `across ${data.items.length} settlement${data.items.length === 1 ? "" : "s"}` : ""}
-            </span>
           </p>
         </div>
 
         {loading ? (
-          <div className="text-muted text-sm py-4">Loading…</div>
-        ) : data && data.items.length === 0 ? (
-          <EmptyState
-            icon={<Trophy />}
-            title="Settlements arrive at end of group stage"
-            description="Top 10% of each comp's leaderboard earn test-USDC. Stay above the floor."
-            size="sm"
-            tone="calm"
-          />
-        ) : (
+          <div className="text-muted text-sm py-2">Loading…</div>
+        ) : data && data.items.length > 0 && (
           <>
             <StageBlock
               label="Group stage payouts"

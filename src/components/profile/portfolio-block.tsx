@@ -5,18 +5,12 @@ import { ArrowDownToLine, ArrowUpFromLine } from "lucide-react"
 import { useAppStore } from "@/lib/store"
 import { cn } from "@/lib/utils"
 
-// Portfolio + Cash block on the profile.
+// Portfolio + Cash on the profile.
 //
-// Two columns (stacks on narrow mobile via the inner grid breakpoint):
-//   * Portfolio — total = cards-floor + cash. The headline number.
-//                 Deposit button on the left half (greyed Season 0).
-//   * Cash      — just users.balance (mock USDC during Season 0).
-//                 Withdraw button on the right half (greyed Season 0).
-//
-// Both buttons are disabled with a "Available in Season 1" tooltip
-// during Season 0 — there's no real-money rail this season, so the
-// affordances exist as a preview of S26/27 mechanics rather than
-// a working transaction surface.
+// One row — Portfolio anchored left, Cash flush to the right edge.
+// No divider between the two; they read as a header pair, not as a
+// 2-cell table. Deposit / Withdraw buttons sit beneath their value
+// (greyed during Season 0; they preview the S26/27 cash rail).
 
 interface PortfolioData {
   cardsFloor: number
@@ -43,7 +37,7 @@ export function PortfolioBlock() {
   }, [userId])
 
   return (
-    <div className="grid grid-cols-2 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden mt-3">
+    <div className="mt-3 flex items-start justify-between gap-6">
       <PortfolioCell
         label="Portfolio"
         value={data ? formatUsd(data.total) : null}
@@ -66,13 +60,14 @@ export function PortfolioBlock() {
           disabled: true,
           disabledHint: "Withdrawals open in Season 1 (2026/27)",
         }}
+        align="right"
       />
     </div>
   )
 }
 
 function PortfolioCell({
-  label, value, sub, action, accent,
+  label, value, sub, action, accent, align,
 }: {
   label: string
   value: string | null
@@ -84,9 +79,10 @@ function PortfolioCell({
     disabledHint: string
   }
   accent?: boolean
+  align?: "right"
 }) {
   return (
-    <div className="bg-surface-base px-4 py-3.5 md:py-4 flex flex-col gap-3">
+    <div className={cn("flex flex-col gap-3", align === "right" && "items-end text-right")}>
       <div>
         <p className="mono text-[10px] text-muted tracking-widest uppercase">{label}</p>
         {value != null ? (
@@ -118,7 +114,6 @@ function PortfolioCell({
 }
 
 function formatUsd(n: number): string {
-  // Whole dollars when even; otherwise 2dp. Always prefixed with $.
   const rounded = Math.round(n * 100) / 100
   if (Number.isInteger(rounded)) return `$${rounded.toLocaleString()}`
   return `$${rounded.toFixed(2)}`

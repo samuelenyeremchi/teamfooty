@@ -24,7 +24,7 @@ import { LineupFillToggle } from "./lineup-fill-toggle"
 import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { compFitScore } from "@/lib/competition-heuristic"
-import { type CompMeta } from "@/lib/competitions-meta"
+import { type CompMeta, compAccent } from "@/lib/competitions-meta"
 import { cn } from "@/lib/utils"
 import type { PlayerCard, Position } from "@/types"
 
@@ -234,6 +234,25 @@ export function StatCompPicker({ comp, roundId, lockAt }: StatCompPickerProps) {
             `,
           }}
         >
+          {/* Sprint-6 v5 chrome — per-comp accent stripe across the
+              top of the pitch + soft accent wash from the upper edge.
+              Lights the stat-comp pitch with the same colour family
+              as the dashboard carousel slide for that comp
+              (Cristiano's = orange, Lionel's = sky, Luka's = violet,
+              Ngolo's = green, Thibaut's = sky). */}
+          <div
+            aria-hidden
+            className="absolute top-0 left-0 right-0 z-30"
+            style={{ height: 3, background: compAccent(comp.id) }}
+          />
+          <div
+            aria-hidden
+            className="absolute pointer-events-none"
+            style={{
+              inset: 0,
+              background: `radial-gradient(60% 28% at 50% 0%, color-mix(in srgb, ${compAccent(comp.id)} 22%, transparent) 0%, transparent 70%)`,
+            }}
+          />
           <div className="pitch-stripes absolute inset-0 opacity-50" aria-hidden />
           {/* Center-circle accent — same broadcast vocabulary as
               the Vicente's pitch. */}

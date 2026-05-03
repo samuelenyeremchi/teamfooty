@@ -309,13 +309,6 @@ export function Dashboard() {
           Consumption-only — no interaction, no dwell, no chevron. */}
       <HotNewsCarousel />
 
-      {/* ONE-THING decision card — promotes the user's single most
-          pressing pending action (claim → squad → captain) to a hero
-          CTA above the scoreboard. Hides entirely once the user is
-          fully onboarded; sliced [0] off TodoBar so the same chip
-          doesn't render twice. */}
-      <OneThingCard />
-
       {/* Comps carousel — full-bleed across the viewport, unrounded.
           v5 hero scoreboard: per-comp accent stripe on the left edge,
           live-pulse round dot, comp name lit in the comp colour, and
@@ -323,6 +316,13 @@ export function Dashboard() {
           alongside Your Pts + Rank. Drops Best Performance and View
           All per the post-pivot spec. */}
       <CompetitionsCarousel />
+
+      {/* ONE-THING chip — promotes the user's single most pressing
+          pending action (claim → squad → captain) as a compact chip
+          right above the secondary TodoBar. Hides once the user is
+          fully onboarded; sliced [0] off TodoBar so the same chip
+          doesn't render twice. */}
+      <OneThingCard />
 
       {/* Lightweight to-do strip — secondary outstanding actions.
           Skips the top action (handled by OneThingCard). Auto-hides

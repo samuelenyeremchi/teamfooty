@@ -455,10 +455,12 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }
         {/* Sprint-6 v5 chrome — per-comp accent stripe across the
             top of the pitch so the surface reads as part of the same
             stadium-scoreboard family as the dashboard carousel and
-            ONE-THING chip. Sits above the toggles + slots (z-30). */}
+            ONE-THING chip. z-10 sits above the pitch background +
+            stripes but below the page-level comp dropdown (z-30) so
+            opening the dropdown doesn't get sliced by this strip. */}
         <div
           aria-hidden
-          className="absolute top-0 left-0 right-0 z-30"
+          className="absolute top-0 left-0 right-0 z-10"
           style={{ height: 3, background: accent }}
         />
         {/* Soft accent glow tucked into the upper-centre of the
@@ -555,10 +557,11 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }
               top of the pitch and a soft accent wash tucked into
               the upper edge. Same chrome language as the dashboard
               carousel slide and ONE-THING chip so the team builder
-              reads as a sibling surface. */}
+              reads as a sibling surface. z-10 stays under the page-
+              level comp dropdown (z-30). */}
           <div
             aria-hidden
-            className="absolute top-0 left-0 right-0 z-30"
+            className="absolute top-0 left-0 right-0 z-10"
             style={{ height: 4, background: accent }}
           />
           <div

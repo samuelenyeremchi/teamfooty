@@ -20,6 +20,7 @@
 import { useEffect, useState } from "react"
 import { useAppStore } from "@/lib/store"
 import { SettlementDetailModal, type SettlementDetail } from "./settlement-detail-modal"
+import { compAccent, DEFAULT_COMP_ID } from "@/lib/competitions-meta"
 import { cn, formatCurrency } from "@/lib/utils"
 
 interface EarningsResponse {
@@ -122,6 +123,19 @@ function StageBlock({
                 onClick={() => onSelect(item)}
                 className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-foreground/5 transition-colors border-b border-border-subtle/40 last:border-b-0"
               >
+                {/* Per-comp accent dot — visually maps the row to
+                    the same comp colour used on the dashboard
+                    carousel + settlement modal. */}
+                <span
+                  aria-hidden
+                  className="shrink-0"
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: "50%",
+                    background: compAccent(item.compId ?? DEFAULT_COMP_ID),
+                  }}
+                />
                 <div className="flex-1 min-w-0">
                   <p className="text-text-primary text-sm font-semibold truncate">
                     {item.compName}
@@ -133,11 +147,17 @@ function StageBlock({
                     {item.placesPaid > 0 ? `top ${item.placesPaid.toLocaleString()} paid` : "outside paying"}
                   </p>
                 </div>
-                <span className={cn(
-                  "serif tab text-base shrink-0",
-                  item.amountUsdc > 0 ? "text-primary" : "text-muted",
-                )}>
-                  {item.amountUsdc > 0 ? formatCurrency(item.amountUsdc) : "—"}
+                <span
+                  className="font-display tab text-base shrink-0"
+                  style={
+                    item.amountUsdc > 0
+                      ? { color: compAccent(item.compId ?? DEFAULT_COMP_ID) }
+                      : undefined
+                  }
+                >
+                  <span className={cn(item.amountUsdc > 0 ? "" : "text-muted")}>
+                    {item.amountUsdc > 0 ? formatCurrency(item.amountUsdc) : "—"}
+                  </span>
                 </span>
               </button>
             )

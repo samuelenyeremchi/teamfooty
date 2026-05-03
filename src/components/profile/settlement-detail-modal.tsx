@@ -16,6 +16,7 @@
 import Link from "next/link"
 import { X as XIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { compAccent, DEFAULT_COMP_ID } from "@/lib/competitions-meta"
 import { cn, formatCurrency } from "@/lib/utils"
 
 export interface SettlementDetail {
@@ -49,6 +50,10 @@ export function SettlementDetailModal({ detail, onClose }: SettlementDetailModal
   const stageLabel = detail.phase === "group" ? "Group stage" : "Final"
   const isPaid = detail.amountUsdc > 0
   const stagePct = detail.phase === "group" ? 0.10 : 0.90
+  // Sprint-7 v5 — per-comp accent threaded through the moment so
+  // the modal reads as a celebration of THIS comp's settlement, not
+  // a generic dialog.
+  const accent = compAccent(detail.compId ?? DEFAULT_COMP_ID)
   // Approximate the comp's accrued pool — derived from amount × stage% × distribution ratio
   // is non-trivial without the full payout curve; we just surface the rank context here.
 
@@ -61,12 +66,26 @@ export function SettlementDetailModal({ detail, onClose }: SettlementDetailModal
       aria-label={`${detail.compName} settlement detail`}
     >
       <div
-        className="bg-card border border-card-border rounded-xl max-w-md w-full overflow-hidden shadow-2xl"
+        className="relative bg-card border border-card-border rounded-xl max-w-md w-full overflow-hidden shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 pt-5 pb-3 flex items-start justify-between gap-3 border-b border-border-subtle">
+        {/* Per-comp accent stripe down the left edge — same chrome
+            language as the dashboard scoreboard slide and the team
+            pitch. Lights the modal in the comp colour without
+            recolouring the whole surface. */}
+        <div
+          aria-hidden
+          className="absolute left-0 top-0 bottom-0"
+          style={{ width: 4, background: accent }}
+        />
+        <div className="pl-5 pr-5 pt-5 pb-3 flex items-start justify-between gap-3 border-b border-border-subtle">
           <div>
-            <div className="eyebrow eyebrow-acid">{detail.compName} · {stageLabel}</div>
+            <div
+              className="mono uppercase text-[10px] tracking-[0.14em]"
+              style={{ color: accent }}
+            >
+              {detail.compName} · {stageLabel}
+            </div>
             <h2 className="font-display text-2xl mt-1.5 text-text-primary">
               {isPaid ? "Settlement complete" : "Outside paying ranks"}
             </h2>
@@ -81,22 +100,54 @@ export function SettlementDetailModal({ detail, onClose }: SettlementDetailModal
           </button>
         </div>
 
-        {/* Placement card */}
-        <div className="px-5 py-5 border-b border-border-subtle">
-          <div className="text-center">
-            <p className="serif tab text-5xl text-text-primary leading-none">
+        {/* Placement card — the "moment". Massive rank number with
+            hard-offset shadow in the accent colour, accent-tinted
+            radial glow behind, big payout amount in accent if paid.
+            Mirrors the v5 player-card rating treatment so the
+            settlement reveal reads in the same scoreboard family. */}
+        <div className="relative px-5 py-6 border-b border-border-subtle overflow-hidden">
+          <div
+            aria-hidden
+            className="absolute pointer-events-none"
+            style={{
+              inset: 0,
+              background: `radial-gradient(60% 80% at 50% 30%, color-mix(in srgb, ${accent} 18%, transparent) 0%, transparent 70%)`,
+            }}
+          />
+          <div className="relative text-center">
+            <p
+              className="font-display tab leading-none"
+              style={{
+                fontSize: 84,
+                color: "var(--paper)",
+                letterSpacing: "-0.02em",
+                textShadow: `3px 3px 0 ${accent}, 6px 6px 0 var(--ink)`,
+              }}
+            >
               #{detail.rank.toLocaleString()}
             </p>
-            <p className="mono uppercase text-[10px] tracking-[0.14em] text-muted mt-2">
+            <p className="mono uppercase text-[10px] tracking-[0.14em] text-muted mt-3">
               {detail.totalEntries > 0
                 ? `of ${detail.totalEntries.toLocaleString()} · top ${Math.max(1, Math.round((detail.rank / detail.totalEntries) * 100))}%`
                 : `placed`}
             </p>
           </div>
           {isPaid && (
-            <div className="mt-5 pt-5 border-t border-border-subtle/60 text-center">
-              <p className="eyebrow text-[10px]">You earned</p>
-              <p className="serif tab text-3xl text-primary leading-none mt-1.5">
+            <div className="relative mt-5 pt-5 border-t border-border-subtle/60 text-center">
+              <p
+                className="mono uppercase text-[10px] tracking-[0.14em]"
+                style={{ color: accent }}
+              >
+                You earned
+              </p>
+              <p
+                className="font-display tab leading-none mt-2"
+                style={{
+                  fontSize: 44,
+                  color: accent,
+                  letterSpacing: "-0.01em",
+                }}
+              >
                 {formatCurrency(detail.amountUsdc)}
               </p>
               <p className="mono text-[10px] text-muted tracking-[0.06em] mt-2">
@@ -107,7 +158,8 @@ export function SettlementDetailModal({ detail, onClose }: SettlementDetailModal
                   href={`https://sepolia.basescan.org/tx/${detail.txHash}`}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="inline-block text-primary text-[11px] hover:text-brand-emphasis transition-colors mt-1.5"
+                  className="inline-block text-[11px] hover:opacity-80 transition-opacity mt-1.5"
+                  style={{ color: accent }}
                 >
                   View tx ↗
                 </a>

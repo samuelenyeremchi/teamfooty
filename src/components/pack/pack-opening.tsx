@@ -9,7 +9,7 @@ import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Button } from "@/components/ui/button"
 import { calculatePackValue } from "@/lib/pack-generator"
 import { cn } from "@/lib/utils"
-import { ACTIVE_COMPETITIONS, type CompMeta } from "@/lib/competitions-meta"
+import { ACTIVE_COMPETITIONS, type CompMeta, compAccent } from "@/lib/competitions-meta"
 import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
 
@@ -264,7 +264,11 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
           />
         )}
 
-        {/* COMPLETE — grid summary */}
+        {/* COMPLETE — grid summary with v5 scoreboard panel. The
+            old inline "X World Class · Y Elite · Z Others" text was
+            data-dense but visually thin; sprint-8 promotes it to a
+            three-cell stat row that reads as a stadium scoreboard
+            line, mirroring the dashboard scoreboard chrome. */}
         {phase === "complete" && (
           <motion.div
             key="complete"
@@ -273,14 +277,35 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
             className="absolute inset-0 overflow-y-auto flex items-center justify-center p-4 py-8"
           >
             <div className="max-w-md w-full text-center">
-              <h2 className="font-display text-2xl font-bold text-white mb-2 tracking-tight">Your cards</h2>
-              <p className="text-white/70 mb-6 text-sm tabular">
-                {worldClassCount > 0 && <span className="text-rank-worldclass font-semibold">{worldClassCount} World Class</span>}
-                {worldClassCount > 0 && eliteCount > 0 && " · "}
-                {eliteCount > 0 && <span className="text-rank-elite font-semibold">{eliteCount} Elite</span>}
-                {(worldClassCount > 0 || eliteCount > 0) && " · "}
-                <span className="text-rank-squad">{pack.cards.length - worldClassCount - eliteCount} Others</span>
+              <p className="mono uppercase text-[10px] tracking-[0.18em] text-white/50 mb-1.5">
+                Your haul
               </p>
+              <h2 className="font-display text-2xl font-bold text-white mb-5 tracking-tight">
+                {pack.cards.length} cards minted
+              </h2>
+
+              {/* Scoreboard panel — three rank cells. Each value
+                  reads in its rank colour for instant legibility;
+                  zero-counts grey out so the panel still renders
+                  clean even when a pack pulled no World Class. */}
+              <div className="grid grid-cols-3 gap-3 mb-7 px-1">
+                <RankStat
+                  count={worldClassCount}
+                  label="World Class"
+                  colorVar="--rank-worldclass"
+                />
+                <RankStat
+                  count={eliteCount}
+                  label="Elite"
+                  colorVar="--rank-elite"
+                />
+                <RankStat
+                  count={pack.cards.length - worldClassCount - eliteCount}
+                  label="Others"
+                  colorVar="--rank-squad"
+                />
+              </div>
+
               <div className="flex flex-wrap justify-center gap-3 mb-8">
                 {pack.cards.map((card, i) => (
                   <motion.div
@@ -458,60 +483,89 @@ function CompetitionTile({
     : `${comp.starterSlots} starters · ${comp.benchSlots} bench`
   // Treat as pre-filled when at least one starter pick is present.
   const isPreFilled = !isLineup && pickedCards.length > 0
+  const accent = compAccent(comp.id)
 
   return (
     <button
       type="button"
       onClick={onTap}
       className={cn(
-        "rounded-md border px-4 py-3.5 w-full text-left",
-        "bg-white/[0.04] border-white/10 hover:border-white/30 hover:bg-white/[0.06]",
+        "relative overflow-hidden border px-4 py-3.5 pl-5 w-full text-left group",
+        "bg-white/[0.04] border-white/10 hover:bg-white/[0.06]",
         "transition-colors",
       )}
     >
-      <div className="flex items-start justify-between gap-3 mb-1.5">
-        <div className="mono uppercase text-[10px] tracking-[0.14em] text-white font-semibold">
-          {comp.name}
+      {/* Per-comp accent stripe down the left edge — same chrome
+          language as the dashboard carousel slide, settlement modal,
+          team pitch, and ONE-THING chip. Each of the 6 tiles ends
+          up lit in its own comp colour so the user reads "you're in
+          6 different competitions" at a glance. */}
+      <div
+        aria-hidden
+        className="absolute left-0 top-0 bottom-0"
+        style={{ width: 3, background: accent }}
+      />
+      {/* Soft accent glow inside the tile so the colour bleeds past
+          the stripe without overwhelming the content. */}
+      <div
+        aria-hidden
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background: `radial-gradient(70% 60% at 0% 0%, color-mix(in srgb, ${accent} 14%, transparent) 0%, transparent 70%)`,
+        }}
+      />
+      <div className="relative">
+        <div className="flex items-start justify-between gap-3 mb-1.5">
+          <div
+            className="mono uppercase text-[10px] tracking-[0.14em] font-semibold"
+            style={{ color: accent }}
+          >
+            {comp.name}
+          </div>
+          {isLineup ? (
+            <span className="inline-flex items-center gap-1 text-[10px] text-amber-300 mono uppercase tracking-[0.06em] font-semibold shrink-0">
+              <AlertCircle className="w-3 h-3" strokeWidth={2.4} />
+              Build it
+            </span>
+          ) : isPreFilled ? (
+            <span className="inline-flex items-center gap-1.5 text-[10px] mono uppercase tracking-[0.06em] font-semibold shrink-0" style={{ color: accent }}>
+              <span
+                aria-hidden
+                className="tf-pulse"
+                style={{ width: 5, height: 5, borderRadius: "50%", background: accent, display: "inline-block" }}
+              />
+              Pre-filled
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 text-[10px] text-amber-300 mono uppercase tracking-[0.06em] font-semibold shrink-0">
+              <AlertCircle className="w-3 h-3" strokeWidth={2.4} />
+              Trade for fits
+            </span>
+          )}
         </div>
-        {isLineup ? (
-          <span className="inline-flex items-center gap-1 text-[10px] text-amber-300 mono uppercase tracking-[0.06em] font-semibold shrink-0">
-            <AlertCircle className="w-3 h-3" strokeWidth={2.4} />
-            Build it
-          </span>
-        ) : isPreFilled ? (
-          <span className="inline-flex items-center gap-1 text-[10px] text-emerald-300 mono uppercase tracking-[0.06em] font-semibold shrink-0">
-            <Check className="w-3 h-3" strokeWidth={2.8} />
-            Pre-filled
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1 text-[10px] text-amber-300 mono uppercase tracking-[0.06em] font-semibold shrink-0">
-            <AlertCircle className="w-3 h-3" strokeWidth={2.4} />
-            Trade for fits
-          </span>
+        <p className="text-white/70 text-xs leading-relaxed mb-2">
+          {comp.subtitle}
+        </p>
+        {/* Mini card row — surfaces the actual prefill picks per spec
+            round 3 §"Tile spec" so users see who got picked, not just
+            a pre-filled badge. xs size = ~40×56px. */}
+        {pickedCards.length > 0 && (
+          <div className="flex gap-1 mb-2 overflow-hidden">
+            {pickedCards.slice(0, 3).map((card) => (
+              <div
+                key={card.id}
+                className="shrink-0 origin-top-left"
+                style={{ width: 48, transform: "scale(0.4)", transformOrigin: "top left", height: 67 }}
+              >
+                <PlayerCardComponent player={card.player} card={card} size="sm" />
+              </div>
+            ))}
+          </div>
         )}
+        <p className="mono uppercase text-[9px] tracking-[0.1em] text-white/40">
+          {slotSummary}
+        </p>
       </div>
-      <p className="text-white/70 text-xs leading-relaxed mb-2">
-        {comp.subtitle}
-      </p>
-      {/* Mini card row — surfaces the actual prefill picks per spec
-          round 3 §"Tile spec" so users see who got picked, not just
-          a pre-filled badge. xs size = ~40×56px. */}
-      {pickedCards.length > 0 && (
-        <div className="flex gap-1 mb-2 overflow-hidden">
-          {pickedCards.slice(0, 3).map((card) => (
-            <div
-              key={card.id}
-              className="shrink-0 origin-top-left"
-              style={{ width: 48, transform: "scale(0.4)", transformOrigin: "top left", height: 67 }}
-            >
-              <PlayerCardComponent player={card.player} card={card} size="sm" />
-            </div>
-          ))}
-        </div>
-      )}
-      <p className="mono uppercase text-[9px] tracking-[0.1em] text-white/40">
-        {slotSummary}
-      </p>
     </button>
   )
 }
@@ -731,6 +785,39 @@ function RevealScene({
         )}
       </div>
     </motion.div>
+  )
+}
+
+// ---------- RankStat ----------
+// Sprint-8 scoreboard cell — promotes the old inline rank breakdown
+// in the "Your cards" complete state to a stadium-scoreboard line.
+// Zero-count cells render with the rank colour at low opacity so the
+// panel stays visually balanced when a pack pulled none of a tier.
+
+function RankStat({
+  count, label, colorVar,
+}: {
+  count: number
+  label: string
+  colorVar: string
+}) {
+  const has = count > 0
+  return (
+    <div className="bg-white/[0.04] border border-white/10 px-3 py-3 rounded-md">
+      <div
+        className="font-display tab leading-none"
+        style={{
+          fontSize: 32,
+          color: has ? `var(${colorVar})` : "rgba(255,255,255,0.25)",
+          letterSpacing: "-0.01em",
+        }}
+      >
+        {count}
+      </div>
+      <div className="mono uppercase text-[9px] tracking-[0.14em] text-white/55 mt-1.5">
+        {label}
+      </div>
+    </div>
   )
 }
 

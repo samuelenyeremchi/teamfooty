@@ -309,9 +309,12 @@ export function Dashboard() {
       <HotNewsCarousel />
 
       {/* Comps carousel — full-bleed across the viewport, unrounded.
-          Horizontal slide with 3s dwell, drops Best Performance and
-          View All per spec. Sits between hot-news and TodoBar so it's
-          the visual anchor of the page. */}
+          v5 hero scoreboard: per-comp accent stripe on the left edge,
+          live-pulse round dot, comp name lit in the comp colour, and
+          a 3-col bottom row for Vicente's that surfaces Squad Str
+          alongside Your Pts + Rank. Drops Best Performance and View
+          All per the post-pivot spec. Sits between hot-news and
+          TodoBar so it's the visual anchor of the page. */}
       <CompetitionsCarousel />
 
       {/* Lightweight to-do strip. Auto-hides chips as their underlying

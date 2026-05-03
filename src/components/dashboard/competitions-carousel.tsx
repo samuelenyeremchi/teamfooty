@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { motion, AnimatePresence, type PanInfo } from "framer-motion"
-import { ACTIVE_COMPETITIONS, type CompMeta } from "@/lib/competitions-meta"
+import { ACTIVE_COMPETITIONS, type CompMeta, compAccent } from "@/lib/competitions-meta"
 import { useAppStore } from "@/lib/store"
 import { calculateSquadStrength } from "@/lib/scoring"
 import { getStarterSlotKeys } from "@/lib/formations"
@@ -137,7 +137,7 @@ export function CompetitionsCarousel() {
             }}
             style={{ gridArea: "1 / 1" }}
           >
-            <CompSlide comp={comp} data={data ?? null} />
+            <CompSlide comp={comp} data={data ?? null} squadStrength={squadStrength} />
           </motion.div>
         </AnimatePresence>
       </div>
@@ -162,58 +162,115 @@ export function CompetitionsCarousel() {
   )
 }
 
-function CompSlide({ comp, data }: { comp: CompMeta; data: CompSlideData | null }) {
+function CompSlide({
+  comp, data, squadStrength,
+}: {
+  comp: CompMeta
+  data: CompSlideData | null
+  squadStrength: number
+}) {
+  const accent = compAccent(comp.id)
+  const isLineup = comp.kind === "lineup"
   const roundLabel = data?.currentRoundLabel ?? "Pre-tournament"
+  const isLive = Boolean(data?.currentRoundLabel)
+
   return (
-    <div className="border-y border-border-subtle bg-surface-elevated p-5 md:p-6">
-      <div className="mb-3">
-        <div className="mono uppercase text-[10px] tracking-[0.14em] text-muted mb-1.5">
-          <span className="text-primary mr-1">▸</span>
-          {roundLabel}
+    <div className="relative border-y border-border-subtle bg-surface-elevated overflow-hidden">
+      {/* v5 scoreboard chrome — per-comp accent stripe down the left
+          edge. Reads as the side stripe on a broadcast scoreboard band
+          and ties the slide to the comp colour without bleeding into
+          the typography. Sprint-1 tokens (var(--c-*)) consumed via
+          compAccent(). */}
+      <div
+        aria-hidden
+        className="absolute left-0 top-0 bottom-0"
+        style={{ width: 4, background: accent }}
+      />
+
+      <div className="p-5 md:p-6 pl-6 md:pl-7">
+        <div className="mb-3">
+          <div className="mono uppercase text-[10px] tracking-[0.14em] text-muted mb-1.5 flex items-center gap-1.5">
+            {isLive ? (
+              <span
+                aria-hidden
+                className="inline-block tf-pulse"
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: "50%",
+                  background: accent,
+                }}
+              />
+            ) : (
+              <span className="text-primary">▸</span>
+            )}
+            {roundLabel}
+          </div>
+          <div
+            className="font-display uppercase text-2xl md:text-3xl leading-none tracking-tight"
+            style={{ color: accent }}
+          >
+            {comp.name}
+          </div>
         </div>
-        <div className="font-display uppercase text-xl md:text-2xl leading-none text-text-primary tracking-tight">
-          {comp.name}
+
+        <div className="border-t border-border-subtle pt-3 md:pt-4 grid grid-cols-2 gap-3">
+          <SlideStat label="Prize Pool" value={data ? formatCurrency(data.prizePool) : "—"} large />
+          <SlideStat label="Active Mgrs" value={data && data.activeManagers > 0 ? data.activeManagers.toLocaleString() : "—"} large />
         </div>
-      </div>
 
-      <div className="border-t border-border-subtle pt-4 grid grid-cols-2 gap-3">
-        <SlideStat label="Prize Pool" value={data ? formatCurrency(data.prizePool) : "—"} />
-        <SlideStat label="Active Mgrs" value={data && data.activeManagers > 0 ? data.activeManagers.toLocaleString() : "—"} />
-      </div>
+        <div className="border-t border-border-subtle/40 mt-3 md:mt-4 pt-3" />
 
-      <div className="border-t border-border-subtle/40 mt-4 pt-3" />
-
-      <div className="grid grid-cols-2 gap-3">
-        <SlideStat
-          label="Your Points"
-          value={data ? data.yourPoints.toLocaleString() : "—"}
-          tone="brand"
-        />
-        <SlideStat
-          label="Rank"
-          value={data?.yourRank ? `#${data.yourRank.toLocaleString()}` : "—"}
-          tone="brand"
-        />
+        {/* Vicente's gets a 3-col bottom row (Your Pts · Rank · Squad
+            Str) — the squad-strength readout is a meaningful pre-
+            tournament signal that's already calculated upstream and
+            was previously thrown away. Stat comps stay 2-col; they
+            don't have a formation. */}
+        <div className={cn("grid gap-3", isLineup ? "grid-cols-3" : "grid-cols-2")}>
+          <SlideStat
+            label="Your Points"
+            value={data ? data.yourPoints.toLocaleString() : "—"}
+            tone="accent"
+            accent={accent}
+          />
+          <SlideStat
+            label="Rank"
+            value={data?.yourRank ? `#${data.yourRank.toLocaleString()}` : "—"}
+            tone="accent"
+            accent={accent}
+          />
+          {isLineup && (
+            <SlideStat
+              label="Squad Str"
+              value={squadStrength > 0 ? squadStrength.toString() : "—"}
+              tone="accent"
+              accent={accent}
+            />
+          )}
+        </div>
       </div>
     </div>
   )
 }
 
 function SlideStat({
-  label, value, tone,
+  label, value, tone, accent, large,
 }: {
   label: string
   value: string
-  tone?: "brand"
+  tone?: "accent"
+  accent?: string
+  large?: boolean
 }) {
   return (
     <div>
       <div className="eyebrow text-[9px]">{label}</div>
       <div
         className={cn(
-          "serif tab leading-none mt-1.5 text-[24px] md:text-[28px]",
-          tone === "brand" ? "text-primary" : "text-text-primary",
+          "serif tab leading-none mt-1.5",
+          large ? "text-[28px] md:text-[32px]" : "text-[22px] md:text-[24px]",
         )}
+        style={tone === "accent" && accent ? { color: accent } : undefined}
       >
         {value}
       </div>

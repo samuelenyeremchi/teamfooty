@@ -741,31 +741,38 @@ export function PlayerCardComponent({
         </div>
       )}
 
-      {/* LISTED — chunky diagonal price strip cutting across the
-          bottom-right corner. Tilted -32° around its centre so the
-          strip reads as a banner sashing the corner; sized to be
-          unambiguously legible on a thumbnail (price text ~9-10px on
-          sm, ~13-14px on md+). The strip's centre sits inside the
-          card's lower-right quadrant; small overhang past the right
-          edge is clipped by the card root's overflow-hidden. */}
+      {/* LISTED — thin diagonal banner cutting end-to-end across the
+          bottom-right corner, both ends clipped/folded by the card's
+          right + bottom edges (matches the Messi mock the user
+          referenced — clean banner, not a corner badge). The strip
+          is intentionally LONG (extends past both right and bottom
+          edges) so the visible chord reads as a continuous flow
+          rather than a stuck-on chip. Vertical padding is minimal so
+          the price has minimal halo above/below. */}
       {showPrice && price !== undefined && (() => {
         const isMini = size === "sm"
-        const stripPadX = (isMini ? 22 : 34) * scale
-        const stripPadY = (isMini ? 3 : 5) * scale
-        const stripFont = (isMini ? 12 : 16) * scale
-        const stripRight = (isMini ? -16 : -24) * scale
-        const stripBottom = (isMini ? 14 : 22) * scale
+        const stripFont = (isMini ? 11 : 14) * scale
+        const stripPadY = (isMini ? 1.25 : 2) * scale
+        // Explicit width — controls how far the banner extends past
+        // each card edge. Long enough to guarantee both ends fold.
+        const stripWidth = (isMini ? 140 : 220) * scale
+        const stripRight = (isMini ? -46 : -72) * scale
+        const stripBottom = (isMini ? 18 : 28) * scale
         const stripShadow = (isMini ? 1.5 : 2) * scale
-        const label = isMini ? `$${price.toFixed(0)}` : `$${price.toFixed(2)}`
+        const label = isMini
+          ? `LISTED · $${price.toFixed(0)}`
+          : `LISTED · $${price.toFixed(2)}`
         return (
           <div
-            className="absolute z-[25] pointer-events-none"
+            className="absolute z-[25] pointer-events-none flex items-center justify-center"
             style={{
               bottom: stripBottom,
               right: stripRight,
+              width: stripWidth,
+              paddingTop: stripPadY,
+              paddingBottom: stripPadY,
               background: "var(--signal)",
               color: "var(--ink)",
-              padding: `${stripPadY}px ${stripPadX}px`,
               transform: "rotate(-32deg)",
               boxShadow: `${stripShadow}px ${stripShadow}px 0 var(--ink)`,
             }}
@@ -774,7 +781,7 @@ export function PlayerCardComponent({
               className="font-display tab"
               style={{
                 fontSize: stripFont,
-                letterSpacing: "0.02em",
+                letterSpacing: "0.04em",
                 textTransform: "none",
                 whiteSpace: "nowrap",
                 lineHeight: 1,

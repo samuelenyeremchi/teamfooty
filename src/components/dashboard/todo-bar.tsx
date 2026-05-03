@@ -69,7 +69,10 @@ export function TodoBar() {
     ]
   }, [hasClaimed, squad])
 
-  const visible = todos.filter((t) => t.show)
+  // Slice [0] — the OneThingCard hero (above the carousel) renders
+  // the highest-priority pending action. TodoBar covers the
+  // remainder so the same chip doesn't appear in both surfaces.
+  const visible = todos.filter((t) => t.show).slice(1)
 
   // Hide entirely for guests + fully-onboarded users — nothing actionable.
   if (!isAuthenticated || visible.length === 0) return null

@@ -519,36 +519,14 @@ export function PlayerCardComponent({
             {RANK_LABELS[rank]}
           </span>
         </div>
-        {/* Right-slot of the top strip:
-              - sm + listed → compact acid price chip (replaces the
-                rotated ribbon variant which occluded the rating).
-              - md+ → mint cert string ("№ XXXX"). At md+ the LISTED
-                signal is carried by the diagonal corner ribbon below;
-                here we keep the cert intact so collectors still get
-                the per-mint readout. */}
-        {size === "sm" && showPrice && price !== undefined ? (
-          <span
-            className="mono tab"
-            style={{
-              fontSize: 8 * scale,
-              fontWeight: 800,
-              letterSpacing: "0.04em",
-              padding: `${1.5 * scale}px ${4 * scale}px`,
-              background: "var(--signal)",
-              color: "var(--ink)",
-              whiteSpace: "nowrap",
-            }}
-          >
-            ${price.toFixed(0)}
-          </span>
-        ) : size !== "sm" ? (
+        {size !== "sm" && (
           <span
             className="mono tab"
             style={{ fontSize: 7.5 * scale, color: "rgba(246,246,238,0.65)", letterSpacing: "0.08em" }}
           >
             {mintLabel}
           </span>
-        ) : null}
+        )}
       </div>
 
       {/* GIANT RATING — Anton tabular with offset shadow. Sized to
@@ -763,41 +741,56 @@ export function PlayerCardComponent({
         </div>
       )}
 
-      {/* LISTED — corner ribbon at the top-left, rotated -32°. Card
-          stays bright (no dimming) because a listing is still an
-          active asset, not a frozen state like LOCKED/INJURED.
-            * md+: full ribbon — "LISTED · $XX.XX". Placed below the
-              top-strip cert so the rating reads cleanly.
-            * sm: ribbon is suppressed — at thumbnail scale it
-              occluded the rating no matter where it sat; the
-              top-strip price chip (rendered above in the right slot)
-              carries the LISTED signal instead. */}
-      {showPrice && price !== undefined && size !== "sm" && (
-        <div
-          className="absolute z-[25] pointer-events-none"
-          style={{
-            top: 32 * scale,
-            left: -22 * scale,
-            background: "var(--signal)",
-            color: "var(--ink)",
-            padding: `${4 * scale}px ${28 * scale}px`,
-            transform: "rotate(-32deg)",
-            boxShadow: `${2 * scale}px ${2 * scale}px 0 var(--ink)`,
-          }}
-        >
-          <span
-            className="font-display tab"
+      {/* LISTED — diagonal corner ribbon, top-left, rotated -32°.
+          Card stays bright (no dimming) — a listing is an active
+          asset, not a frozen state. Per-size dimensions:
+            * md+ : full ribbon — "LISTED · $XX.XX", generous padding,
+                    sits below the top strip / clear of the rating.
+            * sm  : tight ribbon — "$XX" only (rounded), small padding,
+                    seated HIGH so it crosses the top-strip area
+                    diagonally and stays above the giant rating. The
+                    earlier sm variant sat at top: 26*scale, which
+                    drove the bottom of the rotated band into the
+                    rating's ascender — making the rating
+                    unreadable on thumbnails. */}
+      {showPrice && price !== undefined && (() => {
+        const isMini = size === "sm"
+        const ribbonPadX = (isMini ? 10 : 28) * scale
+        const ribbonPadY = (isMini ? 1.25 : 4) * scale
+        const ribbonFont = (isMini ? 8 : 11) * scale
+        const ribbonLeft = (isMini ? -12 : -22) * scale
+        // sm sits in the top-strip band so the ribbon clears the
+        // rating below; md+ sits just under the top strip (32*scale).
+        const ribbonTop = (isMini ? 4 : 32) * scale
+        const ribbonShadow = (isMini ? 1 : 2) * scale
+        const label = isMini ? `$${price.toFixed(0)}` : `LISTED · $${price.toFixed(2)}`
+        return (
+          <div
+            className="absolute z-[25] pointer-events-none"
             style={{
-              fontSize: 11 * scale,
-              letterSpacing: "0.04em",
-              textTransform: "none",
-              whiteSpace: "nowrap",
+              top: ribbonTop,
+              left: ribbonLeft,
+              background: "var(--signal)",
+              color: "var(--ink)",
+              padding: `${ribbonPadY}px ${ribbonPadX}px`,
+              transform: "rotate(-32deg)",
+              boxShadow: `${ribbonShadow}px ${ribbonShadow}px 0 var(--ink)`,
             }}
           >
-            LISTED · ${price.toFixed(2)}
-          </span>
-        </div>
-      )}
+            <span
+              className="font-display tab"
+              style={{
+                fontSize: ribbonFont,
+                letterSpacing: "0.04em",
+                textTransform: "none",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {label}
+            </span>
+          </div>
+        )
+      })()}
 
       {/* LOCKED / INJURED / SOLD — full-card dim + rotated stamp
           centre-card. Stamp colour signals the state (LOCKED blue,

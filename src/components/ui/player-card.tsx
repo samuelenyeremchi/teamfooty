@@ -231,7 +231,13 @@ export function PlayerCardComponent({
   const finish = rankFinishClass(rank)
   const tColor = rankColor(rank)
   const scale = SIZE_SCALE[size]
-  const showStats = size !== "sm"
+  // Ability stat band (PAC/SHO/PAS/DRI/DEF/PHY) renders at every size
+  // now — the v3 sm rendering hid it, but a thumbnail without ability
+  // data plus a name in the rank-color band reads as a wireframe.
+  // Keeping the band at sm anchors the card with FIFA-card-style
+  // ability rows; the labels go very small (~6px) but the values
+  // (~11px) read fine on a 96-px card.
+  const showStats = true
   const isWC = rank === "world-class"
   // Tilt + foil parallax. Returns identity values when disabled or when
   // the user prefers reduced motion — handlers stay attached but the
@@ -468,61 +474,60 @@ export function PlayerCardComponent({
           enough chrome already; the corner crosshairs were reading as
           decoration on top of a busy face. */}
 
-      {/* TOP STRIP — tier letter chip + RANK label + mint cert. Shifted
-          right of the wordmark stripe so the country name reads
-          uninterrupted from top to bottom. Hidden at sm — the mini
-          card drops the cert chrome entirely and lets the rating +
-          POS chip carry the identity. The bottom name band (rendered
-          at sm only, see below) anchors the card with the rank
-          colour. */}
-      {size !== "sm" && (
-        <div
-          className="absolute z-10 flex items-center justify-between"
-          style={{
-            top: frame,
-            left: contentLeft,
-            right: frame,
-            height: 22 * scale,
-            padding: `0 ${8 * scale}px`,
-            background: "rgba(11,11,12,0.85)",
-            borderBottom: `1px solid ${tColor}55`,
-          }}
-        >
-          <div className="flex items-center" style={{ gap: 5 * scale }}>
-            <span
-              className="mono"
-              style={{
-                fontSize: 8.5 * scale,
-                fontWeight: 800,
-                letterSpacing: "0.06em",
-                padding: `${1.5 * scale}px ${4 * scale}px`,
-                background: tColor,
-                color: "var(--ink)",
-              }}
-            >
-              {tierLetter(rank)}
-            </span>
-            <span
-              className="mono"
-              style={{
-                fontSize: 7.5 * scale,
-                fontWeight: 700,
-                color: tColor,
-                letterSpacing: "0.16em",
-                textTransform: "uppercase",
-              }}
-            >
-              {RANK_LABELS[rank]}
-            </span>
-          </div>
+      {/* TOP STRIP — tier letter chip + RANK label + (md+ only) mint
+          cert. Shifted right of the wordmark stripe so the country
+          name reads uninterrupted from top to bottom. At sm we keep
+          the strip but drop the mint cert (cramped at thumbnail) so
+          the chrome doesn't disappear entirely — without this the
+          mini reads as a wireframe with dead space above the rating. */}
+      <div
+        className="absolute z-10 flex items-center justify-between"
+        style={{
+          top: frame,
+          left: contentLeft,
+          right: frame,
+          height: 22 * scale,
+          padding: `0 ${8 * scale}px`,
+          background: "rgba(11,11,12,0.85)",
+          borderBottom: `1px solid ${tColor}55`,
+        }}
+      >
+        <div className="flex items-center" style={{ gap: 5 * scale }}>
+          <span
+            className="mono"
+            style={{
+              fontSize: 8.5 * scale,
+              fontWeight: 800,
+              letterSpacing: "0.06em",
+              padding: `${1.5 * scale}px ${4 * scale}px`,
+              background: tColor,
+              color: "var(--ink)",
+            }}
+          >
+            {tierLetter(rank)}
+          </span>
+          <span
+            className="mono"
+            style={{
+              fontSize: 7.5 * scale,
+              fontWeight: 700,
+              color: tColor,
+              letterSpacing: "0.16em",
+              textTransform: "uppercase",
+            }}
+          >
+            {RANK_LABELS[rank]}
+          </span>
+        </div>
+        {size !== "sm" && (
           <span
             className="mono tab"
             style={{ fontSize: 7.5 * scale, color: "rgba(246,246,238,0.65)", letterSpacing: "0.08em" }}
           >
             {mintLabel}
           </span>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* GIANT RATING — Anton tabular with offset shadow. Sized to
           ~30% of card width via fontSize 56*scale; far smaller than the
@@ -592,7 +597,9 @@ export function PlayerCardComponent({
       {/* Captain — stitched ribbon graphic, rotated -6° so it reads as a
           sewn band over the chrome. Sits to the LEFT of the position
           chip (the chip stays anchored top-right; the ribbon overhangs
-          inward). Replaces the legacy yellow rotated chip. */}
+          inward). The ribbon is scaled down at sm — at full scale on a
+          96-px thumbnail it eats ~30% of the card face, so we drop to
+          0.55 of the per-size scale to keep it proportionate. */}
       {isCaptain && (
         <div
           className="absolute z-20"
@@ -603,103 +610,84 @@ export function PlayerCardComponent({
           }}
           aria-label="Captain"
         >
-          <CaptainRibbon s={scale} />
+          <CaptainRibbon s={size === "sm" ? scale * 0.55 : scale} />
         </div>
       )}
 
-      {/* NAME — two layouts:
-          * sm (mini)  → poster-style full-width rank-color band at the
-                         bottom showing surname only. Anchors the card
-                         visually since there's no stat band at this
-                         size.
-          * md+ (full) → last name with rank-color underline and (only
-                         when the wordmark is OFF — i.e. never at md+)
-                         a country line beneath. */}
-      {size === "sm" ? (
+      {/* NAME block — last name + rank-color underline at md+, plus
+          a country line beneath when there's no side wordmark to
+          carry the country signal (i.e. only at sm where the wordmark
+          is off — but at sm we also drop the country line because the
+          flag tile + top strip already cover it, and the name block
+          needs to stay tight to fit between the rating and the stat
+          band). At sm: surname only, no underline. */}
+      <div
+        className="absolute z-[3]"
+        style={{
+          left: contentLeft + 8 * scale,
+          right: frame + 8 * scale,
+          top: size === "sm"
+            // sm: surname sits ~24px above the stat band, leaving 4-6px
+            // breathing room between the bottom of the rating and the
+            // top of the surname.
+            ? `calc(100% - ${56 * scale}px)`
+            // md+: full name block above the stat band
+            : `calc(100% - ${100 * scale}px)`,
+        }}
+      >
         <div
-          className="absolute z-[3]"
+          className="font-display"
           style={{
-            left: frame,
-            right: frame,
-            bottom: frame,
-            background: tColor,
-            color: "var(--ink)",
-            padding: `${3 * scale}px ${4 * scale}px`,
-            textAlign: "center",
+            fontSize: size === "sm" ? Math.min(16, 15 * scale) : Math.min(28, 22 * scale),
+            lineHeight: 0.9,
+            color: "var(--paper)",
+            letterSpacing: "0.005em",
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
           }}
         >
-          <div
-            className="font-display"
-            style={{
-              fontSize: Math.min(13, 12 * scale),
-              lineHeight: 1,
-              letterSpacing: "0.005em",
-              whiteSpace: "nowrap",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              textTransform: "uppercase",
-            }}
-          >
-            {player.shortName}
-          </div>
+          {player.shortName}
         </div>
-      ) : (
-        <div
-          className="absolute z-[3]"
-          style={{
-            left: contentLeft + 8 * scale,
-            right: frame + 8 * scale,
-            top: showStats ? `calc(100% - ${100 * scale}px)` : `calc(100% - ${50 * scale}px)`,
-          }}
-        >
-          <div
-            className="font-display"
-            style={{
-              fontSize: Math.min(28, 22 * scale),
-              lineHeight: 0.9,
-              color: "var(--paper)",
-              letterSpacing: "0.005em",
-              whiteSpace: "nowrap",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-            }}
-          >
-            {player.shortName}
-          </div>
-          <div
-            style={{
-              marginTop: 3 * scale,
-              height: Math.max(1, 1.5 * scale),
-              background: tColor,
-              width: "40%",
-            }}
-          />
-          {/* Country line — only renders when the wordmark stripe is
-              OFF (sm). Above sm the country already reads from the
-              side wordmark + the flag tile; rendering it again here
-              would be the third repetition. The Player type doesn't
-              carry club data at WC time so we don't substitute a
-              club name; the line just collapses. */}
-          {!hasWordmark && (
+        {/* Underline + country line — md+ only. At sm we keep the name
+            tight (just the surname) so the rating + flag carry the
+            visual weight above the ability stat band. */}
+        {size !== "sm" && (
+          <>
             <div
-              className="mono"
               style={{
-                fontSize: 8 * scale,
-                fontWeight: 600,
-                color: "rgba(246,246,238,0.7)",
-                letterSpacing: "0.16em",
-                marginTop: 4 * scale,
-                textTransform: "uppercase",
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
+                marginTop: 3 * scale,
+                height: Math.max(1, 1.5 * scale),
+                background: tColor,
+                width: "40%",
               }}
-            >
-              {player.nationality}
-            </div>
-          )}
-        </div>
-      )}
+            />
+            {/* Country line only renders when the wordmark stripe is
+                OFF (never at md+ today since hasWordmark is true).
+                Future-proof so a "no wordmark" md+ variant still has a
+                country fallback. The Player type doesn't carry club
+                data at WC time so we don't substitute a club name. */}
+            {!hasWordmark && (
+              <div
+                className="mono"
+                style={{
+                  fontSize: 8 * scale,
+                  fontWeight: 600,
+                  color: "rgba(246,246,238,0.7)",
+                  letterSpacing: "0.16em",
+                  marginTop: 4 * scale,
+                  textTransform: "uppercase",
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                }}
+              >
+                {player.nationality}
+              </div>
+            )}
+          </>
+        )}
+      </div>
 
       {/* BOTTOM STAT BAND — tier-tinted, ink text. The strongest signal
           on the card and the move that gives it the diecut/scoreboard
@@ -757,33 +745,49 @@ export function PlayerCardComponent({
           stays bright (no dimming) because a listing is still an
           active asset, not a frozen state like LOCKED/INJURED. The
           band-style price overlay was the v3 treatment; this ribbon
-          reads as "for sale" without obscuring the card art. */}
-      {showPrice && price !== undefined && (
-        <div
-          className="absolute z-[25] pointer-events-none"
-          style={{
-            top: 32 * scale,
-            left: -22 * scale,
-            background: "var(--signal)",
-            color: "var(--ink)",
-            padding: `${4 * scale}px ${28 * scale}px`,
-            transform: "rotate(-32deg)",
-            boxShadow: `${2 * scale}px ${2 * scale}px 0 var(--ink)`,
-          }}
-        >
-          <span
-            className="font-display tab"
+          reads as "for sale" without obscuring the card art.
+          Dimensions scale per size:
+            * md+: full ribbon — "LISTED · $XX.XX", generous padding
+            * sm:  compact — price only ("$XX.XX"), tighter padding so
+                   the ribbon doesn't run wider than the 96-px card
+                   face (the v5 brief had it at md+ only; we keep a
+                   mini variant so listings still surface on
+                   thumbnails). */}
+      {showPrice && price !== undefined && (() => {
+        const isMini = size === "sm"
+        const ribbonPadX = (isMini ? 14 : 28) * scale
+        const ribbonPadY = (isMini ? 2.5 : 4) * scale
+        const ribbonFont = (isMini ? 8.5 : 11) * scale
+        const ribbonLeft = (isMini ? -14 : -22) * scale
+        const ribbonTop = (isMini ? 26 : 32) * scale
+        const ribbonShadow = (isMini ? 1.5 : 2) * scale
+        return (
+          <div
+            className="absolute z-[25] pointer-events-none"
             style={{
-              fontSize: 11 * scale,
-              letterSpacing: "0.04em",
-              textTransform: "none",
-              whiteSpace: "nowrap",
+              top: ribbonTop,
+              left: ribbonLeft,
+              background: "var(--signal)",
+              color: "var(--ink)",
+              padding: `${ribbonPadY}px ${ribbonPadX}px`,
+              transform: "rotate(-32deg)",
+              boxShadow: `${ribbonShadow}px ${ribbonShadow}px 0 var(--ink)`,
             }}
           >
-            LISTED · ${price.toFixed(2)}
-          </span>
-        </div>
-      )}
+            <span
+              className="font-display tab"
+              style={{
+                fontSize: ribbonFont,
+                letterSpacing: "0.04em",
+                textTransform: "none",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {isMini ? `$${price.toFixed(2)}` : `LISTED · $${price.toFixed(2)}`}
+            </span>
+          </div>
+        )
+      })()}
 
       {/* LOCKED / INJURED / SOLD — full-card dim + rotated stamp
           centre-card. Stamp colour signals the state (LOCKED blue,

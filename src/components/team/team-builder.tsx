@@ -9,6 +9,7 @@ import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { FORMATIONS, type FormationConfig } from "@/lib/formations"
+import { compAccent, DEFAULT_COMP_ID } from "@/lib/competitions-meta"
 import { getNationGradient } from "@/lib/nation-colors"
 import { useAppStore } from "@/lib/store"
 import { LineupFillToggle } from "./lineup-fill-toggle"
@@ -87,6 +88,12 @@ function buildSlots(formation: FormationConfig): Slot[] {
 }
 
 export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }: TeamBuilderProps) {
+  // Per-comp pitch accent — Sprint-1 token consumed via the helper.
+  // Vicente's reads brand-acid; future stat-comp pitches (if/when
+  // they reuse this builder) inherit their own accent. Falls back
+  // to DEFAULT_COMP_ID's accent when no compId is supplied so the
+  // chrome never goes unlit.
+  const accent = compAccent(compId ?? DEFAULT_COMP_ID)
   const savedFormation = initialSquad?.formationId
     ? FORMATIONS.find((f) => f.id === initialSquad.formationId) || FORMATIONS[0]
     : FORMATIONS[0]
@@ -445,6 +452,26 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }
           `,
         }}
       >
+        {/* Sprint-6 v5 chrome — per-comp accent stripe across the
+            top of the pitch so the surface reads as part of the same
+            stadium-scoreboard family as the dashboard carousel and
+            ONE-THING chip. Sits above the toggles + slots (z-30). */}
+        <div
+          aria-hidden
+          className="absolute top-0 left-0 right-0 z-30"
+          style={{ height: 3, background: accent }}
+        />
+        {/* Soft accent glow tucked into the upper-centre of the
+            pitch — adds the comp colour as a stadium-light wash
+            without disturbing the green pitch identity. */}
+        <div
+          aria-hidden
+          className="absolute pointer-events-none"
+          style={{
+            inset: 0,
+            background: `radial-gradient(60% 28% at 50% 0%, color-mix(in srgb, ${accent} 22%, transparent) 0%, transparent 70%)`,
+          }}
+        />
         {/* Metric toggle — top-right of the pitch, above the forwards
             row. Switches the giant rating number on every lineup card
             from "rating" (FIFA card overall) to "avg pts" (sum / matches
@@ -524,6 +551,24 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }
           className="hidden md:block relative rounded-2xl border border-border-subtle p-5 md:p-8 overflow-hidden"
           style={{ background: "linear-gradient(180deg, #0d2819 0%, #07180f 100%)", minHeight: 720 }}
         >
+          {/* Sprint-6 v5 chrome — per-comp accent stripe across the
+              top of the pitch and a soft accent wash tucked into
+              the upper edge. Same chrome language as the dashboard
+              carousel slide and ONE-THING chip so the team builder
+              reads as a sibling surface. */}
+          <div
+            aria-hidden
+            className="absolute top-0 left-0 right-0 z-30"
+            style={{ height: 4, background: accent }}
+          />
+          <div
+            aria-hidden
+            className="absolute pointer-events-none"
+            style={{
+              inset: 0,
+              background: `radial-gradient(50% 22% at 50% 0%, color-mix(in srgb, ${accent} 18%, transparent) 0%, transparent 70%)`,
+            }}
+          />
           {/* Metric toggle (desktop). Same affordance as the mobile pitch
               header — sits flush in the top-right corner above the
               forwards row. */}
@@ -551,7 +596,11 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }
               edge of the pitch is clear (Lineup Fill on the left,
               rating/avg-pts on the right). */}
           <div className="absolute top-12 left-5 flex items-center gap-2.5 z-10">
-            <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+            <span
+              aria-hidden
+              className="tf-pulse"
+              style={{ width: 6, height: 6, borderRadius: "50%", background: accent, display: "inline-block" }}
+            />
             <span className="eyebrow text-text-secondary">Formation · {formation.label}</span>
           </div>
           <div className="absolute top-12 right-5 mono text-[10px] text-muted tracking-[0.1em] z-10">

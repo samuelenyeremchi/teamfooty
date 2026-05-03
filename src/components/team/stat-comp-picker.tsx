@@ -239,10 +239,12 @@ export function StatCompPicker({ comp, roundId, lockAt }: StatCompPickerProps) {
               Lights the stat-comp pitch with the same colour family
               as the dashboard carousel slide for that comp
               (Cristiano's = orange, Lionel's = sky, Luka's = violet,
-              Ngolo's = green, Thibaut's = sky). */}
+              Ngolo's = green, Thibaut's = sky). z-10 stays under the
+              page-level comp dropdown (z-30) so opening it doesn't
+              get sliced by this strip. */}
           <div
             aria-hidden
-            className="absolute top-0 left-0 right-0 z-30"
+            className="absolute top-0 left-0 right-0 z-10"
             style={{ height: 3, background: compAccent(comp.id) }}
           />
           <div

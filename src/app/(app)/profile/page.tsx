@@ -443,6 +443,8 @@ function ProfilePageInner() {
                     card={card}
                     size="sm"
                     isCaptain={squad.captainCardId === card.id}
+                    showPrice={card.isListed && card.listPrice != null}
+                    price={card.listPrice ?? undefined}
                     onClick={() => setSelectedCard(card)}
                   />
                 </div>

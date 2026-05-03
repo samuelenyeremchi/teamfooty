@@ -26,6 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { TodoBar } from "@/components/dashboard/todo-bar"
 import { HotNewsCarousel } from "@/components/dashboard/hot-news-carousel"
 import { CompetitionsCarousel } from "@/components/dashboard/competitions-carousel"
+import { OneThingCard } from "@/components/dashboard/one-thing-card"
 import { CompDropdown } from "@/components/ui/comp-dropdown"
 import { ACTIVE_COMPETITIONS, DEFAULT_COMP_ID } from "@/lib/competitions-meta"
 import { ManagerCard, type ManagerCardData } from "@/components/dashboard/manager-card"
@@ -308,17 +309,24 @@ export function Dashboard() {
           Consumption-only — no interaction, no dwell, no chevron. */}
       <HotNewsCarousel />
 
+      {/* ONE-THING decision card — promotes the user's single most
+          pressing pending action (claim → squad → captain) to a hero
+          CTA above the scoreboard. Hides entirely once the user is
+          fully onboarded; sliced [0] off TodoBar so the same chip
+          doesn't render twice. */}
+      <OneThingCard />
+
       {/* Comps carousel — full-bleed across the viewport, unrounded.
           v5 hero scoreboard: per-comp accent stripe on the left edge,
           live-pulse round dot, comp name lit in the comp colour, and
           a 3-col bottom row for Vicente's that surfaces Squad Str
           alongside Your Pts + Rank. Drops Best Performance and View
-          All per the post-pivot spec. Sits between hot-news and
-          TodoBar so it's the visual anchor of the page. */}
+          All per the post-pivot spec. */}
       <CompetitionsCarousel />
 
-      {/* Lightweight to-do strip. Auto-hides chips as their underlying
-          state resolves. */}
+      {/* Lightweight to-do strip — secondary outstanding actions.
+          Skips the top action (handled by OneThingCard). Auto-hides
+          chips as their underlying state resolves. */}
       <TodoBar />
 
       <div className="px-5 md:px-10 pt-4 md:pt-6 pb-16">

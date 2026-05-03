@@ -741,45 +741,44 @@ export function PlayerCardComponent({
         </div>
       )}
 
-      {/* LISTED — compact corner flag at the bottom-right. A small
-          rotated badge whose bounding rect intentionally extends past
-          the card's right + bottom edges so the card root's
-          overflow-hidden chrome CLIPS it into a triangular corner-flag
-          silhouette (matches the user's sketch — a folded corner with
-          the price reading along the diagonal, NOT a wide diagonal
-          strip across the stat band). */}
+      {/* LISTED — chunky diagonal price strip cutting across the
+          bottom-right corner. Tilted -32° around its centre so the
+          strip reads as a banner sashing the corner; sized to be
+          unambiguously legible on a thumbnail (price text ~9-10px on
+          sm, ~13-14px on md+). The strip's centre sits inside the
+          card's lower-right quadrant; small overhang past the right
+          edge is clipped by the card root's overflow-hidden. */}
       {showPrice && price !== undefined && (() => {
         const isMini = size === "sm"
-        const flagW = (isMini ? 30 : 50) * scale
-        const flagH = (isMini ? 11 : 16) * scale
-        const flagFont = (isMini ? 7.5 : 10) * scale
+        const stripPadX = (isMini ? 22 : 34) * scale
+        const stripPadY = (isMini ? 3 : 5) * scale
+        const stripFont = (isMini ? 12 : 16) * scale
+        const stripRight = (isMini ? -16 : -24) * scale
+        const stripBottom = (isMini ? 14 : 22) * scale
+        const stripShadow = (isMini ? 1.5 : 2) * scale
         const label = isMini ? `$${price.toFixed(0)}` : `$${price.toFixed(2)}`
         return (
           <div
-            className="absolute z-[25] pointer-events-none flex items-center justify-center"
+            className="absolute z-[25] pointer-events-none"
             style={{
-              // Negative offsets pull the rotated rect out past the
-              // card edges. The visible portion ends up as a clean
-              // triangle hugging the bottom-right corner.
-              bottom: -flagH / 3,
-              right: -flagW / 3,
-              width: flagW,
-              height: flagH,
+              bottom: stripBottom,
+              right: stripRight,
               background: "var(--signal)",
               color: "var(--ink)",
-              transform: "rotate(-45deg)",
-              transformOrigin: "center",
-              boxShadow: `${1 * scale}px ${1 * scale}px 0 var(--ink)`,
+              padding: `${stripPadY}px ${stripPadX}px`,
+              transform: "rotate(-32deg)",
+              boxShadow: `${stripShadow}px ${stripShadow}px 0 var(--ink)`,
             }}
           >
             <span
               className="font-display tab"
               style={{
-                fontSize: flagFont,
+                fontSize: stripFont,
                 letterSpacing: "0.02em",
                 textTransform: "none",
                 whiteSpace: "nowrap",
                 lineHeight: 1,
+                fontWeight: 800,
               }}
             >
               {label}

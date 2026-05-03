@@ -741,27 +741,22 @@ export function PlayerCardComponent({
         </div>
       )}
 
-      {/* LISTED — diagonal corner strip across the BOTTOM-RIGHT
-          corner. Swept across the corner where the right-most stat
-          cells (DEF/PHY) sit so the rating, name, captain ribbon and
-          flag tile up top all stay clear. Card stays bright (no
-          dimming) — a listing is an active asset, not a frozen state.
-          Per-size dimensions:
-            * md+ : full strip — "LISTED · $XX.XX", generous padding.
-            * sm  : tight strip — "$XX" only (rounded), small padding,
-                    so the strip clips cleanly across the corner. */}
+      {/* LISTED — chunky diagonal price strip cutting across the
+          bottom-right corner. Tilted -32° around its centre so the
+          strip reads as a banner sashing the corner; sized to be
+          unambiguously legible on a thumbnail (price text ~9-10px on
+          sm, ~13-14px on md+). The strip's centre sits inside the
+          card's lower-right quadrant; small overhang past the right
+          edge is clipped by the card root's overflow-hidden. */}
       {showPrice && price !== undefined && (() => {
         const isMini = size === "sm"
-        const stripPadX = (isMini ? 12 : 28) * scale
-        const stripPadY = (isMini ? 1.5 : 4) * scale
-        const stripFont = (isMini ? 8 : 11) * scale
-        const stripRight = (isMini ? -14 : -22) * scale
-        // Anchor to the bottom — sm sits closer to the very corner so
-        // the strip doesn't bury the ability stat values; md+ has more
-        // headroom and sits a hair higher.
-        const stripBottom = (isMini ? 6 : 14) * scale
-        const stripShadow = (isMini ? 1 : 2) * scale
-        const label = isMini ? `$${price.toFixed(0)}` : `LISTED · $${price.toFixed(2)}`
+        const stripPadX = (isMini ? 22 : 34) * scale
+        const stripPadY = (isMini ? 3 : 5) * scale
+        const stripFont = (isMini ? 12 : 16) * scale
+        const stripRight = (isMini ? -16 : -24) * scale
+        const stripBottom = (isMini ? 14 : 22) * scale
+        const stripShadow = (isMini ? 1.5 : 2) * scale
+        const label = isMini ? `$${price.toFixed(0)}` : `$${price.toFixed(2)}`
         return (
           <div
             className="absolute z-[25] pointer-events-none"
@@ -772,7 +767,6 @@ export function PlayerCardComponent({
               color: "var(--ink)",
               padding: `${stripPadY}px ${stripPadX}px`,
               transform: "rotate(-32deg)",
-              transformOrigin: "100% 100%",
               boxShadow: `${stripShadow}px ${stripShadow}px 0 var(--ink)`,
             }}
           >
@@ -780,9 +774,11 @@ export function PlayerCardComponent({
               className="font-display tab"
               style={{
                 fontSize: stripFont,
-                letterSpacing: "0.04em",
+                letterSpacing: "0.02em",
                 textTransform: "none",
                 whiteSpace: "nowrap",
+                lineHeight: 1,
+                fontWeight: 800,
               }}
             >
               {label}

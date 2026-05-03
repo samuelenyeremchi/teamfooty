@@ -470,53 +470,59 @@ export function PlayerCardComponent({
 
       {/* TOP STRIP — tier letter chip + RANK label + mint cert. Shifted
           right of the wordmark stripe so the country name reads
-          uninterrupted from top to bottom. */}
-      <div
-        className="absolute z-10 flex items-center justify-between"
-        style={{
-          top: frame,
-          left: contentLeft,
-          right: frame,
-          height: 22 * scale,
-          padding: `0 ${8 * scale}px`,
-          background: "rgba(11,11,12,0.85)",
-          borderBottom: `1px solid ${tColor}55`,
-        }}
-      >
-        <div className="flex items-center" style={{ gap: 5 * scale }}>
+          uninterrupted from top to bottom. Hidden at sm — the mini
+          card drops the cert chrome entirely and lets the rating +
+          POS chip carry the identity. The bottom name band (rendered
+          at sm only, see below) anchors the card with the rank
+          colour. */}
+      {size !== "sm" && (
+        <div
+          className="absolute z-10 flex items-center justify-between"
+          style={{
+            top: frame,
+            left: contentLeft,
+            right: frame,
+            height: 22 * scale,
+            padding: `0 ${8 * scale}px`,
+            background: "rgba(11,11,12,0.85)",
+            borderBottom: `1px solid ${tColor}55`,
+          }}
+        >
+          <div className="flex items-center" style={{ gap: 5 * scale }}>
+            <span
+              className="mono"
+              style={{
+                fontSize: 8.5 * scale,
+                fontWeight: 800,
+                letterSpacing: "0.06em",
+                padding: `${1.5 * scale}px ${4 * scale}px`,
+                background: tColor,
+                color: "var(--ink)",
+              }}
+            >
+              {tierLetter(rank)}
+            </span>
+            <span
+              className="mono"
+              style={{
+                fontSize: 7.5 * scale,
+                fontWeight: 700,
+                color: tColor,
+                letterSpacing: "0.16em",
+                textTransform: "uppercase",
+              }}
+            >
+              {RANK_LABELS[rank]}
+            </span>
+          </div>
           <span
-            className="mono"
-            style={{
-              fontSize: 8.5 * scale,
-              fontWeight: 800,
-              letterSpacing: "0.06em",
-              padding: `${1.5 * scale}px ${4 * scale}px`,
-              background: tColor,
-              color: "var(--ink)",
-            }}
+            className="mono tab"
+            style={{ fontSize: 7.5 * scale, color: "rgba(246,246,238,0.65)", letterSpacing: "0.08em" }}
           >
-            {tierLetter(rank)}
-          </span>
-          <span
-            className="mono"
-            style={{
-              fontSize: 7.5 * scale,
-              fontWeight: 700,
-              color: tColor,
-              letterSpacing: "0.16em",
-              textTransform: "uppercase",
-            }}
-          >
-            {RANK_LABELS[rank]}
+            {mintLabel}
           </span>
         </div>
-        <span
-          className="mono tab"
-          style={{ fontSize: 7.5 * scale, color: "rgba(246,246,238,0.65)", letterSpacing: "0.08em" }}
-        >
-          {mintLabel}
-        </span>
-      </div>
+      )}
 
       {/* GIANT RATING — Anton tabular with offset shadow. Sized to
           ~30% of card width via fontSize 56*scale; far smaller than the
@@ -601,62 +607,99 @@ export function PlayerCardComponent({
         </div>
       )}
 
-      {/* NAME block — last name, tier-color underline, nation · club. */}
-      <div
-        className="absolute z-[3]"
-        style={{
-          left: contentLeft + 8 * scale,
-          right: frame + 8 * scale,
-          top: showStats ? `calc(100% - ${100 * scale}px)` : `calc(100% - ${50 * scale}px)`,
-        }}
-      >
+      {/* NAME — two layouts:
+          * sm (mini)  → poster-style full-width rank-color band at the
+                         bottom showing surname only. Anchors the card
+                         visually since there's no stat band at this
+                         size.
+          * md+ (full) → last name with rank-color underline and (only
+                         when the wordmark is OFF — i.e. never at md+)
+                         a country line beneath. */}
+      {size === "sm" ? (
         <div
-          className="font-display"
+          className="absolute z-[3]"
           style={{
-            fontSize: Math.min(28, 22 * scale),
-            lineHeight: 0.9,
-            color: "var(--paper)",
-            letterSpacing: "0.005em",
-            whiteSpace: "nowrap",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
+            left: frame,
+            right: frame,
+            bottom: frame,
+            background: tColor,
+            color: "var(--ink)",
+            padding: `${3 * scale}px ${4 * scale}px`,
+            textAlign: "center",
           }}
         >
-          {player.shortName}
-        </div>
-        <div
-          style={{
-            marginTop: 3 * scale,
-            height: Math.max(1, 1.5 * scale),
-            background: tColor,
-            width: "40%",
-          }}
-        />
-        {/* Country line under the underline — only renders when the
-            wordmark stripe is OFF (i.e. at sm). Above sm the country
-            already reads from the side wordmark + the flag tile, so a
-            third repetition here is wasted real estate. The Player
-            type doesn't carry club affiliation at WC time so we don't
-            substitute a club name; the line just collapses. */}
-        {!hasWordmark && (
           <div
-            className="mono"
+            className="font-display"
             style={{
-              fontSize: 8 * scale,
-              fontWeight: 600,
-              color: "rgba(246,246,238,0.7)",
-              letterSpacing: "0.16em",
-              marginTop: 4 * scale,
+              fontSize: Math.min(13, 12 * scale),
+              lineHeight: 1,
+              letterSpacing: "0.005em",
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
               textTransform: "uppercase",
+            }}
+          >
+            {player.shortName}
+          </div>
+        </div>
+      ) : (
+        <div
+          className="absolute z-[3]"
+          style={{
+            left: contentLeft + 8 * scale,
+            right: frame + 8 * scale,
+            top: showStats ? `calc(100% - ${100 * scale}px)` : `calc(100% - ${50 * scale}px)`,
+          }}
+        >
+          <div
+            className="font-display"
+            style={{
+              fontSize: Math.min(28, 22 * scale),
+              lineHeight: 0.9,
+              color: "var(--paper)",
+              letterSpacing: "0.005em",
               whiteSpace: "nowrap",
               overflow: "hidden",
               textOverflow: "ellipsis",
             }}
           >
-            {player.nationality}
+            {player.shortName}
           </div>
-        )}
-      </div>
+          <div
+            style={{
+              marginTop: 3 * scale,
+              height: Math.max(1, 1.5 * scale),
+              background: tColor,
+              width: "40%",
+            }}
+          />
+          {/* Country line — only renders when the wordmark stripe is
+              OFF (sm). Above sm the country already reads from the
+              side wordmark + the flag tile; rendering it again here
+              would be the third repetition. The Player type doesn't
+              carry club data at WC time so we don't substitute a
+              club name; the line just collapses. */}
+          {!hasWordmark && (
+            <div
+              className="mono"
+              style={{
+                fontSize: 8 * scale,
+                fontWeight: 600,
+                color: "rgba(246,246,238,0.7)",
+                letterSpacing: "0.16em",
+                marginTop: 4 * scale,
+                textTransform: "uppercase",
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              {player.nationality}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* BOTTOM STAT BAND — tier-tinted, ink text. The strongest signal
           on the card and the move that gives it the diecut/scoreboard

@@ -752,7 +752,16 @@ export function PlayerCardComponent({
       {showPrice && price !== undefined && (() => {
         const isMini = size === "sm"
         const stripFont = (isMini ? 11 : 14) * scale
-        const stripPadY = (isMini ? 1.25 : 2) * scale
+        // Top padding > bottom padding because Anton (display font)
+        // sits a hair high in its line box — equal padding looked
+        // bottom-heavy on screen.
+        const stripPadTop = (isMini ? 2.25 : 3.25) * scale
+        const stripPadBottom = (isMini ? 1.25 : 2) * scale
+        // After rotation the visible chord's midpoint sits a few px
+        // LEFT of the strip's geometric centre. Adding right-side
+        // padding nudges the centred text leftward into the visible
+        // midpoint so the price reads on-axis with the corner.
+        const stripPadRight = (isMini ? 16 : 26) * scale
         // Explicit width — controls how far the banner extends past
         // each card edge. Long enough to guarantee both ends fold.
         const stripWidth = (isMini ? 140 : 220) * scale
@@ -769,8 +778,9 @@ export function PlayerCardComponent({
               bottom: stripBottom,
               right: stripRight,
               width: stripWidth,
-              paddingTop: stripPadY,
-              paddingBottom: stripPadY,
+              paddingTop: stripPadTop,
+              paddingBottom: stripPadBottom,
+              paddingRight: stripPadRight,
               background: "var(--signal)",
               color: "var(--ink)",
               transform: "rotate(-32deg)",

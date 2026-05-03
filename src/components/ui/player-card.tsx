@@ -741,46 +741,45 @@ export function PlayerCardComponent({
         </div>
       )}
 
-      {/* LISTED — diagonal corner ribbon, top-left, rotated -32°.
-          Card stays bright (no dimming) — a listing is an active
-          asset, not a frozen state. Per-size dimensions:
-            * md+ : full ribbon — "LISTED · $XX.XX", generous padding,
-                    sits below the top strip / clear of the rating.
-            * sm  : tight ribbon — "$XX" only (rounded), small padding,
-                    seated HIGH so it crosses the top-strip area
-                    diagonally and stays above the giant rating. The
-                    earlier sm variant sat at top: 26*scale, which
-                    drove the bottom of the rotated band into the
-                    rating's ascender — making the rating
-                    unreadable on thumbnails. */}
+      {/* LISTED — diagonal corner strip across the BOTTOM-RIGHT
+          corner. Swept across the corner where the right-most stat
+          cells (DEF/PHY) sit so the rating, name, captain ribbon and
+          flag tile up top all stay clear. Card stays bright (no
+          dimming) — a listing is an active asset, not a frozen state.
+          Per-size dimensions:
+            * md+ : full strip — "LISTED · $XX.XX", generous padding.
+            * sm  : tight strip — "$XX" only (rounded), small padding,
+                    so the strip clips cleanly across the corner. */}
       {showPrice && price !== undefined && (() => {
         const isMini = size === "sm"
-        const ribbonPadX = (isMini ? 10 : 28) * scale
-        const ribbonPadY = (isMini ? 1.25 : 4) * scale
-        const ribbonFont = (isMini ? 8 : 11) * scale
-        const ribbonLeft = (isMini ? -12 : -22) * scale
-        // sm sits in the top-strip band so the ribbon clears the
-        // rating below; md+ sits just under the top strip (32*scale).
-        const ribbonTop = (isMini ? 4 : 32) * scale
-        const ribbonShadow = (isMini ? 1 : 2) * scale
+        const stripPadX = (isMini ? 12 : 28) * scale
+        const stripPadY = (isMini ? 1.5 : 4) * scale
+        const stripFont = (isMini ? 8 : 11) * scale
+        const stripRight = (isMini ? -14 : -22) * scale
+        // Anchor to the bottom — sm sits closer to the very corner so
+        // the strip doesn't bury the ability stat values; md+ has more
+        // headroom and sits a hair higher.
+        const stripBottom = (isMini ? 6 : 14) * scale
+        const stripShadow = (isMini ? 1 : 2) * scale
         const label = isMini ? `$${price.toFixed(0)}` : `LISTED · $${price.toFixed(2)}`
         return (
           <div
             className="absolute z-[25] pointer-events-none"
             style={{
-              top: ribbonTop,
-              left: ribbonLeft,
+              bottom: stripBottom,
+              right: stripRight,
               background: "var(--signal)",
               color: "var(--ink)",
-              padding: `${ribbonPadY}px ${ribbonPadX}px`,
+              padding: `${stripPadY}px ${stripPadX}px`,
               transform: "rotate(-32deg)",
-              boxShadow: `${ribbonShadow}px ${ribbonShadow}px 0 var(--ink)`,
+              transformOrigin: "100% 100%",
+              boxShadow: `${stripShadow}px ${stripShadow}px 0 var(--ink)`,
             }}
           >
             <span
               className="font-display tab"
               style={{
-                fontSize: ribbonFont,
+                fontSize: stripFont,
                 letterSpacing: "0.04em",
                 textTransform: "none",
                 whiteSpace: "nowrap",

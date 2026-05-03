@@ -425,15 +425,14 @@ export function Marketplace() {
                       player={card.player}
                       card={card}
                       size="sm"
+                      showPrice={card.isListed && card.listPrice != null}
+                      price={card.listPrice ?? undefined}
                       onClick={() => setSelectedListing({
                         cardId: card.id, playerId: card.playerId, sellerId: card.ownerId,
                         sellerName: "You", price: card.listPrice || 0, mintNumber: card.mintNumber,
                         offerCount: 0, highestOffer: null, listExpiresAt: null, card,
                       })}
                     />
-                    {card.isListed && (
-                      <p className="text-primary text-[10px] text-center mt-1 font-bold">Listed: ${card.listPrice}</p>
-                    )}
                   </div>
                 ))}
               </div>

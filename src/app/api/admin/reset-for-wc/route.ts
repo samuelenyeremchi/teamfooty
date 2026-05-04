@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
   // there's nothing to reset (idempotent — safe to re-run).
   const { data: runRow, error: runErr } = await db
     .from("practice_runs")
-    .select("id, comp_id_prefix")
+    .select("id")
     .eq("is_active", true)
     .maybeSingle()
   if (runErr) {
@@ -83,11 +83,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ...summary, message: "no active practice run — nothing to reset" })
   }
 
-  const compIdPrefix = runRow.comp_id_prefix as string
-  // Practice comp ids share the prefix (e.g., "wc2026-vicentes" with
-  // is_practice=TRUE). We scope every wipe to those rows so real-WC
-  // data — stat comps that share comp_id but have is_practice=FALSE —
-  // stays untouched.
+  // Practice comp ids are filtered by `is_practice = TRUE` (set per
+  // row when the practice variant of a comp is seeded). Real-WC comps
+  // share names with their practice siblings but stay untouched
+  // because their `is_practice` flag is FALSE.
 
   // 1. Find practice competition ids
   const { data: practiceComps, error: compsErr } = await db
@@ -100,6 +99,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(summary, { status: 500 })
   }
   const practiceCompIds = (practiceComps ?? []).map((c) => c.id as string)
+  if (practiceCompIds.length === 0) {
+    summary.errors.push("no competitions with is_practice=TRUE found — comp-scoped wipes will be no-ops")
+  }
 
   // 2. Wipe per-table.
   //
@@ -202,6 +204,6 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  logger.info("[reset-for-wc] complete", { ...summary, compIdPrefix })
+  logger.info("[reset-for-wc] complete", { ...summary })
   return NextResponse.json(summary, { status: summary.ok ? 200 : 500 })
 }

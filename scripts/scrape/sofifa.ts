@@ -68,29 +68,44 @@ function parsePositionsFromTags(tags: string[]): { primary: Position; sub: SubPo
   }
 }
 
-/** Pull the 6-stat block from a Sofifa player detail page. The
- *  outfield card uses PAC/SHO/PAS/DRI/DEF/PHY; the GK card uses
- *  DIV/HAN/KIC/REF/SPE/POS in the same six slots. We treat them
- *  positionally to match our existing PlayerStats schema (which
- *  already has GK alt-labels via OUTFIELD_LABELS / GK_LABELS). */
+/** Pull the 6-stat block from a Sofifa player detail page. Outfield:
+ *  PAC/SHO/PAS/DRI/DEF/PHY; GK: DIV/HAN/KIC/REF/SPE/POS — same six
+ *  slots either way (our PlayerStats schema overlays the right labels
+ *  via OUTFIELD_LABELS / GK_LABELS).
+ *
+ *  Sofifa's DOM has changed multiple times. We try a sequence of
+ *  selectors from most-specific to a generic fallback, picking the
+ *  first one that returns six numeric values. When all fail, the
+ *  caller logs the slug + writes a placeholder so the merge step
+ *  flags the record for manual fixup. */
 function parseStatBlock($: cheerio.CheerioAPI): {
   pace: number; shooting: number; passing: number
   dribbling: number; defending: number; physical: number
 } | null {
-  // Sofifa stat block: <em>{value}</em> followed by label spans.
-  // Order is consistent across player types: 1=PAC/DIV, 2=SHO/HAN,
-  // 3=PAS/KIC, 4=DRI/REF, 5=DEF/SPE, 6=PHY/POS.
-  const ems = $(".grid em").toArray()
-  if (ems.length < 6) return null
-  const v = (i: number) => Number($(ems[i]).text().trim()) || 0
-  return {
-    pace: v(0),
-    shooting: v(1),
-    passing: v(2),
-    dribbling: v(3),
-    defending: v(4),
-    physical: v(5),
+  const candidateSelectors = [
+    ".grid em",                             // legacy 2022-era layout
+    ".grid .col em",                        // sub-grid variant
+    ".col-6 em, .col-12 em",                // bootstrap-grid variant
+    "section em",                           // 2024 redesign — em inside a section
+    "[data-stat] em",                       // data-stat attribute markup
+  ]
+  for (const sel of candidateSelectors) {
+    const ems = $(sel).toArray()
+    if (ems.length < 6) continue
+    const values = ems
+      .map((el) => Number($(el).text().trim()))
+      .filter((n) => Number.isFinite(n) && n >= 1 && n <= 99)
+    if (values.length < 6) continue
+    return {
+      pace: values[0],
+      shooting: values[1],
+      passing: values[2],
+      dribbling: values[3],
+      defending: values[4],
+      physical: values[5],
+    }
   }
+  return null
 }
 
 async function scrapePlayerDetail(slug: string, nationalityCode: string): Promise<ScrapedSofifaPlayer | null> {
@@ -109,26 +124,46 @@ async function scrapePlayerDetail(slug: string, nationalityCode: string): Promis
   if (!name) return null
 
   // Position tags — exposed as small badges in the card header.
-  // Sofifa lists them as comma-separated text inside the position
-  // info row. The DOM evolves; we try a few selectors.
+  // Multiple known DOM shapes; try selectors in priority order.
   const positionTags: string[] = []
-  $(".pos, .pos2, .pos3, .position-card").each((_, el) => {
-    const t = $(el).text().trim().toUpperCase()
-    if (t) positionTags.push(t)
-  })
-  if (positionTags.length === 0) {
-    // Fallback: scan the player profile text for FIFA-style codes.
-    $(".profile p, .info p").each((_, el) => {
-      const text = $(el).text().toUpperCase()
-      const matches = text.match(/\b(GK|LB|CB|RB|CDM|CM|CAM|LW|CF|RW|ST|LM|RM|DM|AM|LWB|RWB)\b/g)
-      if (matches) positionTags.push(...matches)
+  const positionSelectors = [
+    ".pos, .pos2, .pos3",          // legacy
+    ".position-card",              // 2023 variant
+    "[data-position]",             // data-attr variant
+    "header .pos",                 // section-scoped
+  ]
+  for (const sel of positionSelectors) {
+    $(sel).each((_, el) => {
+      const t = $(el).text().trim().toUpperCase()
+      if (t && !positionTags.includes(t)) positionTags.push(t)
     })
+    if (positionTags.length > 0) break
+  }
+  if (positionTags.length === 0) {
+    // Last-resort fallback: scan profile text for FIFA-style codes.
+    // Wider scope than the structured selectors so a refresh of the
+    // DOM doesn't bite us as hard.
+    const text = $("main, body").first().text().toUpperCase()
+    const matches = text.match(/\b(GK|LB|CB|RB|CDM|CM|CAM|LW|CF|RW|ST|LM|RM|DM|AM|LWB|RWB)\b/g)
+    if (matches) positionTags.push(...matches.slice(0, 3))   // cap at 3 to avoid garbage
   }
   const { primary, sub, all } = parsePositionsFromTags(positionTags)
 
-  // Overall rating — sofifa renders it in a coloured pill near the top.
-  const ratingText = $(".grid em").first().closest(".grid").parent().find("em").first().text().trim()
-  const rating = Number(ratingText) || 0
+  // Overall rating — try several known locations.
+  let rating = 0
+  const ratingSelectors = [
+    ".profile-stats em",
+    ".grid em",
+    "header em",
+    "[data-rating]",
+  ]
+  for (const sel of ratingSelectors) {
+    const t = Number($(sel).first().text().trim())
+    if (Number.isFinite(t) && t >= 1 && t <= 99) {
+      rating = t
+      break
+    }
+  }
 
   // 6-stat block — outfield: PAC/SHO/PAS/DRI/DEF/PHY; GK: DIV/HAN/KIC/REF/SPE/POS
   const stats = parseStatBlock($)

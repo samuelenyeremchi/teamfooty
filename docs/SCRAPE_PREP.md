@@ -328,17 +328,31 @@ Bots are idempotent — re-running with the same seed range is a no-op.
 
 ## 9. Cron schedules
 
-`vercel.json` ships with three crons:
+`vercel.json` ships with one cron (Hobby-plan friendly):
 
 | Path | Schedule | Purpose |
 |---|---|---|
-| `/api/scoring` | `0 0 * * *` | Existing daily scoring pass |
-| `/api/cron/practice-tournament` | `*/30 * * * *` | Advances practice matchdays |
-| `/api/cron/fbref-sync` | `*/30 * * * *` | Backfills advanced stats |
+| `/api/scoring` | `0 0 * * *` | Daily scoring pass |
 
-Both new crons gate on state — practice on `practice_runs.is_active`,
-FBref on the existence of un-enriched `match_scores` rows — so
-running year-round is safe (they no-op outside WC).
+**Both new crons require Vercel Pro** (Hobby plan caps at 2 crons + daily schedules only). When you upgrade, add to `vercel.json`:
+
+```jsonc
+{
+  "crons": [
+    { "path": "/api/scoring",                    "schedule": "0 0 * * *" },
+    { "path": "/api/cron/practice-tournament",   "schedule": "*/30 * * * *" },
+    { "path": "/api/cron/fbref-sync",            "schedule": "*/30 * * * *" }
+  ]
+}
+```
+
+Until then, both new crons are **endpoint-ready but not scheduled**. Three options to drive them on Hobby:
+
+1. **External scheduler** — a GitHub Actions workflow `cron`-triggered to hit the endpoints with `Authorization: Bearer $CRON_SECRET`. Works around Vercel's plan limits entirely. Recommended for the practice window.
+2. **Manual triggers** — operator hits `curl https://teamfooty.vercel.app/api/cron/practice-tournament?secret=$CRON_SECRET` whenever a matchday should advance. Fine for the 10-day practice window if you're hands-on.
+3. **Upgrade to Pro before WC kickoff** — $20/mo, removes the cap, restores the full schedule.
+
+Both new crons gate on state — practice on `practice_runs.is_active`, FBref on existence of un-enriched `match_scores` rows — so running year-round on Pro is safe (they no-op outside WC).
 
 ---
 

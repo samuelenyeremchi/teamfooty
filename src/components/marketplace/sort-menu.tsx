@@ -53,7 +53,7 @@ const SECTIONS: { label: string; rows: AxisRow[] }[] = [
   {
     label: "Performance",
     rows: [
-      { axis: "points", label: "Points", mode: "period" },
+      { axis: "points", label: "Match Points", mode: "period" },
     ],
   },
   {

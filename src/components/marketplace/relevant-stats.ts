@@ -141,7 +141,7 @@ export function getRelevantStats(
       return [
         { label: "SP Goals", value: stats.spGoals },              // scaffold
         { label: "SP Assists", value: stats.spAssists },          // scaffold
-        { label: "Chances", value: stats.chancesCreated },
+        { label: "Chances Created", value: stats.chancesCreated },
       ]
     // Floor and rating sorts don't imply a stat focus — show the
     // position-relevant defaults so the row reads with whatever's

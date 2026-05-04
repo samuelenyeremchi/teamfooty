@@ -11,7 +11,7 @@
 // Scaffold-only stats (shotAttempts, foulsMade, recoveries) read as
 // `null` until the data feed lands; the row renders "—" for them.
 
-import type { Position } from "@/types"
+import type { Position, SubPosition } from "@/types"
 import type { SortKey } from "./sort-menu"
 import type { PlayerBrowseStats } from "@/lib/player-browse-stats"
 
@@ -26,7 +26,46 @@ export interface StatCell {
   suffix?: string
 }
 
-function defaultByPosition(position: Position, stats: PlayerBrowseStats): StatCell[] {
+// MID defaults split by sub-position when known — CAMs read like
+// forwards (goals/assists drive their value), CMs are creators
+// (chances created + key passes), CDMs are defenders (tackles +
+// interceptions). When subPosition isn't set, fall back to the
+// generic MID default (goals/assists/points) so unlabelled mids
+// don't read empty.
+function midCells(subPosition: SubPosition | null | undefined, stats: PlayerBrowseStats): StatCell[] {
+  switch (subPosition) {
+    case "CAM":
+      return [
+        { label: "Goals", value: stats.goals },
+        { label: "Assists", value: stats.assists },
+        { label: "Points", value: stats.points, decimals: 1 },
+      ]
+    case "CM":
+      return [
+        { label: "Chances Created", value: stats.chancesCreated },
+        { label: "Key Passes", value: stats.keyPasses },
+        { label: "Points", value: stats.points, decimals: 1 },
+      ]
+    case "CDM":
+      return [
+        { label: "Tackles", value: stats.tackles },
+        { label: "Interceptions", value: stats.interceptions },
+        { label: "Points", value: stats.points, decimals: 1 },
+      ]
+    default:
+      return [
+        { label: "Goals", value: stats.goals },
+        { label: "Assists", value: stats.assists },
+        { label: "Points", value: stats.points, decimals: 1 },
+      ]
+  }
+}
+
+function defaultByPosition(
+  position: Position,
+  subPosition: SubPosition | null | undefined,
+  stats: PlayerBrowseStats,
+): StatCell[] {
   switch (position) {
     case "GK":
       return [
@@ -41,6 +80,7 @@ function defaultByPosition(position: Position, stats: PlayerBrowseStats): StatCe
         { label: "Points", value: stats.points, decimals: 1 },
       ]
     case "MID":
+      return midCells(subPosition, stats)
     case "FWD":
     default:
       return [
@@ -52,9 +92,14 @@ function defaultByPosition(position: Position, stats: PlayerBrowseStats): StatCe
 }
 
 // Points sort — Points always first, then the two most-relevant
-// stats for the player's position. Same shape as defaultByPosition
-// but with Points hoisted to the top of the cell list.
-function pointsByPosition(position: Position, stats: PlayerBrowseStats): StatCell[] {
+// stats for the player's position. MIDs branch on sub-position so
+// a CDM's points sort surfaces tackles + interceptions instead of
+// goals + assists.
+function pointsByPosition(
+  position: Position,
+  subPosition: SubPosition | null | undefined,
+  stats: PlayerBrowseStats,
+): StatCell[] {
   const pointsCell: StatCell = { label: "Points", value: stats.points, decimals: 1 }
   switch (position) {
     case "GK":
@@ -70,6 +115,15 @@ function pointsByPosition(position: Position, stats: PlayerBrowseStats): StatCel
         { label: "Interceptions", value: stats.interceptions },
       ]
     case "MID":
+      switch (subPosition) {
+        case "CM":
+          return [pointsCell, { label: "Chances Created", value: stats.chancesCreated }, { label: "Key Passes", value: stats.keyPasses }]
+        case "CDM":
+          return [pointsCell, { label: "Tackles", value: stats.tackles }, { label: "Interceptions", value: stats.interceptions }]
+        case "CAM":
+        default:
+          return [pointsCell, { label: "Goals", value: stats.goals }, { label: "Assists", value: stats.assists }]
+      }
     case "FWD":
     default:
       return [
@@ -83,6 +137,7 @@ function pointsByPosition(position: Position, stats: PlayerBrowseStats): StatCel
 export function getRelevantStats(
   sortBy: SortKey,
   position: Position,
+  subPosition: SubPosition | null | undefined,
   stats: PlayerBrowseStats,
 ): StatCell[] {
   // Strip the period / direction modifier so we only branch on the
@@ -96,7 +151,7 @@ export function getRelevantStats(
 
   switch (axis) {
     case "points":
-      return pointsByPosition(position, stats)
+      return pointsByPosition(position, subPosition, stats)
     case "goals":
       return [
         { label: "Goals", value: stats.goals },
@@ -153,6 +208,6 @@ export function getRelevantStats(
     case "floor":
     case "rating":
     default:
-      return defaultByPosition(position, stats)
+      return defaultByPosition(position, subPosition, stats)
   }
 }

@@ -6,7 +6,7 @@ import { Store, Inbox, SendHorizontal, Handshake, Package, Search, Plus } from "
 import { SortMenu, getSortLabel, normalizeSort, type SortKey } from "./sort-menu"
 import { MarketPlayerRow } from "./player-row"
 import type { PlayerBrowseStats } from "@/lib/player-browse-stats"
-import { type Position, type PlayerRank, type PlayerCard, type Player, RANK_LABELS } from "@/types"
+import { type Position, type PlayerRank, type PlayerCard, type Player, RANK_LABELS, getPlayerPositions } from "@/types"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { BarterBuilder } from "@/components/ui/barter-builder"
 import { CardDetailModal } from "@/components/ui/card-detail-modal"
@@ -309,7 +309,7 @@ export function Marketplace() {
   const filtered = listings.filter((l) => {
     if (search && !l.card.player.name.toLowerCase().includes(search.toLowerCase()) &&
         !l.card.player.nationality.toLowerCase().includes(search.toLowerCase())) return false
-    if (posFilter !== "ALL" && l.card.player.position !== posFilter) return false
+    if (posFilter !== "ALL" && !getPlayerPositions(l.card.player).includes(posFilter)) return false
     if (rarityFilter !== "ALL" && l.card.player.rank !== rarityFilter) return false
     return true
   })
@@ -1211,7 +1211,7 @@ export function Marketplace() {
                     const q = search.toLowerCase()
                     if (!p.shortName.toLowerCase().includes(q) && !p.name.toLowerCase().includes(q) && !p.nationality.toLowerCase().includes(q)) return false
                   }
-                  if (posFilter !== "ALL" && p.position !== posFilter) return false
+                  if (posFilter !== "ALL" && !getPlayerPositions(p).includes(posFilter)) return false
                   if (rarityFilter !== "ALL" && p.rank !== rarityFilter) return false
                   return true
                 })

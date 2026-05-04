@@ -26,27 +26,30 @@ export interface StatCell {
   suffix?: string
 }
 
-// MID defaults split by sub-position when known — CAMs read like
-// forwards (goals/assists drive their value), CMs are creators
-// (chances created + key passes), CDMs are defenders (tackles +
-// interceptions). When subPosition isn't set, fall back to the
-// generic MID default (goals/assists/points) so unlabelled mids
-// don't read empty.
+// MID defaults split by sub-position when known — AMs read like
+// forwards (goals/assists drive their value), CMs/LMs/RMs are
+// creators (chances created + key passes), DMs are defenders
+// (tackles + interceptions). When subPosition isn't set, fall back
+// to the generic MID default (goals/assists/points) so unlabelled
+// mids don't read empty.
 function midCells(subPosition: SubPosition | null | undefined, stats: PlayerBrowseStats): StatCell[] {
   switch (subPosition) {
-    case "CAM":
+    case "AM":
       return [
         { label: "Goals", value: stats.goals },
         { label: "Assists", value: stats.assists },
         { label: "Points", value: stats.points, decimals: 1 },
       ]
     case "CM":
+    case "LM":
+    case "RM":
+      // Wide mids (LM/RM) judged the same as a CM — chance creators.
       return [
         { label: "Chances Created", value: stats.chancesCreated },
         { label: "Key Passes", value: stats.keyPasses },
         { label: "Points", value: stats.points, decimals: 1 },
       ]
-    case "CDM":
+    case "DM":
       return [
         { label: "Tackles", value: stats.tackles },
         { label: "Interceptions", value: stats.interceptions },
@@ -93,7 +96,7 @@ function defaultByPosition(
 
 // Points sort — Points always first, then the two most-relevant
 // stats for the player's position. MIDs branch on sub-position so
-// a CDM's points sort surfaces tackles + interceptions instead of
+// a DM's points sort surfaces tackles + interceptions instead of
 // goals + assists.
 function pointsByPosition(
   position: Position,
@@ -117,10 +120,12 @@ function pointsByPosition(
     case "MID":
       switch (subPosition) {
         case "CM":
+        case "LM":
+        case "RM":
           return [pointsCell, { label: "Chances Created", value: stats.chancesCreated }, { label: "Key Passes", value: stats.keyPasses }]
-        case "CDM":
+        case "DM":
           return [pointsCell, { label: "Tackles", value: stats.tackles }, { label: "Interceptions", value: stats.interceptions }]
-        case "CAM":
+        case "AM":
         default:
           return [pointsCell, { label: "Goals", value: stats.goals }, { label: "Assists", value: stats.assists }]
       }
@@ -213,6 +218,65 @@ export function getRelevantStats(
 }
 
 /**
+ * Composite-card-modal "key stats" slide — 3 most relevant stats
+ * for the player's position, excluding Points (the modal renders
+ * Points separately in a totals section below). Wraps the same
+ * defaultByPosition helper used by browse-row defaults but strips
+ * the Points cell so the slide doesn't double up.
+ */
+export function getKeyStats(
+  position: Position,
+  subPosition: SubPosition | null | undefined,
+  stats: PlayerBrowseStats,
+): StatCell[] {
+  switch (position) {
+    case "GK":
+      return [
+        { label: "Saves", value: stats.saves },
+        { label: "Clean Sheets", value: stats.cleanSheets },
+        { label: "Goals Conc", value: stats.goalsConceded },
+      ]
+    case "DEF":
+      return [
+        { label: "Tackles", value: stats.tackles },
+        { label: "Interceptions", value: stats.interceptions },
+        { label: "Clearances", value: stats.clearances },
+      ]
+    case "MID":
+      switch (subPosition) {
+        case "DM":
+          return [
+            { label: "Tackles", value: stats.tackles },
+            { label: "Interceptions", value: stats.interceptions },
+            { label: "Pass %", value: stats.passCompletionPct, decimals: 1 },
+          ]
+        case "CM":
+        case "LM":
+        case "RM":
+          return [
+            { label: "Chances Created", value: stats.chancesCreated },
+            { label: "Key Passes", value: stats.keyPasses },
+            { label: "Pass %", value: stats.passCompletionPct, decimals: 1 },
+          ]
+        case "AM":
+        default:
+          return [
+            { label: "Goals", value: stats.goals },
+            { label: "Assists", value: stats.assists },
+            { label: "Key Passes", value: stats.keyPasses },
+          ]
+      }
+    case "FWD":
+    default:
+      return [
+        { label: "Goals", value: stats.goals },
+        { label: "Assists", value: stats.assists },
+        { label: "Shots on Target", value: stats.shotsOnTarget },
+      ]
+  }
+}
+
+/**
  * Major-stats grid for the card detail / barter sheets — 6 cells
  * per player so the modal header reads as a compact stat panel
  * rather than a 3-cell strip. Universal cells first (points, goals,
@@ -246,14 +310,14 @@ export function getMajorStats(
       ]
     case "MID":
       switch (subPosition) {
-        case "CDM":
+        case "DM":
           return [
             ...universal,
             { label: "Tackles", value: stats.tackles },
             { label: "Interceptions", value: stats.interceptions },
             { label: "Pass %", value: stats.passCompletionPct, decimals: 1 },
           ]
-        case "CAM":
+        case "AM":
         case "CM":
         default:
           return [

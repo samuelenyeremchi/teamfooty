@@ -8,7 +8,7 @@ import { MarketPlayerRow } from "./player-row"
 import type { PlayerBrowseStats } from "@/lib/player-browse-stats"
 import { type Position, type PlayerRank, type PlayerCard, type Player, RANK_LABELS, getPlayerPositions } from "@/types"
 import { PlayerCardComponent } from "@/components/ui/player-card"
-import { BarterBuilder } from "@/components/ui/barter-builder"
+import { BarterSheet } from "@/components/ui/barter-sheet"
 import { CardDetailModal } from "@/components/ui/card-detail-modal"
 import { usePrizePool } from "@/lib/use-prize-pool"
 import { Button } from "@/components/ui/button"
@@ -950,53 +950,39 @@ export function Marketplace() {
               )}
             </div>
 
-            {/* Builder — shared with the composite modal. Handles the
-                target preview, card grid, live weight meter, and
-                submit. Ensures meter on this side matches the one the
-                card owner sees when the offer lands. */}
-            {offerPlayer && (() => {
-              const wantedPlayer = ALL_PLAYERS.find((p) => p.id === offerPlayer)
-              if (!wantedPlayer) return null
-              if (cards.length === 0) {
-                return (
-                  <div className="text-center py-6 bg-background rounded-xl">
-                    <p className="text-muted text-sm mb-3">You don&apos;t have any cards yet.</p>
-                    <Button size="sm" onClick={() => window.location.href = "/profile"}>Claim Pack</Button>
-                  </div>
-                )
-              }
-              return (
-                <>
-                  <BarterBuilder
-                    targetPlayer={wantedPlayer}
-                    userCards={cards}
-                    submitLabel="Post barter"
-                    onSubmit={async (ids) => {
-                      if (!userId) return
-                      setOfferStatus("Creating barter offer...")
-                      try {
-                        const res = await authFetch("/api/barter", {
-                          method: "POST",
-                          body: JSON.stringify({ action: "create-open-barter", userId, wantedPlayerId: offerPlayer, offeredCardIds: ids }),
-                        })
-                        const data = await res.json()
-                        if (data.success) {
-                          setOfferStatus("Barter offer posted! Anyone with this card can accept.")
-                          setBarterSelected(new Set())
-                          setOfferSearch("")
-                          setOfferPlayer(null)
-                          loadBarterOffers()
-                        } else {
-                          setOfferStatus(data.error || "Failed")
-                        }
-                      } catch { setOfferStatus("Failed to create barter offer") }
-                      setTimeout(() => setOfferStatus(null), 4000)
-                    }}
-                  />
-                  {offerStatus && <p className="text-primary text-sm mt-2 text-center">{offerStatus}</p>}
-                </>
-              )
-            })()}
+            {/* Builder lives in a bottom-sheet. Opening the sheet is
+                triggered by setting offerPlayer (via the search-result
+                tap above). Sheet slides up edge-to-edge to 70vh; tap
+                backdrop / X / Esc to close. */}
+            <BarterSheet
+              open={Boolean(offerPlayer && ALL_PLAYERS.find((p) => p.id === offerPlayer))}
+              targetPlayer={ALL_PLAYERS.find((p) => p.id === offerPlayer) ?? null}
+              userCards={cards}
+              submitLabel="Post barter"
+              onClose={() => { setOfferPlayer(null); setBarterSelected(new Set()); setOfferSearch("") }}
+              onSubmit={async (ids) => {
+                if (!userId) return
+                setOfferStatus("Creating barter offer...")
+                try {
+                  const res = await authFetch("/api/barter", {
+                    method: "POST",
+                    body: JSON.stringify({ action: "create-open-barter", userId, wantedPlayerId: offerPlayer, offeredCardIds: ids }),
+                  })
+                  const data = await res.json()
+                  if (data.success) {
+                    setOfferStatus("Barter offer posted! Anyone with this card can accept.")
+                    setBarterSelected(new Set())
+                    setOfferSearch("")
+                    setOfferPlayer(null)
+                    loadBarterOffers()
+                  } else {
+                    setOfferStatus(data.error || "Failed")
+                  }
+                } catch { setOfferStatus("Failed to create barter offer") }
+                setTimeout(() => setOfferStatus(null), 4000)
+              }}
+            />
+            {offerStatus && <p className="text-primary text-sm mt-2 text-center">{offerStatus}</p>}
           </div>
 
           {/* Barter offers — grouped by player */}

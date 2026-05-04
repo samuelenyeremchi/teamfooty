@@ -1,24 +1,28 @@
 "use client"
 
-// Marketplace browse — player row with mini card + 3 sort/position-
-// relevant stat cells (per design sketch). Replaces the previous
-// avatar + last-round-points layout.
+// Marketplace browse — player row with mini card + sort/position-
+// relevant stat block (per design sketch). Mini card on the left,
+// info column on the right (name → country/pos, floor, then 3
+// stat rows with label-left / value-right).
 //
-// Collapsed row (current sketch):
-//   [mini card] | name + nationality · position | floor + #listed
-//                                                | [stat] [stat] [stat]
+// Collapsed row layout (matches sketch):
+//   ┌───────────┐  KOLO MUANI                    $24
+//   │ mini card │  France · FWD                3 listed
+//   │           │  ───────────────────────────────────
+//   │           │  Goals                              5
+//   │           │  Assists                            6
+//   └───────────┘  Points                            40
 //
-// The 3 stat cells are computed by getRelevantStats(sortBy,
-// position, stats) — defaults vary per position when sorting by
-// floor/rating; sort-driven views (goals / assists / defense /
-// cards / etc.) re-pick the cells to surface what the user is
-// actively sorting on.
+// The 3 stat rows are computed by getRelevantStats(sortBy, position,
+// stats) — defaults vary per position when sorting by floor/rating;
+// sort-driven views (goals / assists / defense / cards / etc.) re-
+// pick what the user is actively sorting on.
 //
 // Expanded row: horizontally-scrolling stack of listing cards
-// (price + mint number under each). Tap → CardDetailModal.
+// below the main row. Tap → CardDetailModal.
 //
-// 0-listings row: lower opacity, "No active listings" copy. Tap →
-// synthesised CardDetailModal preview.
+// 0-listings row: same layout, lower opacity, "No listings" copy.
+// Tap → synthesised CardDetailModal preview.
 
 import { ChevronDown, ChevronUp } from "lucide-react"
 import { PlayerCardComponent } from "@/components/ui/player-card"
@@ -35,7 +39,8 @@ interface PlayerRowProps {
   /** All listings for this player. Empty array = no listings — render
    *  the no-listings state. */
   listings: ListingData[]
-  /** Per-player browse stats. Absent = renders all cells as "—". */
+  /** Per-player browse stats. Absent = renders all values as 0
+   *  placeholders (pre-tournament + scaffold-field default). */
   stats?: PlayerBrowseStats
   /** Current marketplace sort axis — drives which 3 stats render. */
   sortBy: SortKey
@@ -58,26 +63,43 @@ export function MarketPlayerRow({
   const floor = hasListings ? sortedListings[0] : null
   const cells = getRelevantStats(sortBy, player.position, stats ?? EMPTY_BROWSE_STATS)
 
+  const Body = (
+    <>
+      <MiniCard player={player} />
+      <div className="flex-1 min-w-0">
+        {/* Top row — name/position on the left, floor + listings count
+            on the right. Floor cell shows "—" / "No listings" when
+            the player has no active listings. */}
+        <div className="flex items-start justify-between gap-2 mb-2">
+          <NameBlock player={player} />
+          <FloorCell floor={floor?.price} count={listings.length} />
+        </div>
+        {/* Stat rows — label left, value right. Always renders 3 rows
+            so row heights stay consistent across sorts. */}
+        <StatList cells={cells} />
+      </div>
+      <span className="shrink-0 text-muted self-center">
+        {hasListings
+          ? expanded
+            ? <ChevronUp className="w-4 h-4" strokeWidth={2} />
+            : <ChevronDown className="w-4 h-4" strokeWidth={2} />
+          : null}
+      </span>
+    </>
+  )
+
   if (!hasListings) {
     return (
       <button
         type="button"
         onClick={() => onPreviewClick(player)}
         className={cn(
-          "w-full text-left flex items-center gap-3 px-4 py-3 transition-colors",
+          "w-full text-left flex items-start gap-3 px-4 py-3 transition-colors",
           "border-b border-border-subtle/50",
           "opacity-60 hover:opacity-80 hover:bg-foreground/5",
         )}
       >
-        <MiniCard player={player} />
-        <NameBlock player={player} />
-        <div className="text-right shrink-0 w-16 sm:w-20">
-          <div className="text-muted text-sm">—</div>
-          <div className="mono uppercase text-[9px] tracking-[0.06em] text-muted/70">
-            No listings
-          </div>
-        </div>
-        <StatGrid cells={cells} dim />
+        {Body}
       </button>
     )
   }
@@ -88,26 +110,13 @@ export function MarketPlayerRow({
         type="button"
         onClick={onToggle}
         className={cn(
-          "w-full text-left flex items-center gap-3 px-4 py-3 transition-colors",
+          "w-full text-left flex items-start gap-3 px-4 py-3 transition-colors",
           "hover:bg-foreground/5",
           expanded && "bg-foreground/5",
         )}
         aria-expanded={expanded}
       >
-        <MiniCard player={player} />
-        <NameBlock player={player} />
-        <div className="text-right shrink-0 w-16 sm:w-20">
-          <div className="serif tab text-base text-text-primary">${floor!.price.toFixed(0)}</div>
-          <div className="mono uppercase text-[9px] tracking-[0.06em] text-muted">
-            {listings.length} listed
-          </div>
-        </div>
-        <StatGrid cells={cells} />
-        <span className="shrink-0 text-muted">
-          {expanded
-            ? <ChevronUp className="w-4 h-4" strokeWidth={2} />
-            : <ChevronDown className="w-4 h-4" strokeWidth={2} />}
-        </span>
+        {Body}
       </button>
 
       {expanded && (
@@ -144,10 +153,10 @@ export function MarketPlayerRow({
 // Mini card — natural sm-size player card scaled into the row.
 // The card's natural aspect (63:88) at sm gives a 96-px-wide thumb;
 // we scale it 0.665× so it lands at 64×89 and the row hugs that
-// height (~95px row height total once py-3 padding is added). The
-// outer wrapper is a transform container — `transform: scale()` on
-// the inner div doesn't shrink the layout box, so the wrapper has
-// an explicit width + height matching the post-scale dimensions.
+// height. The outer wrapper is a transform container — `transform:
+// scale()` on the inner div doesn't shrink the layout box, so the
+// wrapper has an explicit width + height matching the post-scale
+// dimensions.
 function MiniCard({ player }: { player: Player }) {
   return (
     <div className="shrink-0" style={{ width: 64, height: 89 }}>
@@ -161,47 +170,66 @@ function MiniCard({ player }: { player: Player }) {
 function NameBlock({ player }: { player: Player }) {
   const rank = RANK_COLORS[player.rank]
   return (
-    <div className="flex-1 min-w-0">
+    <div className="min-w-0 flex-1">
       <div className="text-foreground text-sm font-semibold truncate">
         {player.shortName || player.name}
       </div>
-      <div className="mono uppercase text-[9px] tracking-[0.06em] text-muted truncate">
+      <div className="mono uppercase text-[9px] tracking-[0.06em] text-muted truncate mt-0.5">
         {player.nationalityCode} · {player.position} · <span className={rank.text}>{RANK_LABELS[player.rank]}</span>
       </div>
     </div>
   )
 }
 
-// 3-stat grid sitting to the right of the floor cell. Hidden on the
-// narrowest mobile widths so the row doesn't break — at sm+ it fits
-// alongside the floor + chevron.
-function StatGrid({ cells, dim = false }: { cells: StatCellShape[]; dim?: boolean }) {
+function FloorCell({ floor, count }: { floor: number | undefined; count: number }) {
+  if (floor === undefined) {
+    return (
+      <div className="text-right shrink-0">
+        <div className="text-muted text-sm leading-none">—</div>
+        <div className="mono uppercase text-[9px] tracking-[0.06em] text-muted/70 mt-1">
+          No listings
+        </div>
+      </div>
+    )
+  }
   return (
-    <div className={cn("hidden sm:grid grid-cols-3 gap-2 shrink-0", dim && "opacity-60")}>
+    <div className="text-right shrink-0">
+      <div className="serif tab text-base text-text-primary leading-none">${floor.toFixed(0)}</div>
+      <div className="mono uppercase text-[9px] tracking-[0.06em] text-muted mt-1">
+        {count} listed
+      </div>
+    </div>
+  )
+}
+
+// Stat rows — label left, value right. Null values render as `0`
+// (pre-tournament default per spec) so the row always feels
+// populated; once real match data lands the 0s become real numbers.
+function StatList({ cells }: { cells: StatCellShape[] }) {
+  return (
+    <div className="space-y-0.5">
       {cells.map((cell, i) => (
-        <StatCell key={`${cell.label}-${i}`} cell={cell} />
+        <StatRow key={`${cell.label}-${i}`} cell={cell} />
       ))}
     </div>
   )
 }
 
-function StatCell({ cell }: { cell: StatCellShape }) {
-  const display = cell.value == null
-    ? "—"
-    : cell.decimals != null
-      ? cell.value.toFixed(cell.decimals)
-      : cell.value.toLocaleString()
+function StatRow({ cell }: { cell: StatCellShape }) {
+  const value = cell.value ?? 0
+  const display = cell.decimals != null
+    ? value.toFixed(cell.decimals)
+    : value.toLocaleString()
   return (
-    <div className="text-right w-14 md:w-16">
-      <div className="serif tab text-sm text-text-primary leading-none">
-        {display}
-        {cell.suffix && cell.value != null && (
-          <span className="text-[10px] text-muted ml-0.5">{cell.suffix}</span>
-        )}
-      </div>
-      <div className="mono uppercase text-[9px] tracking-[0.06em] text-muted/80 mt-1 truncate">
+    <div className="flex items-baseline justify-between gap-2">
+      <span className="mono uppercase text-[10px] tracking-[0.06em] text-muted truncate">
         {cell.label}
-      </div>
+      </span>
+      <span className="serif tab text-xs text-text-primary shrink-0">
+        {display}
+        {cell.suffix && <span className="text-[10px] text-muted ml-0.5">{cell.suffix}</span>}
+      </span>
     </div>
   )
 }
+

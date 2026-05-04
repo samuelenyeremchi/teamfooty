@@ -77,8 +77,8 @@ export function sleep(ms: number): Promise<void> {
 export function normalizeName(s: string): string {
   return s
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")          // strip combining marks
-    .replace(/[.\-']/g, " ")                   // dots/hyphens/apostrophes → spaces
+    .replace(/[̀-ͯ]/g, "")  // strip combining marks
+    .replace(/[.\-']/g, " ")          // dots/hyphens/apostrophes → spaces
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase()

@@ -22,6 +22,7 @@ import { ChevronLeft, X as XIcon } from "lucide-react"
 import type { Player, PlayerRank } from "@/types"
 import { RANK_COLORS, RANK_LABELS } from "@/types"
 import { getBio } from "@/data/player-bios"
+import { getPlayerMeta } from "@/data/player-meta"
 import { cn } from "@/lib/utils"
 
 interface MatchLogRow {
@@ -92,7 +93,11 @@ export function PlayerDetail({ player }: { player: Player }) {
   }, [player.id])
 
   const aggregated = useMemo(() => aggregateLog(matchLog), [matchLog])
-  const age = ageFromDob(player.dateOfBirth)
+  // getPlayerMeta returns curated values for marquee players + a
+  // deterministic fallback for everyone else — same source the
+  // composite-card-modal bio slide uses, so the data here matches
+  // what users saw in the modal before tapping "See more".
+  const meta = getPlayerMeta(player)
   const bio = getBio(player)
 
   return (
@@ -129,13 +134,15 @@ export function PlayerDetail({ player }: { player: Player }) {
           </p>
         )}
 
-        {/* 4-cell info bar — age · height · foot · kit. Each cell
-            shows "—" when the underlying field isn't populated. */}
+        {/* 4-cell info bar — age · height · foot · kit. Sourced from
+            getPlayerMeta() so it matches the composite-card-modal
+            bio slide. Fallback to DOB-derived age + Player fields
+            if a meta lookup ever returns blank for some reason. */}
         <div className="grid grid-cols-4 gap-2 bg-card border border-card-border rounded-md py-3">
-          <InfoCell label="Age"    value={age != null ? String(age) : "—"} />
-          <InfoCell label="Height" value={player.heightCm != null ? `${player.heightCm}cm` : "—"} />
-          <InfoCell label="Foot"   value={player.preferredFoot ? formatFoot(player.preferredFoot) : "—"} />
-          <InfoCell label="Kit"    value={player.jerseyNumber != null ? `#${player.jerseyNumber}` : "—"} />
+          <InfoCell label="Age"    value={meta.age != null ? String(meta.age) : (ageFromDob(player.dateOfBirth) != null ? String(ageFromDob(player.dateOfBirth)) : "—")} />
+          <InfoCell label="Height" value={meta.height || (player.heightCm != null ? `${player.heightCm}cm` : "—")} />
+          <InfoCell label="Foot"   value={meta.foot || (player.preferredFoot ? formatFoot(player.preferredFoot) : "—")} />
+          <InfoCell label="Kit"    value={meta.kit != null ? `#${meta.kit}` : (player.jerseyNumber != null ? `#${player.jerseyNumber}` : "—")} />
         </div>
 
         {/* Attribute hexagon — 6-stat radar (PAC/SHO/PAS/DRI/DEF/PHY).

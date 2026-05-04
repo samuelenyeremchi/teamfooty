@@ -96,8 +96,11 @@ export function BottomSheet({
               <XIcon className="w-5 h-5" strokeWidth={1.75} />
             </button>
             {/* Scrollable content area — scrollbar never goes under
-                the handle/close-X chrome. */}
-            <div className="flex-1 overflow-y-auto">
+                the handle/close-X chrome. min-h-0 is required so the
+                flex child can actually shrink below its content size
+                (default min-height: auto would let tall content
+                push the sheet past 85vh). */}
+            <div className="flex-1 min-h-0 overflow-y-auto">
               {children}
             </div>
           </motion.div>

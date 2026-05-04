@@ -15,7 +15,7 @@ import { getRelevantStats, type StatCell } from "@/components/marketplace/releva
 import {
   listCard, buyCard, makeOffer, updateOffer, cancelOffer, getOffersForCard,
   getMyOfferForCard, acceptOffer, cancelListing, updateListingPrice, refreshUserCards,
-  retryOnChainTrade,
+  retryOnChainTrade, createOpenOffer,
   DEFAULT_DURATION_DAYS,
   type OfferData,
 } from "@/lib/marketplace"
@@ -262,6 +262,24 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
     if (!offerAmount || !isFinite(amt) || amt < 0.01) return
 
     setProcessing(true)
+    // Preview mode — the user opened the modal from a no-listings row.
+    // The synthesised cardId (`preview:<playerId>`) doesn't exist in
+    // the DB, so a card-specific makeOffer would 404. Route to the
+    // open-offer endpoint instead, which targets ANY card of that
+    // player. Matches the "Offers apply to any X card" copy.
+    const isPreview = card.id.startsWith("preview:")
+    if (isPreview) {
+      const result = await createOpenOffer(authFetch, card.playerId, amt, 1, userId)
+      if (result.success) {
+        setStatus(`Open offer of $${amt.toFixed(2)} sent for any ${player.shortName} card.`)
+        setOfferAmount("")
+      } else {
+        setStatus(result.error || "Failed to send open offer.")
+      }
+      setProcessing(false)
+      setTimeout(() => setStatus(null), 3000)
+      return
+    }
     // If the user already has a pending offer, update it; otherwise create.
     // On update, omit durationDays when "Keep" is selected so expiry is preserved.
     // On create, default to the standard window if somehow null.
@@ -324,9 +342,8 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
       onClose={onClose}
       ariaLabel={`${card.player.shortName} card details`}
     >
-      {/* Name section — centered at the top, above everything. The
-          surface's title block. */}
-      <div className="px-4 md:px-6 pt-1 pb-4 text-center border-b border-border-subtle">
+      {/* Name section — centered at the top, above everything. */}
+      <div className="px-6 pt-1 pb-4 text-center border-b border-border-subtle">
         <h3 className="text-xl md:text-2xl font-bold text-foreground">{player.name}</h3>
         <p className="text-muted text-xs md:text-sm mt-1">
           {player.subPosition ?? player.position} · {player.nationality} · <span className={cn(
@@ -336,10 +353,10 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
       </div>
 
       {/* Card + position-relevant stats — card on the left, the 3
-          browse-row stats stacked vertically on the right (label
-          above value). Same 3 stats the user was sorting by on the
-          row when they tapped in. */}
-      <div className="px-4 md:px-6 py-4 flex gap-4 md:gap-6 items-start border-b border-border-subtle">
+          browse-row stats stacked vertically on the right. Padding
+          matches the tabs/details strip below so the card aligns
+          with the start of the details cell. */}
+      <div className="px-6 py-4 flex gap-4 md:gap-6 items-start border-b border-border-subtle">
         <div className="shrink-0">
           <PlayerCardComponent player={player} card={card} size="md" />
         </div>

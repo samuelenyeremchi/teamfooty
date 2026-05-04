@@ -62,7 +62,7 @@ export function BarterSheet({
       ariaLabel={`Barter for ${targetPlayer.shortName}`}
     >
       {/* Name section — centered at the top, above everything. */}
-      <div className="px-4 md:px-6 pt-1 pb-4 text-center border-b border-border-subtle">
+      <div className="px-6 pt-1 pb-4 text-center border-b border-border-subtle">
         <h3 className="text-xl md:text-2xl font-bold text-foreground">{targetPlayer.name}</h3>
         <p className="text-muted text-xs md:text-sm mt-1">
           {targetPlayer.subPosition ?? targetPlayer.position} · {targetPlayer.nationality} · <span className={cn(
@@ -74,10 +74,9 @@ export function BarterSheet({
         </p>
       </div>
 
-      {/* Card + stat stack — card on the left, 3 position-relevant
-          stats stacked vertically on the right. Same 3 stats the
-          browse row defaults to. */}
-      <div className="px-4 md:px-6 py-4 flex gap-4 md:gap-6 items-start border-b border-border-subtle">
+      {/* Card + stat stack — padding matches builder body below so
+          the card aligns with the rest of the sheet content. */}
+      <div className="px-6 py-4 flex gap-4 md:gap-6 items-start border-b border-border-subtle">
         <div className="shrink-0">
           <PlayerCardComponent player={targetPlayer} size="md" />
         </div>

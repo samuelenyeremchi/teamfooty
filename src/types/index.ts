@@ -77,6 +77,16 @@ export interface Player {
   rank: PlayerRank        // V2: replaces "rarity"
   rating: number          // 1-99 overall rating
   imageUrl?: string
+  /** Domestic club at squad-announcement time. Used for post-WC
+   *  carryover (top-5-league check) + future card UI. Optional —
+   *  hand-typed seed entries don't include it. */
+  club?: string
+  /** ISO 8601 date string. Provided by the squad scrapers; helps
+   *  with cross-source player matching. Optional. */
+  dateOfBirth?: string
+  /** Squad number. Provided by Wikipedia/Transfermarkt scrapers
+   *  on confirmed rosters. Optional. */
+  jerseyNumber?: number
   stats: PlayerStats
   // Post-WC carry-over flag. Players on top-5 league rosters (Premier
   // League, La Liga, Bundesliga, Serie A, Ligue 1) + WC roster stay

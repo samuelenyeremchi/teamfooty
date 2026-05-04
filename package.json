@@ -13,7 +13,8 @@
     "compile": "npx hardhat compile",
     "deploy:cards": "tsx scripts/deploy-cards.ts",
     "deploy:prize-pool": "tsx scripts/deploy-prize-pool.ts",
-    "deploy:rewards-pool": "tsx scripts/deploy-rewards-pool.ts"
+    "deploy:rewards-pool": "tsx scripts/deploy-rewards-pool.ts",
+    "scrape:wc-squads": "tsx scripts/scrape-wc-squads.ts"
   },
   "dependencies": {
     "@privy-io/react-auth": "^3.18.0",
@@ -26,10 +27,10 @@
     "clsx": "^2.1.1",
     "framer-motion": "^12.38.0",
     "lucide-react": "^0.462.0",
-    "react-icons": "^5.4.0",
     "next": "16.2.2",
     "react": "19.2.4",
     "react-dom": "19.2.4",
+    "react-icons": "^5.4.0",
     "server-only": "^0.0.1",
     "tailwind-merge": "^3.5.0",
     "viem": "^2.47.12",
@@ -45,6 +46,7 @@
     "@types/react-dom": "^19",
     "@types/web-push": "^3.6.4",
     "@vitest/ui": "^4.1.5",
+    "cheerio": "^1.2.0",
     "dotenv": "^16.4.5",
     "eslint": "^9",
     "eslint-config-next": "16.2.2",

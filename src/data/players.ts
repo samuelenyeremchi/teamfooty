@@ -1,8 +1,14 @@
 import { Player, Position, PlayerRank } from "@/types"
+import seededProvisional from "./wc26-provisional.json"
 
-// Predicted 2026 World Cup squads - Elite & Standard tier players
-// Common tier players are generated dynamically
-// This is preliminary data - will be updated when official squads are announced
+// Predicted 2026 World Cup squads — Elite + Standard tier players.
+//
+// SEED LOADING: when `wc26-provisional.json` is populated by the
+// squad scrapers (`npm run scrape:wc-squads`), `ALL_PLAYERS` is
+// sourced from that file. Until the scrapers run (or before each
+// new squad-announcement window), the file is empty `[]` and the
+// hand-typed fallback below is used. This keeps the app fully
+// runnable offline + during dev with no scrape required.
 
 function createPlayer(
   id: string,
@@ -280,7 +286,16 @@ export const SQUAD_PLAYERS: Player[] = [
   createPlayer("c-mid-30", "Michail Antonio", "Antonio", "Jamaica", "JM", "MID", "squad-player", 76, { pace: 78, shooting: 72, passing: 55, dribbling: 68, defending: 35, physical: 85 }),
 ]
 
-export const ALL_PLAYERS = [...WORLD_CLASS_PLAYERS, ...ELITE_PLAYERS, ...SQUAD_PLAYERS]
+/** Hand-typed fallback — used when the JSON seed is empty. */
+const FALLBACK_PLAYERS: Player[] = [...WORLD_CLASS_PLAYERS, ...ELITE_PLAYERS, ...SQUAD_PLAYERS]
+
+/** Active player roster. Sourced from the scraped seed when present;
+ *  falls back to the hand-typed lists above when the seed is empty
+ *  (pre-scrape, dev environments, offline runs). */
+export const ALL_PLAYERS: Player[] =
+  Array.isArray(seededProvisional) && seededProvisional.length > 0
+    ? (seededProvisional as Player[])
+    : FALLBACK_PLAYERS
 
 export function getPlayersByPosition(position: Position): Player[] {
   return ALL_PLAYERS.filter((p) => p.position === position)

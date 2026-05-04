@@ -1,4 +1,4 @@
-import { Player, Position, PlayerRank } from "@/types"
+import { Player, Position, PlayerRank, SubPosition } from "@/types"
 import seededProvisional from "./wc26-provisional.json"
 
 // Predicted 2026 World Cup squads — Elite + Standard tier players.
@@ -9,6 +9,12 @@ import seededProvisional from "./wc26-provisional.json"
 // new squad-announcement window), the file is empty `[]` and the
 // hand-typed fallback below is used. This keeps the app fully
 // runnable offline + during dev with no scrape required.
+//
+// SUB-POSITION OVERRIDES: hand-typed entries below populate
+// `subPosition` + `subPositions[]` post-hoc via SUB_POSITION_OVERRIDES
+// (see bottom of file). Keeps the createPlayer signature lean
+// instead of bloating each row with two more args. The scraped
+// seed bakes these in directly.
 
 function createPlayer(
   id: string,
@@ -286,8 +292,119 @@ export const SQUAD_PLAYERS: Player[] = [
   createPlayer("c-mid-30", "Michail Antonio", "Antonio", "Jamaica", "JM", "MID", "squad-player", 76, { pace: 78, shooting: 72, passing: 55, dribbling: 68, defending: 35, physical: 85 }),
 ]
 
-/** Hand-typed fallback — used when the JSON seed is empty. */
+/** Sub-position seed for hand-typed marquee players. Keyed by
+ *  player.id. `primary` lights up the card chip; `also` extends the
+ *  positions slide on the composite-card-modal. Versatile players
+ *  (Mbappé covers LW + ST, Valverde covers CM + RB + RW) get the
+ *  full list. Players not in this map default to a sensible single
+ *  role inferred from primary position (CB for DEF, CM for MID, ST
+ *  for FWD, GK for GK).
+ *
+ *  The scraped seed (`wc26-provisional.json`) bakes subPosition and
+ *  subPositions directly into each Player object, bypassing this
+ *  map entirely. This map only services the hand-typed fallback. */
+const SUB_POSITION_OVERRIDES: Record<string, { primary: SubPosition; also?: SubPosition[] }> = {
+  // World class — GKs
+  "e-gk-1":  { primary: "GK" },
+  "e-gk-2":  { primary: "GK" },
+  "e-gk-3":  { primary: "GK" },
+  // World class — DEFs
+  "e-def-1": { primary: "CB" },                          // Van Dijk
+  "e-def-2": { primary: "CB" },                          // R. Dias
+  "e-def-3": { primary: "CB" },                          // Saliba
+  "e-def-4": { primary: "CB", also: ["LB"] },            // Rüdiger
+  "e-def-5": { primary: "CB", also: ["LB"] },            // Gvardiol
+  "e-def-6": { primary: "RB", also: ["CM"] },            // TAA
+  "e-def-7": { primary: "RB" },                          // Hakimi
+  // World class — MIDs
+  "e-mid-1": { primary: "AM", also: ["CM"] },            // Bellingham
+  "e-mid-2": { primary: "AM", also: ["CM"] },            // De Bruyne
+  "e-mid-3": { primary: "CM", also: ["AM"] },            // Pedri
+  "e-mid-4": { primary: "AM" },                          // Wirtz
+  "e-mid-5": { primary: "AM" },                          // Ødegaard
+  "e-mid-6": { primary: "AM", also: ["CM"] },            // B. Fernandes
+  "e-mid-7": { primary: "RW" },                          // L. Yamal
+  "e-mid-8": { primary: "AM", also: ["LW", "RW"] },      // Musiala
+  "e-mid-9": { primary: "DM" },                          // Rodri
+  "e-mid-10": { primary: "CM", also: ["RB", "RW"] },     // Valverde
+  // World class — FWDs
+  "e-fwd-1": { primary: "LW", also: ["ST"] },            // Mbappé
+  "e-fwd-2": { primary: "ST" },                          // Haaland
+  "e-fwd-3": { primary: "LW" },                          // Vinícius Jr
+  "e-fwd-4": { primary: "RW", also: ["AM", "ST"] },      // Messi
+  "e-fwd-5": { primary: "RW" },                          // Salah
+  "e-fwd-6": { primary: "ST", also: ["AM"] },            // Kane
+  "e-fwd-7": { primary: "RW", also: ["LW"] },            // Saka
+  "e-fwd-8": { primary: "AM", also: ["LW", "RW"] },      // Foden
+  "e-fwd-9": { primary: "ST" },                          // Lautaro
+  "e-fwd-10": { primary: "ST", also: ["AM"] },           // J. Álvarez
+  // Elite — GKs
+  "s-gk-1":  { primary: "GK" }, "s-gk-2":  { primary: "GK" }, "s-gk-3":  { primary: "GK" },
+  "s-gk-4":  { primary: "GK" }, "s-gk-5":  { primary: "GK" }, "s-gk-6":  { primary: "GK" },
+  // Elite — DEFs
+  "s-def-1":  { primary: "CB" },                         // Marquinhos
+  "s-def-2":  { primary: "CB" },                         // L. Martínez
+  "s-def-3":  { primary: "CB", also: ["RB"] },           // Koundé
+  "s-def-4":  { primary: "RB" },                         // Walker
+  "s-def-5":  { primary: "LB" },                         // T. Hernández
+  "s-def-6":  { primary: "CB" },                         // Otamendi
+  "s-def-7":  { primary: "RB" },                         // Dumfries
+  "s-def-8":  { primary: "CB", also: ["LB"] },           // Aké
+  "s-def-9":  { primary: "CB" },                         // Upamecano
+  "s-def-10": { primary: "LB" },                         // A. Davies
+  // Elite — MIDs
+  "s-mid-1":  { primary: "DM", also: ["CM"] },           // Rice
+  "s-mid-2":  { primary: "CM" },                         // F. de Jong
+  "s-mid-3":  { primary: "CM", also: ["AM"] },           // Gavi
+  "s-mid-4":  { primary: "CM", also: ["DM"] },           // E. Fernández
+  "s-mid-5":  { primary: "DM", also: ["CB"] },           // Tchouaméni
+  "s-mid-6":  { primary: "CM" },                         // Mac Allister
+  "s-mid-7":  { primary: "CM" },                         // Barella
+  "s-mid-8":  { primary: "LW", also: ["RW", "AM"] },     // Pulisic
+  "s-mid-9":  { primary: "AM", also: ["LW", "RW"] },     // D. Olmo
+  "s-mid-10": { primary: "CM" },                         // Mainoo
+  // Elite — FWDs
+  "s-fwd-1":  { primary: "RW", also: ["LW", "ST"] },     // Rodrygo
+  "s-fwd-2":  { primary: "LW" },                         // Leão
+  "s-fwd-3":  { primary: "ST" },                         // Kolo Muani
+  "s-fwd-4":  { primary: "ST" },                         // Morata
+  "s-fwd-5":  { primary: "LW", also: ["ST"] },           // Gakpo
+  "s-fwd-6":  { primary: "ST" },                         // D. Núñez
+  "s-fwd-7":  { primary: "ST" },                         // Watkins
+  "s-fwd-8":  { primary: "ST" },                         // Endrick
+  "s-fwd-9":  { primary: "ST" },                         // J. David
+  "s-fwd-10": { primary: "ST" },                         // Osimhen
+}
+
+/** Sensible single-role default by primary 4-bucket position. Used
+ *  for hand-typed players who don't yet have an entry in
+ *  SUB_POSITION_OVERRIDES — keeps the positions-slide pitch from
+ *  rendering a sea of grey for unlabelled players. */
+function defaultSub(p: Position): SubPosition {
+  switch (p) {
+    case "GK":  return "GK"
+    case "DEF": return "CB"
+    case "MID": return "CM"
+    case "FWD": return "ST"
+  }
+}
+
+function enrichWithSubPositions(player: Player): Player {
+  if (player.subPosition || player.subPositions) return player    // already enriched
+  const override = SUB_POSITION_OVERRIDES[player.id]
+  if (!override) {
+    const fallback = defaultSub(player.position)
+    return { ...player, subPosition: fallback, subPositions: [fallback] }
+  }
+  const list = [override.primary, ...(override.also ?? [])]
+  return { ...player, subPosition: override.primary, subPositions: list }
+}
+
+/** Hand-typed fallback — enriched with sub-position metadata so the
+ *  composite-card-modal positions slide + browse-row display read
+ *  correctly even before the scrape pipeline runs. */
 const FALLBACK_PLAYERS: Player[] = [...WORLD_CLASS_PLAYERS, ...ELITE_PLAYERS, ...SQUAD_PLAYERS]
+  .map(enrichWithSubPositions)
 
 /** Active player roster. Sourced from the scraped seed when present;
  *  falls back to the hand-typed lists above when the seed is empty

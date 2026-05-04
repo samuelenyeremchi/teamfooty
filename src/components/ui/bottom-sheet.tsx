@@ -70,15 +70,17 @@ export function BottomSheet({
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
             transition={{ type: "spring", damping: 30, stiffness: 320 }}
-            // 70% height by default; tappable handle at the very top
-            // for mobile drag-to-dismiss affordance (visual only —
-            // the framer-motion drag handler is keyed off the parent
-            // when needed).
+            // Sized in `dvh` (dynamic viewport height) rather than
+            // `vh` so mobile browsers don't extend the sheet under
+            // the address bar / system chrome — `vh` reports the
+            // FULL viewport even when the address bar is visible,
+            // making `85vh` look like ~100% of the actually-visible
+            // area on iOS Safari + Chrome Android.
             className={cn(
               "relative w-full bg-card border-t border-card-border rounded-t-xl overflow-hidden flex flex-col",
               className,
             )}
-            style={{ height: `${heightFraction * 100}vh` }}
+            style={{ height: `${heightFraction * 100}dvh`, maxHeight: `${heightFraction * 100}dvh` }}
             onClick={(e) => e.stopPropagation()}
           >
             {/* Drag handle — pure visual on mobile; clicking it

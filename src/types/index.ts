@@ -1,5 +1,36 @@
 export type Position = "GK" | "DEF" | "MID" | "FWD"
 
+// Specific role/sub-position. One value per player when known —
+// drives the position chip on the player card (LW/CF/RW vs FWD,
+// CAM/CM/CDM vs MID, LB/CB/RB vs DEF) and informs the MID default
+// cell mapping in the marketplace browse row (CAMs read like
+// forwards, CDMs read like defenders). Optional/null when the data
+// source hasn't labelled the player yet — UI falls back to the
+// primary `position` field.
+export type SubPosition =
+  | "GK"
+  | "LB" | "CB" | "RB"
+  | "CDM" | "CM" | "CAM"
+  | "LW" | "CF" | "RW"
+
+/**
+ * Returns the player's slot-eligibility list. Versatile players who
+ * have a `positions` array honour it; legacy data without the field
+ * falls back to a single-element list with the primary position.
+ *
+ * Used by:
+ *   - marketplace position filter (chip filter)
+ *   - team-builder slot eligibility (which slot can a card fill)
+ *
+ * Scoring multipliers + pack composition do NOT use this — those
+ * always read `player.position` directly to keep the model simple
+ * (a defender scoring is still a defender goal, regardless of which
+ * slot they're in).
+ */
+export function getPlayerPositions(player: { position: Position; positions?: Position[] }): Position[] {
+  return player.positions && player.positions.length > 0 ? player.positions : [player.position]
+}
+
 // V2: Ranks replace rarities — reflect real-world player quality, change over time
 export type PlayerRank = "world-class" | "elite" | "first-team" | "squad-player"
 
@@ -32,6 +63,17 @@ export interface Player {
   nationality: string
   nationalityCode: string // ISO 3166-1 alpha-2
   position: Position
+  /** Specific role label — LW/CF/RW for FWD, CAM/CM/CDM for MID,
+   *  LB/CB/RB for DEF, GK for GK. Optional; null when unknown,
+   *  surfaces as the primary `position` instead. */
+  subPosition?: SubPosition | null
+  /** All primary positions this player can fill. First entry is
+   *  the canonical primary (matches `position`). Versatile players
+   *  list multiple — e.g. Valverde = ["MID", "DEF", "FWD"]. The
+   *  marketplace position filter and squad-builder slot eligibility
+   *  read this list; scoring multipliers always use the primary
+   *  `position`. Optional — defaults to [position] when absent. */
+  positions?: Position[]
   rank: PlayerRank        // V2: replaces "rarity"
   rating: number          // 1-99 overall rating
   imageUrl?: string

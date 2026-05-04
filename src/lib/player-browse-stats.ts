@@ -17,6 +17,7 @@ export interface PlayerBrowseStats {
   clearances: number | null
   saves: number | null
   cleanSheets: number | null
+  goalsConceded: number | null
   yellowCards: number | null
   redCards: number | null
   passCompletionPct: number | null
@@ -26,6 +27,8 @@ export interface PlayerBrowseStats {
   shotAttempts: number | null
   foulsMade: number | null
   recoveries: number | null
+  spGoals: number | null         // set-piece goals (free-kicks + corners)
+  spAssists: number | null       // assists from set-pieces
 }
 
 export const EMPTY_BROWSE_STATS: PlayerBrowseStats = {
@@ -39,6 +42,7 @@ export const EMPTY_BROWSE_STATS: PlayerBrowseStats = {
   clearances: null,
   saves: null,
   cleanSheets: null,
+  goalsConceded: null,
   yellowCards: null,
   redCards: null,
   passCompletionPct: null,
@@ -46,4 +50,6 @@ export const EMPTY_BROWSE_STATS: PlayerBrowseStats = {
   shotAttempts: null,
   foulsMade: null,
   recoveries: null,
+  spGoals: null,
+  spAssists: null,
 }

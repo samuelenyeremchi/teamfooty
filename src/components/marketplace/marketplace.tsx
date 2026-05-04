@@ -1283,9 +1283,13 @@ export function Marketplace() {
                         statValue(b.player.id, "yellowCards") + 2 * statValue(b.player.id, "redCards")
                         - statValue(a.player.id, "yellowCards") - 2 * statValue(a.player.id, "redCards")
                       )
-                    case "chances-created-all":
-                    case "chances-created-last-round":
-                      return statValue(b.player.id, "chancesCreated") - statValue(a.player.id, "chancesCreated")
+                    case "passing-all":
+                    case "passing-last-round":
+                      // chances-created sort was renamed to passing;
+                      // legacy URL aliases are normalised upstream by
+                      // normalizeSort() so we only need the new key
+                      // here.
+                      return statValue(b.player.id, "passCompletionPct") - statValue(a.player.id, "passCompletionPct")
                     case "setpieces-all":
                     case "setpieces-last-round":
                       // Setpieces source not tracked yet — fall back to

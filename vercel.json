@@ -3,14 +3,6 @@
     {
       "path": "/api/scoring",
       "schedule": "0 0 * * *"
-    },
-    {
-      "path": "/api/cron/practice-tournament",
-      "schedule": "*/30 * * * *"
-    },
-    {
-      "path": "/api/cron/fbref-sync",
-      "schedule": "*/30 * * * *"
     }
   ]
 }

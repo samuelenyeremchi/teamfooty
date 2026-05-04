@@ -130,7 +130,7 @@ function HeaderBand({ card }: { card: PlayerCard }) {
       <div className="flex-1 min-w-0">
         <p className="text-foreground text-base font-semibold truncate">{player.name}</p>
         <p className="mono text-[10px] text-muted tracking-widest uppercase mt-0.5">
-          {player.position} · <span className={rank.text}>{RANK_LABELS[player.rank]}</span>
+          {player.subPosition ?? player.position} · <span className={rank.text}>{RANK_LABELS[player.rank]}</span>
         </p>
       </div>
     </div>
@@ -242,7 +242,7 @@ function FaceSlide({ card }: { card: PlayerCard }) {
       <div className="text-center">
         <h3 className="text-foreground font-semibold text-base leading-tight">{player.name}</h3>
         <p className="mono text-[10px] text-muted tracking-widest uppercase mt-0.5">
-          {player.position} · {player.nationality} · <span className={rank.text}>{RANK_LABELS[player.rank]}</span>
+          {player.subPosition ?? player.position} · {player.nationality} · <span className={rank.text}>{RANK_LABELS[player.rank]}</span>
         </p>
       </div>
     </div>

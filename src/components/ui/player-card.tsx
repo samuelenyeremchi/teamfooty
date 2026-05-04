@@ -578,7 +578,7 @@ export function PlayerCardComponent({
             padding: `${3 * scale}px ${6 * scale}px`,
           }}
         >
-          {player.position}
+          {player.subPosition ?? player.position}
         </span>
         <span
           aria-hidden

@@ -27,11 +27,11 @@ export type SortKey =
   // Stats — period toggle
   | "goals-all" | "goals-last-round"
   | "assists-all" | "assists-last-round"
+  | "passing-all" | "passing-last-round"
   | "saves-all" | "saves-last-round"
+  | "cards-all" | "cards-last-round"
   | "defense-all" | "defense-last-round"
   | "setpieces-all" | "setpieces-last-round"
-  | "cards-all" | "cards-last-round"
-  | "chances-created-all" | "chances-created-last-round"
 
 // One axis per row.
 type Mode = "direction" | "period"
@@ -59,13 +59,13 @@ const SECTIONS: { label: string; rows: AxisRow[] }[] = [
   {
     label: "Stats",
     rows: [
-      { axis: "goals",            label: "Goals",            mode: "period" },
-      { axis: "assists",          label: "Assists",          mode: "period" },
-      { axis: "saves",            label: "Saves",            mode: "period" },
-      { axis: "defense",          label: "Defense",          mode: "period" },
-      { axis: "setpieces",        label: "Setpieces",        mode: "period" },
-      { axis: "cards",            label: "Cards",            mode: "period" },
-      { axis: "chances-created",  label: "Chances created",  mode: "period" },
+      { axis: "goals",     label: "Goals",     mode: "period" },
+      { axis: "assists",   label: "Assists",   mode: "period" },
+      { axis: "passing",   label: "Passing",   mode: "period" },
+      { axis: "saves",     label: "Saves",     mode: "period" },
+      { axis: "cards",     label: "Cards",     mode: "period" },
+      { axis: "defense",   label: "Defense",   mode: "period" },
+      { axis: "setpieces", label: "Setpieces", mode: "period" },
     ],
   },
 ]
@@ -87,11 +87,16 @@ export function normalizeSort(raw: string | null | undefined): SortKey | null {
     case "last-round":     return "points-last-round"
     case "goals":          return "goals-all"
     case "assists":        return "assists-all"
+    case "passing":        return "passing-all"
     case "saves":          return "saves-all"
     case "defense":        return "defense-all"
     case "setpieces":      return "setpieces-all"
     case "cards":          return "cards-all"
-    case "chances-created": return "chances-created-all"
+    // chances-created sort was renamed to passing — preserve old
+    // deep links by routing to the new axis.
+    case "chances-created":           return "passing-all"
+    case "chances-created-all":       return "passing-all"
+    case "chances-created-last-round": return "passing-last-round"
     case "price-high":     return "floor-high"
     case "price-low":      return "floor-low"
     default:               return null

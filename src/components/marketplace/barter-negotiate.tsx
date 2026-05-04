@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Button } from "@/components/ui/button"
+import { BottomSheet } from "@/components/ui/bottom-sheet"
 import { ConfirmModal } from "@/components/ui/confirm-modal"
 import { cn } from "@/lib/utils"
 import { useAuthFetch } from "@/lib/auth-fetch"
@@ -195,8 +196,12 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
   const isWaitingForResponse = !hasCounterPending && thread.length > 1
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/85 flex items-end sm:items-center justify-center sm:p-4 not-italic" onClick={onClose}>
-      <div className="bg-card border border-card-border rounded-t-2xl sm:rounded-xl max-w-3xl w-full max-h-[92vh] sm:max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+    <BottomSheet
+      open
+      onClose={onClose}
+      ariaLabel={`Barter negotiation${wantedPlayer ? ` for ${wantedPlayer.shortName}` : ""}`}
+    >
+      <div className="not-italic">
         {/* Header — serif title, mono eyebrow for "Barter Negotiation" */}
         <div className="p-4 sm:p-6 border-b border-card-border">
           <div className="flex items-start gap-3 sm:gap-4 min-w-0">
@@ -408,6 +413,6 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
           />
         )}
       </div>
-    </div>
+    </BottomSheet>
   )
 }

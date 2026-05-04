@@ -25,7 +25,7 @@ interface BottomSheetProps {
   onClose: () => void
   /** Aria label for screen readers. */
   ariaLabel: string
-  /** Sheet height as a viewport fraction (0–1). Defaults to 0.7. */
+  /** Sheet height as a viewport fraction (0–1). Defaults to 0.85. */
   heightFraction?: number
   children: React.ReactNode
   /** Optional className for the inner content wrapper. */
@@ -33,7 +33,7 @@ interface BottomSheetProps {
 }
 
 export function BottomSheet({
-  open, onClose, ariaLabel, heightFraction = 0.7, children, className,
+  open, onClose, ariaLabel, heightFraction = 0.85, children, className,
 }: BottomSheetProps) {
   // Body scroll lock + Esc handler.
   useEffect(() => {

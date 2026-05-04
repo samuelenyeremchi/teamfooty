@@ -486,7 +486,6 @@ function StatsSlide({
   const played = events.filter((e) => e.minutesPlayed > 0)
   const totalPoints = played.reduce((s, e) => s + e.totalPoints, 0)
   const lastRound = played[0]?.totalPoints ?? 0
-  const captainProjection = lastRound > 0 ? lastRound * 0.5 : null
   const stamps = getCardStamps(card)
 
   return (
@@ -523,16 +522,6 @@ function StatsSlide({
             <p className={cn("serif tab text-3xl leading-none mt-1", rank.text)}>+{formatPoints(lastRound)}</p>
           </div>
         </div>
-
-        {captainProjection != null && (
-          <p className="mono text-[10px] text-muted/80 tracking-widest uppercase text-center">
-            If captained last round:
-            <span className={cn("ml-1.5 tab font-semibold", rank.text)}>
-              +{captainProjection.toFixed(1)} pts
-            </span>
-            <span className="text-muted/60 ml-1.5">(×1.5)</span>
-          </p>
-        )}
       </div>
 
       {/* This card — per-instance ledger (TeamFooty signature).

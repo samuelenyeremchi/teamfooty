@@ -50,7 +50,7 @@ export function MarketPlayerRow({
     ? [...listings].sort((a, b) => a.price - b.price)
     : []
   const floor = hasListings ? sortedListings[0] : null
-  const cells = getRelevantStats(sortBy, player.position, stats ?? EMPTY_BROWSE_STATS)
+  const cells = getRelevantStats(sortBy, player.position, player.subPosition, stats ?? EMPTY_BROWSE_STATS)
 
   const handleClick = () => {
     if (hasListings && floor) onListingClick(floor)
@@ -107,7 +107,7 @@ function NameBlock({ player }: { player: Player }) {
         {player.shortName || player.name}
       </div>
       <div className="mono uppercase text-[9px] tracking-[0.06em] text-muted truncate mt-0.5">
-        {player.nationalityCode} · {player.position} · <span className={rank.text}>{RANK_LABELS[player.rank]}</span>
+        {player.nationalityCode} · {player.subPosition ?? player.position} · <span className={rank.text}>{RANK_LABELS[player.rank]}</span>
       </div>
     </div>
   )

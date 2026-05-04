@@ -32,7 +32,10 @@ import { ACTIVE_COMPETITIONS, DEFAULT_COMP_ID } from "@/lib/competitions-meta"
 import { ManagerCard, type ManagerCardData } from "@/components/dashboard/manager-card"
 import { fetchCardById, fetchListings } from "@/lib/marketplace"
 import { getStarterSlotKeys } from "@/lib/formations"
-import type { PlayerCard, Position, PlayerRank } from "@/types"
+import type { Player, PlayerCard, Position, PlayerRank } from "@/types"
+import { type PlayerBrowseStats, EMPTY_BROWSE_STATS } from "@/lib/player-browse-stats"
+import { getRelevantStats, type StatCell } from "@/components/marketplace/relevant-stats"
+import type { SortKey } from "@/components/marketplace/sort-menu"
 
 // ---- Static reference data ------------------------------------------------
 
@@ -269,6 +272,27 @@ export function Dashboard() {
 
   const currentTopRatedPlayers = useMemo(() => topByAxis(topRatedAxis), [topRatedAxis])
 
+  // Per-player aggregated stats for the Top Rated rail. Same source +
+  // shape as the marketplace browse rows. Refetches when the rail's
+  // axis flips (so the period — `last-round` for all axes here —
+  // stays consistent). Bounded to the visible 10 rail items.
+  const [playerStats, setPlayerStats] = useState<Record<string, PlayerBrowseStats>>({})
+  useEffect(() => {
+    if (currentTopRatedPlayers.length === 0) return
+    let cancelled = false
+    const ids = currentTopRatedPlayers.map((p) => p.id).join(",")
+    const sortKey = TOP_RATED_TO_SORT[topRatedAxis] as SortKey
+    const period: "all" | "last-round" = sortKey.endsWith("-last-round") ? "last-round" : "all"
+    fetch(`/api/player-stats?ids=${ids}&period=${period}`)
+      .then((r) => r.json())
+      .then((d: { stats?: Record<string, PlayerBrowseStats> }) => {
+        if (cancelled) return
+        setPlayerStats(d?.stats ?? {})
+      })
+      .catch(() => { if (!cancelled) setPlayerStats({}) })
+    return () => { cancelled = true }
+  }, [currentTopRatedPlayers, topRatedAxis])
+
   return (
     <>
       {/* ---- Compact countdown header (replaces welcome-back band) -------
@@ -457,20 +481,22 @@ export function Dashboard() {
                   </Link>
                 </div>
               </div>
-              {/* Bare cards — the stat-icon × N subtitle was scrapped;
-                  cards in this rail will get a redesigned per-stat
-                  treatment in a follow-up. */}
+              {/* Stat-led pieces — drops the card face entirely (users
+                  already see the card visual elsewhere). Each piece
+                  reads: name → 4 stat rows (the same 3 axis-relevant
+                  cells the marketplace browse row shows + a "Points"
+                  cell with the comp points the player has earned).
+                  Sorting still happens server-side via topByAxis. */}
               <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">
                 {currentTopRatedPlayers.map((p) => (
-                  <button
+                  <TopRatedPiece
                     key={p.id}
-                    type="button"
+                    player={p}
+                    sortBy={TOP_RATED_TO_SORT[topRatedAxis] as SortKey}
+                    stats={playerStats[p.id]}
                     onClick={() => openPlayerFloor(p.id, p.shortName)}
                     disabled={openingCard === p.id}
-                    className="flex-shrink-0 disabled:opacity-50"
-                  >
-                    <PlayerCardComponent player={p} size="sm" />
-                  </button>
+                  />
                 ))}
               </div>
             </section>
@@ -706,5 +732,66 @@ function QuickAction({ href, icon, label, sub }: { href: string; icon: React.Rea
       </div>
       <ChevronRight className="w-3.5 h-3.5 text-muted flex-shrink-0" />
     </Link>
+  )
+}
+
+// ----------------------------------------------------------------
+// Top Rated rail piece — stat-led, no card face
+// ----------------------------------------------------------------
+//
+// Compact tile sized for the horizontal rail (~140px wide). Drops
+// the FIFA-card visual entirely (users see the card on the
+// marketplace browse / player-detail surfaces). Shows the player's
+// name + nationality/position eyebrow + 4 stat rows: the same 3
+// position-relevant cells from the marketplace browse + a "Points"
+// cell with the comp's points for that axis.
+
+function TopRatedPiece({
+  player, sortBy, stats, onClick, disabled,
+}: {
+  player: Player
+  sortBy: SortKey
+  stats: PlayerBrowseStats | undefined
+  onClick: () => void
+  disabled?: boolean
+}) {
+  const cells: StatCell[] = getRelevantStats(sortBy, player.position, player.subPosition, stats ?? EMPTY_BROWSE_STATS)
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="flex-shrink-0 w-[140px] bg-card border border-card-border rounded-md p-3 text-left disabled:opacity-50 hover:bg-foreground/5 transition-colors"
+    >
+      <div className="text-foreground text-sm font-semibold truncate">
+        {player.shortName || player.name}
+      </div>
+      <div className="mono uppercase text-[9px] text-muted tracking-[0.06em] truncate mt-0.5">
+        {player.nationalityCode} · {player.subPosition ?? player.position}
+      </div>
+      <div className="mt-3 space-y-1">
+        {cells.map((cell, i) => (
+          <TopRatedRow key={`${cell.label}-${i}`} cell={cell} />
+        ))}
+      </div>
+    </button>
+  )
+}
+
+function TopRatedRow({ cell }: { cell: StatCell }) {
+  const value = cell.value ?? 0
+  const display = cell.decimals != null
+    ? value.toFixed(cell.decimals)
+    : value.toLocaleString()
+  return (
+    <div className="flex items-baseline justify-between gap-2">
+      <span className="mono uppercase text-[9px] text-muted tracking-[0.06em] truncate">
+        {cell.label}
+      </span>
+      <span className="serif tab text-xs text-text-primary shrink-0">
+        {display}
+        {cell.suffix && <span className="text-[9px] text-muted ml-0.5">{cell.suffix}</span>}
+      </span>
+    </div>
   )
 }

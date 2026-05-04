@@ -271,7 +271,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
     if (isPreview) {
       const result = await createOpenOffer(authFetch, card.playerId, amt, 1, userId)
       if (result.success) {
-        setStatus(`Open offer of $${amt.toFixed(2)} sent for any ${player.shortName} card.`)
+        setStatus(`Your $${amt.toFixed(2)} for ${player.shortName} has been sent.`)
         setOfferAmount("")
       } else {
         setStatus(result.error || "Failed to send open offer.")

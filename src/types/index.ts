@@ -1,17 +1,20 @@
 export type Position = "GK" | "DEF" | "MID" | "FWD"
 
 // Specific role/sub-position. One value per player when known —
-// drives the position chip on the player card (LW/CF/RW vs FWD,
-// CAM/CM/CDM vs MID, LB/CB/RB vs DEF) and informs the MID default
-// cell mapping in the marketplace browse row (CAMs read like
-// forwards, CDMs read like defenders). Optional/null when the data
+// drives the position chip on the player card (LW/ST/RW vs FWD,
+// AM/CM/DM/LM/RM vs MID, LB/CB/RB vs DEF) and informs the MID default
+// cell mapping in the marketplace browse row (AMs read like
+// forwards, DMs read like defenders). Optional/null when the data
 // source hasn't labelled the player yet — UI falls back to the
 // primary `position` field.
+//
+// 12 specific roles total:
+//   GK · LB · CB · RB · DM · CM · AM · LM · RM · LW · ST · RW
 export type SubPosition =
   | "GK"
   | "LB" | "CB" | "RB"
-  | "CDM" | "CM" | "CAM"
-  | "LW" | "CF" | "RW"
+  | "DM" | "CM" | "AM" | "LM" | "RM"
+  | "LW" | "ST" | "RW"
 
 /**
  * Returns the player's slot-eligibility list. Versatile players who
@@ -63,10 +66,18 @@ export interface Player {
   nationality: string
   nationalityCode: string // ISO 3166-1 alpha-2
   position: Position
-  /** Specific role label — LW/CF/RW for FWD, CAM/CM/CDM for MID,
-   *  LB/CB/RB for DEF, GK for GK. Optional; null when unknown,
-   *  surfaces as the primary `position` instead. */
+  /** Primary specific role label — LW/ST/RW for FWD, AM/CM/DM/LM/RM
+   *  for MID, LB/CB/RB for DEF, GK for GK. Optional; null when
+   *  unknown, surfaces as the primary `position` instead. When
+   *  `subPositions` is populated this stays in sync with the
+   *  first entry. */
   subPosition?: SubPosition | null
+  /** All specific roles a player can fill, primary first. Used by
+   *  the composite-card-modal positions slide to highlight every
+   *  pitch dot the player covers. Versatile players list multiple;
+   *  e.g. Valverde = ["CM", "RB", "RW"]. Optional — falls back to
+   *  [subPosition] when only the primary is known. */
+  subPositions?: SubPosition[]
   /** All primary positions this player can fill. First entry is
    *  the canonical primary (matches `position`). Versatile players
    *  list multiple — e.g. Valverde = ["MID", "DEF", "FWD"]. The

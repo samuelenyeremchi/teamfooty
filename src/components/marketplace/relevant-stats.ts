@@ -38,7 +38,7 @@ function midCells(subPosition: SubPosition | null | undefined, stats: PlayerBrow
       return [
         { label: "Goals", value: stats.goals },
         { label: "Assists", value: stats.assists },
-        { label: "Points", value: stats.points, decimals: 1 },
+        { label: "Match Points", value: stats.points, decimals: 1 },
       ]
     case "CM":
     case "LM":
@@ -47,19 +47,19 @@ function midCells(subPosition: SubPosition | null | undefined, stats: PlayerBrow
       return [
         { label: "Chances Created", value: stats.chancesCreated },
         { label: "Key Passes", value: stats.keyPasses },
-        { label: "Points", value: stats.points, decimals: 1 },
+        { label: "Match Points", value: stats.points, decimals: 1 },
       ]
     case "DM":
       return [
         { label: "Tackles", value: stats.tackles },
         { label: "Interceptions", value: stats.interceptions },
-        { label: "Points", value: stats.points, decimals: 1 },
+        { label: "Match Points", value: stats.points, decimals: 1 },
       ]
     default:
       return [
         { label: "Goals", value: stats.goals },
         { label: "Assists", value: stats.assists },
-        { label: "Points", value: stats.points, decimals: 1 },
+        { label: "Match Points", value: stats.points, decimals: 1 },
       ]
   }
 }
@@ -132,13 +132,13 @@ function defaultByPosition(
       return [
         { label: "Saves", value: stats.saves },
         { label: "Clean Sheets", value: stats.cleanSheets },
-        { label: "Points", value: stats.points, decimals: 1 },
+        { label: "Match Points", value: stats.points, decimals: 1 },
       ]
     case "DEF":
       return [
         { label: "Tackles", value: stats.tackles },
         { label: "Interceptions", value: stats.interceptions },
-        { label: "Points", value: stats.points, decimals: 1 },
+        { label: "Match Points", value: stats.points, decimals: 1 },
       ]
     case "MID":
       return midCells(subPosition, stats)
@@ -147,7 +147,7 @@ function defaultByPosition(
       return [
         { label: "Goals", value: stats.goals },
         { label: "Assists", value: stats.assists },
-        { label: "Points", value: stats.points, decimals: 1 },
+        { label: "Match Points", value: stats.points, decimals: 1 },
       ]
   }
 }
@@ -161,7 +161,7 @@ function pointsByPosition(
   subPosition: SubPosition | null | undefined,
   stats: PlayerBrowseStats,
 ): StatCell[] {
-  const pointsCell: StatCell = { label: "Points", value: stats.points, decimals: 1 }
+  const pointsCell: StatCell = { label: "Match Points", value: stats.points, decimals: 1 }
   switch (position) {
     case "GK":
       return [
@@ -221,7 +221,7 @@ export function getRelevantStats(
         { label: "Goals", value: stats.goals },
         { label: "Shot Att", value: stats.shotAttempts },         // scaffold — shots attempted
         { label: "On Target", value: stats.shotsOnTarget },
-        { label: "Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
+        { label: "Stat Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
       ]
     case "assists":
       // 4th cell = Lionel's points.
@@ -229,7 +229,7 @@ export function getRelevantStats(
         { label: "Assists", value: stats.assists },
         { label: "Chances Created", value: stats.chancesCreated },
         { label: "Key Passes", value: stats.keyPasses },
-        { label: "Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
+        { label: "Stat Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
       ]
     case "defense":
       // 4th cell = Ngolo's points.
@@ -237,7 +237,7 @@ export function getRelevantStats(
         { label: "Tackles", value: stats.tackles },
         { label: "Interceptions", value: stats.interceptions },
         { label: "Recoveries", value: stats.recoveries },         // scaffold; clearances available as fallback
-        { label: "Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
+        { label: "Stat Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
       ]
     case "cards":
       // 4th cell = Sergio's points (S26/27 placeholder scoring).
@@ -245,7 +245,7 @@ export function getRelevantStats(
         { label: "Fouls", value: stats.foulsMade },               // scaffold
         { label: "Yellows", value: stats.yellowCards },
         { label: "Reds", value: stats.redCards },
-        { label: "Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
+        { label: "Stat Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
       ]
     case "saves":
       // 4th cell = Thibaut's points.
@@ -253,7 +253,7 @@ export function getRelevantStats(
         { label: "Saves", value: stats.saves },
         { label: "Clean Sheets", value: stats.cleanSheets },
         { label: "Goals Conc", value: stats.goalsConceded },
-        { label: "Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
+        { label: "Stat Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
       ]
     case "passing":
       // 4th cell = Luka's points (passing maps to chance creation).
@@ -261,7 +261,7 @@ export function getRelevantStats(
         { label: "Pass %", value: stats.passCompletionPct, decimals: 1 },
         { label: "Key Passes", value: stats.keyPasses },
         { label: "Assists", value: stats.assists },
-        { label: "Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
+        { label: "Stat Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
       ]
     case "setpieces":
       // 4th cell = Juninho's points (no live data — renders 0).
@@ -269,7 +269,7 @@ export function getRelevantStats(
         { label: "SP Goals", value: stats.spGoals },              // scaffold
         { label: "SP Assists", value: stats.spAssists },          // scaffold
         { label: "Chances Created", value: stats.chancesCreated },
-        { label: "Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
+        { label: "Stat Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
       ]
     // Floor and rating sorts don't imply a stat focus — show the
     // position-relevant defaults so the row reads with whatever's
@@ -353,7 +353,7 @@ export function getMajorStats(
   stats: PlayerBrowseStats,
 ): StatCell[] {
   const universal: StatCell[] = [
-    { label: "Points", value: stats.points, decimals: 1 },
+    { label: "Match Points", value: stats.points, decimals: 1 },
     { label: "Goals", value: stats.goals },
     { label: "Assists", value: stats.assists },
   ]

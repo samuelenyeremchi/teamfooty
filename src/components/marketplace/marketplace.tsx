@@ -90,8 +90,6 @@ export function Marketplace() {
   // with 0 listings render lower-opacity, route to a synthesised
   // CardDetailModal preview on tap). When on, rows hidden.
   const [listedOnly, setListedOnly] = useState<boolean>(searchParams.get("listed") === "1")
-  // Player-row inline expand: at most one row open at a time.
-  const [expandedPlayerId, setExpandedPlayerId] = useState<string | null>(null)
   // Synthesised preview card when user taps a no-listings row. Reuses
   // the dashboard.tsx:openPlayerFloor pattern (preview PlayerCard with
   // mintNumber=0, isListed=false, ownerId="").
@@ -128,6 +126,23 @@ export function Marketplace() {
   }, [search, posFilter, rarityFilter, sortBy, tab, router])
 
   useEffect(() => { syncUrl() }, [syncUrl])
+
+  // Saves sort auto-switches the position filter to GK (the saves
+  // axis is only meaningful for keepers); switching to any other sort
+  // resets the filter to ALL. Tracked via a ref so the effect only
+  // fires on transitions, not on every render — manual filter changes
+  // while saves is active stay sticky.
+  const prevSortRef = useRef<SortBy>(sortBy)
+  useEffect(() => {
+    const isSaves = sortBy === "saves-all" || sortBy === "saves-last-round"
+    const wasSaves = prevSortRef.current === "saves-all" || prevSortRef.current === "saves-last-round"
+    if (isSaves && !wasSaves) {
+      setPosFilter("GK")
+    } else if (!isSaves && wasSaves) {
+      setPosFilter("ALL")
+    }
+    prevSortRef.current = sortBy
+  }, [sortBy])
 
   // Fetch per-player browse stats for the row's 3-cell stat grid.
   // Period flips between "all" / "last-round" depending on the sort
@@ -1206,21 +1221,77 @@ export function Marketplace() {
                     player: p,
                     listings: grouped.get(p.id)?.listings ?? [],
                   }))
-                // Sort: floor-low/high anchored on min price; floor-less
-                // rows trail. Other axes fall through to existing client
-                // sort.
+                // Sort. Floor sorts always push unlisted rows to the
+                // bottom (regardless of low/high direction) — for "low"
+                // they'd otherwise sort first because they read as
+                // POSITIVE_INFINITY; for "high" they'd sort first as
+                // INFINITY-greater-than-anything. Stat sorts read
+                // null values as 0 so pre-tournament rows tie at the
+                // bottom of descending lists.
+                const statValue = (id: string, key: keyof PlayerBrowseStats): number => {
+                  const s = playerStats[id]
+                  if (!s) return 0
+                  const v = s[key]
+                  return v == null ? 0 : Number(v)
+                }
                 rows.sort((a, b) => {
-                  const aFloor = a.listings[0]?.price ?? Number.POSITIVE_INFINITY
-                  const bFloor = b.listings[0]?.price ?? Number.POSITIVE_INFINITY
+                  const aHas = a.listings.length > 0
+                  const bHas = b.listings.length > 0
                   switch (sortBy) {
-                    case "floor-low":
-                      return aFloor - bFloor
-                    case "floor-high":
-                      return bFloor - aFloor
+                    case "floor-low": {
+                      if (!aHas && !bHas) return 0
+                      if (!aHas) return 1
+                      if (!bHas) return -1
+                      return a.listings[0].price - b.listings[0].price
+                    }
+                    case "floor-high": {
+                      if (!aHas && !bHas) return 0
+                      if (!aHas) return 1
+                      if (!bHas) return -1
+                      return b.listings[0].price - a.listings[0].price
+                    }
                     case "rating-high":
                       return b.player.rating - a.player.rating
                     case "rating-low":
                       return a.player.rating - b.player.rating
+                    case "points-all":
+                    case "points-last-round":
+                      return statValue(b.player.id, "points") - statValue(a.player.id, "points")
+                    case "goals-all":
+                    case "goals-last-round":
+                      return statValue(b.player.id, "goals") - statValue(a.player.id, "goals")
+                    case "assists-all":
+                    case "assists-last-round":
+                      return statValue(b.player.id, "assists") - statValue(a.player.id, "assists")
+                    case "saves-all":
+                    case "saves-last-round":
+                      return statValue(b.player.id, "saves") - statValue(a.player.id, "saves")
+                    case "defense-all":
+                    case "defense-last-round":
+                      // Composite of tackles + interceptions so the
+                      // sort reflects "defensive workload" rather than
+                      // tackles alone.
+                      return (
+                        statValue(b.player.id, "tackles") + statValue(b.player.id, "interceptions")
+                        - statValue(a.player.id, "tackles") - statValue(a.player.id, "interceptions")
+                      )
+                    case "cards-all":
+                    case "cards-last-round":
+                      // Yellows + 2× reds so red-prone players surface
+                      // above yellow-only equivalents.
+                      return (
+                        statValue(b.player.id, "yellowCards") + 2 * statValue(b.player.id, "redCards")
+                        - statValue(a.player.id, "yellowCards") - 2 * statValue(a.player.id, "redCards")
+                      )
+                    case "chances-created-all":
+                    case "chances-created-last-round":
+                      return statValue(b.player.id, "chancesCreated") - statValue(a.player.id, "chancesCreated")
+                    case "setpieces-all":
+                    case "setpieces-last-round":
+                      // Setpieces source not tracked yet — fall back to
+                      // total points so the list still has a meaningful
+                      // order when the sort is selected.
+                      return statValue(b.player.id, "points") - statValue(a.player.id, "points")
                     default:
                       return 0
                   }
@@ -1263,8 +1334,6 @@ export function Marketplace() {
                           listings={rowListings}
                           stats={playerStats[player.id]}
                           sortBy={sortBy as SortKey}
-                          expanded={expandedPlayerId === player.id}
-                          onToggle={() => setExpandedPlayerId((cur) => cur === player.id ? null : player.id)}
                           onListingClick={setSelectedListing}
                           onPreviewClick={(p) => {
                             // Synthesised preview per spec — modal renders

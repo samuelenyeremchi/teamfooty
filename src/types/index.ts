@@ -98,6 +98,11 @@ export interface Player {
   /** Squad number. Provided by Wikipedia/Transfermarkt scrapers
    *  on confirmed rosters. Optional. */
   jerseyNumber?: number
+  /** Height in centimetres. Sourced from Transfermarkt/Sofifa scrape.
+   *  Optional. */
+  heightCm?: number
+  /** Preferred foot. Sourced from Transfermarkt/Sofifa scrape. */
+  preferredFoot?: "left" | "right" | "both"
   /** API-Football player id. Populated by the one-time pre-WC
    *  mapping script (`scripts/build-api-football-id-map.ts`); used
    *  by ApiFootballProvider to resolve per-fixture stats back to

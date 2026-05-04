@@ -9,6 +9,7 @@ import type { PlayerBrowseStats } from "@/lib/player-browse-stats"
 import { type Position, type PlayerRank, type PlayerCard, type Player, RANK_LABELS, getPlayerPositions } from "@/types"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { BarterSheet } from "@/components/ui/barter-sheet"
+import { BottomSheet } from "@/components/ui/bottom-sheet"
 import { CardDetailModal } from "@/components/ui/card-detail-modal"
 import { usePrizePool } from "@/lib/use-prize-pool"
 import { Button } from "@/components/ui/button"
@@ -1584,22 +1585,39 @@ export function Marketplace() {
         />
       )}
 
-      {barterDetailPlayer && (() => {
-        const detailPlayer = getPlayerById(barterDetailPlayer)
-        const playerOffers = barterOffers
-          .filter((bo: BarterOffer) => bo.wanted_player_id === barterDetailPlayer)
-          .sort((a: BarterOffer, b: BarterOffer) => (b.perceivedValue || 0) - (a.perceivedValue || 0))
-        const iOwnThisCard = cards.some((c) => c.playerId === barterDetailPlayer)
+      <BottomSheet
+        open={Boolean(barterDetailPlayer)}
+        onClose={() => setBarterDetailPlayer(null)}
+        ariaLabel="Barter offers"
+      >
+        {(() => {
+          if (!barterDetailPlayer) return null
+          const detailPlayer = getPlayerById(barterDetailPlayer)
+          const playerOffers = barterOffers
+            .filter((bo: BarterOffer) => bo.wanted_player_id === barterDetailPlayer)
+            .sort((a: BarterOffer, b: BarterOffer) => (b.perceivedValue || 0) - (a.perceivedValue || 0))
+          const iOwnThisCard = cards.some((c) => c.playerId === barterDetailPlayer)
 
-        return (
-          <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4" onClick={() => setBarterDetailPlayer(null)}>
-            <div className="bg-card border border-card-border rounded-xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-              {/* Wanted player — centered */}
-              <div className="pt-6 text-center">
-                <h3 className="text-lg font-bold text-foreground mb-3">{detailPlayer?.name || barterDetailPlayer}</h3>
-                <div className="flex justify-center">
-                  {detailPlayer && <PlayerCardComponent player={detailPlayer} size="md" />}
-                </div>
+          return (
+            <>
+              {/* Centered name section — same chrome as the card-detail
+                  sheet so listings/offers + barter share one pattern. */}
+              <div className="px-6 pt-1 pb-4 text-center border-b border-border-subtle">
+                <h3 className="text-xl md:text-2xl font-bold text-foreground">
+                  {detailPlayer?.name || barterDetailPlayer}
+                </h3>
+                {detailPlayer && (
+                  <p className="text-muted text-xs md:text-sm mt-1">
+                    {detailPlayer.subPosition ?? detailPlayer.position} · {detailPlayer.nationality}
+                  </p>
+                )}
+              </div>
+
+              {/* Wanted player card centred (the "we want THIS"
+                  visual anchor — no stat stack here since the surface
+                  is about offers, not the player's tournament data). */}
+              <div className="pt-4 pb-2 flex justify-center">
+                {detailPlayer && <PlayerCardComponent player={detailPlayer} size="md" />}
               </div>
 
               {/* Swap arrows */}
@@ -1611,7 +1629,7 @@ export function Marketplace() {
 
               {/* Offers carousel */}
               {playerOffers.length === 0 ? (
-                <div className="px-6 pb-4 text-center">
+                <div className="px-6 pb-6 text-center">
                   <p className="text-muted text-sm py-4">No barter offers yet for this player.</p>
                 </div>
               ) : (
@@ -1629,9 +1647,6 @@ export function Marketplace() {
                       if (!myCard || !userId) return
                       const res = await authFetch("/api/barter", { method: "POST", body: JSON.stringify({ action: "accept-open-barter", userId, offerId: bo.id, cardId: myCard.id }) })
                       const data = await res.json().catch(() => ({}))
-                      // Flag on-chain failures so the user can retry from the
-                      // barter-negotiate modal instead of silently leaving
-                      // NFTs unsynced.
                       if (data?.success && data.onChain?.success === false) {
                         setConfirmAction({
                           title: "On-chain sync pending",
@@ -1647,12 +1662,10 @@ export function Marketplace() {
                   hasMyOffer={playerOffers.some((bo: BarterOffer) => bo.proposer_id === userId)}
                 />
               )}
-
-              <button onClick={() => setBarterDetailPlayer(null)} className="w-full py-3 text-muted text-sm hover:text-foreground transition-colors border-t border-card-border">Close</button>
-            </div>
-          </div>
-        )
-      })()}
+            </>
+          )
+        })()}
+      </BottomSheet>
 
       {/* Custom confirmation modal */}
       {confirmAction && (

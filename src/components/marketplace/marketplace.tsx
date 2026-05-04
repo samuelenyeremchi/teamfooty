@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation"
 import { Store, Inbox, SendHorizontal, Handshake, Package, Search, Plus } from "lucide-react"
 import { SortMenu, getSortLabel, normalizeSort, type SortKey } from "./sort-menu"
 import { MarketPlayerRow } from "./player-row"
+import type { PlayerBrowseStats } from "@/lib/player-browse-stats"
 import { type Position, type PlayerRank, type PlayerCard, type Player, RANK_LABELS } from "@/types"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { BarterBuilder } from "@/components/ui/barter-builder"
@@ -95,6 +96,11 @@ export function Marketplace() {
   // the dashboard.tsx:openPlayerFloor pattern (preview PlayerCard with
   // mintNumber=0, isListed=false, ownerId="").
   const [previewListing, setPreviewListing] = useState<ListingData | null>(null)
+  // Per-player aggregated browse stats (goals, assists, tackles, etc.)
+  // — powers the 3 sort/position-relevant cells on each row. Keyed by
+  // player.id; period flips between "all" and "last-round" depending
+  // on the active sort axis.
+  const [playerStats, setPlayerStats] = useState<Record<string, PlayerBrowseStats>>({})
   const { isAuthenticated } = useAuth()
   const { cards, userId } = useAppStore()
   type TabValue = "browse" | "my-cards" | "open-offers" | "barter" | "activity"
@@ -122,6 +128,25 @@ export function Marketplace() {
   }, [search, posFilter, rarityFilter, sortBy, tab, router])
 
   useEffect(() => { syncUrl() }, [syncUrl])
+
+  // Fetch per-player browse stats for the row's 3-cell stat grid.
+  // Period flips between "all" / "last-round" depending on the sort
+  // axis. Batched once per period change — the API caps at 200 ids
+  // and the WC roster sits well under that. Fire-and-forget; on
+  // failure we fall back to EMPTY_BROWSE_STATS at the row level.
+  useEffect(() => {
+    const period: "all" | "last-round" = sortBy.endsWith("-last-round") ? "last-round" : "all"
+    let cancelled = false
+    const ids = ALL_PLAYERS.map((p) => p.id).join(",")
+    fetch(`/api/player-stats?ids=${ids}&period=${period}`)
+      .then((r) => r.json())
+      .then((d: { stats?: Record<string, PlayerBrowseStats> }) => {
+        if (cancelled) return
+        setPlayerStats(d?.stats ?? {})
+      })
+      .catch(() => { if (!cancelled) setPlayerStats({}) })
+    return () => { cancelled = true }
+  }, [sortBy])
 
   // Load the Offers-tab data when the user lands on it (either via click or
   // direct URL like /marketplace?tab=open-offers). Without this, incoming/
@@ -1236,6 +1261,8 @@ export function Marketplace() {
                           key={player.id}
                           player={player}
                           listings={rowListings}
+                          stats={playerStats[player.id]}
+                          sortBy={sortBy as SortKey}
                           expanded={expandedPlayerId === player.id}
                           onToggle={() => setExpandedPlayerId((cur) => cur === player.id ? null : player.id)}
                           onListingClick={setSelectedListing}

@@ -35,6 +35,7 @@ interface ScoreRow {
   red_cards: number
   clean_sheet: boolean
   saves: number
+  goals_conceded: number
   tackles_won: number
   interceptions: number
   clearances: number
@@ -69,8 +70,8 @@ export async function GET(req: NextRequest) {
       .from("match_scores")
       .select(
         "player_id, matchday, minutes_played, goals, assists, yellow_cards, red_cards, " +
-          "clean_sheet, saves, tackles_won, interceptions, clearances, chances_created, " +
-          "key_passes, pass_completion_pct, shots_on_target, total_points",
+          "clean_sheet, saves, goals_conceded, tackles_won, interceptions, clearances, " +
+          "chances_created, key_passes, pass_completion_pct, shots_on_target, total_points",
       )
       .in("player_id", ids)
       .gt("minutes_played", 0)
@@ -111,6 +112,7 @@ export async function GET(req: NextRequest) {
       clearances: number
       saves: number
       cleanSheets: number
+      goalsConceded: number
       yellowCards: number
       redCards: number
       shotsOnTarget: number
@@ -131,6 +133,7 @@ export async function GET(req: NextRequest) {
         clearances: 0,
         saves: 0,
         cleanSheets: 0,
+        goalsConceded: 0,
         yellowCards: 0,
         redCards: 0,
         shotsOnTarget: 0,
@@ -147,6 +150,7 @@ export async function GET(req: NextRequest) {
       acc.clearances += Number(r.clearances) || 0
       acc.saves += Number(r.saves) || 0
       acc.cleanSheets += r.clean_sheet ? 1 : 0
+      acc.goalsConceded += Number(r.goals_conceded) || 0
       acc.yellowCards += Number(r.yellow_cards) || 0
       acc.redCards += Number(r.red_cards) || 0
       acc.shotsOnTarget += Number(r.shots_on_target) || 0
@@ -177,6 +181,7 @@ export async function GET(req: NextRequest) {
         clearances: acc.clearances,
         saves: acc.saves,
         cleanSheets: acc.cleanSheets,
+        goalsConceded: acc.goalsConceded,
         yellowCards: acc.yellowCards,
         redCards: acc.redCards,
         passCompletionPct: acc.passPctCount > 0
@@ -187,6 +192,8 @@ export async function GET(req: NextRequest) {
         shotAttempts: null,
         foulsMade: null,
         recoveries: null,
+        spGoals: null,
+        spAssists: null,
       }
     }
 

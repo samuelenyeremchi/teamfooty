@@ -37,7 +37,7 @@ function defaultByPosition(position: Position, stats: PlayerBrowseStats): StatCe
     case "DEF":
       return [
         { label: "Tackles", value: stats.tackles },
-        { label: "Intercept.", value: stats.interceptions },
+        { label: "Interceptions", value: stats.interceptions },
         { label: "Points", value: stats.points, decimals: 1 },
       ]
     case "MID":
@@ -47,6 +47,35 @@ function defaultByPosition(position: Position, stats: PlayerBrowseStats): StatCe
         { label: "Goals", value: stats.goals },
         { label: "Assists", value: stats.assists },
         { label: "Points", value: stats.points, decimals: 1 },
+      ]
+  }
+}
+
+// Points sort — Points always first, then the two most-relevant
+// stats for the player's position. Same shape as defaultByPosition
+// but with Points hoisted to the top of the cell list.
+function pointsByPosition(position: Position, stats: PlayerBrowseStats): StatCell[] {
+  const pointsCell: StatCell = { label: "Points", value: stats.points, decimals: 1 }
+  switch (position) {
+    case "GK":
+      return [
+        pointsCell,
+        { label: "Saves", value: stats.saves },
+        { label: "Clean Sheets", value: stats.cleanSheets },
+      ]
+    case "DEF":
+      return [
+        pointsCell,
+        { label: "Tackles", value: stats.tackles },
+        { label: "Interceptions", value: stats.interceptions },
+      ]
+    case "MID":
+    case "FWD":
+    default:
+      return [
+        pointsCell,
+        { label: "Goals", value: stats.goals },
+        { label: "Assists", value: stats.assists },
       ]
   }
 }
@@ -67,11 +96,7 @@ export function getRelevantStats(
 
   switch (axis) {
     case "points":
-      return [
-        { label: "Points", value: stats.points, decimals: 1 },
-        { label: "Goals", value: stats.goals },
-        { label: "Assists", value: stats.assists },
-      ]
+      return pointsByPosition(position, stats)
     case "goals":
       return [
         { label: "Goals", value: stats.goals },
@@ -87,7 +112,7 @@ export function getRelevantStats(
     case "defense":
       return [
         { label: "Tackles", value: stats.tackles },
-        { label: "Intercept.", value: stats.interceptions },
+        { label: "Interceptions", value: stats.interceptions },
         { label: "Recoveries", value: stats.recoveries },         // scaffold; clearances available as fallback
       ]
     case "cards":
@@ -100,7 +125,7 @@ export function getRelevantStats(
       return [
         { label: "Saves", value: stats.saves },
         { label: "Clean Sheets", value: stats.cleanSheets },
-        { label: "Points", value: stats.points, decimals: 1 },
+        { label: "Goals Conc", value: stats.goalsConceded },
       ]
     case "chances-created":
       return [
@@ -109,11 +134,15 @@ export function getRelevantStats(
         { label: "Assists", value: stats.assists },
       ]
     case "setpieces":
-      // Setpieces sort exists in the menu but the underlying data
-      // (set-piece goals, free-kick attempts, etc.) isn't tracked
-      // yet — fall back to position-relevant defaults so the row
-      // stays useful.
-      return defaultByPosition(position, stats)
+      // Set-piece breakdown isn't tracked yet — both spGoals and
+      // spAssists are scaffold fields (render 0 until the data
+      // feed lands). Chances created is the closest live stat
+      // that correlates.
+      return [
+        { label: "SP Goals", value: stats.spGoals },              // scaffold
+        { label: "SP Assists", value: stats.spAssists },          // scaffold
+        { label: "Chances", value: stats.chancesCreated },
+      ]
     // Floor and rating sorts don't imply a stat focus — show the
     // position-relevant defaults so the row reads with whatever's
     // most useful to that player's role.

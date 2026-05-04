@@ -34,6 +34,7 @@
 import "server-only"
 import { logger } from "../logger"
 import type { RawMatchStats } from "../scoring"
+import { ALL_PLAYERS } from "@/data/players"
 import {
   type MatchDataProvider,
   type FixtureSummary,
@@ -298,25 +299,64 @@ export class ApiFootballProvider implements MatchDataProvider {
 // Player matching
 // ============================================================
 //
-// Production: PlayerLookup gains an `apiFootballId` field, this
-// becomes a single Map.get() call. Until then we degrade gracefully
-// to name match (case + diacritic-insensitive). A pre-WC script
-// builds the id mapping once per nation:
-//   GET /players/squads?team={teamId}&season={WC_SEASON}
-// then writes apiFootballId onto each Player.
+// Two-strategy resolver:
+//   1. ID match — if seed Player.apiFootballId is populated
+//      (one-time pre-WC mapping script writes this), match
+//      against it. Reliable.
+//   2. Normalised-name fallback — strip diacritics + lowercase
+//      and compare against the seed name. Used when the ID
+//      mapping isn't ready yet (early-build, partial data).
+//
+// Either way, the resolver returns a PlayerLookup (with our
+// playerId + position + teamCode) so the caller can attach raw
+// stats without re-fetching the seed.
+
+function normalizeName(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[.\-']/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase()
+}
+
+let idMapMemo: Map<number, PlayerLookup> | null = null
+let nameMapMemo: Map<string, PlayerLookup> | null = null
+
+function buildLookups() {
+  const byId = new Map<number, PlayerLookup>()
+  const byName = new Map<string, PlayerLookup>()
+  for (const p of ALL_PLAYERS) {
+    const lookup: PlayerLookup = {
+      playerId: p.id,
+      position: p.position,
+      teamCode: p.nationalityCode,
+    }
+    if (p.apiFootballId) byId.set(p.apiFootballId, lookup)
+    byName.set(normalizeName(p.name), lookup)
+    if (p.shortName) byName.set(normalizeName(p.shortName), lookup)
+  }
+  idMapMemo = byId
+  nameMapMemo = byName
+}
 
 function resolveApiPlayer(
   apiId: number,
   apiName: string,
   players: PlayerLookup[],
 ): PlayerLookup | null {
-  // TODO operator: once seed players carry `apiFootballId`, swap to:
-  //   return playerByApiId.get(apiId) ?? null
-  void apiId
-  // Fallback name-match on the lookup. PlayerLookup as currently
-  // typed doesn't carry the seed name — the caller would need to
-  // enrich. Returns null when no mapping.
-  void apiName
-  void players
+  if (!idMapMemo || !nameMapMemo) buildLookups()
+  // Restrict to the players the caller cares about (the fixture's
+  // squads), so we don't accidentally match a same-named player on
+  // another team. The caller passes the relevant subset.
+  const allowedIds = new Set(players.map((p) => p.playerId))
+
+  const byId = idMapMemo!.get(apiId)
+  if (byId && allowedIds.has(byId.playerId)) return byId
+
+  const byName = nameMapMemo!.get(normalizeName(apiName))
+  if (byName && allowedIds.has(byName.playerId)) return byName
+
   return null
 }

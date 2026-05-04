@@ -106,8 +106,8 @@ export function getRelevantStats(
     case "assists":
       return [
         { label: "Assists", value: stats.assists },
+        { label: "Chances Created", value: stats.chancesCreated },
         { label: "Key Passes", value: stats.keyPasses },
-        { label: "Chances", value: stats.chancesCreated },
       ]
     case "defense":
       return [
@@ -127,9 +127,13 @@ export function getRelevantStats(
         { label: "Clean Sheets", value: stats.cleanSheets },
         { label: "Goals Conc", value: stats.goalsConceded },
       ]
-    case "chances-created":
+    case "passing":
+      // Renamed from "chances-created". The axis is about ball
+      // distribution / progression — pass completion is the primary
+      // indicator, then key passes (passes leading directly to a
+      // shot), then assists (completed killer balls).
       return [
-        { label: "Chances", value: stats.chancesCreated },
+        { label: "Pass %", value: stats.passCompletionPct, decimals: 1 },
         { label: "Key Passes", value: stats.keyPasses },
         { label: "Assists", value: stats.assists },
       ]

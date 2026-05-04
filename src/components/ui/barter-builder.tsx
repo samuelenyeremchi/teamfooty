@@ -51,6 +51,9 @@ export interface BarterBuilderProps {
   submitLabel?: string
   onSubmit: (offeredCardIds: string[]) => void | Promise<void>
   onCancel?: () => void
+  /** Suppresses the built-in target preview at the top. Used when
+   *  a wrapping bottom-sheet provides its own card+stats header. */
+  hideTarget?: boolean
 }
 
 export function BarterBuilder({
@@ -60,6 +63,7 @@ export function BarterBuilder({
   submitLabel = "Propose barter",
   onSubmit,
   onCancel,
+  hideTarget = false,
 }: BarterBuilderProps) {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const eligibleCards = useMemo(
@@ -101,23 +105,27 @@ export function BarterBuilder({
 
   return (
     <div className="space-y-4">
-      {/* Target — who you're trying to trade for. */}
-      <div className="bg-background rounded-xl p-3 flex items-center gap-3">
-        <PlayerCardComponent player={targetPlayer} size="sm" />
-        <div className="min-w-0 flex-1">
-          <p className="mono text-[9px] text-muted tracking-widest uppercase">You want</p>
-          <p className="text-foreground font-semibold text-sm truncate">{targetPlayer.name}</p>
-          <p className={cn("mono text-[10px] tracking-widest uppercase mt-0.5", targetRank.text)}>
-            {targetPlayer.position} · {RANK_LABELS[targetPlayer.rank]}
-          </p>
+      {/* Target — who you're trying to trade for. Hidden when the
+          builder is wrapped by a bottom-sheet that provides its own
+          card+stats header (avoids double card render). */}
+      {!hideTarget && (
+        <div className="bg-background rounded-xl p-3 flex items-center gap-3">
+          <PlayerCardComponent player={targetPlayer} size="sm" />
+          <div className="min-w-0 flex-1">
+            <p className="mono text-[9px] text-muted tracking-widest uppercase">You want</p>
+            <p className="text-foreground font-semibold text-sm truncate">{targetPlayer.name}</p>
+            <p className={cn("mono text-[10px] tracking-widest uppercase mt-0.5", targetRank.text)}>
+              {targetPlayer.position} · {RANK_LABELS[targetPlayer.rank]}
+            </p>
+          </div>
+          <div className="text-right">
+            <p className="mono text-[9px] text-muted tracking-widest">WEIGHT</p>
+            <p className={cn("serif tab text-xl leading-none", targetRank.text)}>
+              {Math.round(targetWeight)}
+            </p>
+          </div>
         </div>
-        <div className="text-right">
-          <p className="mono text-[9px] text-muted tracking-widest">WEIGHT</p>
-          <p className={cn("serif tab text-xl leading-none", targetRank.text)}>
-            {Math.round(targetWeight)}
-          </p>
-        </div>
-      </div>
+      )}
 
       {/* Suggestions — cheat sheet for casuals. */}
       {suggestions.length > 0 && (

@@ -4,11 +4,14 @@ import { useState, useEffect } from "react"
 import { type PlayerCard, RANK_LABELS } from "@/types"
 import { PlayerCardComponent } from "./player-card"
 import { Button } from "./button"
+import { BottomSheet } from "./bottom-sheet"
 import { ExpiryPicker } from "./expiry-picker"
 import { cn, formatRelativeExpiry } from "@/lib/utils"
 import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
+import { type PlayerBrowseStats, EMPTY_BROWSE_STATS } from "@/lib/player-browse-stats"
+import { getMajorStats, type StatCell } from "@/components/marketplace/relevant-stats"
 import {
   listCard, buyCard, makeOffer, updateOffer, cancelOffer, getOffersForCard,
   getMyOfferForCard, acceptOffer, cancelListing, updateListingPrice, refreshUserCards,
@@ -89,7 +92,25 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
   // we stash the trade id so the UI can offer a one-click retry.
   const [tradeRetryId, setTradeRetryId] = useState<string | null>(null)
 
+  // Per-player browse stats — populates the 6-cell stat grid in the
+  // sheet header. Fetched on mount; falls back to EMPTY_BROWSE_STATS
+  // (renders all "—") on failure or while loading.
+  const [playerStats, setPlayerStats] = useState<PlayerBrowseStats>(EMPTY_BROWSE_STATS)
+  useEffect(() => {
+    let cancelled = false
+    fetch(`/api/player-stats?ids=${card.player.id}&period=all`)
+      .then((r) => r.json())
+      .then((d: { stats?: Record<string, PlayerBrowseStats> }) => {
+        if (cancelled) return
+        const s = d?.stats?.[card.player.id]
+        if (s) setPlayerStats(s)
+      })
+      .catch(() => { /* keep EMPTY_BROWSE_STATS */ })
+    return () => { cancelled = true }
+  }, [card.player.id])
+
   const player = card.player
+  const majorStats: StatCell[] = getMajorStats(player.position, player.subPosition, playerStats)
 
   const loadOffers = async () => {
     if (!userId) return
@@ -294,22 +315,40 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={`${card.player.shortName} card details`} className="bg-card border border-card-border rounded-xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-        {/* Card visual */}
-        <div className="flex justify-center pt-6 pb-4">
-          <PlayerCardComponent player={player} card={card} size="lg" />
+    <BottomSheet
+      open
+      onClose={onClose}
+      ariaLabel={`${card.player.shortName} card details`}
+    >
+      {/* Header — card on the left, 6-cell stat grid on the right.
+          Edge-to-edge layout, gives priority to the stats which are
+          the dominant signal a buyer/seller wants when sizing an
+          offer or list price. */}
+      <div className="px-4 md:px-6 pt-2 pb-4 flex gap-4 md:gap-6 items-start">
+        <div className="shrink-0">
+          <PlayerCardComponent player={player} card={card} size="md" />
         </div>
+        <div className="flex-1 min-w-0">
+          <div className="grid grid-cols-3 gap-x-3 gap-y-3 md:gap-x-4 md:gap-y-4">
+            {majorStats.map((cell, i) => (
+              <ModalStatCell key={`${cell.label}-${i}`} cell={cell} />
+            ))}
+          </div>
+        </div>
+      </div>
 
-        {/* Player info */}
-        <div className="text-center px-6 pb-4">
-          <h3 className="text-xl font-bold text-foreground">{player.name}</h3>
-          <p className="text-muted text-sm">
-            {player.subPosition ?? player.position} / {player.nationality} / <span className={cn(
-              player.rank === "world-class" ? "text-yellow-400" : player.rank === "elite" ? "text-purple-400" : player.rank === "first-team" ? "text-blue-400" : "text-slate-400"
-            )}>{RANK_LABELS[player.rank] || player.rank}</span>
-          </p>
-        </div>
+      {/* Name bar — under the header. Player name + nationality +
+          position chip + rank. Reads as the surface's title block,
+          freed from competing with the card image for vertical
+          space. */}
+      <div className="px-4 md:px-6 pb-3 border-b border-border-subtle">
+        <h3 className="text-lg md:text-xl font-bold text-foreground">{player.name}</h3>
+        <p className="text-muted text-xs md:text-sm mt-0.5">
+          {player.subPosition ?? player.position} · {player.nationality} · <span className={cn(
+            player.rank === "world-class" ? "text-yellow-400" : player.rank === "elite" ? "text-purple-400" : player.rank === "first-team" ? "text-blue-400" : "text-slate-400"
+          )}>{RANK_LABELS[player.rank] || player.rank}</span>
+        </p>
+      </div>
 
         {/* Status message. Retry banner (amber) when the trade committed in
             DB but the on-chain leg failed — user can re-run settlement. */}
@@ -514,9 +553,26 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
           )}
         </div>
 
-        <button onClick={onClose} className="w-full py-3 text-muted text-sm hover:text-foreground transition-colors border-t border-card-border">
-          Close
-        </button>
+    </BottomSheet>
+  )
+}
+
+// 6-cell stat grid cell — used in the modal header alongside the
+// player card. Mirrors the shape of the browse row's StatRow but
+// sized for the wider sheet layout (label above value).
+function ModalStatCell({ cell }: { cell: StatCell }) {
+  const value = cell.value ?? 0
+  const display = cell.decimals != null
+    ? value.toFixed(cell.decimals)
+    : value.toLocaleString()
+  return (
+    <div className="min-w-0">
+      <div className="mono uppercase text-[9px] tracking-[0.06em] text-muted truncate">
+        {cell.label}
+      </div>
+      <div className="serif tab text-base md:text-lg text-text-primary leading-tight mt-0.5">
+        {display}
+        {cell.suffix && <span className="text-[10px] text-muted ml-0.5">{cell.suffix}</span>}
       </div>
     </div>
   )

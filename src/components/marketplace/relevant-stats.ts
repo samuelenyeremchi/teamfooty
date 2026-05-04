@@ -211,3 +211,65 @@ export function getRelevantStats(
       return defaultByPosition(position, subPosition, stats)
   }
 }
+
+/**
+ * Major-stats grid for the card detail / barter sheets — 6 cells
+ * per player so the modal header reads as a compact stat panel
+ * rather than a 3-cell strip. Universal cells first (points, goals,
+ * assists), then 3 position-relevant cells. MIDs split by sub-
+ * position to match the browse-row defaults.
+ */
+export function getMajorStats(
+  position: Position,
+  subPosition: SubPosition | null | undefined,
+  stats: PlayerBrowseStats,
+): StatCell[] {
+  const universal: StatCell[] = [
+    { label: "Points", value: stats.points, decimals: 1 },
+    { label: "Goals", value: stats.goals },
+    { label: "Assists", value: stats.assists },
+  ]
+  switch (position) {
+    case "GK":
+      return [
+        ...universal,
+        { label: "Saves", value: stats.saves },
+        { label: "Clean Sheets", value: stats.cleanSheets },
+        { label: "Goals Conc", value: stats.goalsConceded },
+      ]
+    case "DEF":
+      return [
+        ...universal,
+        { label: "Tackles", value: stats.tackles },
+        { label: "Interceptions", value: stats.interceptions },
+        { label: "Clearances", value: stats.clearances },
+      ]
+    case "MID":
+      switch (subPosition) {
+        case "CDM":
+          return [
+            ...universal,
+            { label: "Tackles", value: stats.tackles },
+            { label: "Interceptions", value: stats.interceptions },
+            { label: "Pass %", value: stats.passCompletionPct, decimals: 1 },
+          ]
+        case "CAM":
+        case "CM":
+        default:
+          return [
+            ...universal,
+            { label: "Key Passes", value: stats.keyPasses },
+            { label: "Chances Created", value: stats.chancesCreated },
+            { label: "Pass %", value: stats.passCompletionPct, decimals: 1 },
+          ]
+      }
+    case "FWD":
+    default:
+      return [
+        ...universal,
+        { label: "Shots on Target", value: stats.shotsOnTarget },
+        { label: "Key Passes", value: stats.keyPasses },
+        { label: "Pass %", value: stats.passCompletionPct, decimals: 1 },
+      ]
+  }
+}

@@ -491,8 +491,6 @@ function StatsSlide({
 
   return (
     <div className="space-y-3">
-      <HeaderBand card={card} />
-
       <div className="bg-background rounded-md p-3.5 space-y-3">
         <p className={cn("mono text-[10px] tracking-widest uppercase font-semibold opacity-80", rank.text)}>
           Key stats · season

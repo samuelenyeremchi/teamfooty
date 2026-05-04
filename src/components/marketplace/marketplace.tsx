@@ -5,7 +5,8 @@ import { useSearchParams, useRouter } from "next/navigation"
 import { Store, Inbox, SendHorizontal, Handshake, Package, Search, Plus } from "lucide-react"
 import { SortMenu, getSortLabel, normalizeSort, type SortKey } from "./sort-menu"
 import { MarketPlayerRow } from "./player-row"
-import type { PlayerBrowseStats } from "@/lib/player-browse-stats"
+import { type PlayerBrowseStats, EMPTY_BROWSE_STATS } from "@/lib/player-browse-stats"
+import { getCompPointsForSort } from "@/components/marketplace/relevant-stats"
 import { type Position, type PlayerRank, type PlayerCard, type Player, RANK_LABELS, getPlayerPositions } from "@/types"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { BarterSheet } from "@/components/ui/barter-sheet"
@@ -1215,10 +1216,10 @@ export function Marketplace() {
                 // INFINITY-greater-than-anything. Stat sorts read
                 // null values as 0 so pre-tournament rows tie at the
                 // bottom of descending lists.
-                const statValue = (id: string, key: keyof PlayerBrowseStats): number => {
-                  const s = playerStats[id]
-                  if (!s) return 0
-                  const v = s[key]
+                const statsFor = (id: string): PlayerBrowseStats =>
+                  playerStats[id] ?? EMPTY_BROWSE_STATS
+                const matchPoints = (id: string): number => {
+                  const v = statsFor(id).points
                   return v == null ? 0 : Number(v)
                 }
                 rows.sort((a, b) => {
@@ -1243,46 +1244,31 @@ export function Marketplace() {
                       return a.player.rating - b.player.rating
                     case "points-all":
                     case "points-last-round":
-                      return statValue(b.player.id, "points") - statValue(a.player.id, "points")
+                      // "Match Points" sort — total fantasy points
+                      // accumulated this tournament.
+                      return matchPoints(b.player.id) - matchPoints(a.player.id)
+                    // All stat sorts now sort by their corresponding
+                    // comp's points (Cristiano's for goals, Lionel's
+                    // for assists, etc.) via getCompPointsForSort —
+                    // matches the 4th "Points" cell shown in the row.
+                    // High → low, so the player with the most comp
+                    // points sits on top.
                     case "goals-all":
                     case "goals-last-round":
-                      return statValue(b.player.id, "goals") - statValue(a.player.id, "goals")
                     case "assists-all":
                     case "assists-last-round":
-                      return statValue(b.player.id, "assists") - statValue(a.player.id, "assists")
                     case "saves-all":
                     case "saves-last-round":
-                      return statValue(b.player.id, "saves") - statValue(a.player.id, "saves")
                     case "defense-all":
                     case "defense-last-round":
-                      // Composite of tackles + interceptions so the
-                      // sort reflects "defensive workload" rather than
-                      // tackles alone.
-                      return (
-                        statValue(b.player.id, "tackles") + statValue(b.player.id, "interceptions")
-                        - statValue(a.player.id, "tackles") - statValue(a.player.id, "interceptions")
-                      )
                     case "cards-all":
                     case "cards-last-round":
-                      // Yellows + 2× reds so red-prone players surface
-                      // above yellow-only equivalents.
-                      return (
-                        statValue(b.player.id, "yellowCards") + 2 * statValue(b.player.id, "redCards")
-                        - statValue(a.player.id, "yellowCards") - 2 * statValue(a.player.id, "redCards")
-                      )
                     case "passing-all":
                     case "passing-last-round":
-                      // chances-created sort was renamed to passing;
-                      // legacy URL aliases are normalised upstream by
-                      // normalizeSort() so we only need the new key
-                      // here.
-                      return statValue(b.player.id, "passCompletionPct") - statValue(a.player.id, "passCompletionPct")
                     case "setpieces-all":
                     case "setpieces-last-round":
-                      // Setpieces source not tracked yet — fall back to
-                      // total points so the list still has a meaningful
-                      // order when the sort is selected.
-                      return statValue(b.player.id, "points") - statValue(a.player.id, "points")
+                      return getCompPointsForSort(sortBy as SortKey, statsFor(b.player.id))
+                        - getCompPointsForSort(sortBy as SortKey, statsFor(a.player.id))
                     default:
                       return 0
                   }

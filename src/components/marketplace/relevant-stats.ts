@@ -64,6 +64,64 @@ function midCells(subPosition: SubPosition | null | undefined, stats: PlayerBrow
   }
 }
 
+/**
+ * Comp scoring derivation — given a stat sort axis and a player's
+ * aggregated browse stats, returns the points the player has earned
+ * in the corresponding stat-comp. Used by both:
+ *   1. The market sort comparator (sort by comp points, not raw stat).
+ *   2. The 4th "Points" cell rendered alongside the 3 stat cells.
+ *
+ * Formulas mirror the per-match scorers in src/lib/scoring/*.ts but
+ * operate on aggregated PlayerBrowseStats. Where the per-match
+ * scorer breaks goals into in/outside box / freekick / penalty buckets
+ * (we don't have those aggregations yet), we approximate using total
+ * goals × the in-box default multiplier.
+ *
+ * Stat axis → comp:
+ *   goals      → Cristiano's Verdict
+ *   assists    → Lionel's Needle
+ *   passing    → Luka's Lenses (chance creation = closest live stat)
+ *   defense    → Ngolo's Shield
+ *   saves      → Thibaut's Wall
+ *   cards      → Sergio's Gamble (S26/27 placeholder)
+ *   setpieces  → Juninho's Gambit (S26/27 placeholder, no live data)
+ */
+export function getCompPointsForSort(sortBy: SortKey, stats: PlayerBrowseStats): number {
+  const axis = sortBy
+    .replace(/-last-round$/, "")
+    .replace(/-all$/, "")
+    .replace(/-low$/, "")
+    .replace(/-high$/, "")
+  switch (axis) {
+    case "goals":
+      // Cristiano's — approximation. Real scorer splits goals into
+      // 3pt (in-box) / 4pt (outside-box) / 5pt (freekick) / 2pt
+      // (penalty); without that breakdown we use 3pt × goals as the
+      // default. Once goalsInBox/goalsOutsideBox/freekickGoals/
+      // penaltyGoals land in PlayerBrowseStats this becomes exact.
+      return (stats.goals ?? 0) * 3
+    case "assists":
+      return (stats.assists ?? 0) * 4
+    case "passing":
+    case "chances-created":
+      return (stats.chancesCreated ?? 0) * 2
+    case "defense":
+      return (stats.tackles ?? 0) * 2
+        + (stats.interceptions ?? 0) * 2
+        + (stats.clearances ?? 0) * 0.5
+    case "saves":
+      return (stats.saves ?? 0) * 1
+        + (stats.cleanSheets ?? 0) * 3
+    case "cards":
+      return (stats.yellowCards ?? 0) * 1
+        + (stats.redCards ?? 0) * 3
+    case "setpieces":
+      return 0
+    default:
+      return stats.points ?? 0
+  }
+}
+
 function defaultByPosition(
   position: Position,
   subPosition: SubPosition | null | undefined,
@@ -158,54 +216,60 @@ export function getRelevantStats(
     case "points":
       return pointsByPosition(position, subPosition, stats)
     case "goals":
+      // 4th cell = Cristiano's points (sort key for this axis).
       return [
         { label: "Goals", value: stats.goals },
-        { label: "Shots", value: stats.shotAttempts },           // scaffold
+        { label: "Shot Att", value: stats.shotAttempts },         // scaffold — shots attempted
         { label: "On Target", value: stats.shotsOnTarget },
+        { label: "Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
       ]
     case "assists":
+      // 4th cell = Lionel's points.
       return [
         { label: "Assists", value: stats.assists },
         { label: "Chances Created", value: stats.chancesCreated },
         { label: "Key Passes", value: stats.keyPasses },
+        { label: "Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
       ]
     case "defense":
+      // 4th cell = Ngolo's points.
       return [
         { label: "Tackles", value: stats.tackles },
         { label: "Interceptions", value: stats.interceptions },
         { label: "Recoveries", value: stats.recoveries },         // scaffold; clearances available as fallback
+        { label: "Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
       ]
     case "cards":
+      // 4th cell = Sergio's points (S26/27 placeholder scoring).
       return [
         { label: "Fouls", value: stats.foulsMade },               // scaffold
         { label: "Yellows", value: stats.yellowCards },
         { label: "Reds", value: stats.redCards },
+        { label: "Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
       ]
     case "saves":
+      // 4th cell = Thibaut's points.
       return [
         { label: "Saves", value: stats.saves },
         { label: "Clean Sheets", value: stats.cleanSheets },
         { label: "Goals Conc", value: stats.goalsConceded },
+        { label: "Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
       ]
     case "passing":
-      // Renamed from "chances-created". The axis is about ball
-      // distribution / progression — pass completion is the primary
-      // indicator, then key passes (passes leading directly to a
-      // shot), then assists (completed killer balls).
+      // 4th cell = Luka's points (passing maps to chance creation).
       return [
         { label: "Pass %", value: stats.passCompletionPct, decimals: 1 },
         { label: "Key Passes", value: stats.keyPasses },
         { label: "Assists", value: stats.assists },
+        { label: "Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
       ]
     case "setpieces":
-      // Set-piece breakdown isn't tracked yet — both spGoals and
-      // spAssists are scaffold fields (render 0 until the data
-      // feed lands). Chances created is the closest live stat
-      // that correlates.
+      // 4th cell = Juninho's points (no live data — renders 0).
       return [
         { label: "SP Goals", value: stats.spGoals },              // scaffold
         { label: "SP Assists", value: stats.spAssists },          // scaffold
         { label: "Chances Created", value: stats.chancesCreated },
+        { label: "Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
       ]
     // Floor and rating sorts don't imply a stat focus — show the
     // position-relevant defaults so the row reads with whatever's

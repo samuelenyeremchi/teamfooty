@@ -17,7 +17,7 @@ import { BottomSheet } from "./bottom-sheet"
 import { PlayerCardComponent } from "./player-card"
 import { BarterBuilder } from "./barter-builder"
 import { type PlayerBrowseStats, EMPTY_BROWSE_STATS } from "@/lib/player-browse-stats"
-import { getMajorStats, type StatCell } from "@/components/marketplace/relevant-stats"
+import { getRelevantStats, type StatCell } from "@/components/marketplace/relevant-stats"
 import { cn } from "@/lib/utils"
 
 interface BarterSheetProps {
@@ -53,7 +53,7 @@ export function BarterSheet({
   }, [open, targetPlayer])
 
   if (!targetPlayer) return null
-  const cells: StatCell[] = getMajorStats(targetPlayer.position, targetPlayer.subPosition, stats)
+  const cells: StatCell[] = getRelevantStats("rating-high", targetPlayer.position, targetPlayer.subPosition, stats)
 
   return (
     <BottomSheet
@@ -61,24 +61,10 @@ export function BarterSheet({
       onClose={onClose}
       ariaLabel={`Barter for ${targetPlayer.shortName}`}
     >
-      {/* Card+stats header — mirrors card-detail-modal layout. */}
-      <div className="px-4 md:px-6 pt-2 pb-4 flex gap-4 md:gap-6 items-start">
-        <div className="shrink-0">
-          <PlayerCardComponent player={targetPlayer} size="md" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="grid grid-cols-3 gap-x-3 gap-y-3 md:gap-x-4 md:gap-y-4">
-            {cells.map((cell, i) => (
-              <SheetStatCell key={`${cell.label}-${i}`} cell={cell} />
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Name bar */}
-      <div className="px-4 md:px-6 pb-3 border-b border-border-subtle">
-        <h3 className="text-lg md:text-xl font-bold text-foreground">{targetPlayer.name}</h3>
-        <p className="text-muted text-xs md:text-sm mt-0.5">
+      {/* Name section — centered at the top, above everything. */}
+      <div className="px-4 md:px-6 pt-1 pb-4 text-center border-b border-border-subtle">
+        <h3 className="text-xl md:text-2xl font-bold text-foreground">{targetPlayer.name}</h3>
+        <p className="text-muted text-xs md:text-sm mt-1">
           {targetPlayer.subPosition ?? targetPlayer.position} · {targetPlayer.nationality} · <span className={cn(
             targetPlayer.rank === "world-class" ? "text-yellow-400"
               : targetPlayer.rank === "elite" ? "text-purple-400"
@@ -86,6 +72,20 @@ export function BarterSheet({
               : "text-slate-400",
           )}>{RANK_LABELS[targetPlayer.rank]}</span>
         </p>
+      </div>
+
+      {/* Card + stat stack — card on the left, 3 position-relevant
+          stats stacked vertically on the right. Same 3 stats the
+          browse row defaults to. */}
+      <div className="px-4 md:px-6 py-4 flex gap-4 md:gap-6 items-start border-b border-border-subtle">
+        <div className="shrink-0">
+          <PlayerCardComponent player={targetPlayer} size="md" />
+        </div>
+        <div className="flex-1 min-w-0 space-y-3 md:space-y-4">
+          {cells.map((cell, i) => (
+            <SheetStatRow key={`${cell.label}-${i}`} cell={cell} />
+          ))}
+        </div>
       </div>
 
       {/* Builder body */}
@@ -104,19 +104,19 @@ export function BarterSheet({
   )
 }
 
-function SheetStatCell({ cell }: { cell: StatCell }) {
+function SheetStatRow({ cell }: { cell: StatCell }) {
   const value = cell.value ?? 0
   const display = cell.decimals != null
     ? value.toFixed(cell.decimals)
     : value.toLocaleString()
   return (
     <div className="min-w-0">
-      <div className="mono uppercase text-[9px] tracking-[0.06em] text-muted truncate">
+      <div className="mono uppercase text-[10px] tracking-[0.1em] text-muted">
         {cell.label}
       </div>
-      <div className="serif tab text-base md:text-lg text-text-primary leading-tight mt-0.5">
+      <div className="serif tab text-2xl md:text-3xl text-text-primary leading-none mt-1">
         {display}
-        {cell.suffix && <span className="text-[10px] text-muted ml-0.5">{cell.suffix}</span>}
+        {cell.suffix && <span className="text-[12px] text-muted ml-1">{cell.suffix}</span>}
       </div>
     </div>
   )

@@ -11,7 +11,7 @@ import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { type PlayerBrowseStats, EMPTY_BROWSE_STATS } from "@/lib/player-browse-stats"
-import { getMajorStats, type StatCell } from "@/components/marketplace/relevant-stats"
+import { getRelevantStats, type StatCell } from "@/components/marketplace/relevant-stats"
 import {
   listCard, buyCard, makeOffer, updateOffer, cancelOffer, getOffersForCard,
   getMyOfferForCard, acceptOffer, cancelListing, updateListingPrice, refreshUserCards,
@@ -110,7 +110,11 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
   }, [card.player.id])
 
   const player = card.player
-  const majorStats: StatCell[] = getMajorStats(player.position, player.subPosition, playerStats)
+  // Sheet header surfaces the same 3 position-relevant stats the
+  // browse row surfaces by default — so what the buyer/seller sees
+  // when they tap into the detail view matches what they were
+  // looking at on the row.
+  const sheetStats: StatCell[] = getRelevantStats("rating-high", player.position, player.subPosition, playerStats)
 
   const loadOffers = async () => {
     if (!userId) return
@@ -320,34 +324,30 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
       onClose={onClose}
       ariaLabel={`${card.player.shortName} card details`}
     >
-      {/* Header — card on the left, 6-cell stat grid on the right.
-          Edge-to-edge layout, gives priority to the stats which are
-          the dominant signal a buyer/seller wants when sizing an
-          offer or list price. */}
-      <div className="px-4 md:px-6 pt-2 pb-4 flex gap-4 md:gap-6 items-start">
-        <div className="shrink-0">
-          <PlayerCardComponent player={player} card={card} size="md" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="grid grid-cols-3 gap-x-3 gap-y-3 md:gap-x-4 md:gap-y-4">
-            {majorStats.map((cell, i) => (
-              <ModalStatCell key={`${cell.label}-${i}`} cell={cell} />
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Name bar — under the header. Player name + nationality +
-          position chip + rank. Reads as the surface's title block,
-          freed from competing with the card image for vertical
-          space. */}
-      <div className="px-4 md:px-6 pb-3 border-b border-border-subtle">
-        <h3 className="text-lg md:text-xl font-bold text-foreground">{player.name}</h3>
-        <p className="text-muted text-xs md:text-sm mt-0.5">
+      {/* Name section — centered at the top, above everything. The
+          surface's title block. */}
+      <div className="px-4 md:px-6 pt-1 pb-4 text-center border-b border-border-subtle">
+        <h3 className="text-xl md:text-2xl font-bold text-foreground">{player.name}</h3>
+        <p className="text-muted text-xs md:text-sm mt-1">
           {player.subPosition ?? player.position} · {player.nationality} · <span className={cn(
             player.rank === "world-class" ? "text-yellow-400" : player.rank === "elite" ? "text-purple-400" : player.rank === "first-team" ? "text-blue-400" : "text-slate-400"
           )}>{RANK_LABELS[player.rank] || player.rank}</span>
         </p>
+      </div>
+
+      {/* Card + position-relevant stats — card on the left, the 3
+          browse-row stats stacked vertically on the right (label
+          above value). Same 3 stats the user was sorting by on the
+          row when they tapped in. */}
+      <div className="px-4 md:px-6 py-4 flex gap-4 md:gap-6 items-start border-b border-border-subtle">
+        <div className="shrink-0">
+          <PlayerCardComponent player={player} card={card} size="md" />
+        </div>
+        <div className="flex-1 min-w-0 space-y-3 md:space-y-4">
+          {sheetStats.map((cell, i) => (
+            <SheetStatRow key={`${cell.label}-${i}`} cell={cell} />
+          ))}
+        </div>
       </div>
 
         {/* Status message. Retry banner (amber) when the trade committed in
@@ -557,22 +557,24 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
   )
 }
 
-// 6-cell stat grid cell — used in the modal header alongside the
-// player card. Mirrors the shape of the browse row's StatRow but
-// sized for the wider sheet layout (label above value).
-function ModalStatCell({ cell }: { cell: StatCell }) {
+// Vertical stat row — label-then-value-below stack alongside the
+// card image in the sheet header. Same 3 stats the browse row
+// surfaces by default for the player's position, so the detail
+// view continues the row's data story without re-introducing
+// information the user just left.
+function SheetStatRow({ cell }: { cell: StatCell }) {
   const value = cell.value ?? 0
   const display = cell.decimals != null
     ? value.toFixed(cell.decimals)
     : value.toLocaleString()
   return (
     <div className="min-w-0">
-      <div className="mono uppercase text-[9px] tracking-[0.06em] text-muted truncate">
+      <div className="mono uppercase text-[10px] tracking-[0.1em] text-muted">
         {cell.label}
       </div>
-      <div className="serif tab text-base md:text-lg text-text-primary leading-tight mt-0.5">
+      <div className="serif tab text-2xl md:text-3xl text-text-primary leading-none mt-1">
         {display}
-        {cell.suffix && <span className="text-[10px] text-muted ml-0.5">{cell.suffix}</span>}
+        {cell.suffix && <span className="text-[12px] text-muted ml-1">{cell.suffix}</span>}
       </div>
     </div>
   )

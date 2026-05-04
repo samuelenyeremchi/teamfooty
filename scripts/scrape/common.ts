@@ -139,21 +139,20 @@ export function normalizePrimaryPosition(raw: string): Position | null {
 export type SubPosition =
   | "GK"
   | "LB" | "CB" | "RB"
-  | "CDM" | "CM" | "CAM"
-  | "LW" | "CF" | "RW"
+  | "DM" | "CM" | "AM" | "LM" | "RM"
+  | "LW" | "ST" | "RW"
 
 export function normalizeSubPosition(raw: string): SubPosition | null {
   const s = raw.trim().toUpperCase()
   // Direct hits
-  const SUB: SubPosition[] = ["GK", "LB", "CB", "RB", "CDM", "CM", "CAM", "LW", "CF", "RW"]
+  const SUB: SubPosition[] = ["GK", "LB", "CB", "RB", "DM", "CM", "AM", "LM", "RM", "LW", "ST", "RW"]
   if (SUB.includes(s as SubPosition)) return s as SubPosition
   // Common aliases — Sofifa / Transfermarkt variants
-  if (s === "ST") return "CF"
+  if (s === "CF") return "ST"          // centre-forward → striker
   if (s === "LF") return "LW"
   if (s === "RF") return "RW"
-  if (s === "DM") return "CDM"
-  if (s === "AM") return "CAM"
-  if (s === "LM" || s === "RM") return "CM"
+  if (s === "CDM") return "DM"
+  if (s === "CAM") return "AM"
   if (s === "LWB") return "LB"
   if (s === "RWB") return "RB"
   if (s === "GOALKEEPER" || s === "GOAL") return "GK"

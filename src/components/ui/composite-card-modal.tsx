@@ -2,10 +2,9 @@
 
 import { useState, useEffect, useCallback } from "react"
 import { motion, AnimatePresence, type PanInfo } from "framer-motion"
-import { ChevronLeft, ChevronRight, Minus, Star } from "lucide-react"
-import { GiSoccerBall, GiRunningShoe } from "react-icons/gi"
+import { ChevronLeft, ChevronRight, Minus } from "lucide-react"
 import Link from "next/link"
-import { type Player, type PlayerCard, RANK_LABELS, RANK_COLORS, getStatDisplay } from "@/types"
+import { type Player, type PlayerCard, type Position, type SubPosition, RANK_LABELS, RANK_COLORS, getStatDisplay } from "@/types"
 import { PlayerCardComponent } from "./player-card"
 import { cn } from "@/lib/utils"
 import { getPlayerMeta } from "@/data/player-meta"
@@ -39,7 +38,7 @@ interface FloorStats {
  * straight to /marketplace and skip the modal entirely (see
  * notification-bell TRANSACTIONAL_TYPES).
  */
-const SLIDES = ["face", "bio", "stats", "log"] as const
+const SLIDES = ["face", "bio", "positions", "key-stats"] as const
 type SlideKey = (typeof SLIDES)[number]
 
 interface CompositeCardModalProps {
@@ -79,20 +78,6 @@ interface MatchLogEvent {
   blocks: number
   clearances: number
   rating: number
-}
-
-// Stage label per matchday number. Group: MD1-3. Knockouts: 4=R32,
-// 5=R16, 6=QF, 7=SF, 8=F. Mirrors the scoring pipeline's mapping in
-// `classifyMatchday` so the visual label tracks the underlying stage.
-function matchdayLabel(md: number): string {
-  switch (md) {
-    case 4: return "R32"
-    case 5: return "R16"
-    case 6: return "QF"
-    case 7: return "SF"
-    case 8: return "F"
-    default: return `MD${md}`
-  }
 }
 
 // Format a fantasy-points value for display. Floats accumulate over a
@@ -350,7 +335,137 @@ function BioSlide({
   )
 }
 
-// ---------------- Slide 3: Key stats + ledger ----------------
+// ---------------- Slide 3: Positions ----------------
+// 12-dot pitch graphic showing the specific roles a player can fill.
+// Highlighted dots are coloured by their primary-position bucket
+// (GK=yellow, DEF=blue, MID=green, FWD=red). Non-highlighted dots
+// stay muted grey. Versatile players (Valverde with subPositions
+// = ["CM", "RB", "RW"]) light up multiple dots across position
+// buckets — visual proof of multi-position eligibility.
+
+const POSITION_LAYOUT: ReadonlyArray<{ code: SubPosition; bucket: Position; x: number; y: number }> = [
+  // y%: 8 = top of attacking third, 92 = own goal area
+  { code: "ST", bucket: "FWD", x: 50, y: 12 },
+  { code: "LW", bucket: "FWD", x: 16, y: 22 },
+  { code: "RW", bucket: "FWD", x: 84, y: 22 },
+  { code: "AM", bucket: "MID", x: 50, y: 36 },
+  { code: "LM", bucket: "MID", x: 18, y: 50 },
+  { code: "CM", bucket: "MID", x: 50, y: 50 },
+  { code: "RM", bucket: "MID", x: 82, y: 50 },
+  { code: "DM", bucket: "MID", x: 50, y: 64 },
+  { code: "LB", bucket: "DEF", x: 16, y: 78 },
+  { code: "CB", bucket: "DEF", x: 50, y: 78 },
+  { code: "RB", bucket: "DEF", x: 84, y: 78 },
+  { code: "GK", bucket: "GK",  x: 50, y: 92 },
+]
+
+const BUCKET_BG: Record<Position, string> = {
+  GK:  "var(--rank-worldclass)",  // yellow/gold
+  DEF: "#74acdf",                   // sky-blue (matches player-card chip)
+  MID: "#22c55e",                   // green
+  FWD: "#ef4444",                   // red
+}
+
+function PositionsSlide({ card }: { card: PlayerCard }) {
+  const player = card.player
+  // Multi-role list — `subPositions` array when populated, otherwise
+  // fall back to `[subPosition]`. Last-resort: derive a sensible
+  // single-role from the primary position (CB for DEF, CM for MID,
+  // ST for FWD, GK for GK) so unlabelled players still show one
+  // highlight on the pitch instead of a sea of grey.
+  const filled: SubPosition[] = player.subPositions && player.subPositions.length > 0
+    ? player.subPositions
+    : player.subPosition
+      ? [player.subPosition]
+      : [defaultSubFromPrimary(player.position)]
+  const filledSet = new Set<SubPosition>(filled)
+
+  return (
+    <div className="h-full flex flex-col">
+      <div className="text-center mb-2">
+        <p className="mono uppercase text-[10px] text-muted tracking-[0.18em]">Positions</p>
+        <p className="text-foreground text-sm font-semibold mt-0.5">
+          {filled.length === 1
+            ? `Plays ${filled[0]}`
+            : `Plays ${filled.join(" · ")}`}
+        </p>
+      </div>
+      {/* Pitch graphic — 12 dots positioned in standard 4-3-3 +
+          positional-mids layout. SVG pitch lines; absolutely-
+          positioned dots overlay so the layout responds to the
+          modal's flexible inner height. */}
+      <div className="relative flex-1 mx-auto w-full max-w-[280px] my-2">
+        <svg
+          viewBox="0 0 100 150"
+          preserveAspectRatio="none"
+          className="absolute inset-0 w-full h-full pointer-events-none"
+          aria-hidden
+        >
+          <rect x="2" y="2" width="96" height="146" fill="#163d2a" stroke="rgba(255,255,255,0.18)" strokeWidth="0.4" rx="2" />
+          <line x1="2" y1="75" x2="98" y2="75" stroke="rgba(255,255,255,0.18)" strokeWidth="0.3" />
+          <circle cx="50" cy="75" r="9" fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="0.3" />
+          <rect x="25" y="2"   width="50" height="18" fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="0.3" />
+          <rect x="38" y="2"   width="24" height="8"  fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="0.3" />
+          <rect x="25" y="130" width="50" height="18" fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="0.3" />
+          <rect x="38" y="140" width="24" height="8"  fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="0.3" />
+        </svg>
+        {POSITION_LAYOUT.map((slot) => {
+          const isHighlighted = filledSet.has(slot.code)
+          const bg = isHighlighted ? BUCKET_BG[slot.bucket] : "rgba(255,255,255,0.05)"
+          const fg = isHighlighted ? "var(--ink)" : "rgba(255,255,255,0.45)"
+          const border = isHighlighted
+            ? `2px solid ${BUCKET_BG[slot.bucket]}`
+            : "1px solid rgba(255,255,255,0.12)"
+          return (
+            <div
+              key={slot.code}
+              className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full flex items-center justify-center mono uppercase font-bold text-[10px] tracking-[0.04em]"
+              style={{
+                left: `${slot.x}%`,
+                top: `${slot.y}%`,
+                width: 30,
+                height: 30,
+                background: bg,
+                color: fg,
+                border,
+              }}
+            >
+              {slot.code}
+            </div>
+          )
+        })}
+      </div>
+      {/* Legend — one chip per position bucket the player covers */}
+      <div className="flex justify-center gap-3 flex-wrap mt-2 mb-1">
+        {(Object.keys(BUCKET_BG) as Position[])
+          .filter((b) => filled.some((c) => POSITION_LAYOUT.find((s) => s.code === c)?.bucket === b))
+          .map((bucket) => (
+            <div key={bucket} className="flex items-center gap-1.5">
+              <span
+                className="w-2 h-2 rounded-full"
+                style={{ background: BUCKET_BG[bucket] }}
+                aria-hidden
+              />
+              <span className="mono uppercase text-[9px] text-muted tracking-[0.1em]">
+                {bucket}
+              </span>
+            </div>
+          ))}
+      </div>
+    </div>
+  )
+}
+
+function defaultSubFromPrimary(p: Position): SubPosition {
+  switch (p) {
+    case "GK":  return "GK"
+    case "DEF": return "CB"
+    case "MID": return "CM"
+    case "FWD": return "ST"
+  }
+}
+
+// ---------------- Slide 4: Key stats + ledger ----------------
 // Numeric season stats (position-aware, aggregated from real fixtures),
 // total / last-round + captain projection, and the per-card-instance
 // "This card" ledger stamps. Attribute radar removed — the bottom
@@ -358,10 +473,11 @@ function BioSlide({
 // values; no need for a second visualization.
 
 function StatsSlide({
-  card, events,
+  card, events, onClose,
 }: {
   card: PlayerCard
   events: MatchLogEvent[]
+  onClose: () => void
 }) {
   const { player } = card
   const rank = RANK_COLORS[player.rank]
@@ -477,175 +593,25 @@ function StatsSlide({
           )}
         </div>
       </div>
-    </div>
-  )
-}
 
-// ---------------- Slide 4: Match log (bar chart) ----------------
-// Vertical-stack horizontal bars, latest matchday at the top. Each row
-// is a fixture: matchday label · opponent TLA · bar (width ∝ points)
-// with the points value laid over the right end. MOTM gets a small
-// star marker. Replaces the dense table from PR 1 — same data, more
-// scannable visualisation. Sorare-style.
-//
-// Bar width = points / maxPts of the player's best fixture in this
-// log, with a 4% floor so even 0-pt rows render a visible sliver.
-// Bar tint = rank colour, with stronger opacity for high-scoring
-// rows so the "performer" matches read as more saturated without
-// adding a second colour scale.
-
-function MatchLogSlide({
-  card, events, loading,
-}: {
-  card: PlayerCard
-  events: MatchLogEvent[]
-  loading: boolean
-}) {
-  const { player } = card
-  const rank = RANK_COLORS[player.rank]
-  const rankVar = rankVarName(player.rank)
-  const played = events.filter((e) => e.minutesPlayed > 0)
-  const totalPts = played.reduce((s, e) => s + e.totalPoints, 0)
-  const avgPts = played.length > 0 ? totalPts / played.length : 0
-  // Bar scale — anchor to the best single-fixture in the log so the
-  // top performer fills the bar. Below 1pt we floor to 1 so a single
-  // 0-pt row doesn't divide-by-zero.
-  const maxPts = Math.max(1, ...played.map((e) => Math.abs(e.totalPoints)))
-
-  return (
-    <div className="space-y-3">
-      <HeaderBand card={card} />
-
-      <div className="grid grid-cols-3 border border-card-border bg-background">
-        {[
-          { l: "Matches",   v: String(played.length),                                accent: false },
-          { l: "Total pts", v: played.length > 0 ? formatPoints(totalPts) : "—",    accent: true  },
-          { l: "Avg pts",   v: played.length > 0 ? formatPoints(avgPts) : "—",       accent: false },
-        ].map((c, i) => (
-          <div
-            key={c.l}
-            className="px-2 py-2.5 text-center"
-            style={{ borderRight: i < 2 ? "1px solid var(--border-subtle)" : "none" }}
-          >
-            <div className="mono uppercase text-[9px] text-muted tracking-[0.14em]">{c.l}</div>
-            <div className={cn("serif tab text-[20px] leading-none mt-1", c.accent ? rank.text : "text-foreground")}>
-              {c.v}
-            </div>
-          </div>
-        ))}
+      {/* See more — routes to the dedicated player page where the
+          full bio + every comp's stats + per-fixture match log
+          (now bar-graph style) live. Replaces the standalone log
+          slide that used to sit at slot 4. */}
+      <div className="flex justify-center pt-1">
+        <Link
+          href={`/players/${player.id}`}
+          onClick={onClose}
+          className="mono uppercase text-[10px] tracking-[0.18em] text-muted hover:text-foreground transition-colors flex items-center gap-1.5 px-3 py-2"
+        >
+          See more
+          <ChevronRight className="w-3 h-3" strokeWidth={2.5} />
+        </Link>
       </div>
-
-      {played.length === 0 ? (
-        <div className="bg-background border border-card-border px-4 py-8 text-center">
-          <p className="text-muted text-sm">
-            {loading ? "Loading match log…" : "No matches played yet."}
-          </p>
-          <p className="mono text-[9px] text-muted/70 tracking-widest uppercase mt-2">
-            Updates after each fixture
-          </p>
-        </div>
-      ) : (
-        <div className="bg-background border border-card-border p-2 space-y-1">
-          {played.map((e) => {
-            // Width 4–100% — 4% floor so 0-pt fixtures still render a
-            // visible sliver. Opacity reflects the points value
-            // relative to the player's best in this log; high-scoring
-            // rows get full saturation, modest rows fade back.
-            const ratio = Math.abs(e.totalPoints) / maxPts
-            const widthPct = Math.max(4, ratio * 100)
-            const fill = e.totalPoints < 0 ? "#f43f5e" : `var(${rankVar})`
-            const opacity = e.totalPoints < 0
-              ? 0.85
-              : Math.max(0.35, 0.4 + ratio * 0.6)
-            const isHighlight = e.rating >= 8
-            return (
-              <div
-                key={e.matchId}
-                className="flex items-center gap-2 px-1.5 py-1 rounded-sm"
-                style={{
-                  background: "color-mix(in srgb, var(--surface-elevated) 60%, transparent)",
-                }}
-              >
-                {/* Matchday + opponent */}
-                <div className="flex flex-col w-14 shrink-0">
-                  <span className="mono text-[10px] text-foreground/85 font-bold tracking-[0.06em]">
-                    {matchdayLabel(e.matchday)}
-                  </span>
-                  <span className="mono uppercase text-[9px] text-muted/80 tracking-[0.08em] truncate">
-                    {e.opponentTla ? `vs ${e.opponentTla}` : "—"}
-                  </span>
-                </div>
-                {/* Bar + events row + points overlay. Events sit at the
-                    bar's leading edge: MOTM star, goals (icon + count
-                    when > 1), assists (A + count when > 1), then a
-                    yellow / red card swatch. Sorare-style, scaled for
-                    our horizontal-bar layout — when the bar is narrow,
-                    the events row reads against the dimmer empty bar
-                    track behind the fill. */}
-                <div className="flex-1 relative h-7 rounded-sm overflow-hidden bg-card/40">
-                  <div
-                    className="absolute inset-y-0 left-0 rounded-sm transition-all"
-                    style={{
-                      width: `${widthPct}%`,
-                      background: fill,
-                      opacity,
-                    }}
-                  />
-                  <div className="absolute left-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 leading-none">
-                    {e.manOfTheMatch && (
-                      <span
-                        className="inline-flex text-amber-300"
-                        title="Man of the Match"
-                        aria-label="Man of the Match"
-                      >
-                        <Star className="w-3 h-3" fill="currentColor" strokeWidth={1.5} />
-                      </span>
-                    )}
-                    {e.goals > 0 && (
-                      <span className="relative inline-flex text-foreground" title={`${e.goals} goal${e.goals === 1 ? "" : "s"}`}>
-                        <GiSoccerBall className="w-3.5 h-3.5" />
-                        {e.goals > 1 && (
-                          <span className="absolute -top-1.5 -right-1.5 mono text-[9px] font-bold leading-none text-foreground">
-                            {e.goals}
-                          </span>
-                        )}
-                      </span>
-                    )}
-                    {e.assists > 0 && (
-                      <span className="relative inline-flex text-foreground" title={`${e.assists} assist${e.assists === 1 ? "" : "s"}`}>
-                        <GiRunningShoe className="w-3.5 h-3.5" />
-                        {e.assists > 1 && (
-                          <span className="absolute -top-1.5 -right-1.5 mono text-[9px] font-bold leading-none text-foreground">
-                            {e.assists}
-                          </span>
-                        )}
-                      </span>
-                    )}
-                    {e.yellowCards > 0 && (
-                      <span className="block w-[3px] h-3 bg-yellow-400 rounded-[1px]" title="Yellow card" aria-label="Yellow card" />
-                    )}
-                    {e.redCards > 0 && (
-                      <span className="block w-[3px] h-3 bg-red-500 rounded-[1px]" title="Red card" aria-label="Red card" />
-                    )}
-                  </div>
-                  <span
-                    className={cn(
-                      "absolute right-2 top-1/2 -translate-y-1/2 serif tab text-[13px] font-bold",
-                      isHighlight ? rank.text : "text-foreground",
-                    )}
-                    title={`${e.goals}G · ${e.assists}A · rating ${e.rating.toFixed(1)}`}
-                  >
-                    {formatPoints(e.totalPoints)}
-                  </span>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      )}
     </div>
   )
 }
+
 
 // ---------------- Main: CompositeCardModal ----------------
 
@@ -873,9 +839,9 @@ export function CompositeCardModal({ card, onClose, initialSlide = "face" }: Com
                 {SLIDES[slideIdx] === "bio" && (
                   <BioSlide card={card} stats={floorStats} loading={loadingData} />
                 )}
-                {SLIDES[slideIdx] === "stats" && <StatsSlide card={card} events={matchLog} />}
-                {SLIDES[slideIdx] === "log" && (
-                  <MatchLogSlide card={card} events={matchLog} loading={loadingData} />
+                {SLIDES[slideIdx] === "positions" && <PositionsSlide card={card} />}
+                {SLIDES[slideIdx] === "key-stats" && (
+                  <StatsSlide card={card} events={matchLog} onClose={onClose} />
                 )}
               </div>
             </motion.div>

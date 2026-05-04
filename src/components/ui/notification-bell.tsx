@@ -58,8 +58,8 @@ function marketplaceTabForType(type: string): "offers" | "barter" {
  *  should land on. The modal is now a 4-slide read-only surface
  *  (face / bio / stats / log) — earlier "market" and "barter" slides
  *  are gone, those flows live on /marketplace. */
-function slideForType(type: string): "face" | "bio" | "stats" | "log" {
-  if (type === "captain_scored" || type === "scoring_update") return "stats"
+function slideForType(type: string): "face" | "bio" | "positions" | "key-stats" {
+  if (type === "captain_scored" || type === "scoring_update") return "key-stats"
   return "face"
 }
 
@@ -76,7 +76,7 @@ export function NotificationBell({ variant = "icon", className }: NotificationBe
   const authFetch = useAuthFetch()
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [open, setOpen] = useState(false)
-  const [notifCard, setNotifCard] = useState<{ card: PlayerCard; slide: "face" | "bio" | "stats" | "log" } | null>(null)
+  const [notifCard, setNotifCard] = useState<{ card: PlayerCard; slide: "face" | "bio" | "positions" | "key-stats" } | null>(null)
 
   const unreadCount = notifications.filter((n) => !n.read).length
 

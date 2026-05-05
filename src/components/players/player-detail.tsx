@@ -23,11 +23,11 @@
 import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { ChevronLeft } from "lucide-react"
-import type { Player } from "@/types"
+import type { Player, MatchLogEvent } from "@/types"
 import { getBio } from "@/data/player-bios"
 import { getPlayerMeta } from "@/data/player-meta"
 import { AttributeHexagon } from "./player-detail-hexagon"
-import { aggregateLog, StatDictionary, type MatchLogRow } from "./player-detail-stats"
+import { aggregateLog, StatDictionary } from "./player-detail-stats"
 import { PerformanceLogBars, MatchPeek } from "./player-detail-perf"
 
 function ageFromDob(iso?: string): number | null {
@@ -42,13 +42,13 @@ export function PlayerDetail({ player }: { player: Player }) {
   const router = useRouter()
   const isGK = player.position === "GK"
 
-  const [matchLog, setMatchLog] = useState<MatchLogRow[]>([])
+  const [matchLog, setMatchLog] = useState<MatchLogEvent[]>([])
   // What player id we last loaded into matchLog. Drives the `loading`
   // derivation below — if the prop's player.id is ahead of the
   // fetched id, we're loading. Avoids a setLoading(true) inside the
   // effect, which the React 19 lint rule blocks.
   const [fetchedPlayerId, setFetchedPlayerId] = useState<string | null>(null)
-  const [selectedMatch, setSelectedMatch] = useState<MatchLogRow | null>(null)
+  const [selectedMatch, setSelectedMatch] = useState<MatchLogEvent | null>(null)
   const loading = fetchedPlayerId !== player.id
 
   useEffect(() => {
@@ -58,7 +58,7 @@ export function PlayerDetail({ player }: { player: Player }) {
       .catch(() => null)
       .then((data) => {
         if (cancelled) return
-        const events = (data?.events ?? []) as MatchLogRow[]
+        const events = (data?.events ?? []) as MatchLogEvent[]
         setMatchLog(events.sort((a, b) => a.matchday - b.matchday))
         setFetchedPlayerId(player.id)
       })

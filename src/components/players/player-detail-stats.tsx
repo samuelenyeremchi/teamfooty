@@ -4,43 +4,21 @@
 // dictionary that aggregates the per-fixture match log into per-section
 // totals + per-game averages.
 //
-//   MatchLogRow      — server contract for /api/match-log events; also
-//                      consumed by the Performance Log piece, so this
-//                      file owns the canonical type.
 //   AggregatedStats  — output of aggregateLog; the shape StatDictionary
 //                      reads from.
-//   aggregateLog     — collapses an array of MatchLogRow into the
+//   aggregateLog     — collapses an array of MatchLogEvent into the
 //                      aggregate shape (filtering DNPs out of averages).
 //   StatDictionary   — section-headed table. Outfield gets Matches /
 //                      Attacking / Passes / Defending / Cards; GKs get
 //                      Matches / Goalkeeping / Cards (other sections
 //                      would all be zero and add visual noise).
+//
+// MatchLogEvent (the per-fixture event shape) is exported from @/types
+// so player-detail and composite-card-modal share a single source of
+// truth for the /api/match-log contract.
 
 import type React from "react"
-
-export interface MatchLogRow {
-  matchId: string
-  matchday: number
-  opponentTla: string | null
-  opponentName: string | null
-  goals: number
-  assists: number
-  minutesPlayed: number
-  cleanSheet: boolean
-  manOfTheMatch: boolean
-  yellowCards: number
-  redCards: number
-  totalPoints: number
-  chancesCreated: number
-  keyPasses: number
-  passCompletionPct: number | null
-  saves: number
-  goalsConceded: number
-  tacklesWon: number
-  interceptions: number
-  blocks: number
-  clearances: number
-}
+import type { MatchLogEvent } from "@/types"
 
 export interface AggregatedStats {
   totalPlayed: number
@@ -68,7 +46,7 @@ export interface AggregatedStats {
   redCards: number
 }
 
-export function aggregateLog(events: MatchLogRow[]): AggregatedStats {
+export function aggregateLog(events: MatchLogEvent[]): AggregatedStats {
   const played = events.filter((e) => e.minutesPlayed > 0)
   const totalPlayed = played.length
   const minutesTotal = sum(played, (e) => e.minutesPlayed)

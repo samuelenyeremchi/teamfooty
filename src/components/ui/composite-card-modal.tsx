@@ -3,12 +3,12 @@
 import { useState, useEffect, useCallback } from "react"
 import { motion, AnimatePresence, type PanInfo } from "framer-motion"
 import { ChevronLeft, ChevronRight, Minus } from "lucide-react"
-import { type PlayerCard, RANK_COLORS } from "@/types"
+import { type PlayerCard, type MatchLogEvent, RANK_COLORS } from "@/types"
 import { cn } from "@/lib/utils"
 import {
   FaceSlide, BioSlide, PositionsSlide, StatsSlide,
   rankVarName,
-  type FloorStats, type MatchLogEvent,
+  type FloorStats,
 } from "./composite-card-slides"
 
 /**

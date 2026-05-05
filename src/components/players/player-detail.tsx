@@ -308,7 +308,7 @@ function AttributeHexagon({ player, rank }: { player: Player; rank: PlayerRank }
             key={i}
             d={d}
             fill="none"
-            stroke="rgba(255,255,255,0.08)"
+            stroke="color-mix(in srgb, var(--foreground) 12%, transparent)"
             strokeWidth="0.7"
           />
         ))}
@@ -320,7 +320,7 @@ function AttributeHexagon({ player, rank }: { player: Player; rank: PlayerRank }
               key={i}
               x1={cx} y1={cy}
               x2={p.x} y2={p.y}
-              stroke="rgba(255,255,255,0.06)"
+              stroke="color-mix(in srgb, var(--foreground) 9%, transparent)"
               strokeWidth="0.5"
             />
           )

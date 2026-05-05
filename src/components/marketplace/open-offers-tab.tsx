@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import { cn, formatRelativeExpiry } from "@/lib/utils"
 import { RANK_LABELS, type PlayerCard } from "@/types"
+import { PlayerSearchPicker } from "./player-search-picker"
 import {
   cancelOffer,
   cancelOpenOffer,
@@ -307,29 +308,13 @@ export function OpenOffersTab({
 
             {/* Player search */}
             <div className="mb-4">
-              <input
-                type="text"
-                placeholder="Search player name..."
-                value={offerSearch}
-                onChange={(e) => { setOfferSearch(e.target.value); setOfferPlayer(null) }}
-                className="w-full bg-background border border-card-border rounded-md px-4 py-2.5 text-foreground text-sm placeholder:text-muted focus:outline-none focus:border-primary"
+              <PlayerSearchPicker
+                search={offerSearch}
+                onSearchChange={(s) => { setOfferSearch(s); setOfferPlayer(null) }}
+                selectedPlayerId={offerPlayer}
+                onSelect={(id, shortName) => { setOfferPlayer(id); setOfferSearch(shortName); loadOpenOffers(id) }}
+                showRankChip
               />
-              {offerSearch.length >= 2 && !offerPlayer && (
-                <div className="mt-2 bg-background border border-card-border rounded-md max-h-48 overflow-y-auto">
-                  {ALL_PLAYERS.filter((p) => p.name.toLowerCase().includes(offerSearch.toLowerCase()) || p.shortName.toLowerCase().includes(offerSearch.toLowerCase())).slice(0, 10).map((p) => (
-                    <button
-                      key={p.id}
-                      onClick={() => { setOfferPlayer(p.id); setOfferSearch(p.shortName); loadOpenOffers(p.id) }}
-                      className="w-full text-left px-4 py-2 hover:bg-foreground/5 flex items-center gap-3 text-sm"
-                    >
-                      <span className={cn("text-[10px] font-bold px-1.5 py-0.5 rounded text-foreground", p.position === "GK" ? "bg-yellow-500" : p.position === "DEF" ? "bg-blue-500" : p.position === "MID" ? "bg-green-500" : "bg-red-500")}>{p.position}</span>
-                      <span className="text-foreground">{p.shortName}</span>
-                      <span className="text-muted text-xs">{p.nationality}</span>
-                      <span className={cn("text-xs ml-auto", p.rank === "world-class" ? "text-yellow-400" : p.rank === "elite" ? "text-purple-400" : p.rank === "first-team" ? "text-blue-400" : "text-slate-400")}>{RANK_LABELS[p.rank]}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
 
             {/* Selected player preview */}

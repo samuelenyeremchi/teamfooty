@@ -116,10 +116,9 @@ export function SettlementDetailModal({ detail, onClose }: SettlementDetailModal
           />
           <div className="relative text-center">
             <p
-              className="font-display tab leading-none"
+              className="font-display tab leading-none text-text-primary"
               style={{
                 fontSize: 84,
-                color: "var(--paper)",
                 letterSpacing: "-0.02em",
                 textShadow: `3px 3px 0 ${accent}, 6px 6px 0 var(--ink)`,
               }}

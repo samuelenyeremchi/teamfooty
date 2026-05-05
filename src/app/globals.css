@@ -772,8 +772,11 @@ a:focus-visible,
 
 /* Acid eyebrow variant — the `▸ MATCHDAY 12 · LIVE IN 2H 14M`
    pattern. Stack on `.eyebrow` to keep the mono+tracked+upper
-   typography and just retint. */
-.eyebrow-acid { color: var(--signal); font-weight: 700; }
+   typography and just retint. Uses `--brand` (not `--signal`) so it
+   adapts to light theme — `--signal` is fixed acid-lime which is
+   unreadable on white. In dark mode brand == signal so the look is
+   identical there. */
+.eyebrow-acid { color: var(--brand); font-weight: 700; }
 
 .gradient-text {
   background: linear-gradient(135deg, var(--brand), var(--brand-emphasis), var(--rank-worldclass));

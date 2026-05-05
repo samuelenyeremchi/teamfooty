@@ -9,7 +9,6 @@ import { cn } from "@/lib/utils"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { useAppStore } from "@/lib/store"
 import { getPlayerById } from "@/data/players"
-import { RANK_LABELS, type PlayerRank } from "@/types"
 
 interface Props {
   offer: { id: string; proposer_id: string; proposerName: string; wanted_player_id: string; offered_card_ids: string[]; counter_status?: string | null }

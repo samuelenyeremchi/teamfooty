@@ -455,8 +455,8 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }
         style={{
           height: 520,
           background: `
-            radial-gradient(100% 70% at 50% 20%, rgba(34,197,94,0.18) 0%, transparent 60%),
-            linear-gradient(180deg, #0d1811 0%, #0a120d 100%)
+            radial-gradient(100% 70% at 50% 20%, var(--pitch-glow) 0%, transparent 60%),
+            linear-gradient(180deg, var(--pitch-mobile-stadium) 0%, var(--pitch-mobile-stadium-end) 100%)
           `,
         }}
       >
@@ -496,8 +496,8 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }
           aria-hidden
           style={{
             background: `repeating-linear-gradient(180deg,
-              rgba(34,197,94,0.05) 0 52px,
-              rgba(34,197,94,0.02) 52px 104px)`,
+              var(--pitch-stripe-a) 0 52px,
+              var(--pitch-stripe-b) 52px 104px)`,
           }}
         />
 
@@ -509,7 +509,7 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }
           className="absolute inset-0 w-full h-full pointer-events-none"
           aria-hidden
         >
-          <g stroke="rgba(255,255,255,0.12)" strokeWidth="0.25" fill="none">
+          <g stroke="var(--pitch-line)" strokeWidth="0.25" fill="none">
             <rect x="2" y="2" width="96" height="176" />
             <line x1="2" y1="90" x2="98" y2="90" />
             <circle cx="50" cy="90" r="10" />
@@ -559,7 +559,10 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }
         {/* ---- Desktop pitch (md-up) ------------------------------------- */}
         <section
           className="hidden md:block relative rounded-2xl border border-border-subtle p-5 md:p-8 overflow-hidden"
-          style={{ background: "linear-gradient(180deg, #0d2819 0%, #07180f 100%)", minHeight: 720 }}
+          style={{
+            background: "linear-gradient(180deg, var(--pitch-stadium) 0%, var(--pitch-stadium-end) 100%)",
+            minHeight: 720,
+          }}
         >
           {/* Sprint-6 v5 chrome — per-comp accent stripe across the
               top of the pitch and a soft accent wash tucked into
@@ -592,10 +595,10 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }
 
           {/* Pitch markings — halfway line, center circle, both penalty boxes. */}
           <svg className="absolute inset-0 w-full h-full pointer-events-none" aria-hidden>
-            <g stroke="rgba(255,255,255,0.12)" strokeWidth="1.5" fill="none">
+            <g stroke="var(--pitch-line)" strokeWidth="1.5" fill="none">
               <line x1="4%" y1="50%" x2="96%" y2="50%" />
               <circle cx="50%" cy="50%" r="70" />
-              <circle cx="50%" cy="50%" r="3" fill="rgba(255,255,255,0.2)" stroke="none" />
+              <circle cx="50%" cy="50%" r="3" fill="var(--pitch-line-strong)" stroke="none" />
               <rect x="22%" y="2%" width="56%" height="18%" />
               <rect x="32%" y="2%" width="36%" height="8%" />
               <rect x="22%" y="80%" width="56%" height="18%" />

@@ -129,7 +129,7 @@ export function StatCompPicker({ comp, roundId, lockAt }: StatCompPickerProps) {
       if (scoreA !== scoreB) return scoreB - scoreA
       return a.mintNumber - b.mintNumber
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [eligibleCards, inUseCardIds, comp.id])
 
   // Diff: are local picks dirty vs server?

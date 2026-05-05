@@ -373,7 +373,7 @@ export function Dashboard() {
             disclosure surfaces on the right. The right rail is fixed-
             width (~360px) so the cards don't sprawl while the content
             column gets the remaining horizontal real estate. */}
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-6 max-w-3xl lg:max-w-6xl mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-6 max-w-3xl lg:max-w-[1500px] mx-auto">
           <div className="flex flex-col gap-6 min-w-0">
             {/* ---- Featured cards carousel — horizontal scroll, points-
                 only meta strip. Cards render player-only (no card prop)

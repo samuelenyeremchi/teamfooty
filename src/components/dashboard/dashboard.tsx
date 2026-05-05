@@ -16,6 +16,7 @@ import { WORLD_CUP_START, getCountdown } from "@/lib/utils"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TodoBar } from "@/components/dashboard/todo-bar"
 import { HotNewsCarousel } from "@/components/dashboard/hot-news-carousel"
+import { HeroScoreboard } from "@/components/dashboard/hero-scoreboard"
 import { CompetitionsCarousel } from "@/components/dashboard/competitions-carousel"
 import { OneThingCard } from "@/components/dashboard/one-thing-card"
 import { CompDropdown } from "@/components/ui/comp-dropdown"
@@ -253,8 +254,15 @@ export function Dashboard() {
         </div>
       </div>
 
+      {/* Hero scoreboard — broadcast-style 6-comp status strip. Live
+          indicator + next-lock countdown across the top, 6 comp cells
+          (your points · last delta · live dot) below. v6 design move
+          per design spec — denser above-the-fold read than scrolling
+          the carousel. */}
+      <HeroScoreboard />
+
       {/* Hot-news ticker — continuous horizontal marquee. Sits directly
-          below the countdown so it reads as part of the masthead chrome.
+          below the scoreboard so it reads as part of the masthead chrome.
           Consumption-only — no interaction, no dwell, no chevron. */}
       <HotNewsCarousel />
 

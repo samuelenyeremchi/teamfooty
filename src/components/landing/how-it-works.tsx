@@ -24,7 +24,7 @@ const steps: Step[] = [
     number: "02",
     title: "Six competitions, one squad",
     description:
-      "Build Vicente's lineup (8 starters + captain). Stat-comp picks pre-fill from your pack — pick goalscorers for Cristiano's, busy GKs for Thibaut's, etc.",
+      "Same players work in different competitions. Your striker in Vicente's Patience can still be fielded in Cristiano's Verdict. It's up to you to select the best men for the job.",
     Icon: Users,
   },
   {
@@ -36,9 +36,9 @@ const steps: Step[] = [
   },
   {
     number: "04",
-    title: "Test-USDC payouts",
+    title: "Prize payouts",
     description:
-      "Each comp pays test-USDC at end of group + final stages. Top 10% of each comp earn — same mechanic that pays real cash starting Season 26/27.",
+      "Prizes go to the leaders of each comp. For Season Zero, guaranteed packs and cards will be won ahead of the 26/27 season. Managers also get to see how the prize pool will work with test-USDC payouts.",
     Icon: Trophy,
   },
 ]
@@ -52,7 +52,7 @@ export function HowItWorks() {
             How it works
           </h2>
           <p className="text-muted text-lg max-w-xl mx-auto">
-            One pack, six competitions, test-USDC payouts. From sign-up to Season Zero rewards.
+            One pack, six competitions.
           </p>
         </div>
 

@@ -756,17 +756,30 @@ function TopRatedPiece({
   disabled?: boolean
 }) {
   const cells: StatCell[] = getRelevantStats(sortBy, player.position, player.subPosition, stats ?? EMPTY_BROWSE_STATS)
+  const rankVar = `var(--rank-${player.rank.replace(/-/g, "")})`
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex-shrink-0 w-[140px] bg-card border border-card-border rounded-md p-3 text-left disabled:opacity-50 hover:bg-foreground/5 transition-colors"
+      // TCG-style rank-coloured frame replaces the bare card-border.
+      // Gold = world-class, purple = elite, sky = first-team, slate
+      // = squad. No ability stats, no card face — the frame alone
+      // signals tier, the body carries the comp-relevant numbers.
+      className="flex-shrink-0 w-[140px] rounded-md p-3 text-left disabled:opacity-50 hover:opacity-90 transition-opacity"
+      style={{
+        background: `linear-gradient(180deg, color-mix(in srgb, ${rankVar} 9%, var(--card)) 0%, var(--card) 70%)`,
+        border: `2px solid color-mix(in srgb, ${rankVar} 75%, transparent)`,
+        boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${rankVar} 24%, transparent)`,
+      }}
     >
       <div className="text-foreground text-sm font-semibold truncate">
         {player.shortName || player.name}
       </div>
-      <div className="mono uppercase text-[9px] text-muted tracking-[0.06em] truncate mt-0.5">
+      <div
+        className="mono uppercase text-[9px] tracking-[0.06em] truncate mt-0.5"
+        style={{ color: `color-mix(in srgb, ${rankVar} 80%, var(--text-muted))` }}
+      >
         {player.nationalityCode} · {player.subPosition ?? player.position}
       </div>
       <div className="mt-3 space-y-1">

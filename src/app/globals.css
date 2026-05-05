@@ -61,9 +61,25 @@
   --position-mid: #22c55e;
   --position-fwd: #ef4444;
 
-  /* ---- Pitch (kit surface, saturated regardless of theme) ---- */
+  /* ---- Pitch (kit surface — a different shade for tactics art) ---- */
   --pitch-green: #16a34a;
   --pitch-dark: #15803d;
+
+  /* ---- Pitch surfaces (theme-aware — overridden per theme below).
+     Defaults match the dark-mode "stadium under floodlights" greenish-
+     black; light theme paints them as a real grass-green daytime
+     pitch. Used by the team-builder pitch + composite-card position
+     diagram. */
+  --pitch-stadium: #0d2819;          /* desktop pitch top */
+  --pitch-stadium-end: #07180f;      /* desktop pitch bottom */
+  --pitch-mobile-stadium: #0d1811;
+  --pitch-mobile-stadium-end: #0a120d;
+  --pitch-modal-fill: #163d2a;       /* composite-card-modal pitch fill */
+  --pitch-line: rgba(255,255,255,0.16);
+  --pitch-line-strong: rgba(255,255,255,0.18);
+  --pitch-stripe-a: rgba(34,197,94,0.05);
+  --pitch-stripe-b: rgba(34,197,94,0.02);
+  --pitch-glow: rgba(34,197,94,0.18);
 
   /* ---- v3 Stadium signal palette (theme-independent) ----
      `--signal` and `--ink` are intentionally fixed across themes so
@@ -157,22 +173,43 @@
 [data-theme="light"] {
   color-scheme: light;
 
-  --surface-base: #fafafa;
+  /* Warmer off-white base ("paper" feel) so cards on top read as
+     lifted, not flat-on-flat. surface-base is the page background;
+     raised lifts cards above it; elevated/elevated-2 step further. */
+  --surface-base: #f4f4f1;
   --surface-raised: #ffffff;
   --surface-elevated: #ffffff;
-  --surface-elevated-2: #f4f4f5;
+  --surface-elevated-2: #ebebe5;
   --surface-inverse: #0f172a;
 
-  /* Same three-strength hairline system as dark, but black-on-light. */
-  --border-subtle: rgba(0, 0, 0, 0.06);
-  --border-soft: rgba(0, 0, 0, 0.1);
-  --border-strong: rgba(0, 0, 0, 0.18);
+  /* Bumped from rgba(0,0,0,0.06/0.10/0.18) — the previous values were
+     near-invisible against off-white surfaces, leaving cards floating
+     without a clear edge. New values still hairline but actually
+     legible. */
+  --border-subtle: rgba(15, 23, 42, 0.10);
+  --border-soft: rgba(15, 23, 42, 0.16);
+  --border-strong: rgba(15, 23, 42, 0.24);
 
   --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --text-muted: #64748b;
-  --text-quaternary: #94a3b8;
-  --text-inverse: #fafafa;
+  --text-secondary: #1e293b;
+  --text-muted: #475569;
+  --text-quaternary: #64748b;
+  --text-inverse: #f4f4f1;
+
+  /* Light-theme pitch — bright daytime grass green instead of the
+     dark-mode greenish-black "stadium at night" gradient. Lines
+     get pumped to nearly-white "chalk lines" which is what you
+     actually see on a real pitch. */
+  --pitch-stadium: #4ade80;
+  --pitch-stadium-end: #16a34a;
+  --pitch-mobile-stadium: #4ade80;
+  --pitch-mobile-stadium-end: #16a34a;
+  --pitch-modal-fill: #22c55e;
+  --pitch-line: rgba(255,255,255,0.55);
+  --pitch-line-strong: rgba(255,255,255,0.7);
+  --pitch-stripe-a: rgba(255,255,255,0.10);
+  --pitch-stripe-b: rgba(0,0,0,0.04);
+  --pitch-glow: rgba(255,255,255,0.18);
 
   /* Acid lime is unreadable on a white surface — light theme uses a
      darker olive-lime that keeps the acid family but passes WCAG on
@@ -722,16 +759,17 @@ a:focus-visible,
    mowed-turf effect behind the formation. */
 .pitch-grid {
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    linear-gradient(var(--pitch-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--pitch-line) 1px, transparent 1px);
   background-size: 32px 32px;
+  opacity: 0.45;
 }
 .pitch-stripes {
   background:
     repeating-linear-gradient(
       90deg,
-      rgba(34, 197, 94, 0.09) 0 64px,
-      rgba(34, 197, 94, 0.05) 64px 128px
+      var(--pitch-stripe-a) 0 64px,
+      var(--pitch-stripe-b) 64px 128px
     );
 }
 

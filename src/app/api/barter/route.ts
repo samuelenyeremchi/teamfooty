@@ -8,7 +8,6 @@ import { transferCardsBatch, mintCardToUser, getPublicClient } from "@/lib/chain
 import { CONTRACTS, areContractsDeployed } from "@/lib/contracts"
 import { notifyUser } from "@/lib/notifications"
 import { getPlayerById } from "@/data/players"
-import { RANK_LABELS, type PlayerRank } from "@/types"
 import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
 import { logger } from "@/lib/logger"
 import { errorResponse, supabaseErrorResponse } from "@/lib/api-errors"

@@ -402,7 +402,7 @@ export function Marketplace() {
           shortcuts (per design spec round 1: marketplace is comp-
           agnostic; one inventory, one strip). HelpButton lives inside
           the strip's first cell so the page chrome stays clean. */}
-      <div className="px-5 md:px-10 pt-5 max-w-7xl w-full mx-auto">
+      <div className="px-5 md:px-10 pt-5 max-w-[1600px] w-full mx-auto">
         <div className="grid grid-cols-3 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden">
           <StatStripCell
             label="Season Pool"
@@ -414,7 +414,7 @@ export function Marketplace() {
         </div>
       </div>
 
-      <div className="px-5 md:px-10 pt-6 pb-16 max-w-7xl w-full mx-auto">
+      <div className="px-5 md:px-10 pt-6 pb-16 max-w-[1600px] w-full mx-auto">
         {/* Tabs — v2 uses an underline-style active indicator, not a pill.
             Reads quieter and lets the content below carry the weight. */}
         <div className="flex gap-1 mb-5 border-b border-border-subtle overflow-x-auto">

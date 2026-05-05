@@ -61,20 +61,3 @@ export const useToastStore = create<ToastState>((set, get) => ({
   },
 }))
 
-// Sugar exports — call without importing the store. Stable references
-// for use in dependency arrays.
-
-function pushTone(tone: ToastTone) {
-  return (message: string, opts: { action?: ToastEntry["action"]; durationMs?: number } = {}) => {
-    return useToastStore.getState().push({ tone, message, ...opts })
-  }
-}
-
-export const toast = {
-  success: pushTone("success"),
-  info: pushTone("info"),
-  warning: pushTone("warning"),
-  error: pushTone("error"),
-  action: pushTone("action"),
-  dismiss: (id: string) => useToastStore.getState().dismiss(id),
-}

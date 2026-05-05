@@ -76,29 +76,6 @@ export const burnSchemas = {
 // OTHER ROUTES
 // ============================================
 
-export const squadSchema = z.object({
-  userId: uuid,
-  squad: z.object({
-    formationId: z.string().optional(),
-    gk: z.string().nullable().optional(),
-    def1: z.string().nullable().optional(),
-    def2: z.string().nullable().optional(),
-    def3: z.string().nullable().optional(),
-    def4: z.string().nullable().optional(),
-    mid1: z.string().nullable().optional(),
-    mid2: z.string().nullable().optional(),
-    mid3: z.string().nullable().optional(),
-    mid4: z.string().nullable().optional(),
-    fwd1: z.string().nullable().optional(),
-    fwd2: z.string().nullable().optional(),
-    fwd3: z.string().nullable().optional(),
-    bench1: z.string().nullable().optional(),
-    bench2: z.string().nullable().optional(),
-    bench3: z.string().nullable().optional(),
-    captainCardId: z.string().nullable().optional(),
-  }),
-})
-
 export const userPatchSchema = z.object({
   userId: uuid,
   displayName: z.string().min(1).max(30),
@@ -115,20 +92,10 @@ export const userPostSchema = z.object({
   avatarUrl: z.string().max(2048).optional().nullable(),
 })
 
-export const packClaimSchema = z.object({
-  userId: uuid,
-})
-
 export const balanceFaucetSchema = z.object({
   action: z.literal("faucet"),
   userId: uuid,
 })
-
-export const notificationSchemas = {
-  "mark-read": z.object({ action: z.literal("mark-read"), userId: uuid, notificationId: uuid }),
-  "mark-all-read": z.object({ action: z.literal("mark-all-read"), userId: uuid }),
-  create: z.object({ action: z.literal("create"), userId: uuid, type: z.string().min(1), title: z.string().min(1), message: z.string().min(1), data: z.any().optional() }),
-}
 
 // ============================================
 // HELPER: Parse body and return validated data or error response

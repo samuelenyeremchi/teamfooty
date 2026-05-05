@@ -22,7 +22,7 @@ const RANK_WEIGHT: Record<PlayerRank, number> = {
 
 // Probability thresholds based on total weight of input cards
 // Higher weight = better chance at higher rank
-function calculateCombineResult(totalWeight: number, cardCount: number): PlayerRank {
+function calculateCombineResult(totalWeight: number, _cardCount: number): PlayerRank {
   const roll = Math.random() * 100
 
   // The more cards + higher rank cards = better odds

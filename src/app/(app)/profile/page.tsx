@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { CompositeCardModal } from "@/components/ui/composite-card-modal"
 import { TradeTab } from "@/components/profile/trade-tab"
+import { ForgeTab } from "@/components/profile/forge-tab"
 import { PortfolioBlock } from "@/components/profile/portfolio-block"
 import { ProfileCompMosaic } from "@/components/profile/comp-mosaic"
 import { EarningsSection } from "@/components/profile/earnings-section"
@@ -12,14 +13,11 @@ import { PackOpening } from "@/components/pack/pack-opening"
 import { Button } from "@/components/ui/button"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Suspense, useState, useEffect } from "react"
-import { PlayerCard, Pack, RANK_LABELS, type PlayerRank } from "@/types"
+import { PlayerCard, Pack } from "@/types"
 import { useAuthFetch } from "@/lib/auth-fetch"
-import { refreshUserCards } from "@/lib/marketplace"
 import { cn } from "@/lib/utils"
-import { HelpButton } from "@/components/ui/help-button"
 import { ShareProfileButton } from "@/components/profile/share-profile-button"
 import { ReferralPanel } from "@/components/profile/referral-panel"
-import { UserAvatar } from "@/components/ui/user-avatar"
 import { getStarterSlotKeys } from "@/lib/formations"
 
 // Exported wrapper — useSearchParams() needs a Suspense boundary for
@@ -36,8 +34,8 @@ export default function ProfilePage() {
 function ProfilePageInner() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { isAuthenticated, login, displayName, isDemoMode } = useAuth()
-  const { hasClaimed, cards, squad, userPoints, userId, avatarUrl, isSyncing, claimPack, openPack, currentPack } = useAppStore()
+  const { isAuthenticated, login, isDemoMode } = useAuth()
+  const { hasClaimed, cards, squad, userPoints, userId, isSyncing, claimPack, openPack, currentPack } = useAppStore()
   const [selectedCard, setSelectedCard] = useState<PlayerCard | null>(null)
 
   // Pack opening state (merged from pack page)
@@ -88,7 +86,6 @@ function ProfilePageInner() {
   }
   const authFetch = useAuthFetch()
 
-  const [balance, setBalance] = useState(0)
   const [balanceLoading, setBalanceLoading] = useState(true)
   const [claimingFaucet, setClaimingFaucet] = useState(false)
   const [faucetClaimed, setFaucetClaimed] = useState(false)
@@ -102,7 +99,7 @@ function ProfilePageInner() {
     authFetch(`/api/balance?userId=${userId}`)
       .then((r) => r.json())
       .then((d) => {
-        setBalance(d.balance || 0)
+        // balance value not surfaced anywhere yet; only the loading state matters
         setFaucetClaimed(Boolean(d.faucetClaimed))
       })
       .catch(() => {})
@@ -120,7 +117,7 @@ function ProfilePageInner() {
       })
       const data = await res.json()
       if (data.success) {
-        setBalance(data.balance)
+        
         setFaucetClaimed(true)
         setFaucetMsg("$100 claimed! (one-time Season Zero grant)")
       } else {
@@ -144,73 +141,7 @@ function ProfilePageInner() {
     setProfileTab(tabFromUrl)
   }, [tabFromUrl])
 
-  // Burn state
-  const [burnMode, setBurnMode] = useState<"upward" | "downward" | "retirement">("upward")
-  const [burnSelected, setBurnSelected] = useState<Set<string>>(new Set())
-  const [burnProcessing, setBurnProcessing] = useState(false)
-  const [burnResult, setBurnResult] = useState<any>(null)
-  const [burnError, setBurnError] = useState<string | null>(null)
-  const [burnConfirm, setBurnConfirm] = useState(false)
-
-  // Combine: 2-10 cards of any non-World Class rank → chance at higher
-  // Burn: 1 non-Squad Player card → 2-4 lower rank cards
-  // Replace: 1 card → 1 same rank replacement
-
-  const toggleBurnCard = (id: string) => {
-    // Downward (Burn) and Retirement (Replace) are single-select. Clicking
-    // a new card replaces the current selection instead of adding to it;
-    // clicking the already-selected card clears it. Upward (Combine) keeps
-    // the multi-select set semantics (2–10 cards).
-    if (burnMode === "downward" || burnMode === "retirement") {
-      setBurnSelected((prev) => (prev.has(id) ? new Set() : new Set([id])))
-      return
-    }
-    const next = new Set(burnSelected)
-    next.has(id) ? next.delete(id) : next.add(id)
-    setBurnSelected(next)
-  }
-
-  const burnSelectedCards = cards.filter((c) => burnSelected.has(c.id))
-  const burnSelectedRank = burnSelectedCards[0]?.player.rank || null
-  const burnAllSameRank = burnSelectedCards.every((c) => c.player.rank === burnSelectedRank)
-
-  const canBurn = () => {
-    if (burnSelected.size === 0) return false
-    if (burnMode === "upward") return burnSelected.size >= 2 && burnSelected.size <= 10 && !burnSelectedCards.some((c) => c.player.rank === "world-class")
-    if (burnMode === "downward") return burnSelected.size === 1 && burnSelectedRank !== "squad-player"
-    if (burnMode === "retirement") return burnSelected.size === 1
-    return false
-  }
-
-  // Filter cards by eligible rank for each mode
-  const eligibleCards = cards.filter((c) => {
-    if (burnMode === "upward") return c.player.rank !== "world-class" // Can't combine World Class
-    if (burnMode === "downward") return c.player.rank !== "squad-player" // Can't burn down Squad Player
-    return true // Replace: any card
-  })
-
-  const handleBurn = async () => {
-    if (!userId || !canBurn()) return
-    setBurnProcessing(true)
-    setBurnError(null)
-    setBurnResult(null)
-    setBurnConfirm(false)
-    try {
-      const res = await authFetch("/api/burn", { method: "POST", body: JSON.stringify({ action: burnMode, userId, cardIds: [...burnSelected] }) })
-      const data = await res.json()
-      if (data.success) {
-        setBurnResult(data)
-        setBurnSelected(new Set())
-        // Wait a moment for DB to commit, then refresh
-        await new Promise((r) => setTimeout(r, 300))
-        const fresh = await refreshUserCards(userId)
-        useAppStore.setState({ cards: fresh })
-      } else {
-        setBurnError(data.error || "Burn failed")
-      }
-    } catch (err) { setBurnError(String(err)) }
-    setBurnProcessing(false)
-  }
+  // Burn state moved into <ForgeTab/> — see src/components/profile/forge-tab.tsx
 
   // Pack opening animation overlay
   if (showOpening && localPack) {
@@ -475,132 +406,7 @@ function ProfilePageInner() {
 
       {/* Card Forge tab */}
       {profileTab === "forge" && cards.length > 0 && (
-        <div className="mb-8">
-          {/* No tab heading — matches the lean Collection / Trade tab
-              treatment. The mode tab bar below is the first thing
-              visible; full rules + safety notes live on /rules for
-              users who want them. */}
-          {/* Forge mode selector — marketplace-style tab bar with a
-              colour-coded underline on the active tab. Mode descriptions
-              move below the bar so all three buttons stay the same
-              compact height regardless of which is active. Underline
-              tints: green = Combine (constructive), red = Burn
-              (destructive), slate = Retire (neutral swap). */}
-          {(() => {
-            const modes = [
-              { key: "upward" as const,    label: "Combine", desc: "Merge 2-10 cards — more cards + higher rank = better odds.",   underline: "bg-green-500" },
-              { key: "downward" as const,  label: "Burn",    desc: "Sacrifice a card for 2-4 lower cards (guaranteed minimums).",  underline: "bg-red-500" },
-              { key: "retirement" as const, label: "Retire", desc: "Swap a retiring or unsupported player for a same-tier card.", underline: "bg-slate-400" },
-            ]
-            const active = modes.find((m) => m.key === burnMode)
-            return (
-              <>
-                <div className="flex border-b border-card-border mb-3">
-                  {modes.map(({ key, label, underline }) => (
-                    <button
-                      key={key}
-                      onClick={() => { setBurnMode(key); setBurnSelected(new Set()); setBurnResult(null); setBurnError(null) }}
-                      className={cn(
-                        "flex-1 px-3 py-2.5 text-center text-sm font-semibold transition-colors relative",
-                        burnMode === key ? "text-foreground" : "text-muted hover:text-foreground",
-                      )}
-                    >
-                      {label}
-                      {burnMode === key && (
-                        <span
-                          className={cn("absolute left-0 right-0 -bottom-px h-0.5 rounded-t", underline)}
-                          aria-hidden
-                        />
-                      )}
-                    </button>
-                  ))}
-                </div>
-                {active && (
-                  <p className="text-muted text-xs mb-4">
-                    {active.desc}
-                  </p>
-                )}
-              </>
-            )
-          })()}
-
-          {/* Result */}
-          {burnResult && (
-            <div className="bg-gradient-to-r from-primary/10 to-accent/10 border border-primary/30 rounded-lg p-4 mb-4 text-center">
-              <p className="text-foreground font-bold">Forge Complete!</p>
-              {burnResult.result && <p className="text-primary">{burnResult.result.playerName} — {RANK_LABELS[burnResult.result.rank as PlayerRank]}</p>}
-              {burnResult.results && burnResult.results.map((r: { playerName: string; rank: string }, i: number) => (
-                <p key={i} className="text-primary">{r.playerName} — {RANK_LABELS[r.rank as PlayerRank]}</p>
-              ))}
-            </div>
-          )}
-          {burnError && <div className="bg-state-danger/10 border border-state-danger/20 rounded-xl p-3 mb-4 text-center"><p className="text-state-danger text-sm">{burnError}</p></div>}
-
-          {/* Confirmation modal */}
-          {burnConfirm && (
-            <div className="bg-state-danger/10 border border-state-danger/30 rounded-lg p-5 mb-4">
-              <h4 className="text-state-danger font-bold mb-2">Confirm burn</h4>
-              <p className="text-muted text-sm mb-4">
-                This is <strong className="text-foreground">permanent</strong>. {burnSelected.size} card{burnSelected.size > 1 ? "s" : ""} will be destroyed forever.
-                {burnMode === "upward" && " You will receive 1 card. Higher total weight = better odds at a higher rank."}
-                {burnMode === "downward" && burnSelectedRank === "world-class" && " You will receive 2-4 cards (guaranteed at least 1 Elite)."}
-                {burnMode === "downward" && burnSelectedRank === "elite" && " You will receive 2-3 cards (guaranteed at least 1 First Team)."}
-                {burnMode === "downward" && burnSelectedRank === "first-team" && " You will receive 2 Squad Player cards."}
-                {burnMode === "retirement" && " You will receive 1 card of the same rank."}
-              </p>
-              <div className="flex gap-3 justify-center">
-                <Button variant="outline" size="sm" onClick={() => setBurnConfirm(false)}>Cancel</Button>
-                <Button size="sm" onClick={handleBurn} disabled={burnProcessing} className="bg-red-600 hover:bg-red-700">
-                  {burnProcessing ? "Forging..." : "Confirm Burn"}
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {/* Card selection counter — bold X/N reads as a status,
-              not as instructions. Combine caps at 10, Burn / Retire
-              at 1. Restrictions (no World Class for Combine, no
-              Squad Player for Burn-down) are already enforced by
-              card-eligibility filtering and the action button copy
-              below — they don't need to be spelled out here. */}
-          <p className="flex items-baseline gap-2 mb-3">
-            <span className={cn(
-              "font-display tab text-3xl leading-none",
-              burnSelected.size > 0 ? "text-primary" : "text-foreground/85",
-            )}>
-              {burnSelected.size}
-            </span>
-            <span className="font-display tab text-3xl leading-none text-muted/40">
-              /{burnMode === "upward" ? 10 : 1}
-            </span>
-            <span className="mono uppercase text-[10px] text-muted tracking-widest">
-              selected
-            </span>
-          </p>
-          <div className="flex flex-wrap gap-3 mb-4">
-            {eligibleCards.map((card) => (
-              <div key={card.id} className="relative">
-                <PlayerCardComponent player={card.player} card={card} size="sm"
-                  selected={burnSelected.has(card.id)} onClick={() => toggleBurnCard(card.id)} />
-                {burnSelected.has(card.id) && (
-                  <div className="absolute inset-0 bg-state-danger/20 rounded-xl border-2 border-state-danger flex items-center justify-center pointer-events-none">
-                    <span className="text-xl">&#128293;</span>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-
-          {burnSelected.size > 0 && !burnConfirm && (
-            <div className="text-center">
-              <Button onClick={() => setBurnConfirm(true)} disabled={!canBurn()} className={cn(canBurn() ? "bg-red-600 hover:bg-red-700" : "opacity-50")}>
-                {canBurn()
-                  ? burnMode === "upward" ? `Combine ${burnSelected.size} Cards` : burnMode === "downward" ? "Burn Card" : "Retire Card"
-                  : burnMode === "upward" ? `Select 2-10 cards (no World Class)` : "Select a card"}
-              </Button>
-            </div>
-          )}
-        </div>
+        <ForgeTab cards={cards} userId={userId} />
       )}
 
       {/* Contextual "edit squad" CTA — only shows when the user has cards
@@ -633,36 +439,6 @@ function ProfilePageInner() {
 
 // Mosaic stat — one cell of the hero stat strip. Eyebrow label +
 // italic-serif tabular value + optional sub line. Tones: brand (green)
-// for "total points", wc (gold) for rank-linked stats, none (primary
-// text) for neutral. `hideOnMobile` drops the cell below md so the 2×2
-// mobile layout doesn't wrap onto a half-filled third row.
-function MosaicStat({ label, value, sub, tone, hideOnMobile }: {
-  label: string
-  value: string
-  sub?: string
-  tone?: "brand" | "wc"
-  hideOnMobile?: boolean
-}) {
-  const color = tone === "brand" ? "var(--brand)" : tone === "wc" ? "var(--rank-worldclass)" : "var(--text-primary)"
-  return (
-    <div
-      className={cn(
-        "bg-surface-raised px-4 py-4 md:px-[18px] md:py-[18px]",
-        hideOnMobile && "hidden md:block",
-      )}
-    >
-      <div className="eyebrow text-[9px]">{label}</div>
-      <div
-        className="serif tab text-2xl md:text-[32px] leading-none mt-2"
-        style={{ color }}
-      >
-        {value}
-      </div>
-      {sub && <div className="text-[11px] text-muted mt-1.5">{sub}</div>}
-    </div>
-  )
-}
-
 // Formation slot derivation moved to @/lib/formations (getStarterSlotKeys)
 // so client + server share one source of truth and can't drift.
 
@@ -832,11 +608,3 @@ function ProfileTodoList({ userId, cards, squad, hasClaimed, authFetch }: {
   )
 }
 
-function Stat({ label, value, color }: { label: string; value: number | string; color: string }) {
-  return (
-    <div className="bg-background rounded-xl p-2.5 sm:p-4 text-center">
-      <p className={`text-lg sm:text-2xl font-black ${color}`}>{value}</p>
-      <p className="text-muted text-[11px] sm:text-xs">{label}</p>
-    </div>
-  )
-}

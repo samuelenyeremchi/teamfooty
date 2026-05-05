@@ -125,10 +125,6 @@ export async function notifyOfferAccepted(buyerId: string, playerName: string, a
   await notifyUser(buyerId, "offer_accepted", "Offer Accepted!", `Your offer of $${amount.toFixed(2)} for ${playerName} was accepted`, { amount, playerName, ...ctx })
 }
 
-export async function notifyScoringUpdate(userId: string, points: number) {
-  await notifyUser(userId, "scoring_update", "Points Updated", `Your squad earned ${points} points from recent matches`, { points })
-}
-
 /** Settlement complete — payout worker fires this after a successful
  *  on-chain mint. Title + body match the design-spec push copy. */
 export async function notifySettlementDelivered(opts: {

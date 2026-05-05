@@ -29,7 +29,7 @@ const STAGE_PCT: Record<SettlementStage, number> = {
   final: 0.90,
 }
 
-export interface SettlementResult {
+interface SettlementResult {
   competitionId: string
   stage: SettlementStage
   alreadySettled: boolean

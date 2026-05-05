@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { logger } from "@/lib/logger"
-import { isAdminSecretValid, logAdminAction, auditAdminCall } from "@/lib/admin-auth"
+import { requireAdmin } from "@/lib/admin-auth"
 import { enforceRateLimit } from "@/lib/rate-limit"
 import { notifyUser } from "@/lib/notifications"
 
@@ -58,15 +58,8 @@ export async function POST(req: NextRequest) {
   if (rl) return rl
 
   const body = await req.json().catch(() => ({ secret: "" }))
-  const secret = body?.secret
-  const endpoint = "/api/admin/distribute-prizes"
 
-  if (!isAdminSecretValid(secret)) {
-    await logAdminAction({ req, endpoint, payload: null, secret, status: 401, error: "Unauthorized" })
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
-
-  return auditAdminCall({ req, endpoint, body, secret }, async () => {
+  return requireAdmin({ req, endpoint: "/api/admin/distribute-prizes", body }, async () => {
     const db = getServiceClient()
     if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
 

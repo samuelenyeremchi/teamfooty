@@ -34,11 +34,6 @@ interface NewsItem {
   weight: number
 }
 
-// Translation speed in pixels per second. ~80 px/s reads as a slow,
-// legible scroll without feeling sluggish — tested against the
-// design-spec target of "fast-ish, but readable while moving."
-const SCROLL_SPEED_PX_PER_S = 80
-
 export function HotNewsCarousel() {
   const { userId, cards } = useAppStore()
   const [items, setItems] = useState<NewsItem[] | null>(null)

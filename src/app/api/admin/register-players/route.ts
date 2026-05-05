@@ -4,7 +4,7 @@ import { getAdminWalletClient, getPublicClient, runOnAdminWallet } from "@/lib/c
 import { CONTRACTS } from "@/lib/contracts"
 import { logger } from "@/lib/logger"
 import { errorResponse } from "@/lib/api-errors"
-import { isAdminSecretValid, logAdminAction, auditAdminCall } from "@/lib/admin-auth"
+import { requireAdmin } from "@/lib/admin-auth"
 import { enforceRateLimit } from "@/lib/rate-limit"
 
 // Deterministic token ID from player ID (must match mint API logic)
@@ -24,15 +24,8 @@ export async function POST(req: NextRequest) {
   if (rl) return rl
 
   const body = await req.json().catch(() => ({ secret: "" }))
-  const secret = body?.secret
-  const endpoint = "/api/admin/register-players"
 
-  if (!isAdminSecretValid(secret)) {
-    await logAdminAction({ req, endpoint, payload: null, secret, status: 401, error: "Unauthorized" })
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
-
-  return auditAdminCall({ req, endpoint, body, secret }, async () => {
+  return requireAdmin({ req, endpoint: "/api/admin/register-players", body }, async () => {
     const client = getAdminWalletClient()
     if (!client) return NextResponse.json({ error: "ADMIN_PRIVATE_KEY not configured" }, { status: 500 })
 

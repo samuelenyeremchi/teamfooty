@@ -14,6 +14,7 @@ import { EmptyState } from "./empty-state"
 import { CompositeCardModal } from "./composite-card-modal"
 import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
+import { useNowMs } from "@/lib/use-now"
 import type { PlayerCard } from "@/types"
 
 interface Notification {
@@ -266,10 +267,14 @@ function NotificationsPanel({
   // still open. Once locked the event ages back into time grouping.
   // Heuristic: a round_lock_approaching notification within the last
   // 4 hours is "live"; older ones drop off the pinned section.
+  // `now` comes from useNowMs (refreshes every 30s) so the pin
+  // window auto-expires without a render-time Date.now() call (which
+  // React's strict-mode purity rule rejects).
   const PIN_WINDOW_MS = 4 * 60 * 60_000
+  const now = useNowMs(60_000)
   const pinnedItems = filtered.filter((n) => {
     if (n.type !== "round_lock_approaching") return false
-    return Date.now() - new Date(n.created_at).getTime() <= PIN_WINDOW_MS
+    return now - new Date(n.created_at).getTime() <= PIN_WINDOW_MS
   })
   const pinnedIds = new Set(pinnedItems.map((n) => n.id))
 

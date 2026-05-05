@@ -57,7 +57,6 @@ export async function POST(req: NextRequest) {
 
   const now = Date.now()
   const in2h = new Date(now + 2 * 60 * 60_000).toISOString()
-  const in1h = new Date(now + 1 * 60 * 60_000).toISOString()
   const nowIso = new Date(now).toISOString()
 
   // Pull every round whose lock is in the next 2h, hasn't fired the

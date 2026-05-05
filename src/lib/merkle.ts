@@ -28,7 +28,7 @@ function hashPair(a: Hex, b: Hex): Hex {
   return keccak256(encodePacked(["bytes32", "bytes32"], [lo, hi]))
 }
 
-export interface MerkleTree {
+interface MerkleTree {
   root: Hex
   leaves: Hex[]
   /** Returns the merkle proof for the leaf at `index`. */
@@ -85,16 +85,6 @@ export function buildMerkleTree(leaves: Hex[]): MerkleTree {
   }
 
   return { root, leaves, proofAt }
-}
-
-/** Sanity-check helper: verify a (leaf, proof, root) triple using the
- *  same sorted-pair semantics as the on-chain contract. */
-export function verifyProof(leaf: Hex, proof: Hex[], root: Hex): boolean {
-  let computed: Hex = leaf
-  for (const sibling of proof) {
-    computed = hashPair(computed, sibling)
-  }
-  return computed === root
 }
 
 /** Stable bytes32 cycle / comp key from a string identifier.

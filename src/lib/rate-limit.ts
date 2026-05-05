@@ -17,14 +17,14 @@ import { Ratelimit } from "@upstash/ratelimit"
 import { Redis } from "@upstash/redis"
 import { logger } from "./logger"
 
-export interface RateLimitResult {
+interface RateLimitResult {
   allowed: boolean
   remaining: number
   reset: number
   backend: "upstash" | "memory" | "upstash-fail-open"
 }
 
-export interface RateLimitOptions {
+interface RateLimitOptions {
   /** Stable identifier for the bucket (e.g., "pack", "faucet"). */
   key: string
   /** Max requests permitted in the window. */
@@ -37,7 +37,7 @@ export interface RateLimitOptions {
 
 // ---- Preset bucket configurations ----
 // Tuned for Season Zero (WC 2026). Revisit when traffic lands.
-export const RATE_LIMITS = {
+const RATE_LIMITS = {
   /** Free pack claim. Scoped per-user (caller passes userId as identity)
    *  so shared IPs — incognito + main browser, office wifi, mobile CGNAT —
    *  don't lock each other out. 3/h gives room for retry on transient
@@ -57,7 +57,7 @@ export const RATE_LIMITS = {
   mint: { limit: 10, window: "1 m" as const },
 } as const
 
-export type RateLimitPreset = keyof typeof RATE_LIMITS
+type RateLimitPreset = keyof typeof RATE_LIMITS
 
 // ---- Upstash setup (lazy) ----
 let upstashRedis: Redis | null = null
@@ -149,7 +149,7 @@ if (typeof setInterval !== "undefined") {
 
 // ---- Public API ----
 
-export function resolveIdentity(req: Request, explicit?: string | null): string {
+function resolveIdentity(req: Request, explicit?: string | null): string {
   if (explicit) return `u:${explicit}`
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
              req.headers.get("x-real-ip") ||
@@ -157,7 +157,7 @@ export function resolveIdentity(req: Request, explicit?: string | null): string 
   return `ip:${ip}`
 }
 
-export async function rateLimit(
+async function rateLimit(
   req: Request,
   opts: RateLimitOptions,
 ): Promise<RateLimitResult> {

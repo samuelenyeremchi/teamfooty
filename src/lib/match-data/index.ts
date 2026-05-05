@@ -15,9 +15,6 @@ import { FootballDataProvider } from "./football-data-provider"
 import { ApiFootballProvider } from "./api-football-provider"
 import { logger } from "../logger"
 
-export type { MatchDataProvider, FixtureSummary, PlayerLookup, PlayerMatchStatsResult } from "./provider"
-export { ESTIMATED_STAT_FIELDS, REAL_STAT_FIELDS } from "./provider"
-
 let cached: MatchDataProvider | null | undefined
 
 export function getMatchDataProvider(): MatchDataProvider | null {
@@ -40,10 +37,4 @@ export function getMatchDataProvider(): MatchDataProvider | null {
   logger.warn("match-data: no provider configured, scoring will be skipped")
   cached = null
   return cached
-}
-
-/** Test seam: drop the cached provider so the next call re-picks. Production
- *  code shouldn't need this — process restarts on every Vercel deploy.  */
-export function resetMatchDataProviderCache(): void {
-  cached = undefined
 }

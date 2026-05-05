@@ -30,7 +30,7 @@ export interface OfferData {
   createdAt: string
 }
 
-export interface MarketplaceStats {
+interface MarketplaceStats {
   totalListings: number
   totalVolume: number
   totalTrades: number
@@ -86,13 +86,13 @@ export async function fetchListings(): Promise<{ listings: ListingData[]; stats:
 /** Structured on-chain settlement result, mirrored from the server. When
  *  `success` is false, the DB committed but the NFT/USDC transfer didn't —
  *  the UI should offer a retry. */
-export interface OnChainResult {
+interface OnChainResult {
   success: boolean
   txHashes: string[]
   errors: string[]
 }
 
-export interface MarketplaceActionResult {
+interface MarketplaceActionResult {
   success: boolean
   error?: string
   /** Trade row id, present on buy/accept-offer/fill-open-offer responses. */
@@ -125,14 +125,6 @@ export async function retryOnChainTrade(authFetch: AuthFetch, tradeId: string) {
   return marketplaceAction(authFetch, { action: "retry-on-chain-trade", tradeId })
 }
 
-/** Durations the UI offers and the backend accepts. */
-export const OFFER_DURATION_OPTIONS: { label: string; days: number }[] = [
-  { label: "1 day",    days: 1 },
-  { label: "3 days",   days: 3 },
-  { label: "1 week",   days: 7 },
-  { label: "2 weeks",  days: 14 },
-  { label: "1 month",  days: 30 },
-]
 export const DEFAULT_DURATION_DAYS = 7
 
 export async function listCard(authFetch: AuthFetch, cardId: string, price: number, userId: string, durationDays?: number) {
@@ -178,14 +170,6 @@ export async function cancelOffer(authFetch: AuthFetch, cardId: string, userId: 
 
 export async function acceptOffer(authFetch: AuthFetch, offerId: string, cardId: string, userId: string) {
   return marketplaceAction(authFetch, { action: "accept-offer", offerId, cardId, userId })
-}
-
-/**
- * Seller-side "decline". UI no longer exposes this (offers just expire), but
- * the endpoint and helper stay for admin tooling and as an escape hatch.
- */
-export async function declineOffer(authFetch: AuthFetch, offerId: string, userId: string) {
-  return marketplaceAction(authFetch, { action: "decline-offer", offerId, userId })
 }
 
 export async function getOffersForCard(authFetch: AuthFetch, cardId: string, userId: string): Promise<OfferData[]> {
@@ -401,7 +385,7 @@ export async function fillOpenOffer(authFetch: AuthFetch, offerId: string, cardI
   return marketplaceAction(authFetch, { action: "fill-open-offer", offerId, cardId, userId })
 }
 
-export async function getOpenOffers(authFetch: AuthFetch, playerId?: string, userId?: string): Promise<OpenOffer[]> {
+export async function getOpenOffers(authFetch: AuthFetch, playerId?: string, _userId?: string): Promise<OpenOffer[]> {
   try {
     // get-open-offers is a public read-only action — use plain fetch to avoid auth issues
     const res = await fetch("/api/marketplace", {

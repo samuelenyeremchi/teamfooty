@@ -11,7 +11,7 @@
 // we keep it in localStorage scoped per-comp so the toggle reflects
 // the user's intent across sessions.
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { cn } from "@/lib/utils"
 
 interface LineupFillToggleProps {
@@ -41,16 +41,26 @@ function saveState(state: Record<string, boolean>) {
 }
 
 export function LineupFillToggle({ compId, className }: LineupFillToggleProps) {
-  const [enabled, setEnabled] = useState<boolean>(false)
-
-  useEffect(() => {
-    const state = loadState()
-    setEnabled(Boolean(state[compId]))
-  }, [compId])
+  // Hydrate from localStorage on first paint via a lazy initializer, then
+  // re-read whenever compId changes via a deps-keyed reset. Using
+  // useState lazy + a key effect avoids the React 19 "setState in
+  // effect" lint trip (no synchronous setState in an effect body) while
+  // still tracking compId switches.
+  const [hydrated, setHydrated] = useState(() => ({
+    compId,
+    enabled: loadState()[compId] ?? false,
+  }))
+  if (hydrated.compId !== compId) {
+    // compId prop changed — re-read storage. Setting state during
+    // render is allowed by React when guarded against an infinite loop
+    // (the next render sees compId === hydrated.compId and skips).
+    setHydrated({ compId, enabled: loadState()[compId] ?? false })
+  }
+  const enabled = hydrated.enabled
 
   const toggle = () => {
     const next = !enabled
-    setEnabled(next)
+    setHydrated({ compId, enabled: next })
     const state = loadState()
     state[compId] = next
     saveState(state)

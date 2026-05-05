@@ -80,7 +80,7 @@ export const WORLD_CLASS_PLAYERS: Player[] = [
   createPlayer("e-fwd-10", "Julián Álvarez", "J. Álvarez", "Argentina", "AR", "FWD", "world-class", 87, { pace: 82, shooting: 82, passing: 72, dribbling: 84, defending: 52, physical: 72 }),
 ]
 
-export const ELITE_PLAYERS: Player[] = [
+const ELITE_PLAYERS: Player[] = [
   // GKs
   createPlayer("s-gk-1", "Marc-André ter Stegen", "Ter Stegen", "Germany", "DE", "GK", "elite", 86, { pace: 45, shooting: 15, passing: 62, dribbling: 28, defending: 35, physical: 78 }),
   createPlayer("s-gk-2", "Mike Maignan", "Maignan", "France", "FR", "GK", "elite", 86, { pace: 52, shooting: 18, passing: 55, dribbling: 30, defending: 38, physical: 82 }),
@@ -143,7 +143,7 @@ export const ELITE_PLAYERS: Player[] = [
 ]
 
 // Common players - a selection, more would be generated from full squad lists
-export const SQUAD_PLAYERS: Player[] = [
+const SQUAD_PLAYERS: Player[] = [
   // GKs
   createPlayer("c-gk-1", "Diogo Costa", "D. Costa", "Portugal", "PT", "GK", "first-team", 82, { pace: 48, shooting: 16, passing: 52, dribbling: 26, defending: 35, physical: 76 }),
   createPlayer("c-gk-2", "Gregor Kobel", "Kobel", "Switzerland", "CH", "GK", "first-team", 83, { pace: 46, shooting: 14, passing: 50, dribbling: 24, defending: 34, physical: 78 }),
@@ -413,14 +413,6 @@ export const ALL_PLAYERS: Player[] =
   Array.isArray(seededProvisional) && seededProvisional.length > 0
     ? (seededProvisional as Player[])
     : FALLBACK_PLAYERS
-
-export function getPlayersByPosition(position: Position): Player[] {
-  return ALL_PLAYERS.filter((p) => p.position === position)
-}
-
-export function getPlayersByRank(rank: PlayerRank): Player[] {
-  return ALL_PLAYERS.filter((p) => p.rank === rank)
-}
 
 export function getPlayerById(id: string): Player | undefined {
   return ALL_PLAYERS.find((p) => p.id === id)

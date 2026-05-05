@@ -51,3 +51,6 @@ next-env.d.ts
 /stress/listings.json
 /stress/players.json
 /stress/summary*.json
+
+# jscpd duplication-scan output
+/.jscpd-out

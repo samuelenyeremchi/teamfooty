@@ -28,18 +28,16 @@ interface LogsSectionProps {
 }
 
 export function LogsSection({ compId, userId, className }: LogsSectionProps) {
-  const [series, setSeries] = useState<UserCompScoreSeriesItem[] | null>(null)
-  const [loading, setLoading] = useState(true)
+  // Lazy init — when there's no userId, `series=[]` and `loading=false`
+  // from the start so the effect doesn't have to setState synchronously
+  // (which trips React 19's set-state-in-effect lint).
+  const [series, setSeries] = useState<UserCompScoreSeriesItem[] | null>(() => userId ? null : [])
+  const [loading, setLoading] = useState(() => Boolean(userId))
   const [totalPoints, setTotalPoints] = useState(0)
 
   useEffect(() => {
-    if (!userId) {
-      setSeries([])
-      setLoading(false)
-      return
-    }
+    if (!userId) return
     let cancelled = false
-    setLoading(true)
     fetch(`/api/user-comp-scores?compId=${compId}&userId=${userId}`)
       .then((r) => r.json())
       .then((d) => {

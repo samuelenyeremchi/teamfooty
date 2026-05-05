@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from "react"
 import { ChevronDown } from "lucide-react"
 import { cn } from "@/lib/utils"
 
-export interface CompDropdownOption {
+interface CompDropdownOption {
   key: string
   label: string
 }

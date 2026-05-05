@@ -10,14 +10,14 @@
 
 import type { Player, Position } from "@/types"
 
-export interface PlayerMeta {
+interface PlayerMeta {
   age: number
   height: string
   foot: "Left" | "Right" | "Both"
   kit?: number
 }
 
-export const PLAYER_META: Record<string, PlayerMeta> = {
+const PLAYER_META: Record<string, PlayerMeta> = {
   // ---- Forwards ----
   "e-fwd-1":  { age: 27, height: "1.78 m", foot: "Right", kit: 10 }, // Mbappé
   "e-fwd-2":  { age: 25, height: "1.94 m", foot: "Left",  kit: 9  }, // Haaland

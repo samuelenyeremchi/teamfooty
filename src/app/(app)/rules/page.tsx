@@ -1,5 +1,4 @@
 import { cn } from "@/lib/utils"
-import { HelpButton } from "@/components/ui/help-button"
 import { PageHeader } from "@/components/ui/page-header"
 
 // /rules — post-pivot reframe (design spec round 6).

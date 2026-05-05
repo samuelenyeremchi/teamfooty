@@ -19,6 +19,7 @@ import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { Trophy } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { useNowMs } from "@/lib/use-now"
 import { Skeleton } from "@/components/ui/skeleton"
 import { HelpButton } from "@/components/ui/help-button"
 import { Button } from "@/components/ui/button"
@@ -149,7 +150,11 @@ export function Leaderboard() {
   // ---- Tab eligibility — gate per-round tabs behind their lock_at ----
   // A round is "tabbable" once its lock_at has passed (round is in
   // play / completed). Pre-tournament: only Total visible.
-  const now = Date.now()
+  // `now` is captured into state on mount and refreshed every 30s so
+  // the lock-gate auto-revises without a hard reload, and Date.now()
+  // doesn't appear in the render path (React's "no impure functions
+  // during render" rule).
+  const now = useNowMs(30_000)
   const visibleRounds = rounds.filter((r) => new Date(r.lockAt).getTime() <= now)
 
   // ---- Sorted entries (the API already sorts; this is defensive) ----

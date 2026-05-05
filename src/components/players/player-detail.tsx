@@ -74,12 +74,16 @@ export function PlayerDetail({ player }: { player: Player }) {
   const isGK = player.position === "GK"
 
   const [matchLog, setMatchLog] = useState<MatchLogRow[]>([])
-  const [loading, setLoading] = useState(true)
+  // What player id we last loaded into matchLog. Drives the `loading`
+  // derivation below — if the prop's player.id is ahead of the
+  // fetched id, we're loading. Avoids a setLoading(true) inside the
+  // effect, which the React 19 lint rule blocks.
+  const [fetchedPlayerId, setFetchedPlayerId] = useState<string | null>(null)
   const [selectedMatch, setSelectedMatch] = useState<MatchLogRow | null>(null)
+  const loading = fetchedPlayerId !== player.id
 
   useEffect(() => {
     let cancelled = false
-    setLoading(true)
     fetch(`/api/match-log?playerId=${player.id}`)
       .then((r) => r.json())
       .catch(() => null)
@@ -87,7 +91,7 @@ export function PlayerDetail({ player }: { player: Player }) {
         if (cancelled) return
         const events = (data?.events ?? []) as MatchLogRow[]
         setMatchLog(events.sort((a, b) => a.matchday - b.matchday))
-        setLoading(false)
+        setFetchedPlayerId(player.id)
       })
     return () => { cancelled = true }
   }, [player.id])

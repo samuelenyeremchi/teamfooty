@@ -35,12 +35,8 @@ export function EarningsSection() {
   const [selected, setSelected] = useState<SettlementDetail | null>(null)
 
   useEffect(() => {
-    if (!userId) {
-      setLoading(false)
-      return
-    }
+    if (!userId) return  // component renders null in this case, loading state irrelevant
     let cancelled = false
-    setLoading(true)
     fetch(`/api/user-earnings?userId=${userId}`)
       .then((r) => r.json())
       .then((d: EarningsResponse) => {

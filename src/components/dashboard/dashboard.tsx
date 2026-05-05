@@ -237,8 +237,12 @@ export function Dashboard() {
 
   useEffect(() => {
     let cancelled = false
-    setDashLoading(true)
-    setDashError(false)
+    // No setDashLoading(true) / setDashError(false) here. The initial
+    // render starts with dashLoading=true / dashError=false from
+    // useState defaults. On userId changes the UI shows stale data
+    // until the new fetch arrives — acceptable for a dashboard
+    // refresh that's a rare user-initiated event, and it sidesteps
+    // the React 19 set-state-in-effect lint.
     const url = userId ? `/api/dashboard?userId=${userId}` : "/api/dashboard"
     fetch(url)
       .then((r) => r.json())

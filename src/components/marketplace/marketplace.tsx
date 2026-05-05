@@ -1305,11 +1305,15 @@ export function Marketplace() {
 
                     <div className={cn(
                       "-mx-5 md:-mx-10 border-y border-border-subtle bg-surface-base",
-                      // Desktop: two columns of rows side by side with
-                      // a thin vertical separator between them. The rows
-                      // already render their own bottom border so the
-                      // grid only needs to handle the column divider.
-                      "lg:grid lg:grid-cols-2 lg:[&>*:nth-child(odd)]:border-r lg:[&>*:nth-child(odd)]:border-border-subtle/50",
+                      // Desktop: stack rows into a multi-col grid so each
+                      // row stays denser instead of spreading labels and
+                      // values across a 700+px-wide row. 2 cols on lg
+                      // (~1024px), 3 cols on 2xl (~1536px). Vertical
+                      // separators via per-cell border-r — the grid's
+                      // column rule. Rows still render their own
+                      // border-b for horizontal divider.
+                      "lg:grid lg:grid-cols-2 lg:[&>*:not(:nth-child(2n))]:border-r lg:[&>*:not(:nth-child(2n))]:border-border-subtle/50",
+                      "2xl:grid-cols-3 2xl:[&>*]:border-r 2xl:[&>*]:border-border-subtle/50 2xl:[&>*:nth-child(3n)]:border-r-0",
                     )}>
                       {visible.map(({ player, listings: rowListings }) => (
                         <MarketPlayerRow

@@ -135,20 +135,35 @@ function FloorCell({ floor, count }: { floor: number | undefined; count: number 
   )
 }
 
-// Stat rows — label left, value right. Null values render as `0`
-// (pre-tournament default per spec) so the row always feels
-// populated; once real match data lands the 0s become real numbers.
+// Stat list — null values render as `0` (pre-tournament default per
+// spec) so the row always feels populated; once real match data
+// lands the 0s become real numbers.
+//
+// Layout flips by viewport:
+//   Mobile (default): vertical stack with label-left / value-right.
+//     Compact, fits the narrow row and reads top-down.
+//   Desktop (lg+):    horizontal flex of label·value chips with a
+//     dot separator. Avoids the giant label↔value gap a wide row
+//     would otherwise create with justify-between, and reads as a
+//     single stat strip beneath the name.
 function StatList({ cells }: { cells: StatCellShape[] }) {
   return (
-    <div className="space-y-0.5">
-      {cells.map((cell, i) => (
-        <StatRow key={`${cell.label}-${i}`} cell={cell} />
-      ))}
-    </div>
+    <>
+      <div className="space-y-0.5 lg:hidden">
+        {cells.map((cell, i) => (
+          <StatRowVertical key={`${cell.label}-${i}`} cell={cell} />
+        ))}
+      </div>
+      <div className="hidden lg:flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        {cells.map((cell, i) => (
+          <StatChipHorizontal key={`${cell.label}-${i}`} cell={cell} last={i === cells.length - 1} />
+        ))}
+      </div>
+    </>
   )
 }
 
-function StatRow({ cell }: { cell: StatCellShape }) {
+function StatRowVertical({ cell }: { cell: StatCellShape }) {
   const value = cell.value ?? 0
   const display = cell.decimals != null
     ? value.toFixed(cell.decimals)
@@ -163,6 +178,25 @@ function StatRow({ cell }: { cell: StatCellShape }) {
         {cell.suffix && <span className="text-[10px] text-muted ml-0.5">{cell.suffix}</span>}
       </span>
     </div>
+  )
+}
+
+function StatChipHorizontal({ cell, last }: { cell: StatCellShape; last: boolean }) {
+  const value = cell.value ?? 0
+  const display = cell.decimals != null
+    ? value.toFixed(cell.decimals)
+    : value.toLocaleString()
+  return (
+    <span className="inline-flex items-baseline gap-1.5">
+      <span className="mono uppercase text-[10px] tracking-[0.06em] text-muted">
+        {cell.label}
+      </span>
+      <span className="serif tab text-xs text-text-primary">
+        {display}
+        {cell.suffix && <span className="text-[10px] text-muted ml-0.5">{cell.suffix}</span>}
+      </span>
+      {!last && <span className="text-muted/40 text-[10px] ml-1.5" aria-hidden>·</span>}
+    </span>
   )
 }
 

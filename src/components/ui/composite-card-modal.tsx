@@ -401,13 +401,13 @@ function PositionsSlide({ card }: { card: PlayerCard }) {
           className="absolute inset-0 w-full h-full pointer-events-none"
           aria-hidden
         >
-          <rect x="2" y="2" width="96" height="146" fill="#163d2a" stroke="rgba(255,255,255,0.18)" strokeWidth="0.4" rx="2" />
-          <line x1="2" y1="75" x2="98" y2="75" stroke="rgba(255,255,255,0.18)" strokeWidth="0.3" />
-          <circle cx="50" cy="75" r="9" fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="0.3" />
-          <rect x="25" y="2"   width="50" height="18" fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="0.3" />
-          <rect x="38" y="2"   width="24" height="8"  fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="0.3" />
-          <rect x="25" y="130" width="50" height="18" fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="0.3" />
-          <rect x="38" y="140" width="24" height="8"  fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="0.3" />
+          <rect x="2" y="2" width="96" height="146" fill="var(--pitch-modal-fill)" stroke="var(--pitch-line-strong)" strokeWidth="0.4" rx="2" />
+          <line x1="2" y1="75" x2="98" y2="75" stroke="var(--pitch-line-strong)" strokeWidth="0.3" />
+          <circle cx="50" cy="75" r="9" fill="none" stroke="var(--pitch-line-strong)" strokeWidth="0.3" />
+          <rect x="25" y="2"   width="50" height="18" fill="none" stroke="var(--pitch-line-strong)" strokeWidth="0.3" />
+          <rect x="38" y="2"   width="24" height="8"  fill="none" stroke="var(--pitch-line-strong)" strokeWidth="0.3" />
+          <rect x="25" y="130" width="50" height="18" fill="none" stroke="var(--pitch-line-strong)" strokeWidth="0.3" />
+          <rect x="38" y="140" width="24" height="8"  fill="none" stroke="var(--pitch-line-strong)" strokeWidth="0.3" />
         </svg>
         {POSITION_LAYOUT.map((slot) => {
           const isHighlighted = filledSet.has(slot.code)

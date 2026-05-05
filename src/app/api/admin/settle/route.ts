@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { logger } from "@/lib/logger"
-import { isAdminSecretValid, logAdminAction, auditAdminCall } from "@/lib/admin-auth"
+import { requireAdmin } from "@/lib/admin-auth"
 import { settleCompetition, settleAllActiveCompetitions, type SettlementStage } from "@/lib/settlement"
 
 // POST /api/admin/settle
@@ -26,8 +26,6 @@ import { settleCompetition, settleAllActiveCompetitions, type SettlementStage } 
 // between "compute and queue" and "execute".
 
 export async function POST(req: NextRequest) {
-  const endpoint = "/api/admin/settle"
-
   let body: { secret?: string; stage?: SettlementStage; compId?: string } = {}
   try {
     body = await req.json()
@@ -35,15 +33,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 })
   }
 
-  const secret = body.secret
-  if (!isAdminSecretValid(secret)) {
-    await logAdminAction({
-      req, endpoint, payload: null, secret, status: 401, error: "Unauthorized",
-    })
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
-
-  return auditAdminCall({ req, endpoint, body, secret }, async () => {
+  return requireAdmin({ req, endpoint: "/api/admin/settle", body }, async () => {
     const stage = body.stage
     if (stage !== "group" && stage !== "final") {
       return NextResponse.json({ error: 'stage must be "group" or "final"' }, { status: 400 })

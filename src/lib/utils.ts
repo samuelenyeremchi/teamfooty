@@ -69,11 +69,6 @@ export const MAX_CARDS_PER_USER = 30
 export const MARKETPLACE_FEE_RATE = 0.06
 export const PLATFORM_FEE_SHARE = 1 / 6   // 1% of price (16.6̄% of fee)
 export const REWARDS_FEE_SHARE  = 5 / 6   // 5% of price (83.3̄% of fee)
-// Legacy alias — pre-pivot the "prize pool" got half of a 5% fee. Kept
-// as an export only so old call sites keep compiling until they're
-// migrated; the value matches REWARDS_FEE_SHARE so the on-chain transfer
-// math is correct against the new MARKETPLACE_FEE_RATE.
-export const PRIZE_POOL_FEE_SHARE = REWARDS_FEE_SHARE
 
 export const MARKETPLACE_LOCKOUT_HOURS = 48 // New cards can't be listed for 48h
 

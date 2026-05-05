@@ -209,10 +209,6 @@ export function getRankTextColor(rank: string): string {
   }
 }
 
-// Keep old names as aliases for backward compatibility during migration
-export const getRarityColor = getRankGradient
-export const getRarityBorderColor = getRankBorderColor
-
 export function getPositionColor(position: Position): string {
   switch (position) {
     case "GK": return "bg-yellow-500"

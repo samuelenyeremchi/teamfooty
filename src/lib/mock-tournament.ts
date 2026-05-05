@@ -7,8 +7,6 @@ import { ALL_PLAYERS } from "@/data/players"
 import { Position } from "@/types"
 
 // 8-team mini tournament: 2 groups of 4, then knockout
-const MOCK_TEAMS = ["FR", "BR", "AR", "GB", "DE", "ES", "PT", "NL"]
-
 const MOCK_GROUP_A = ["FR", "BR", "AR", "GB"]
 const MOCK_GROUP_B = ["DE", "ES", "PT", "NL"]
 
@@ -220,4 +218,4 @@ export function calculateUserTournamentPoints(
   return { groupPoints: Math.round(groupPoints * 10) / 10, knockoutPoints: Math.round(knockoutPoints * 10) / 10, totalPoints, weightedScore }
 }
 
-export { MOCK_TEAMS, type MockMatch, type MockPlayerMatchStats }
+export { type MockMatch }

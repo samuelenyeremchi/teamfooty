@@ -198,37 +198,6 @@ export async function transferMockUsdc(
   }
 }
 
-/** Burn MockUSDC from a user (fee deduction) */
-export async function burnMockUsdc(
-  fromAddress: string,
-  amount: number
-): Promise<{ success: boolean; txHash?: string; error?: string }> {
-  if (!isMockUsdcDeployed()) return { success: false, error: "MockUSDC contract not deployed" }
-  const client = getAdminWalletClient()
-  if (!client) return { success: false, error: "ADMIN_PRIVATE_KEY not configured" }
-  if (!fromAddress?.startsWith("0x")) return { success: false, error: "Invalid wallet address" }
-
-  try {
-    const tokenAmount = BigInt(Math.round(amount * 1_000_000))
-
-    const txHash = await runOnAdminWallet("burnMockUsdc", () =>
-      client.writeContract({
-        address: CONTRACTS.mockUsdc.address,
-        abi: CONTRACTS.mockUsdc.abi,
-        functionName: "burnFrom",
-        args: [fromAddress as `0x${string}`, tokenAmount],
-      })
-    )
-    // Wait for tx to be mined to avoid nonce collisions on subsequent calls
-    const publicClient = getPublicClient()
-    const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash })
-    if (receipt.status === "reverted") return { success: false, txHash, error: "Transaction reverted on-chain" }
-    return { success: true, txHash }
-  } catch (err) {
-    logger.error("burnMockUsdc failed", { error: err instanceof Error ? err.message : String(err) })
-    return { success: false, error: err instanceof Error ? err.message : String(err) }
-  }
-}
 
 /**
  * Simulate a `claim()` call without broadcasting. Returns
@@ -624,39 +593,6 @@ export async function claimRewardsOnBehalf(
   }
 }
 
-/**
- * Sweep an alloc's unclaimed remainder back to `to`. Reverts on-chain
- * unless 90 days have elapsed since `settleCycle` for that (cycleId,
- * compId). Use only for dormant entitlements (users with no wallet).
- */
-export async function sweepRewardsUnclaimed(
-  cycleId: `0x${string}`,
-  compId: `0x${string}`,
-  to: string,
-): Promise<{ success: boolean; txHash?: string; error?: string }> {
-  if (!isRewardsPoolDeployed()) return { success: false, error: "RewardsPool not deployed" }
-  const client = getAdminWalletClient()
-  if (!client) return { success: false, error: "ADMIN_PRIVATE_KEY not configured" }
-  if (!to?.startsWith("0x")) return { success: false, error: "Invalid recipient" }
-
-  try {
-    const txHash = await runOnAdminWallet("sweepRewardsUnclaimed", () =>
-      client.writeContract({
-        address: CONTRACTS.rewardsPool.address,
-        abi: CONTRACTS.rewardsPool.abi,
-        functionName: "sweepUnclaimed",
-        args: [cycleId, compId, to as `0x${string}`],
-      })
-    )
-    const publicClient = getPublicClient()
-    const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash })
-    if (receipt.status === "reverted") return { success: false, txHash, error: "sweepUnclaimed reverted on-chain" }
-    return { success: true, txHash }
-  } catch (err) {
-    logger.error("sweepRewardsUnclaimed failed", { error: err instanceof Error ? err.message : String(err) })
-    return { success: false, error: err instanceof Error ? err.message : String(err) }
-  }
-}
 
 /** View the live pool balance in USDC units (returns the dollar amount). */
 export async function readRewardsPoolBalance(): Promise<number> {

@@ -48,10 +48,10 @@ function getAdminAccount(): PrivateKeyAccount | null {
 // Belt-and-braces over viem's per-account nonceManager. Even though
 // the cached account has its own internal nonce mutex, stress tests
 // have flagged "replacement transaction underpriced" / "nonce too
-// low" under concurrent load (per STRESS_TESTING.md). This queue
-// serializes every admin-wallet writeContract call through a single
-// process-wide promise chain — the next submit waits for the prior
-// one to broadcast before fetching its nonce.
+// low" under concurrent load. This queue serializes every admin-wallet
+// writeContract call through a single process-wide promise chain — the
+// next submit waits for the prior one to broadcast before fetching its
+// nonce.
 //
 // We wrap the SUBMIT only (writeContract), not the receipt wait:
 // once a tx is in mempool, viem already has the next nonce queued;

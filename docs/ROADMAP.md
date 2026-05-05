@@ -52,9 +52,9 @@ Pre-launch operational must-do's. If any of these slip, launch slips.
 - **Prize-pool distribution function** tested against a fake
   season-end snapshot
 
-### Stress-test fix-order (per `STRESS_TESTING.md`)
+### Stress-test fix-order
 
-- Run all 3 k6 scenarios against a Vercel preview
+- Run k6 scenarios against a Vercel preview
 - Fix admin-wallet nonce collisions (serial mint queue / per-request
   nonce increment)
 - Fix Supabase connection-pool exhaustion (tune pool or

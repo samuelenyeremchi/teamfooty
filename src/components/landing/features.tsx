@@ -6,22 +6,6 @@ export function Features() {
   return (
     <section className="py-24 px-4 sm:px-6 bg-gradient-to-b from-background via-card/30 to-background">
       <div className="max-w-6xl mx-auto">
-        {/* Season Zero Rewards Banner — test-USDC payouts during WC,
-            preview of the cash mechanic launching S26/27. */}
-        <div className="relative bg-gradient-to-r from-primary/20 via-primary/10 to-primary/20 border border-primary/30 rounded-xl p-8 sm:p-12 mb-20 overflow-hidden">
-          <div className="relative z-10 text-center">
-            <p className="text-brand text-sm font-semibold uppercase tracking-[0.18em] mb-3">
-              Season Zero rewards
-            </p>
-            <p className="font-display text-5xl sm:text-7xl font-bold text-foreground mb-3 tracking-tight leading-[1.05]">
-              Test-USDC payouts
-            </p>
-            <p className="text-muted text-sm max-w-md mx-auto leading-relaxed">
-              Each competition pays test-USDC at end of group + final stages. Real cash launches Season 26/27 — same mechanic, same wallet.
-            </p>
-          </div>
-        </div>
-
         {/* The Six Competitions — landing-only showcase. Each comp gets
             a one-line description; tiles route into onboarding via the
             primary "Claim your free pack" CTA above. */}
@@ -56,7 +40,7 @@ export function Features() {
 
         {/* Feature grid — sentence-case headings, no decorative emojis
             (the rank colour tokens do the visual differentiation). */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           <div className="text-center p-6">
             <h3 className="font-display text-xl font-semibold text-foreground mb-2 tracking-tight">Multi-use cards</h3>
             <p className="text-muted text-sm leading-relaxed">
@@ -67,14 +51,7 @@ export function Features() {
           <div className="text-center p-6">
             <h3 className="font-display text-xl font-semibold text-foreground mb-2 tracking-tight">Real performance</h3>
             <p className="text-muted text-sm leading-relaxed">
-              Points come from real World Cup match stats. Per-comp scoring: goals for Cristiano&apos;s, assists for Lionel&apos;s, defensive actions for Ngolo&apos;s.
-            </p>
-          </div>
-
-          <div className="text-center p-6">
-            <h3 className="font-display text-xl font-semibold text-foreground mb-2 tracking-tight">Free Season Zero</h3>
-            <p className="text-muted text-sm leading-relaxed">
-              Free pack. No entry fee. Test-USDC payouts at group + final stages. Real cash launches Season 26/27 with the same mechanic.
+              Points come from real World Cup match stats.
             </p>
           </div>
         </div>
@@ -142,7 +119,7 @@ export function Features() {
             Prize pools
           </h3>
           <p className="text-muted text-sm text-center max-w-md mx-auto mb-8">
-            Each competition has its own pool, fed by 5% of marketplace fees. Test-USDC payouts at group stage and final.
+            Each competition has its own pool, fed by 5% of marketplace fees. Test-USDC payouts plus guaranteed packs and cards ahead of the 26/27 season.
           </p>
           <div className="max-w-md mx-auto bg-card border border-card-border rounded-lg overflow-hidden divide-y divide-card-border">
             {ACTIVE_COMPETITIONS.map((comp) => (

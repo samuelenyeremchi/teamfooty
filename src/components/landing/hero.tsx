@@ -34,8 +34,7 @@ export function Hero() {
         </h1>
 
         <p className="text-lg sm:text-xl text-muted max-w-2xl mx-auto mb-8 leading-relaxed">
-          Claim your free pack of 11 players. Build a lineup, pick goalscorers,
-          assisters, defenders — your cards work in every competition.
+          Claim your free pack of 11 players. Build a lineup to dominate or chase stats. Whatever path you choose, there will be fun and prizes — your cards work in every competition.
         </p>
 
         {/* CTA buttons — sentence case across the board, primary CTA
@@ -46,11 +45,6 @@ export function Hero() {
               Claim your free pack
             </Button>
           </Link>
-          <a href="#how-it-works">
-            <Button variant="outline" size="lg" className="w-full sm:w-auto">
-              How it works
-            </Button>
-          </a>
         </div>
 
         {/* Countdown */}

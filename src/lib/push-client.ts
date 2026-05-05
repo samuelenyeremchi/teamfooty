@@ -31,7 +31,7 @@ export function currentPermission(): NotificationPermission | "unsupported" {
 // iOS detection. iPadOS 13+ identifies as "MacIntel" with multi-touch,
 // so the userAgent + touch combo is the most reliable cross-device check
 // without dragging in a UA-parsing dependency.
-export function isIOS(): boolean {
+function isIOS(): boolean {
   if (typeof window === "undefined" || typeof navigator === "undefined") return false
   const ua = navigator.userAgent
   if (/iPad|iPhone|iPod/.test(ua)) return true
@@ -41,7 +41,7 @@ export function isIOS(): boolean {
 // True when the page is running as an installed PWA. iOS exposes this
 // via the legacy `navigator.standalone`; everywhere else uses the
 // standardised display-mode media query.
-export function isPwaInstalled(): boolean {
+function isPwaInstalled(): boolean {
   if (typeof window === "undefined") return false
   if (window.matchMedia?.("(display-mode: standalone)").matches) return true
   const nav = navigator as Navigator & { standalone?: boolean }

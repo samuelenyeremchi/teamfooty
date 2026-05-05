@@ -16,7 +16,7 @@ export function isAdminSecretValid(secret: unknown): boolean {
   return false
 }
 
-export function classifySecret(secret: unknown): "admin_api" | "cron" | "unknown" {
+function classifySecret(secret: unknown): "admin_api" | "cron" | "unknown" {
   if (typeof secret !== "string" || secret.length === 0) return "unknown"
   if (process.env.ADMIN_API_SECRET && secret === process.env.ADMIN_API_SECRET) return "admin_api"
   if (process.env.CRON_SECRET && secret === process.env.CRON_SECRET) return "cron"

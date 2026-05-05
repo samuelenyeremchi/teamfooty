@@ -35,9 +35,9 @@ export function getFormation(id: string): FormationConfig | null {
 }
 
 // All possible squad slot keys across all formations.
-export const ALL_DEF_SLOTS = ["def1", "def2", "def3", "def4"] as const
-export const ALL_MID_SLOTS = ["mid1", "mid2", "mid3", "mid4"] as const
-export const ALL_FWD_SLOTS = ["fwd1", "fwd2", "fwd3"] as const
+const ALL_DEF_SLOTS = ["def1", "def2", "def3", "def4"] as const
+const ALL_MID_SLOTS = ["mid1", "mid2", "mid3", "mid4"] as const
+const ALL_FWD_SLOTS = ["fwd1", "fwd2", "fwd3"] as const
 
 export type DefSlot = typeof ALL_DEF_SLOTS[number]
 export type MidSlot = typeof ALL_MID_SLOTS[number]

@@ -13,6 +13,7 @@ import { PitchSlot, MobilePitchSlot, PitchMetricToggle, type Slot } from "./pitc
 import { SaveSquadPrompt } from "./save-squad-prompt"
 import { BenchSection } from "./bench-section"
 import { AvailableCardsSection } from "./available-cards-section"
+import { FormationPicker } from "./formation-picker"
 
 interface TeamBuilderProps {
   cards: PlayerCard[]
@@ -418,27 +419,7 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }
       </div>
 
       {showFormationPicker && (
-        <div className="px-5 md:px-10 pt-5 pb-1">
-          <div className="tf-card p-4 flex flex-wrap gap-2">
-            {FORMATIONS.map((f) => (
-              <button
-                key={f.id}
-                onClick={() => handleFormationChange(f)}
-                className={cn(
-                  "rounded-md border text-left px-4 py-2.5 transition-colors",
-                  formation.id === f.id
-                    ? "border-primary bg-primary/10"
-                    : "border-border-subtle hover:border-border-soft hover:bg-surface-elevated",
-                )}
-              >
-                <div className={cn("serif tab text-base", formation.id === f.id ? "text-primary" : "text-text-primary")}>
-                  {f.label}
-                </div>
-                <div className="text-[11px] text-muted mt-0.5">{f.description}</div>
-              </button>
-            ))}
-          </div>
-        </div>
+        <FormationPicker currentFormationId={formation.id} onChange={handleFormationChange} />
       )}
 
       {/* ---- Mobile portrait pitch (md-down) -----------------------------

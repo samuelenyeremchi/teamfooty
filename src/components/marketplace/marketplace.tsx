@@ -20,9 +20,8 @@ import { ALL_PLAYERS } from "@/data/players"
 import { useAppStore } from "@/lib/store"
 import {
   fetchListings, ListingData, getOpenOffers, refreshUserCards,
-  getMyOutgoingOffers, getMyIncomingOffers, getMyOfferForCard,
+  getMyOutgoingOffers, getMyIncomingOffers,
   type OpenOffer, type OutgoingCardOffer, type OutgoingOpenOffer, type IncomingCardOffer, type IncomingOpenOffer,
-  type OfferData,
 } from "@/lib/marketplace"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { getPlayerById } from "@/data/players"
@@ -33,7 +32,6 @@ import { StatStripCell } from "./stat-strip-cell"
 import { OfferDetailModal } from "./offer-detail-modal"
 import { BarterCarousel, type BarterOffer } from "./barter-carousel"
 import { MyCardsTab } from "./my-cards-tab"
-import { ListingGroupPickerModal, type PickerSort } from "./listing-group-picker-modal"
 import { OpenOffersTab } from "./open-offers-tab"
 import { BarterTab } from "./barter-tab"
 
@@ -189,35 +187,11 @@ export function Marketplace() {
   const [barterOffers, setBarterOffers] = useState<BarterOffer[]>([])
   const [barterLoadError, setBarterLoadError] = useState<string | null>(null)
   const [displayCount, setDisplayCount] = useState(36)
-  // When a user taps a player group in Browse that has >1 listing, we open
-  // this mini-picker before committing to a specific listing's modal.
-  const [listingGroupPicker, setListingGroupPicker] = useState<ListingData[] | null>(null)
-  // Sort order inside the multi-listing picker (small, self-contained state).
-  const [pickerSort, setPickerSort] = useState<PickerSort>("price-asc")
-  // When the user wants to make a general offer on a player from the picker
-  // (not tied to a specific listing), we open the modal on the offers tab
-  // using the floor listing as a stand-in. Offers are player-scoped anyway.
+  // When the user wants to make a general offer on a player (not tied
+  // to a specific listing), we open the modal on the offers tab using
+  // the floor listing as a stand-in. Offers are player-scoped anyway.
   const [offerModalListing, setOfferModalListing] = useState<ListingData | null>(null)
-  // The viewer's own open offer on the player currently being browsed in the
-  // picker, so we can flip the CTA to "Edit Offer ($X)" when it exists.
-  const [pickerMyOffer, setPickerMyOffer] = useState<OfferData | null>(null)
 
-
-  // Fetch the viewer's open offer on the player whose picker is currently
-  // open, so the footer CTA can show "Edit Offer ($X)" instead of "Make
-  // Offer on …" when one already exists. Picker closed = clear.
-  useEffect(() => {
-    if (!listingGroupPicker || listingGroupPicker.length === 0 || !userId) {
-      setPickerMyOffer(null)
-      return
-    }
-    let cancelled = false
-    getMyOfferForCard(authFetch, listingGroupPicker[0].cardId, userId).then((o) => {
-      if (!cancelled) setPickerMyOffer(o)
-    })
-    return () => { cancelled = true }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listingGroupPicker, userId])
 
   const loadBarterOffers = async (playerId?: string) => {
     setBarterLoadError(null)
@@ -808,20 +782,6 @@ export function Marketplace() {
             </>
           )}
         </>
-      )}
-
-      {listingGroupPicker && listingGroupPicker.length > 0 && (
-        <ListingGroupPickerModal
-          listings={listingGroupPicker}
-          userId={userId}
-          cards={cards}
-          pickerSort={pickerSort}
-          onPickerSortChange={setPickerSort}
-          myOffer={pickerMyOffer}
-          onClose={() => setListingGroupPicker(null)}
-          onSelectListing={(l) => { setSelectedListing(l); setListingGroupPicker(null) }}
-          onMakeOffer={(floor) => { setOfferModalListing(floor); setListingGroupPicker(null) }}
-        />
       )}
 
       {selectedListing && (

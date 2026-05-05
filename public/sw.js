@@ -2,7 +2,7 @@
 // Handles Web Push events — displays notifications and routes clicks to
 // the deep-link encoded in the payload.
 
-self.addEventListener("install", (event) => {
+self.addEventListener("install", (_event) => {
   // Activate the new SW immediately on first install — no need to wait
   // for all tabs to close.
   self.skipWaiting()

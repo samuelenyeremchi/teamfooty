@@ -8,7 +8,7 @@ import { logger } from "@/lib/logger"
 import { errorResponse, supabaseErrorResponse } from "@/lib/api-errors"
 import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
 import { marketplaceSchemas, parseBody } from "@/lib/api-schemas"
-import { MARKETPLACE_FEE_RATE, REWARDS_FEE_SHARE, MAX_CARDS_PER_USER } from "@/lib/utils"
+import { MARKETPLACE_FEE_RATE, REWARDS_FEE_SHARE } from "@/lib/utils"
 import { transferMockUsdc, transferCard, mintCardToUser, getAdminAddress, getPublicClient } from "@/lib/chain"
 import { CONTRACTS, areContractsDeployed } from "@/lib/contracts"
 import type { SupabaseClient } from "@supabase/supabase-js"
@@ -286,7 +286,7 @@ async function recordTradeOnChainResult(
 // ============================================
 // GET /api/marketplace — fetch active listings (public)
 // ============================================
-export async function GET(req: NextRequest) {
+export async function GET(_req: NextRequest) {
   const db = getAnonClient() || getServiceClient()
   if (!db) return NextResponse.json({ listings: [], stats: {} })
 

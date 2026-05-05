@@ -385,7 +385,7 @@ export async function fillOpenOffer(authFetch: AuthFetch, offerId: string, cardI
   return marketplaceAction(authFetch, { action: "fill-open-offer", offerId, cardId, userId })
 }
 
-export async function getOpenOffers(authFetch: AuthFetch, playerId?: string, userId?: string): Promise<OpenOffer[]> {
+export async function getOpenOffers(authFetch: AuthFetch, playerId?: string, _userId?: string): Promise<OpenOffer[]> {
   try {
     // get-open-offers is a public read-only action — use plain fetch to avoid auth issues
     const res = await fetch("/api/marketplace", {

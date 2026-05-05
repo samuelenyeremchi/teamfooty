@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { useRouter } from "next/navigation"
-import { ArrowRight, TrendingUp, X, Check, AlertCircle } from "lucide-react"
+import { ArrowRight, TrendingUp, X, AlertCircle } from "lucide-react"
 import type { Pack, Player, PlayerCard, PlayerRank } from "@/types"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Button } from "@/components/ui/button"

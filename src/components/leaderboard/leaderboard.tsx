@@ -180,13 +180,6 @@ export function Leaderboard() {
     </span>
   )
 
-  const liveChip = !loading && entries.length > 0 && (
-    <span className="inline-flex items-center gap-1.5 mono text-[10px] text-primary tracking-[0.12em]">
-      <span className="w-1.5 h-1.5 rounded-full bg-primary" />
-      LIVE
-    </span>
-  )
-
   return (
     <>
       <div className="px-5 md:px-10 pt-5 md:pt-6 pb-4 border-b border-border-subtle">

@@ -1,6 +1,6 @@
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
-import { PlayerCard, Squad, Pack } from "@/types"
+import { PlayerCard, Pack } from "@/types"
 
 interface AppState {
   // User

@@ -52,7 +52,7 @@ export async function verifyAuth(request: Request): Promise<AuthResult> {
   try {
     const claims = await client.verifyAuthToken(token)
     return { authenticated: true, privyId: claims.userId }
-  } catch (err) {
+  } catch {
     return { authenticated: false, privyId: null, error: "Invalid token" }
   }
 }

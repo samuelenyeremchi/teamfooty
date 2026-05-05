@@ -765,9 +765,12 @@ function TopRatedPiece({
   onClick: () => void
   disabled?: boolean
 }) {
-  // Drop the Stat Points cell — it lives on the market row, not here.
+  // Home tile renames the comp-derived cell from "Stat Points" /
+  // "Match Points" to plain "Points" — at home we don't need the
+  // disambiguation language the marketplace uses; users know they're
+  // looking at the player's points for whatever axis is selected.
   const cells: StatCell[] = getRelevantStats(sortBy, player.position, player.subPosition, stats ?? EMPTY_BROWSE_STATS)
-    .filter((c) => c.label !== "Stat Points" && c.label !== "Match Points")
+    .map((c) => (c.label === "Stat Points" || c.label === "Match Points") ? { ...c, label: "Points" } : c)
   const rankVar = `var(--rank-${player.rank.replace(/-/g, "")})`
   return (
     <button

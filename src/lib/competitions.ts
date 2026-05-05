@@ -65,8 +65,3 @@ export function isCardEligibleIn(player: Player, competition: Competition): bool
   }
 }
 
-// Which competition is the user "currently viewing"? S26/27 introduces
-// a header toggle that switches the active competition; for v0 the
-// only competition is wc2026, so this is a thin wrapper that the
-// future toggle UI can swap implementations under.
-export const DEFAULT_COMPETITION_ID = "wc2026" as const

@@ -77,7 +77,7 @@ interface FixtureMapEntry {
  *  populates this before the tournament; missing entries are
  *  expected (some fixtures might be added late) and surface as
  *  warnings. */
-export async function loadFixtureMap(): Promise<Map<string, FixtureMapEntry>> {
+async function loadFixtureMap(): Promise<Map<string, FixtureMapEntry>> {
   // Lazy import avoids the JSON import warning at module load when
   // the file is empty. The merger script writes to it; the runtime
   // reads it.
@@ -124,7 +124,7 @@ async function fetchHtml(url: string): Promise<string> {
  *  Caller resolves API-Football fixture id → FBref slug via
  *  loadFixtureMap(); resolveNameToPlayerId resolves FBref player
  *  names back to our seed ids. */
-export async function fetchAdvancedStats(
+async function fetchAdvancedStats(
   fbrefSlug: string,
   resolveNameToPlayerId: (name: string) => string | null,
 ): Promise<FbrefAdvancedStats[]> {

@@ -61,15 +61,6 @@ export async function getFinishedMatches(): Promise<FDMatch[]> {
   return getMatches("FINISHED")
 }
 
-export async function getMatchById(matchId: number): Promise<FDMatch | null> {
-  if (!API_KEY) return null
-  try {
-    const res = await fetch(`${API_BASE}/matches/${matchId}`, { headers: headers() })
-    if (!res.ok) return null
-    return await res.json()
-  } catch { return null }
-}
-
 // ============================================
 // Match events: real goals + assists + cards
 // ============================================
@@ -136,7 +127,7 @@ export async function getMatchEvents(matchId: number): Promise<{
 // return diacritics + full names ("Vinícius Júnior"); our seed often uses
 // short names ("Vinícius Jr"). Match by lowercased, diacritic-stripped,
 // punctuation-stripped, whitespace-collapsed string.
-export function normalizePlayerName(name: string): string {
+function normalizePlayerName(name: string): string {
   return name
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")  // strip diacritics
@@ -186,28 +177,6 @@ export function tallyPlayerEvents(
     else if (b.card === "RED" || b.card === "YELLOW_RED") tally.redCards++
   }
   return tally
-}
-
-// Get standings (group tables)
-export async function getStandings(): Promise<unknown[]> {
-  if (!API_KEY) return []
-  try {
-    const res = await fetch(`${API_BASE}/competitions/${COMPETITION}/standings`, { headers: headers() })
-    if (!res.ok) return []
-    const data = await res.json()
-    return data.standings || []
-  } catch { return [] }
-}
-
-// Get scorers (top goal scorers)
-export async function getScorers(limit = 20): Promise<unknown[]> {
-  if (!API_KEY) return []
-  try {
-    const res = await fetch(`${API_BASE}/competitions/${COMPETITION}/scorers?limit=${limit}`, { headers: headers() })
-    if (!res.ok) return []
-    const data = await res.json()
-    return data.scorers || []
-  } catch { return [] }
 }
 
 // ============================================

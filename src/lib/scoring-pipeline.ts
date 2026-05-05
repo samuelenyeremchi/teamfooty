@@ -581,4 +581,4 @@ async function updateSingleUserScore(squad: {
     .eq("id", squad.user_id)
 }
 
-export { updateAllUserScores, updateSingleUserScore }
+

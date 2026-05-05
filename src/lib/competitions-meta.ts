@@ -7,7 +7,7 @@
 // launch lineup and saves on round-trip API calls when the UI just
 // needs static info (display name, subtitle, slot shape).
 
-export type CompKind = "lineup" | "stat"
+type CompKind = "lineup" | "stat"
 
 export interface CompMeta {
   id: string
@@ -27,7 +27,7 @@ export interface CompMeta {
   isActive: boolean
 }
 
-export const WC_COMPETITIONS: CompMeta[] = [
+const WC_COMPETITIONS: CompMeta[] = [
   {
     id: "wc2026-vicentes",
     name: "Vicente's Patience",

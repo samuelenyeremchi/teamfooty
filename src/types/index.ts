@@ -37,14 +37,6 @@ export function getPlayerPositions(player: { position: Position; positions?: Pos
 // V2: Ranks replace rarities — reflect real-world player quality, change over time
 export type PlayerRank = "world-class" | "elite" | "first-team" | "squad-player"
 
-// Pull rates per card slot (no hard supply caps)
-export const RANK_PULL_RATES: Record<PlayerRank, number> = {
-  "world-class": 0.02,   // 2% chance per card slot
-  "elite": 0.08,         // 8%
-  "first-team": 0.25,    // 25%
-  "squad-player": 0.65,  // 65%
-}
-
 export const RANK_LABELS: Record<PlayerRank, string> = {
   "world-class": "World Class",
   "elite": "Elite",

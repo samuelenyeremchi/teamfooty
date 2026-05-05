@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { useRouter } from "next/navigation"
 import { Pencil, Check, X as XIcon } from "lucide-react"
 import { PlayerCard, Squad, getPlayerPositions } from "@/types"
 import { PlayerCardComponent } from "@/components/ui/player-card"
@@ -12,6 +11,7 @@ import { compAccent, DEFAULT_COMP_ID } from "@/lib/competitions-meta"
 import { useAppStore } from "@/lib/store"
 import { LineupFillToggle } from "./lineup-fill-toggle"
 import { PitchSlot, MobilePitchSlot, PitchMetricToggle, type Slot } from "./pitch-slots"
+import { SaveSquadPrompt } from "./save-squad-prompt"
 
 interface TeamBuilderProps {
   cards: PlayerCard[]
@@ -280,7 +280,6 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }
   // The ref never updates after mount — saves write through
   // `handleSave` and we reset the snapshot there so subsequent edits
   // register as dirty again.
-  const router = useRouter()
   const setSquadDirty = useAppStore((s) => s.setSquadDirty)
   const pendingNavigationHref = useAppStore((s) => s.pendingNavigationHref)
   const setPendingNavigationHref = useAppStore((s) => s.setPendingNavigationHref)
@@ -310,6 +309,12 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }
     () => takeSnapshot(starters, bench, captainId, formation.id),
     [starters, bench, captainId, formation.id],
   )
+  // Read the baseline ref to derive dirty state. Reading a ref's
+  // .current in render is fine here — the result feeds a useEffect
+  // (which `setSquadDirty`s the store) and the JSX, not a sync
+  // setState. The React 19 lint rule's conservative pattern-match
+  // doesn't see that, so we silence it locally.
+  // eslint-disable-next-line react-hooks/refs
   const isDirty = currentSnapshot !== baselineSnapshot.current
 
   useEffect(() => {
@@ -347,8 +352,6 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }
     }
   }, [setSquadDirty, setPendingNavigationHref])
 
-  const [savePromptBusy, setSavePromptBusy] = useState(false)
-  const [savePromptError, setSavePromptError] = useState<string | null>(null)
 
   const handleDiscardChanges = () => {
     setStarters(initialSquad?.starters || {})
@@ -737,95 +740,15 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }
         </section>
       </div>
 
-      {/* ---- Unsaved-changes save prompt ---------------------------------
-          Triggered when the user taps any guarded nav link while this
-          builder has dirty state. Three actions: Save & Leave (completes
-          the save, then navigates), Discard (resets to last-saved state
-          and navigates), Cancel (stays, keeps edits). */}
-      {pendingNavigationHref && (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-4 not-italic"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="save-squad-prompt-title"
-          onClick={() => {
-            if (savePromptBusy) return
-            setPendingNavigationHref(null)
-            setSavePromptError(null)
-          }}
-        >
-          <div
-            className="bg-card border border-card-border rounded-xl shadow-2xl max-w-md w-full p-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 id="save-squad-prompt-title" className="font-display text-foreground text-xl font-bold leading-tight tracking-tight">
-              Save squad changes?
-            </h2>
-            <p className="text-muted text-sm leading-relaxed mt-2">
-              You&rsquo;ve edited your lineup but haven&rsquo;t saved yet. Save now so your squad scores on matchday, or discard to go back to your last saved version.
-            </p>
-
-            {savePromptError && (
-              <p className="mt-3 text-state-danger text-xs">{savePromptError}</p>
-            )}
-
-            <div className="mt-5 flex flex-col gap-2">
-              <Button
-                disabled={savePromptBusy || !isSquadComplete}
-                onClick={async () => {
-                  if (!isSquadComplete) {
-                    setSavePromptError("Finish filling your 8 starters before saving.")
-                    return
-                  }
-                  const dest = pendingNavigationHref
-                  setSavePromptBusy(true)
-                  setSavePromptError(null)
-                  try {
-                    handleSave()
-                    // Give parent (TeamPage.handleSave) a tick to run its
-                    // async persistence before navigating away. The store
-                    // writes are synchronous, so the destination page will
-                    // render with up-to-date data on next paint.
-                    setSquadDirty(false)
-                    setPendingNavigationHref(null)
-                    router.push(dest)
-                  } catch (err) {
-                    setSavePromptError(err instanceof Error ? err.message : "Save failed")
-                  } finally {
-                    setSavePromptBusy(false)
-                  }
-                }}
-              >
-                {savePromptBusy ? "Saving…" : "Save & leave"}
-              </Button>
-              <Button
-                variant="outline"
-                disabled={savePromptBusy}
-                onClick={() => {
-                  const dest = pendingNavigationHref
-                  handleDiscardChanges()
-                  setSquadDirty(false)
-                  setPendingNavigationHref(null)
-                  router.push(dest)
-                }}
-                className="text-state-danger border-state-danger/30"
-              >
-                Discard changes
-              </Button>
-              <Button
-                variant="ghost"
-                disabled={savePromptBusy}
-                onClick={() => {
-                  setPendingNavigationHref(null)
-                  setSavePromptError(null)
-                }}
-              >
-                Keep editing
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Unsaved-changes save prompt — fires when the user taps any
+          guarded nav link while this builder has dirty state. */}
+      <SaveSquadPrompt
+        destinationHref={pendingNavigationHref}
+        onClose={() => setPendingNavigationHref(null)}
+        onSave={() => { handleSave(); setSquadDirty(false) }}
+        onDiscard={() => { handleDiscardChanges(); setSquadDirty(false) }}
+        isSquadComplete={isSquadComplete}
+      />
     </>
   )
 }

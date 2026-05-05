@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
-import { Store, Inbox, SendHorizontal, Handshake, Package, Search } from "lucide-react"
+import { Store, Inbox, SendHorizontal, Handshake, Search } from "lucide-react"
 import { SortMenu, getSortLabel, normalizeSort, type SortKey } from "./sort-menu"
 import { MarketPlayerRow } from "./player-row"
 import { type PlayerBrowseStats, EMPTY_BROWSE_STATS } from "@/lib/player-browse-stats"
@@ -33,6 +33,7 @@ import { ActivityFeed } from "./activity-feed"
 import { StatStripCell } from "./stat-strip-cell"
 import { OfferDetailModal } from "./offer-detail-modal"
 import { BarterCarousel, type BarterOffer } from "./barter-carousel"
+import { MyCardsTab } from "./my-cards-tab"
 
 
 // Sort axes — extended in design spec round 5 with comp-stat axes
@@ -420,38 +421,7 @@ export function Marketplace() {
         </div>
 
       {tab === "my-cards" ? (
-        <div>
-          {cards.length === 0 ? (
-            <EmptyState
-              icon={<Package />}
-              title="No cards yet"
-              description="Claim your free pack to start trading. 11 players, one per account."
-              action={<Button onClick={() => (window.location.href = "/profile")}>Claim your pack</Button>}
-            />
-          ) : (
-            <div>
-              <p className="text-muted text-sm mb-4">Click a card to list it for sale or view details</p>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
-                {cards.map((card) => (
-                  <div key={card.id}>
-                    <PlayerCardComponent
-                      player={card.player}
-                      card={card}
-                      size="sm"
-                      showPrice={card.isListed && card.listPrice != null}
-                      price={card.listPrice ?? undefined}
-                      onClick={() => setSelectedListing({
-                        cardId: card.id, playerId: card.playerId, sellerId: card.ownerId,
-                        sellerName: "You", price: card.listPrice || 0, mintNumber: card.mintNumber,
-                        offerCount: 0, highestOffer: null, listExpiresAt: null, card,
-                      })}
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+        <MyCardsTab cards={cards} onCardClick={setSelectedListing} />
       ) : tab === "activity" ? (
         <ActivityFeed />
       ) : tab === "open-offers" ? (

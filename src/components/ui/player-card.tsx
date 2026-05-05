@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useRef, useState, useSyncExternalStore } from "react"
 import { Player, PlayerCard as PlayerCardType, PlayerRank, RANK_LABELS, getStatDisplay } from "@/types"
 import { cn } from "@/lib/utils"
 import { getNationGradient } from "@/lib/nation-colors"
@@ -138,6 +138,24 @@ const TILT_INTENSITY: Record<PlayerRank, { maxDeg: number; foilOpacity: number }
   "squad-player":{ maxDeg: 2,  foilOpacity: 0    },
 }
 
+// Subscribe to (prefers-reduced-motion: reduce). Uses
+// useSyncExternalStore so the initial paint matches the OS preference
+// without an extra render cycle (the previous useEffect+setState
+// pattern triggered React 19's set-state-in-effect lint and cascaded
+// a render right after mount).
+function useReducedMotion(): boolean {
+  return useSyncExternalStore(
+    (callback) => {
+      if (typeof window === "undefined") return () => {}
+      const mq = window.matchMedia("(prefers-reduced-motion: reduce)")
+      mq.addEventListener?.("change", callback)
+      return () => mq.removeEventListener?.("change", callback)
+    },
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => false,  // SSR fallback — assume motion ok, hydration corrects.
+  )
+}
+
 // Mouse-tilt + foil-sweep hook. Returns refs and computed style values
 // to apply to the card root. No-ops if disabled or if the user prefers
 // reduced motion. Mobile (DeviceOrientationEvent) is intentionally not
@@ -158,16 +176,7 @@ function useTilt(enabled: boolean, rank: PlayerRank): {
 } {
   const ref = useRef<HTMLDivElement | HTMLButtonElement | null>(null)
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, px: 50, py: 50 })
-  const [reduced, setReduced] = useState(false)
-
-  useEffect(() => {
-    if (typeof window === "undefined") return
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)")
-    setReduced(mq.matches)
-    const onChange = () => setReduced(mq.matches)
-    mq.addEventListener?.("change", onChange)
-    return () => mq.removeEventListener?.("change", onChange)
-  }, [])
+  const reduced = useReducedMotion()
 
   const active = enabled && !reduced
   const onMouseMove = (e: React.MouseEvent) => {
@@ -242,7 +251,12 @@ export function PlayerCardComponent({
   // Tilt + foil parallax. Returns identity values when disabled or when
   // the user prefers reduced motion — handlers stay attached but the
   // applied transform is rotateX(0) rotateY(0) so the card just sits.
-  const tilt = useTilt(tiltable, rank)
+  // Destructured so the React 19 refs-in-render linter can tell `tiltRef`
+  // (the actual ref) apart from `rx/ry/px/py` (state values). Passing the
+  // whole object through and accessing `tilt.rx` would trip the rule
+  // because the linter conservatively assumes any field on an object
+  // containing a ref could itself be one.
+  const { ref: tiltRef, onMouseMove, onMouseLeave, rx, ry, px, py } = useTilt(tiltable, rank)
   const foilOpacity = TILT_INTENSITY[rank].foilOpacity
 
   // Frame thickness anchored to the v5 spec (4px at md). Floored at
@@ -292,16 +306,16 @@ export function PlayerCardComponent({
     <Tag
       onClick={onClick}
       {...interactiveProps}
-      ref={tilt.ref as React.RefObject<HTMLButtonElement & HTMLDivElement>}
-      onMouseMove={tiltable ? tilt.onMouseMove : undefined}
-      onMouseLeave={tiltable ? tilt.onMouseLeave : undefined}
+      ref={tiltRef as React.RefObject<HTMLButtonElement & HTMLDivElement>}
+      onMouseMove={tiltable ? onMouseMove : undefined}
+      onMouseLeave={tiltable ? onMouseLeave : undefined}
       style={{
         animationDelay: `${animationDelay}ms`,
         // perspective + rotation only when tiltable; identity transform
         // otherwise so we don't pay the GPU cost on catalogue cards.
         ...(tiltable
           ? {
-              transform: `perspective(900px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+              transform: `perspective(900px) rotateX(${rx}deg) rotateY(${ry}deg)`,
               transition: "transform 200ms ease-out",
               transformStyle: "preserve-3d",
               willChange: "transform",
@@ -454,7 +468,7 @@ export function PlayerCardComponent({
           className="absolute pointer-events-none"
           style={{
             inset: frame,
-            background: `radial-gradient(circle at ${tilt.px}% ${tilt.py}%, rgba(255,255,255,${foilOpacity}) 0%, transparent 45%)`,
+            background: `radial-gradient(circle at ${px}% ${py}%, rgba(255,255,255,${foilOpacity}) 0%, transparent 45%)`,
             mixBlendMode: "screen",
             transition: "background 80ms linear",
           }}

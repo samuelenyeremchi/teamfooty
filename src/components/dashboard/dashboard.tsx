@@ -762,15 +762,16 @@ function TopRatedPiece({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      // TCG-style rank-coloured frame replaces the bare card-border.
+      // TCG-style rank-coloured frame — thick sharp-cornered border,
+      // doubled inner ring for the "two-stroke trading card" look.
       // Gold = world-class, purple = elite, sky = first-team, slate
       // = squad. No ability stats, no card face — the frame alone
       // signals tier, the body carries the comp-relevant numbers.
-      className="flex-shrink-0 w-[140px] rounded-md p-3 text-left disabled:opacity-50 hover:opacity-90 transition-opacity"
+      className="flex-shrink-0 w-[140px] p-3 text-left disabled:opacity-50 hover:opacity-90 transition-opacity"
       style={{
         background: `linear-gradient(180deg, color-mix(in srgb, ${rankVar} 9%, var(--card)) 0%, var(--card) 70%)`,
-        border: `2px solid color-mix(in srgb, ${rankVar} 75%, transparent)`,
-        boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${rankVar} 24%, transparent)`,
+        border: `4px solid color-mix(in srgb, ${rankVar} 85%, transparent)`,
+        boxShadow: `inset 0 0 0 2px color-mix(in srgb, ${rankVar} 30%, transparent)`,
       }}
     >
       <div className="text-foreground text-sm font-semibold truncate">

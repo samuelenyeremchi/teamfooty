@@ -39,7 +39,12 @@ export default function TeamPage() {
   // Per-comp round metadata — fetched on comp change so the StatComp
   // picker knows which round to scope picks to + when it locks.
   const [roundInfo, setRoundInfo] = useState<{ currentRoundId: string | null; rounds: RoundInfo[] } | null>(null)
-  const [roundLoading, setRoundLoading] = useState(false)
+  // The compId whose data is currently in roundInfo. Used to derive
+  // `roundLoading` (selectedCompId ahead of fetchedCompId == loading)
+  // without setRoundLoading(true) inside the effect — React 19 lint
+  // forbids synchronous setState in effect bodies.
+  const [fetchedCompId, setFetchedCompId] = useState<string | null>(null)
+  const roundLoading = fetchedCompId !== selectedCompId
 
   // Comp metadata for the active selection. Drives the page title
   // (via CompDropdown) + which sub-component renders below.
@@ -63,7 +68,6 @@ export default function TeamPage() {
   // existing builder header) but currently only StatCompPicker reads it.
   useEffect(() => {
     let cancelled = false
-    setRoundLoading(true)
     fetch(`/api/competition-rounds?compId=${selectedCompId}`)
       .then((r) => r.json())
       .then((d) => {
@@ -72,12 +76,12 @@ export default function TeamPage() {
           currentRoundId: d.currentRoundId ?? null,
           rounds: d.rounds ?? [],
         })
+        setFetchedCompId(selectedCompId)
       })
       .catch(() => {
-        if (!cancelled) setRoundInfo({ currentRoundId: null, rounds: [] })
-      })
-      .finally(() => {
-        if (!cancelled) setRoundLoading(false)
+        if (cancelled) return
+        setRoundInfo({ currentRoundId: null, rounds: [] })
+        setFetchedCompId(selectedCompId)
       })
     return () => { cancelled = true }
   }, [selectedCompId])

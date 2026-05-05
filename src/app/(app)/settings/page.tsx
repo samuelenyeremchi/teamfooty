@@ -27,9 +27,15 @@ export default function SettingsPage() {
   const authFetch = useAuthFetch()
 
   // Username — input mirrors the saved value; Save appears only when
-  // the value differs.
+  // the value differs. We resync to displayName whenever the prop
+  // changes via a render-phase comparison instead of an effect — the
+  // React 19 set-state-in-effect lint flags effect-based prop sync.
   const [nameInput, setNameInput] = useState(displayName ?? "")
-  useEffect(() => { setNameInput(displayName ?? "") }, [displayName])
+  const [lastDisplayName, setLastDisplayName] = useState(displayName ?? "")
+  if (lastDisplayName !== (displayName ?? "")) {
+    setLastDisplayName(displayName ?? "")
+    setNameInput(displayName ?? "")
+  }
   const [nameSaving, setNameSaving] = useState(false)
   const [nameError, setNameError] = useState<string | null>(null)
   const nameDirty = nameInput.trim().length > 0 && nameInput !== (displayName ?? "")
@@ -41,13 +47,13 @@ export default function SettingsPage() {
   const passwordDirty = passwordInput.length > 0
 
   // Lineup reminders — local toggle. Controls the 2h + 1h round-lock
-  // pushes; defaults on when push is enabled.
-  const [lockReminderOn, setLockReminderOn] = useState(true)
-  useEffect(() => {
-    if (typeof window === "undefined") return
+  // pushes; defaults on when push is enabled. Lazy init from
+  // localStorage so we don't have to setLockReminderOn in an effect.
+  const [lockReminderOn, setLockReminderOn] = useState<boolean>(() => {
+    if (typeof window === "undefined") return true
     const stored = window.localStorage.getItem(LOCK_REMINDER_KEY)
-    if (stored != null) setLockReminderOn(stored === "1")
-  }, [])
+    return stored == null ? true : stored === "1"
+  })
   const toggleLockReminder = () => {
     const next = !lockReminderOn
     setLockReminderOn(next)

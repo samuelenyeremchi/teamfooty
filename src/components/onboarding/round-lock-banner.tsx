@@ -47,13 +47,11 @@ export function RoundLockBanner() {
   // build for — we fetch its rounds; lock_at is shared across comps.
   const [rounds, setRounds] = useState<RoundInfo[]>([])
   const [now, setNow] = useState(() => Date.now())
-  const [dismissed, setDismissed] = useState(false)
-
-  useEffect(() => {
-    if (typeof window !== "undefined" && window.sessionStorage.getItem(SESSION_DISMISSED_KEY)) {
-      setDismissed(true)
-    }
-  }, [])
+  // Lazy init from sessionStorage so we don't have to setDismissed in
+  // an effect after the initial render. SSR-safe via the typeof guard.
+  const [dismissed, setDismissed] = useState(() =>
+    typeof window !== "undefined" && Boolean(window.sessionStorage.getItem(SESSION_DISMISSED_KEY)),
+  )
 
   // Fetch each active comp's current round once. The drawer of rounds
   // is small (≤ 8 per comp); aggregate client-side.

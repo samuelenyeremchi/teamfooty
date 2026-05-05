@@ -91,15 +91,17 @@ export function ProfileCompMosaic({ cards }: ProfileCompMosaicProps) {
   const { userId } = useAppStore()
   const [compId, setCompId] = useState<string>(DEFAULT_COMP_ID)
   const [snap, setSnap] = useState<CompSnapshot | null>(null)
-  const [loading, setLoading] = useState(true)
+  // Lazy init so signed-out renders start with loading=false instead
+  // of cascading a setLoading(false) inside the effect on first paint.
+  const [loading, setLoading] = useState(() => Boolean(userId))
 
   useEffect(() => {
-    if (!userId) {
-      setSnap(null); setLoading(false)
-      return
-    }
+    if (!userId) return  // initial state already settled; no need to set
+    // No setLoading(true) here — the initial render already starts with
+    // loading=true (lazy init above). For compId changes the UI shows
+    // stale data until fresh data arrives — acceptable for a small
+    // mosaic and avoids cascading a render inside the effect.
     let cancelled = false
-    setLoading(true)
     Promise.all([
       fetch(`/api/leaderboard?compId=${compId}&userId=${userId}&limit=1`).then((r) => r.json()),
       fetch(`/api/competition-pool?compId=${compId}`).then((r) => r.json()),

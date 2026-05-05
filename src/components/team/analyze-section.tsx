@@ -67,9 +67,15 @@ function matchdayLabel(md: number): string {
 export function AnalyzeSection({ comp, className }: AnalyzeSectionProps) {
   const { cards } = useAppStore()
   const [pickerOpen, setPickerOpen] = useState(false)
-  const [selectedCardId, setSelectedCardId] = useState<string | null>(null)
+  // User-picked card id. Null means "use the default" — derived below.
+  const [pickedCardId, setPickedCardId] = useState<string | null>(null)
   const [matchLog, setMatchLog] = useState<MatchLogRow[]>([])
-  const [loading, setLoading] = useState(false)
+  // What player id was last loaded into matchLog. The fetch effect
+  // uses this to short-circuit when state has just settled to the same
+  // selection — and to derive the `loading` flag (selection ahead of
+  // fetched id == still loading) without setLoading(true) in an
+  // effect, which the React 19 lint rule blocks.
+  const [lastFetched, setLastFetched] = useState<string | null>(null)
 
   // Eligibility-filtered card list per design spec.
   const eligibleCards = useMemo(() => {
@@ -79,37 +85,47 @@ export function AnalyzeSection({ comp, className }: AnalyzeSectionProps) {
     return cards
   }, [cards, comp.positionLock])
 
-  // Default-select first eligible card on mount or when comp changes.
-  useEffect(() => {
-    if (eligibleCards.length === 0) {
-      setSelectedCardId(null)
-      return
-    }
-    setSelectedCardId(eligibleCards[0].id)
-  }, [comp.id, eligibleCards])
+  // Effective selection — derived. Resolves null / stale ids to the
+  // current head of eligibleCards. Means we don't have to setState
+  // synchronously inside an effect just to re-default after the comp
+  // (and therefore eligibleCards) changes.
+  const selectedCardId = useMemo<string | null>(() => {
+    if (eligibleCards.length === 0) return null
+    if (pickedCardId && eligibleCards.some((c) => c.id === pickedCardId)) return pickedCardId
+    return eligibleCards[0].id
+  }, [eligibleCards, pickedCardId])
 
   const selectedCard = selectedCardId ? cards.find((c) => c.id === selectedCardId) ?? null : null
 
   // Fetch player's match log when selection changes.
   useEffect(() => {
     if (!selectedCard) {
-      setMatchLog([])
+      // Skip the synchronous reset — render path uses an empty matchLog
+      // when selectedCard is null anyway (see `played` computation).
       return
     }
+    if (lastFetched === selectedCard.playerId) return  // already loaded
     let cancelled = false
-    setLoading(true)
+    // No setLoading(true) inside the effect — derive loading from a
+    // mismatch between selectedCard and lastFetched in the render path
+    // instead. Avoids cascading a render here.
     fetch(`/api/match-log?playerId=${encodeURIComponent(selectedCard.playerId)}`)
       .then((r) => r.json())
       .then((d: { matches?: MatchLogRow[] }) => {
         if (cancelled) return
         setMatchLog(Array.isArray(d?.matches) ? d.matches : [])
+        setLastFetched(selectedCard.playerId)
       })
-      .catch(() => { if (!cancelled) setMatchLog([]) })
-      .finally(() => { if (!cancelled) setLoading(false) })
+      .catch(() => { if (!cancelled) { setMatchLog([]); setLastFetched(selectedCard.playerId) } })
     return () => { cancelled = true }
-  }, [selectedCard])
+  }, [selectedCard, lastFetched])
 
-  const played = matchLog.filter((r) => r.totalPoints !== undefined)
+  const loading = Boolean(selectedCard && lastFetched !== selectedCard.playerId)
+
+  // Drop matchLog when there's no selection — derived rather than
+  // reset via setState in effect (which the React 19 lint flags).
+  const effectiveLog = selectedCard ? matchLog : []
+  const played = effectiveLog.filter((r) => r.totalPoints !== undefined)
 
   // Aggregate stats line — comp-aware.
   const summary = (() => {
@@ -223,7 +239,7 @@ export function AnalyzeSection({ comp, className }: AnalyzeSectionProps) {
                     role="option"
                     aria-selected={card.id === selectedCardId}
                     onClick={() => {
-                      setSelectedCardId(card.id)
+                      setPickedCardId(card.id)
                       setPickerOpen(false)
                     }}
                     className={cn(

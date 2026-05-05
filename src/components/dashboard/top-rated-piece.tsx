@@ -13,15 +13,11 @@
 // home rail leads with the underlying stats — users want to see HOW
 // the player performed, not just the derived score.
 
-import type { Player, PlayerRank } from "@/types"
-import { RANK_LABELS } from "@/types"
+import type { Player } from "@/types"
+import { RANK_LABELS, RANK_TIER } from "@/types"
 import { type PlayerBrowseStats, EMPTY_BROWSE_STATS } from "@/lib/player-browse-stats"
 import { getRelevantStats, type StatCell } from "@/components/marketplace/relevant-stats"
 import type { SortKey } from "@/components/marketplace/sort-menu"
-
-function tierLetter(rank: PlayerRank): string {
-  return ({ "world-class": "T1", "elite": "T2", "first-team": "T3", "squad-player": "T4" } as const)[rank]
-}
 
 interface TopRatedPieceProps {
   player: Player
@@ -80,7 +76,7 @@ export function TopRatedPiece({ player, sortBy, stats, onClick, disabled }: TopR
               color: "var(--ink)",
             }}
           >
-            {tierLetter(player.rank)}
+            {RANK_TIER[player.rank]}
           </span>
           <span
             className="mono"

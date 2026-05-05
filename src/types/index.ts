@@ -44,6 +44,16 @@ export const RANK_LABELS: Record<PlayerRank, string> = {
   "squad-player": "Squad Player",
 }
 
+// One-letter tier badge (T1 / T2 / T3 / T4) used by the player card's
+// top strip and the dashboard Top-Rated rail. Reads as a graded-card
+// cert at a glance without spelling out "world class" twice.
+export const RANK_TIER: Record<PlayerRank, string> = {
+  "world-class": "T1",
+  "elite": "T2",
+  "first-team": "T3",
+  "squad-player": "T4",
+}
+
 export const RANK_COLORS: Record<PlayerRank, { text: string; bg: string; border: string; gradient: string }> = {
   "world-class": { text: "text-yellow-400", bg: "bg-yellow-500/10", border: "border-yellow-500/30", gradient: "from-amber-400 via-yellow-300 to-amber-500" },
   "elite": { text: "text-purple-400", bg: "bg-purple-500/10", border: "border-purple-500/30", gradient: "from-purple-400 via-violet-300 to-purple-500" },

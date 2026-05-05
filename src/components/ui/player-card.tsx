@@ -1,7 +1,7 @@
 "use client"
 
 import { useRef, useState, useSyncExternalStore } from "react"
-import { Player, PlayerCard as PlayerCardType, PlayerRank, RANK_LABELS, getStatDisplay } from "@/types"
+import { Player, PlayerCard as PlayerCardType, PlayerRank, RANK_LABELS, RANK_TIER, getStatDisplay } from "@/types"
 import { cn } from "@/lib/utils"
 import { getNationGradient } from "@/lib/nation-colors"
 
@@ -19,12 +19,6 @@ function rankColor(rank: PlayerRank): string {
     case "squad-player": return "var(--rank-squad)"
     default:             return "var(--text-muted)"
   }
-}
-
-// One-letter tier badge in the top strip — T1 / T2 / T3 / T4. Reads as a
-// graded-card cert at a glance without spelling out "world class" twice.
-function tierLetter(rank: PlayerRank): string {
-  return ({ "world-class": "T1", "elite": "T2", "first-team": "T3", "squad-player": "T4" } as const)[rank]
 }
 
 // Foil treatment per rank. Keeps the rank differentiation visual, not
@@ -518,7 +512,7 @@ export function PlayerCardComponent({
               color: "var(--ink)",
             }}
           >
-            {tierLetter(rank)}
+            {RANK_TIER[rank]}
           </span>
           <span
             className="mono"

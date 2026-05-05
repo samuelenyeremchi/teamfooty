@@ -87,16 +87,6 @@ export function buildMerkleTree(leaves: Hex[]): MerkleTree {
   return { root, leaves, proofAt }
 }
 
-/** Sanity-check helper: verify a (leaf, proof, root) triple using the
- *  same sorted-pair semantics as the on-chain contract. */
-export function verifyProof(leaf: Hex, proof: Hex[], root: Hex): boolean {
-  let computed: Hex = leaf
-  for (const sibling of proof) {
-    computed = hashPair(computed, sibling)
-  }
-  return computed === root
-}
-
 /** Stable bytes32 cycle / comp key from a string identifier.
  *  Mirrors `keccak256(abi.encodePacked("wc2026"))` etc. */
 export function bytes32Key(label: string): Hex {

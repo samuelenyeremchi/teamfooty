@@ -338,7 +338,3 @@ export const useAppStore = create<AppState>()(
 
 
 
-// Export demo login for use in auth.ts
-export function useDemoLogin() {
-  useAppStore.getState().demoLogin()
-}

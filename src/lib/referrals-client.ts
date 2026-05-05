@@ -65,18 +65,3 @@ export function consumePendingRef(): string | null {
   }
 }
 
-/** Peek without consuming — for surfacing "you were invited by X" copy
- *  after landing, before signup completes. Does NOT remove the stash. */
-export function peekPendingRef(): string | null {
-  if (typeof window === "undefined") return null
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as Stash
-    if (!parsed.code) return null
-    if (Date.now() - parsed.ts > TTL_MS) return null
-    return parsed.code
-  } catch {
-    return null
-  }
-}

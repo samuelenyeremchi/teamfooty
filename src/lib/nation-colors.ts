@@ -53,14 +53,3 @@ export function getNationGradient(nationalityCode: string): NationGradient {
   return NATION_COLORS[nationalityCode] ?? DEFAULT_GRADIENT
 }
 
-// Deterministic 1-99 "kit number" derived from the player id. Keeps the
-// card front interesting without a real squad-number feed. Two players on
-// the same national team can collide — acceptable for seed art.
-export function kitNumberFor(playerId: string): number {
-  let hash = 0
-  for (let i = 0; i < playerId.length; i++) {
-    hash = ((hash << 5) - hash) + playerId.charCodeAt(i)
-    hash |= 0
-  }
-  return (Math.abs(hash) % 99) + 1
-}

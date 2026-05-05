@@ -1,4 +1,4 @@
-import { Position, MatchScoring } from "@/types"
+import { Position } from "@/types"
 import { CAPTAIN_MULTIPLIER, SCORING_WEIGHT_GROUP, SCORING_WEIGHT_KNOCKOUT } from "@/lib/utils"
 
 // Fantasy scoring engine based on real player performance
@@ -121,25 +121,6 @@ export function calculateWeightedScore(
   return Math.round((groupStagePoints * SCORING_WEIGHT_GROUP + knockoutPoints * SCORING_WEIGHT_KNOCKOUT) * 10) / 10
 }
 
-// Season rating — a per-player average performance score on the
-// 6.0–9.5 Opta-style scale ("8.5", "7.3"). Used by the Top Rated rail
-// on Home so it ranks by who has actually performed best across the
-// tournament so far, rather than by static base rating.
-//
-// Until live match data lands (Opta / StatsBomb / api-football post-WC)
-// this is seeded deterministically off player.id so every screen shows
-// the same number for the same player. The base is anchored to the
-// player's listed rating (so a 99 is more likely to perform than a 70)
-// but a hashed ±0.8 noise term makes the leaderboard *not* simply the
-// rating order — that's the whole point of "top rated by performance".
-export function getSeasonRating(player: { id: string; rating: number }): number {
-  let h = 0
-  for (let i = 0; i < player.id.length; i++) h = (h * 31 + player.id.charCodeAt(i)) | 0
-  const noise = (Math.abs(h) % 161 - 80) / 100  // -0.80 … +0.80
-  const base = 6.5 + (player.rating - 60) * 0.04
-  return Math.max(6.0, Math.min(9.5, Math.round((base + noise) * 10) / 10))
-}
-
 // Squad Strength — a single 0–1000 quality score for a managed squad.
 // Replaces the old "Squad Value" $-figure on the home + team views.
 //
@@ -179,42 +160,3 @@ export function classifyMatchday(matchday: number): TournamentStage {
   return "unknown"
 }
 
-export function getRankGradient(rank: string): string {
-  switch (rank) {
-    case "world-class": return "from-amber-400 via-yellow-300 to-amber-500"
-    case "elite": return "from-purple-400 via-violet-300 to-purple-500"
-    case "first-team": return "from-blue-400 via-sky-300 to-blue-500"
-    case "squad-player": return "from-slate-400 via-gray-300 to-slate-500"
-    default: return "from-gray-500 to-gray-600"
-  }
-}
-
-export function getRankBorderColor(rank: string): string {
-  switch (rank) {
-    case "world-class": return "border-yellow-400 shadow-yellow-400/30"
-    case "elite": return "border-purple-400 shadow-purple-400/20"
-    case "first-team": return "border-blue-400 shadow-blue-400/10"
-    case "squad-player": return "border-slate-400 shadow-slate-400/10"
-    default: return "border-gray-500"
-  }
-}
-
-export function getRankTextColor(rank: string): string {
-  switch (rank) {
-    case "world-class": return "text-yellow-400"
-    case "elite": return "text-purple-400"
-    case "first-team": return "text-blue-400"
-    case "squad-player": return "text-slate-400"
-    default: return "text-gray-400"
-  }
-}
-
-export function getPositionColor(position: Position): string {
-  switch (position) {
-    case "GK": return "bg-yellow-500"
-    case "DEF": return "bg-blue-500"
-    case "MID": return "bg-green-500"
-    case "FWD": return "bg-red-500"
-    default: return "bg-gray-500"
-  }
-}

@@ -13,12 +13,6 @@ export function formatCurrency(amount: number): string {
   }).format(amount)
 }
 
-export function formatNumber(num: number): string {
-  if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1)}M`
-  if (num >= 1_000) return `${(num / 1_000).toFixed(1)}K`
-  return num.toString()
-}
-
 export function getCountdown(targetDate: Date): {
   days: number
   hours: number
@@ -55,22 +49,17 @@ export function formatRelativeExpiry(iso: string | null | undefined): string | n
 }
 
 export const WORLD_CUP_START = new Date("2026-06-11T00:00:00Z")
-export const WORLD_CUP_END = new Date("2026-07-19T23:59:59Z")
 
 // Game balance constants
 export const FAUCET_AMOUNT = 100 // $100 mock USDC — one-time per user for Season Zero
 export const MAX_CARDS_PER_USER = 30
 
-// Marketplace fee — 6% per cash trade.
-//   1% (= MARKETPLACE_FEE_RATE × PLATFORM_FEE_SHARE) → platform wallet
-//   5% (= MARKETPLACE_FEE_RATE × REWARDS_FEE_SHARE)  → TeamFootyRewardsPool
-// Pool then splits per-comp at end-of-cycle via settleCycle() — see
+// Marketplace fee — 6% per cash trade. The 6% splits 1% (platform
+// wallet) + 5% (rewards pool) on every settled trade. Rewards pool
+// then splits per-comp at end-of-cycle via settleCycle() — see
 // docs/REWARDS_POOL.md for the cycle/split design.
 export const MARKETPLACE_FEE_RATE = 0.06
-export const PLATFORM_FEE_SHARE = 1 / 6   // 1% of price (16.6̄% of fee)
 export const REWARDS_FEE_SHARE  = 5 / 6   // 5% of price (83.3̄% of fee)
-
-export const MARKETPLACE_LOCKOUT_HOURS = 48 // New cards can't be listed for 48h
 
 // Leaderboard weighting — group stage vs knockout. WC has a single
 // settlement cycle at end-of-final; weights sum to 1.0 and apply to

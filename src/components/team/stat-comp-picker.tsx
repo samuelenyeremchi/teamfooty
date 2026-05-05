@@ -68,10 +68,13 @@ export function StatCompPicker({ comp, roundId, lockAt }: StatCompPickerProps) {
   const [pickerSlot, setPickerSlot] = useState<string | null>(null)
   const [save, setSave] = useState<SaveStatus>({ state: "idle" })
 
-  // Slot vocab for this comp.
-  const starterSlotIds = SLOT_NAMES.slice(0, comp.starterSlots)
-  const benchSlotIds = BENCH_NAMES.slice(0, comp.benchSlots)
-  const allSlotIds = [...starterSlotIds, ...benchSlotIds]
+  // Slot vocab for this comp. Memoised so the array reference is
+  // stable across renders — without useMemo the spread would create
+  // a new array each time, which made the downstream useMemo at
+  // line 143 churn its dep array every render.
+  const starterSlotIds = useMemo(() => SLOT_NAMES.slice(0, comp.starterSlots), [comp.starterSlots])
+  const benchSlotIds = useMemo(() => BENCH_NAMES.slice(0, comp.benchSlots), [comp.benchSlots])
+  const allSlotIds = useMemo(() => [...starterSlotIds, ...benchSlotIds], [starterSlotIds, benchSlotIds])
 
   // Fetch picks on mount + when round changes.
   useEffect(() => {
@@ -117,9 +120,12 @@ export function StatCompPicker({ comp, roundId, lockAt }: StatCompPickerProps) {
     return cards
   }, [cards, comp.positionLock])
 
-  // Available rail = eligible cards NOT currently in any slot.
-  const inUseCardIds = new Set(Object.values(localPicks).filter((v): v is string => Boolean(v)))
+  // Available rail = eligible cards NOT currently in any slot. The
+  // inUseCardIds Set is derived inside the memo callback to keep its
+  // dep array stable (otherwise the Set is freshly constructed every
+  // render and the downstream memo recomputes unnecessarily).
   const availableCards = useMemo(() => {
+    const inUseCardIds = new Set(Object.values(localPicks).filter((v): v is string => Boolean(v)))
     const filtered = eligibleCards.filter((c) => !inUseCardIds.has(c.id))
     // Rank by comp-fit (heuristic-equivalent score) so the user sees
     // the most relevant cards first.
@@ -129,8 +135,7 @@ export function StatCompPicker({ comp, roundId, lockAt }: StatCompPickerProps) {
       if (scoreA !== scoreB) return scoreB - scoreA
       return a.mintNumber - b.mintNumber
     })
-     
-  }, [eligibleCards, inUseCardIds, comp.id])
+  }, [eligibleCards, localPicks, comp.id])
 
   // Diff: are local picks dirty vs server?
   const dirty = useMemo(() => {

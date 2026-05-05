@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
-import { Store, Inbox, SendHorizontal, Handshake, Package, Search, Plus } from "lucide-react"
+import { Store, Inbox, SendHorizontal, Handshake, Package, Search } from "lucide-react"
 import { SortMenu, getSortLabel, normalizeSort, type SortKey } from "./sort-menu"
 import { MarketPlayerRow } from "./player-row"
 import { type PlayerBrowseStats, EMPTY_BROWSE_STATS } from "@/lib/player-browse-stats"
@@ -16,7 +16,6 @@ import { usePrizePool } from "@/lib/use-prize-pool"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/ui/empty-state"
-import { PageHeader } from "@/components/ui/page-header"
 import { cn, formatRelativeExpiry } from "@/lib/utils"
 import { ALL_PLAYERS } from "@/data/players"
 import { useAppStore } from "@/lib/store"
@@ -29,7 +28,6 @@ import {
 } from "@/lib/marketplace"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { getPlayerById } from "@/data/players"
-import { getNationGradient } from "@/lib/nation-colors"
 import { BarterNegotiate } from "./barter-negotiate"
 import { ConfirmModal } from "@/components/ui/confirm-modal"
 
@@ -100,7 +98,6 @@ export function Marketplace() {
   // player.id; period flips between "all" and "last-round" depending
   // on the active sort axis.
   const [playerStats, setPlayerStats] = useState<Record<string, PlayerBrowseStats>>({})
-  const { isAuthenticated } = useAuth()
   const { cards, userId } = useAppStore()
   type TabValue = "browse" | "my-cards" | "open-offers" | "barter" | "activity"
   const [tab, setTab] = useState<TabValue>(() => {
@@ -198,7 +195,6 @@ export function Marketplace() {
   const [barterDetailPlayer, setBarterDetailPlayer] = useState<string | null>(null) // player ID to show offers modal
   const [confirmAction, setConfirmAction] = useState<{ title: string; message: string; action: () => void } | null>(null)
   const [offerDetailPlayer, setOfferDetailPlayer] = useState<string | null>(null)
-  const [barterSelected, setBarterSelected] = useState<Set<string>>(new Set())
   const [barterOffers, setBarterOffers] = useState<BarterOffer[]>([])
   const [barterLoadError, setBarterLoadError] = useState<string | null>(null)
   const [negotiateOffer, setNegotiateOffer] = useState<BarterOffer | null>(null)
@@ -216,12 +212,6 @@ export function Marketplace() {
   // picker, so we can flip the CTA to "Edit Offer ($X)" when it exists.
   const [pickerMyOffer, setPickerMyOffer] = useState<OfferData | null>(null)
 
-  // Clear the barter "cards to offer" selection whenever the target player
-  // changes (or is cleared). Without this, opening the barter form a second
-  // time leaks the prior session's picks into the new proposal.
-  useEffect(() => {
-    setBarterSelected(new Set())
-  }, [offerPlayer])
 
   // Fetch the viewer's open offer on the player whose picker is currently
   // open, so the footer CTA can show "Edit Offer ($X)" instead of "Make
@@ -254,7 +244,7 @@ export function Marketplace() {
       } else {
         setBarterOffers(data.offers || [])
       }
-    } catch (err) {
+    } catch {
       setBarterLoadError("Network error — could not load barter offers")
       setBarterOffers([])
     }
@@ -387,12 +377,6 @@ export function Marketplace() {
 
   const totalListings = stats.totalListings || listings.length
   const totalVolumeFormatted = stats.totalVolume > 0 ? `$${stats.totalVolume.toFixed(0)}` : "$0"
-  const avgWcPrice = (() => {
-    const wc = listings.filter((l) => l.card?.player?.rank === "world-class")
-    if (wc.length === 0) return "—"
-    const avg = wc.reduce((s, l) => s + l.price, 0) / wc.length
-    return `$${avg.toFixed(2)}`
-  })()
 
   return (
     <>
@@ -960,7 +944,7 @@ export function Marketplace() {
               targetPlayer={ALL_PLAYERS.find((p) => p.id === offerPlayer) ?? null}
               userCards={cards}
               submitLabel="Post barter"
-              onClose={() => { setOfferPlayer(null); setBarterSelected(new Set()); setOfferSearch("") }}
+              onClose={() => { setOfferPlayer(null); setOfferSearch("") }}
               onSubmit={async (ids) => {
                 if (!userId) return
                 setOfferStatus("Creating barter offer...")
@@ -972,7 +956,7 @@ export function Marketplace() {
                   const data = await res.json()
                   if (data.success) {
                     setOfferStatus("Barter offer posted! Anyone with this card can accept.")
-                    setBarterSelected(new Set())
+                    
                     setOfferSearch("")
                     setOfferPlayer(null)
                     loadBarterOffers()
@@ -1737,7 +1721,7 @@ function OfferDetailModal({ playerId, onClose, userId, cards, openOffers, onRefr
 }
 
 // Carousel sub-component for barter offer detail modal
-function BarterCarousel({ offers, iOwnThisCard, userId, cards, detailPlayer, barterDetailPlayer, onNegotiate, onAccept, onMakeOffer, hasMyOffer }: {
+function BarterCarousel({ offers, iOwnThisCard, userId, cards: _cards, detailPlayer, barterDetailPlayer: _barterDetailPlayer, onNegotiate, onAccept, onMakeOffer, hasMyOffer }: {
   offers: BarterOffer[]
   iOwnThisCard: boolean
   userId: string | null
@@ -1823,7 +1807,7 @@ function BarterCarousel({ offers, iOwnThisCard, userId, cards, detailPlayer, bar
 }
 
 // Offer rows carousel — shows monetary offers in pages of 5 with inline edit/create
-function OfferRowsCarousel({ offers, iOwnThisCard, userId, cards, myOffer, onAccept, playerId, onRefresh }: {
+function OfferRowsCarousel({ offers, iOwnThisCard, userId, cards: _cards, myOffer, onAccept, playerId, onRefresh }: {
   offers: OpenOffer[]
   iOwnThisCard: boolean
   userId: string | null
@@ -1978,93 +1962,6 @@ function OfferRowsCarousel({ offers, iOwnThisCard, userId, cards, myOffer, onAcc
 }
 
 // --------------------------------------------------------------------------
-// MarketListRow — mobile flat-list row (v2 MPlayerRow pattern).
-// 44×44 rank-bordered rating tile + name/club/rank stack + right-aligned
-// serif price and offer / copy count. Denser than a card grid; the primary
-// market-scan pattern at phone widths.
-function MarketListRow({ player, price, offerCount, copyCount, onClick }: {
-  player: Player
-  price: number
-  offerCount: number
-  copyCount: number
-  onClick: () => void
-}) {
-  const nation = getNationGradient(player.nationalityCode)
-  const rankColor =
-    player.rank === "world-class"  ? "var(--rank-worldclass)" :
-    player.rank === "elite"        ? "var(--rank-elite)" :
-    player.rank === "first-team"   ? "var(--rank-firstteam)" :
-                                     "var(--rank-squad)"
-
-  return (
-    <button
-      onClick={onClick}
-      className="flex items-center gap-3 w-full px-4 py-2.5 bg-transparent text-left hover:bg-surface-elevated/50 transition-colors"
-    >
-      <div
-        className="w-11 h-11 rounded-[8px] flex flex-col items-center justify-center flex-shrink-0 relative overflow-hidden"
-        style={{
-          background: `linear-gradient(135deg, ${nation.from}55 0%, ${nation.to}66 100%)`,
-          border: `1.25px solid ${rankColor}`,
-        }}
-      >
-        <span
-          className="serif tab text-[22px] leading-[0.9]"
-          style={{ color: rankColor }}
-        >
-          {player.rating}
-        </span>
-        <span
-          className="mono text-[7.5px] font-bold mt-0.5"
-          style={{
-            color: "rgba(255,255,255,0.6)",
-            letterSpacing: "0.08em",
-          }}
-        >
-          {player.position}
-        </span>
-      </div>
-
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-1.5">
-          <span className="text-[15px] font-semibold text-text-primary truncate">
-            {player.shortName}
-          </span>
-          {copyCount > 1 && (
-            <span className="mono tab text-[10px] text-muted flex-shrink-0">×{copyCount}</span>
-          )}
-        </div>
-        <div className="flex items-center gap-2 mt-0.5">
-          <span className="mono text-[10px] text-muted uppercase tracking-[0.06em] truncate">
-            {player.nationality}
-          </span>
-          <span className="w-[2px] h-[2px] rounded-full bg-text-quaternary flex-shrink-0" />
-          <span
-            className="mono text-[10px] tracking-[0.08em] font-semibold"
-            style={{ color: rankColor }}
-          >
-            {RANK_LABELS[player.rank].toUpperCase()}
-          </span>
-        </div>
-      </div>
-
-      <div className="text-right flex-shrink-0">
-        <div className="serif tab text-[18px] leading-none text-text-primary">
-          ${price.toFixed(0)}
-        </div>
-        <div
-          className={cn(
-            "mono text-[10px] mt-[3px] tracking-[0.04em]",
-            offerCount > 0 ? "text-primary" : "text-muted",
-          )}
-        >
-          {offerCount > 0 ? `${offerCount} offer${offerCount > 1 ? "s" : ""}` : "floor"}
-        </div>
-      </div>
-    </button>
-  )
-}
-
 // ─────────────────────────────────────────────────────────────────
 // ActivityFeed — marketplace "Activity" tab.
 // Pulls real trade history from /api/activity. Two filter axes:

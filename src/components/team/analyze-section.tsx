@@ -18,7 +18,6 @@ import { MatchLogChart, type MatchLogChartEvent } from "@/components/ui/match-lo
 import { useAppStore } from "@/lib/store"
 import { type CompMeta } from "@/lib/competitions-meta"
 import { cn } from "@/lib/utils"
-import type { PlayerCard } from "@/types"
 
 interface MatchLogRow {
   matchId: string

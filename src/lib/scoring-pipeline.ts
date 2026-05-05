@@ -15,7 +15,7 @@ import {
   tallyPlayerEvents,
 } from "./football-data"
 import { getMatchDataProvider } from "./match-data"
-import { generateMockTournament, MockMatch } from "./mock-tournament"
+import { generateMockTournament } from "./mock-tournament"
 import { getServiceClient } from "./supabase-server"
 import { logger } from "./logger"
 import { recomputeCompetitionScoresForMatchday } from "./competition-scoring"
@@ -26,13 +26,6 @@ const WARNED_TLA_MISMATCHES = new Set<string>()
 
 // Get DB client — scoring runs server-side via API route
 function getDB() { return getServiceClient() }
-
-interface ScoredMatch {
-  playerId: string
-  matchId: string
-  matchday: number
-  totalPoints: number
-}
 
 // ============================================
 // MAIN: Process new matches (live or mock)

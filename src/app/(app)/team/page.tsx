@@ -9,7 +9,6 @@ import { CompDropdown } from "@/components/ui/comp-dropdown"
 import { DetailsBand } from "@/components/team/details-band"
 import { LogsSection } from "@/components/team/logs-section"
 import { AnalyzeSection } from "@/components/team/analyze-section"
-import { LockCountdown } from "@/components/team/lock-countdown"
 import { Button } from "@/components/ui/button"
 import { useRouter } from "next/navigation"
 import { useAuthFetch } from "@/lib/auth-fetch"
@@ -86,21 +85,26 @@ export default function TeamPage() {
     return () => { cancelled = true }
   }, [selectedCompId])
 
-  // Vicente's-only: build initial squad shape from store
-  const allSlots = ["gk", "def1", "def2", "def3", "def4", "mid1", "mid2", "mid3", "mid4", "fwd1", "fwd2", "fwd3"] as const
-  const initialSquad = useMemo(() => ({
-    formationId: squad.formationId || "1-3-3-1",
-    starters: Object.fromEntries(
-      allSlots.map((slot) => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const cardId = (squad as any)[slot] as string | null
-        const card = cardId ? cards.find((c) => c.id === cardId) : null
-        return [slot, card || null]
-      })
-    ),
-    bench: squad.bench.map((id) => id ? cards.find((c) => c.id === id) || null : null),
-    captainCardId: squad.captainCardId,
-  }), [squad, cards])
+  // Vicente's-only: build initial squad shape from store. allSlots is
+  // declared inside the memo callback so it's not part of the dep
+  // array (top-level const would create a new array each render and
+  // bust the memo).
+  const initialSquad = useMemo(() => {
+    const allSlots = ["gk", "def1", "def2", "def3", "def4", "mid1", "mid2", "mid3", "mid4", "fwd1", "fwd2", "fwd3"] as const
+    return {
+      formationId: squad.formationId || "1-3-3-1",
+      starters: Object.fromEntries(
+        allSlots.map((slot) => {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const cardId = (squad as any)[slot] as string | null
+          const card = cardId ? cards.find((c) => c.id === cardId) : null
+          return [slot, card || null]
+        })
+      ),
+      bench: squad.bench.map((id) => id ? cards.find((c) => c.id === id) || null : null),
+      captainCardId: squad.captainCardId,
+    }
+  }, [squad, cards])
 
   // Squad strength for Vicente's details band. Hoisted above the
   // empty-state early return so React's rules-of-hooks rule is

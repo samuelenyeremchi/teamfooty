@@ -18,7 +18,6 @@ import { refreshUserCards } from "@/lib/marketplace"
 import { cn } from "@/lib/utils"
 import { ShareProfileButton } from "@/components/profile/share-profile-button"
 import { ReferralPanel } from "@/components/profile/referral-panel"
-import { UserAvatar } from "@/components/ui/user-avatar"
 import { getStarterSlotKeys } from "@/lib/formations"
 
 // Exported wrapper — useSearchParams() needs a Suspense boundary for
@@ -35,8 +34,8 @@ export default function ProfilePage() {
 function ProfilePageInner() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { isAuthenticated, login, displayName, isDemoMode } = useAuth()
-  const { hasClaimed, cards, squad, userPoints, userId, avatarUrl, isSyncing, claimPack, openPack, currentPack } = useAppStore()
+  const { isAuthenticated, login, isDemoMode } = useAuth()
+  const { hasClaimed, cards, squad, userPoints, userId, isSyncing, claimPack, openPack, currentPack } = useAppStore()
   const [selectedCard, setSelectedCard] = useState<PlayerCard | null>(null)
 
   // Pack opening state (merged from pack page)
@@ -87,7 +86,6 @@ function ProfilePageInner() {
   }
   const authFetch = useAuthFetch()
 
-  const [balance, setBalance] = useState(0)
   const [balanceLoading, setBalanceLoading] = useState(true)
   const [claimingFaucet, setClaimingFaucet] = useState(false)
   const [faucetClaimed, setFaucetClaimed] = useState(false)
@@ -101,7 +99,7 @@ function ProfilePageInner() {
     authFetch(`/api/balance?userId=${userId}`)
       .then((r) => r.json())
       .then((d) => {
-        setBalance(d.balance || 0)
+        // balance value not surfaced anywhere yet; only the loading state matters
         setFaucetClaimed(Boolean(d.faucetClaimed))
       })
       .catch(() => {})
@@ -119,7 +117,7 @@ function ProfilePageInner() {
       })
       const data = await res.json()
       if (data.success) {
-        setBalance(data.balance)
+        
         setFaucetClaimed(true)
         setFaucetMsg("$100 claimed! (one-time Season Zero grant)")
       } else {
@@ -171,13 +169,13 @@ function ProfilePageInner() {
       return
     }
     const next = new Set(burnSelected)
-    next.has(id) ? next.delete(id) : next.add(id)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
     setBurnSelected(next)
   }
 
   const burnSelectedCards = cards.filter((c) => burnSelected.has(c.id))
   const burnSelectedRank = burnSelectedCards[0]?.player.rank || null
-  const burnAllSameRank = burnSelectedCards.every((c) => c.player.rank === burnSelectedRank)
 
   const canBurn = () => {
     if (burnSelected.size === 0) return false
@@ -638,36 +636,6 @@ function ProfilePageInner() {
 
 // Mosaic stat — one cell of the hero stat strip. Eyebrow label +
 // italic-serif tabular value + optional sub line. Tones: brand (green)
-// for "total points", wc (gold) for rank-linked stats, none (primary
-// text) for neutral. `hideOnMobile` drops the cell below md so the 2×2
-// mobile layout doesn't wrap onto a half-filled third row.
-function MosaicStat({ label, value, sub, tone, hideOnMobile }: {
-  label: string
-  value: string
-  sub?: string
-  tone?: "brand" | "wc"
-  hideOnMobile?: boolean
-}) {
-  const color = tone === "brand" ? "var(--brand)" : tone === "wc" ? "var(--rank-worldclass)" : "var(--text-primary)"
-  return (
-    <div
-      className={cn(
-        "bg-surface-raised px-4 py-4 md:px-[18px] md:py-[18px]",
-        hideOnMobile && "hidden md:block",
-      )}
-    >
-      <div className="eyebrow text-[9px]">{label}</div>
-      <div
-        className="serif tab text-2xl md:text-[32px] leading-none mt-2"
-        style={{ color }}
-      >
-        {value}
-      </div>
-      {sub && <div className="text-[11px] text-muted mt-1.5">{sub}</div>}
-    </div>
-  )
-}
-
 // Formation slot derivation moved to @/lib/formations (getStarterSlotKeys)
 // so client + server share one source of truth and can't drift.
 
@@ -837,11 +805,3 @@ function ProfileTodoList({ userId, cards, squad, hasClaimed, authFetch }: {
   )
 }
 
-function Stat({ label, value, color }: { label: string; value: number | string; color: string }) {
-  return (
-    <div className="bg-background rounded-xl p-2.5 sm:p-4 text-center">
-      <p className={`text-lg sm:text-2xl font-black ${color}`}>{value}</p>
-      <p className="text-muted text-[11px] sm:text-xs">{label}</p>
-    </div>
-  )
-}

@@ -30,13 +30,6 @@ interface FDMatch {
   }
 }
 
-interface FDPlayer {
-  id: number
-  name: string
-  position: string // "Goalkeeper" | "Defence" | "Midfield" | "Offence"
-  nationality: string
-}
-
 // ============================================
 // API CALLS
 // ============================================
@@ -182,16 +175,6 @@ export function tallyPlayerEvents(
 // ============================================
 // TRANSFORM: football-data.org → our scoring format
 // ============================================
-
-function mapPosition(fdPosition: string): Position {
-  switch (fdPosition) {
-    case "Goalkeeper": return "GK"
-    case "Defence": case "Centre-Back": case "Left-Back": case "Right-Back": return "DEF"
-    case "Midfield": case "Central Midfield": case "Attacking Midfield": case "Defensive Midfield": return "MID"
-    case "Offence": case "Centre-Forward": case "Left Winger": case "Right Winger": return "FWD"
-    default: return "MID"
-  }
-}
 
 // football-data.org free tier doesn't give per-player detailed stats
 // (tackles, saves, dribbles, etc.) — only goals, assists, cards

@@ -83,6 +83,11 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
       setLoading(false)
     }
     load()
+    // Intentionally only depends on offer.id — `isProposer` is derived
+    // from the same offer and `reload` is a fresh closure every render.
+    // Re-running this effect on those churn-y deps would re-fetch the
+    // whole collection every time the parent re-renders.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offer.id])
 
   const [pendingConfirm, setPendingConfirm] = useState<{ title: string; message: string; action: () => Promise<void> } | null>(null)
@@ -185,7 +190,12 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
     )
   }
 
-  const toggleCard = (id: string) => { const n = new Set(selectedCards); n.has(id) ? n.delete(id) : n.add(id); setSelectedCards(n) }
+  const toggleCard = (id: string) => {
+    const n = new Set(selectedCards)
+    if (n.has(id)) n.delete(id)
+    else n.add(id)
+    setSelectedCards(n)
+  }
 
   const renderCards = (cardInfos: CardInfo[]) => (
     <div className="flex flex-wrap gap-2 mt-2">

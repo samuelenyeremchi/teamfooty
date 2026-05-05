@@ -5,13 +5,36 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
-  // Override default ignores of eslint-config-next.
+  {
+    // Treat underscore-prefixed names as intentionally unused. The
+    // codebase uses `_err`, `_playerName`, `_hint` etc. in callbacks
+    // where the param is required by the signature but the value
+    // doesn't matter (logger middleware, error swallows, deliberately
+    // ignored route params). Without this rule those names still get
+    // flagged by no-unused-vars even though the underscore prefix is
+    // the conventional opt-out.
+    rules: {
+      "@typescript-eslint/no-unused-vars": [
+        "warn",
+        {
+          argsIgnorePattern: "^_",
+          varsIgnorePattern: "^_",
+          caughtErrorsIgnorePattern: "^_",
+          destructuredArrayIgnorePattern: "^_",
+          ignoreRestSiblings: true,
+        },
+      ],
+    },
+  },
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Stress-test scripts use k6 conventions (anonymous default
+    // export); they don't run as part of the app build.
+    "stress/**",
   ]),
 ]);
 

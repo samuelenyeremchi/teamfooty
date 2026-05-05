@@ -20,7 +20,7 @@ import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { ChevronLeft, X as XIcon } from "lucide-react"
 import type { Player, PlayerRank } from "@/types"
-import { RANK_COLORS, RANK_LABELS } from "@/types"
+import { RANK_COLORS } from "@/types"
 import { getBio } from "@/data/player-bios"
 import { getPlayerMeta } from "@/data/player-meta"
 import { cn } from "@/lib/utils"
@@ -70,7 +70,6 @@ function ageFromDob(iso?: string): number | null {
 
 export function PlayerDetail({ player }: { player: Player }) {
   const router = useRouter()
-  const rank = RANK_COLORS[player.rank]
   const isGK = player.position === "GK"
 
   const [matchLog, setMatchLog] = useState<MatchLogRow[]>([])

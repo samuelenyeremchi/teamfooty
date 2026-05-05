@@ -3,15 +3,7 @@
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
-import {
-  ShoppingCart,
-  Trophy,
-  Users as UsersIcon,
-  Store,
-  Flame,
-  Handshake,
-  ChevronRight,
-} from "lucide-react"
+import { Trophy, ChevronRight } from "lucide-react"
 import { useAppStore } from "@/lib/store"
 import { useAuth } from "@/lib/auth"
 import { PlayerCardComponent } from "@/components/ui/player-card"
@@ -20,8 +12,7 @@ import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import { usePrizePool } from "@/lib/use-prize-pool"
 import { ALL_PLAYERS } from "@/data/players"
-import { cn } from "@/lib/utils"
-import { WORLD_CUP_START, getCountdown, formatCurrency } from "@/lib/utils"
+import { WORLD_CUP_START, getCountdown } from "@/lib/utils"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TodoBar } from "@/components/dashboard/todo-bar"
 import { HotNewsCarousel } from "@/components/dashboard/hot-news-carousel"
@@ -32,91 +23,20 @@ import { ACTIVE_COMPETITIONS, DEFAULT_COMP_ID } from "@/lib/competitions-meta"
 import { ManagerCard, type ManagerCardData } from "@/components/dashboard/manager-card"
 import { fetchCardById, fetchListings } from "@/lib/marketplace"
 import { getStarterSlotKeys } from "@/lib/formations"
-import type { Player, PlayerCard, Position, PlayerRank } from "@/types"
-import { RANK_LABELS } from "@/types"
-import { type PlayerBrowseStats, EMPTY_BROWSE_STATS } from "@/lib/player-browse-stats"
-import { getRelevantStats, type StatCell } from "@/components/marketplace/relevant-stats"
+import type { PlayerCard } from "@/types"
+import { type PlayerBrowseStats } from "@/lib/player-browse-stats"
 import type { SortKey } from "@/components/marketplace/sort-menu"
-
-// ---- Static reference data ------------------------------------------------
-
-// Featured strip — top World Class players, the v2 "In form this week"
-// surface. Until live matchday-gain data is wired we sort by rating
-// descending and take the top ten.
-const FEATURED_PLAYERS = ALL_PLAYERS.filter((p) => p.rank === "world-class")
-  .sort((a, b) => b.rating - a.rating)
-  .slice(0, 10)
-
-// Top Rated stat axes. Drops Points (covered by In Form This Week)
-// and the comp suffixes (just the stat name in the dropdown). All
-// axes capitalized in the option label.
-type TopRatedAxis = "goals" | "assists" | "saves" | "cards" | "setpiece" | "defense" | "passing"
-
-// Maps the Top Rated stat axis to the marketplace sort key used by
-// the View All link. Always pairs with the "last-round" period so
-// the user lands on a market sorted by last-round performance for
-// the chosen stat.
-const TOP_RATED_TO_SORT: Record<TopRatedAxis, string> = {
-  goals: "goals-last-round",
-  assists: "assists-last-round",
-  saves: "saves-last-round",
-  cards: "cards-last-round",
-  setpiece: "setpieces-last-round",
-  defense: "defense-last-round",
-  passing: "chances-created-last-round",
-}
-
-const TOP_RATED_AXES: {
-  key: TopRatedAxis
-  label: string
-  positionWeights: Record<Position, number>
-}[] = [
-  { key: "goals",    label: "GOALS",    positionWeights: { FWD: 1.0, MID: 0.7, DEF: 0.3, GK: 0.1 } },
-  { key: "assists",  label: "ASSISTS",  positionWeights: { MID: 1.0, FWD: 0.9, DEF: 0.7, GK: 0.1 } },
-  { key: "saves",    label: "SAVES",    positionWeights: { GK: 1.0, DEF: 0, MID: 0, FWD: 0 } },
-  { key: "cards",    label: "CARDS",    positionWeights: { DEF: 1.0, MID: 0.9, FWD: 0.5, GK: 0.2 } },
-  { key: "setpiece", label: "SETPIECE", positionWeights: { MID: 1.0, FWD: 0.7, DEF: 0.4, GK: 0.1 } },
-  { key: "defense",  label: "DEFENSE",  positionWeights: { DEF: 1.0, MID: 0.8, FWD: 0.2, GK: 0.1 } },
-  { key: "passing",  label: "PASSING",  positionWeights: { MID: 1.0, FWD: 0.8, DEF: 0.5, GK: 0.1 } },
-]
-
-// Pre-tournament fallback: rank by position-affinity × rating. Once
-// paid-API stats land, swap to a backend-driven /api/players/featured
-// endpoint that reads competition_scores per axis.
-function topByAxis(axis: TopRatedAxis): typeof ALL_PLAYERS {
-  const cfg = TOP_RATED_AXES.find((a) => a.key === axis)
-  if (!cfg) return []
-  return [...ALL_PLAYERS]
-    .map((p) => ({ p, score: p.rating * (cfg.positionWeights[p.position] ?? 0) }))
-    .filter((entry) => entry.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 10)
-    .map((entry) => entry.p)
-}
-
-// Rank → token name the rest of the file uses for chip backgrounds /
-// text colour. Keeps the JSX tidy.
-function rankTone(rank: PlayerRank): "wc" | "el" | "ft" | "sq" {
-  if (rank === "world-class") return "wc"
-  if (rank === "elite") return "el"
-  if (rank === "first-team") return "ft"
-  return "sq"
-}
-
-// Inline CSS variables per rank — mono badges and list avatars use
-// these via `style` so we don't spin up one class per rank.
-const rankBgVar: Record<"wc" | "el" | "ft" | "sq", string> = {
-  wc: "var(--rank-worldclass-soft)",
-  el: "var(--rank-elite-soft)",
-  ft: "var(--rank-firstteam-soft)",
-  sq: "var(--rank-squad-soft)",
-}
-const rankFgVar: Record<"wc" | "el" | "ft" | "sq", string> = {
-  wc: "var(--rank-worldclass)",
-  el: "var(--rank-elite)",
-  ft: "var(--rank-firstteam)",
-  sq: "var(--rank-squad)",
-}
+import {
+  FEATURED_PLAYERS,
+  TOP_RATED_AXES,
+  TOP_RATED_TO_SORT,
+  topByAxis,
+  type TopRatedAxis,
+} from "./dashboard-data"
+import { TopRatedPiece } from "./top-rated-piece"
+import { QuickActions } from "./quick-actions"
+import { PrizePoolCard } from "./prize-pool-card"
+import { RecentSalesRail, type RecentSale } from "./recent-sales-rail"
 
 // ---- API data shape -------------------------------------------------------
 
@@ -547,132 +467,24 @@ export function Dashboard() {
               linkHref="/marketplace?tab=activity"
               linkText="Activity"
             >
-              {/* Scrolls vertically inside a fixed cap so up to 20
-                  sales are reachable without the section taking over
-                  the dashboard. ~5 visible at a time matches the prior
-                  layout's footprint. */}
-              <div className="max-h-[330px] overflow-y-auto -mr-1 pr-1 scrollbar-thin">
-                {dashLoading ? (
-                  Array.from({ length: 4 }).map((_, i) => (
-                    <div key={i} className="grid grid-cols-[32px_1fr_auto] gap-3.5 py-2.5 items-center">
-                      <Skeleton className="w-8 h-8 rounded-md" />
-                      <div className="space-y-1">
-                        <Skeleton className="h-3 w-24" />
-                        <Skeleton className="h-2 w-16" />
-                      </div>
-                      <Skeleton className="h-4 w-12" />
-                    </div>
-                  ))
-                ) : data.recentSales.length > 0 ? (
-                  data.recentSales.slice(0, 20).map((sale, i, arr) => {
-                    const tone = rankTone(sale.rank as PlayerRank)
-                    const handle = () => {
-                      if (sale.cardId) openCardById(sale.cardId, sale.playerName, sale.playerId)
-                      else if (sale.playerId) openPlayerFloor(sale.playerId, sale.playerName)
-                      else router.push(`/marketplace?q=${encodeURIComponent(sale.playerName)}`)
-                    }
-                    return (
-                      <button
-                        key={sale.cardId || `${sale.playerName}-${i}`}
-                        onClick={handle}
-                        disabled={openingCard === sale.cardId}
-                        className={cn(
-                          "hover-lift w-full grid grid-cols-[32px_1fr_auto] gap-3.5 px-2.5 py-2.5 items-center rounded-md text-left disabled:opacity-50",
-                          i < arr.length - 1 && "border-b border-border-subtle",
-                        )}
-                      >
-                        <div
-                          className="w-8 h-8 mono tab rounded-md flex items-center justify-center text-[11px] font-bold"
-                          style={{ background: rankBgVar[tone], color: rankFgVar[tone] }}
-                        >
-                          {sale.rating}
-                        </div>
-                        <div>
-                          <div className="text-[14px] text-text-primary font-medium">{sale.playerName}</div>
-                          <div className="text-[11px] text-muted">{sale.buyer} · {sale.timeAgo}</div>
-                        </div>
-                        <div className="serif tab text-lg text-text-primary">${sale.price.toFixed(2)}</div>
-                      </button>
-                    )
-                  })
-                ) : (
-                  <EmptyState
-                    icon={<ShoppingCart />}
-                    title="No trades yet"
-                    description="Be the first to buy or sell. Your listings power the Prize Pool."
-                    size="sm"
-                  />
-                )}
-              </div>
+              <RecentSalesRail
+                sales={data.recentSales}
+                loading={dashLoading}
+                openingCardId={openingCard}
+                onClick={(sale: RecentSale) => {
+                  if (sale.cardId) openCardById(sale.cardId, sale.playerName, sale.playerId)
+                  else if (sale.playerId) openPlayerFloor(sale.playerId, sale.playerName)
+                  else router.push(`/marketplace?q=${encodeURIComponent(sale.playerName)}`)
+                }}
+              />
             </Section>
 
           </div>
 
           {/* ---- Right rail (lg+ only) — actions + disclosures ----- */}
           <div className="flex flex-col gap-6 min-w-0">
-            {/* Quick actions */}
-            <section className="tf-card p-5">
-              <h3 className="font-display text-[22px] mb-3.5">Quick actions</h3>
-              <div className="flex flex-col gap-1.5">
-                <QuickAction
-                  href="/team"
-                  icon={<UsersIcon className="w-4 h-4" />}
-                  label="Tune starting XI"
-                  sub={startersAssigned === 8 ? "Squad locked" : `${8 - startersAssigned} slot${8 - startersAssigned === 1 ? "" : "s"} vacant`}
-                />
-                <QuickAction
-                  href="/marketplace"
-                  icon={<Store className="w-4 h-4" />}
-                  label="Browse market"
-                  sub="Find undervalued picks"
-                />
-                <QuickAction
-                  href="/profile?tab=forge"
-                  icon={<Flame className="w-4 h-4" />}
-                  label="Forge cards"
-                  sub="Upgrade N → 1"
-                />
-                <QuickAction
-                  href="/marketplace?tab=barter"
-                  icon={<Handshake className="w-4 h-4" />}
-                  label="Review barters"
-                  sub="Fee-free swaps"
-                />
-              </div>
-            </section>
-
-            {/* Prize Pool — sits below Quick actions so the contribution
-                disclosure is adjacent to the actions that fund it
-                (browse / barter / forge). S0 disclosure stays explicit. */}
-            <section
-              className="rounded-lg border border-border-subtle p-5 flex flex-col"
-              style={{ background: "linear-gradient(180deg, var(--surface-raised) 0%, var(--surface-elevated) 100%)" }}
-            >
-              <div className="eyebrow eyebrow-acid">Prize Pool</div>
-              <div className="serif tab text-[44px] leading-none mt-2 text-text-primary">
-                {formatCurrency(Number(prizePool) || 0)}
-              </div>
-              <p className="text-[14px] text-muted mt-2.5 leading-snug">
-                5% of marketplace fees flow here. S0 pays out in packs + Elite
-                cards; cash payouts begin with the 2026/27 club season.
-              </p>
-              <div className="mt-4 pt-4 border-t border-border-subtle">
-                <div className="flex justify-between items-baseline">
-                  <span className="text-[12px] text-muted">Your contribution</span>
-                  <span className="mono tab text-[14px] text-text-primary">$0.00</span>
-                </div>
-                <div className="flex justify-between items-baseline mt-2.5">
-                  <span className="text-[12px] text-muted">Top 1,000 tier</span>
-                  <span className="mono tab text-[14px] text-primary">5 Elite cards</span>
-                </div>
-                <div className="flex justify-between items-baseline mt-2.5">
-                  <span className="text-[12px] text-muted">Winner tier</span>
-                  <span className="text-[14px] text-text-primary">1-of-1 Elite card</span>
-                </div>
-              </div>
-            </section>
-
-            {/* Signed-out CTA */}
+            <QuickActions startersAssigned={startersAssigned} />
+            <PrizePoolCard prizePool={prizePool} />
             {!isAuthenticated && (
               <section className="tf-card p-5">
                 <h3 className="font-display text-[22px] mb-1">Join the game</h3>
@@ -732,173 +544,3 @@ function Section({ title, subtitle, linkHref, linkText, children }: {
   )
 }
 
-function QuickAction({ href, icon, label, sub }: { href: string; icon: React.ReactNode; label: string; sub: string }) {
-  return (
-    <Link
-      href={href}
-      className="hover-lift flex items-center gap-3 p-2.5 rounded-md border border-transparent"
-    >
-      <div className="w-8 h-8 rounded-sm bg-surface-elevated border border-border-subtle flex items-center justify-center text-text-secondary">
-        {icon}
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="text-[14px] font-medium text-text-primary truncate">{label}</div>
-        <div className="text-[11px] text-muted truncate">{sub}</div>
-      </div>
-      <ChevronRight className="w-3.5 h-3.5 text-muted flex-shrink-0" />
-    </Link>
-  )
-}
-
-// ----------------------------------------------------------------
-// Top Rated rail piece — stat-led, no card face
-// ----------------------------------------------------------------
-//
-// Compact tile sized for the horizontal rail. Drops the FIFA-card
-// visual entirely — rank communicated via a TCG-style frame +
-// top strip (tier letter chip + rank label, mirroring the player
-// card's chrome). Corner registration marks + halftone overlay
-// echo the printed-card design language.
-//
-// Stat Points cell is filtered OUT here (kept only on the
-// marketplace browse rows where the 4th cell carries the comp's
-// sort score). The home rail leads with the underlying stats —
-// users want to see HOW the player performed, not just the
-// derived score.
-
-function tierLetter(rank: PlayerRank): string {
-  return ({ "world-class": "T1", "elite": "T2", "first-team": "T3", "squad-player": "T4" } as const)[rank]
-}
-
-function TopRatedPiece({
-  player, sortBy, stats, onClick, disabled,
-}: {
-  player: Player
-  sortBy: SortKey
-  stats: PlayerBrowseStats | undefined
-  onClick: () => void
-  disabled?: boolean
-}) {
-  // Home tile renames the comp-derived cell from "Stat Points" /
-  // "Match Points" to plain "Points" — at home we don't need the
-  // disambiguation language the marketplace uses; users know they're
-  // looking at the player's points for whatever axis is selected.
-  const cells: StatCell[] = getRelevantStats(sortBy, player.position, player.subPosition, stats ?? EMPTY_BROWSE_STATS)
-    .map((c) => (c.label === "Stat Points" || c.label === "Match Points") ? { ...c, label: "Points" } : c)
-  const rankVar = `var(--rank-${player.rank.replace(/-/g, "")})`
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className="relative flex-shrink-0 w-[150px] text-left disabled:opacity-50 hover:opacity-95 transition-opacity overflow-hidden"
-      style={{
-        background: `linear-gradient(180deg, color-mix(in srgb, ${rankVar} 14%, var(--card)) 0%, var(--card) 65%)`,
-        border: `4px solid color-mix(in srgb, ${rankVar} 90%, transparent)`,
-        boxShadow: `inset 0 0 0 2px color-mix(in srgb, ${rankVar} 32%, transparent), 4px 4px 0 var(--ink)`,
-      }}
-    >
-      {/* Halftone overlay — borrowed from .tex-halftone, fine dot
-          grid that reads as printed paper rather than flat web fill. */}
-      <div
-        aria-hidden
-        className="absolute inset-0 pointer-events-none tex-halftone"
-        style={{ opacity: 0.4 }}
-      />
-
-      {/* Top strip — tier letter chip + rank label. Same chrome
-          language as the player card's top strip so the home rail
-          reads as a sibling of the marketplace cards. */}
-      <div
-        className="relative flex items-center justify-between px-2.5 py-1.5"
-        style={{
-          background: "rgba(11,11,12,0.85)",
-          borderBottom: `1px solid color-mix(in srgb, ${rankVar} 35%, transparent)`,
-        }}
-      >
-        <div className="flex items-center gap-1.5">
-          <span
-            className="mono font-bold"
-            style={{
-              fontSize: 9,
-              letterSpacing: "0.06em",
-              padding: "1.5px 4px",
-              background: rankVar,
-              color: "var(--ink)",
-            }}
-          >
-            {tierLetter(player.rank)}
-          </span>
-          <span
-            className="mono"
-            style={{
-              fontSize: 8,
-              fontWeight: 700,
-              color: rankVar,
-              letterSpacing: "0.16em",
-              textTransform: "uppercase",
-            }}
-          >
-            {RANK_LABELS[player.rank]}
-          </span>
-        </div>
-      </div>
-
-      {/* Corner registration marks — printed-card signature. */}
-      {([
-        { top: 6, left: 6 },
-        { top: 6, right: 6 },
-        { bottom: 6, left: 6 },
-        { bottom: 6, right: 6 },
-      ] as const).map((pos, i) => (
-        <svg
-          key={i}
-          aria-hidden
-          className="absolute pointer-events-none"
-          style={{ ...pos, width: 7, height: 7, opacity: 0.45 }}
-          viewBox="0 0 14 14"
-        >
-          <path d="M0 7 H14 M7 0 V14" stroke={rankVar.replace("var(", "").replace(")", "") === rankVar ? rankVar : rankVar} strokeWidth="0.7" />
-          <circle cx="7" cy="7" r="2.5" fill="none" stroke={rankVar} strokeWidth="0.7" />
-        </svg>
-      ))}
-
-      <div className="relative px-3 pt-2.5 pb-3">
-        <div
-          className="font-display uppercase text-[15px] leading-none truncate tracking-tight text-text-primary"
-        >
-          {player.shortName || player.name}
-        </div>
-        <div
-          className="mono uppercase text-[8.5px] tracking-[0.1em] truncate mt-1"
-          style={{ color: `color-mix(in srgb, ${rankVar} 65%, var(--text-secondary))` }}
-        >
-          {player.nationalityCode} · {player.subPosition ?? player.position}
-        </div>
-        <div className="mt-3 space-y-1">
-          {cells.map((cell, i) => (
-            <TopRatedRow key={`${cell.label}-${i}`} cell={cell} />
-          ))}
-        </div>
-      </div>
-    </button>
-  )
-}
-
-function TopRatedRow({ cell }: { cell: StatCell }) {
-  const value = cell.value ?? 0
-  const display = cell.decimals != null
-    ? value.toFixed(cell.decimals)
-    : value.toLocaleString()
-  return (
-    <div className="flex items-baseline justify-between gap-2">
-      <span className="mono uppercase text-[9px] text-muted tracking-[0.06em] truncate">
-        {cell.label}
-      </span>
-      <span className="serif tab text-xs text-text-primary shrink-0">
-        {display}
-        {cell.suffix && <span className="text-[9px] text-muted ml-0.5">{cell.suffix}</span>}
-      </span>
-    </div>
-  )
-}

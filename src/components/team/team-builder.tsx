@@ -4,12 +4,11 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { Pencil, Check } from "lucide-react"
 import { PlayerCard, Squad, getPlayerPositions } from "@/types"
 import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
 import { FORMATIONS, type FormationConfig } from "@/lib/formations"
 import { compAccent, DEFAULT_COMP_ID } from "@/lib/competitions-meta"
 import { useAppStore } from "@/lib/store"
-import { LineupFillToggle } from "./lineup-fill-toggle"
-import { PitchSlot, MobilePitchSlot, PitchMetricToggle, type Slot } from "./pitch-slots"
+import { type Slot } from "./pitch-slots"
+import { MobilePitch, DesktopPitch } from "./pitch-views"
 import { SaveSquadPrompt } from "./save-squad-prompt"
 import { BenchSection } from "./bench-section"
 import { AvailableCardsSection } from "./available-cards-section"
@@ -422,216 +421,42 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }
         <FormationPicker currentFormationId={formation.id} onChange={handleFormationChange} />
       )}
 
-      {/* ---- Mobile portrait pitch (md-down) -----------------------------
-          No rounded corners / outer padding — flush full-bleed strip so
-          the 62px avatar-dot slots read as the focus. */}
-      <section
-        className="md:hidden relative overflow-hidden"
-        style={{
-          height: 520,
-          background: `
-            radial-gradient(100% 70% at 50% 20%, var(--pitch-glow) 0%, transparent 60%),
-            linear-gradient(180deg, var(--pitch-mobile-stadium) 0%, var(--pitch-mobile-stadium-end) 100%)
-          `,
-        }}
-      >
-        {/* Sprint-6 v5 chrome — per-comp accent stripe across the
-            top of the pitch so the surface reads as part of the same
-            stadium-scoreboard family as the dashboard carousel and
-            ONE-THING chip. z-10 sits above the pitch background +
-            stripes but below the page-level comp dropdown (z-30) so
-            opening the dropdown doesn't get sliced by this strip. */}
-        <div
-          aria-hidden
-          className="absolute top-0 left-0 right-0 z-10"
-          style={{ height: 3, background: accent }}
-        />
-        {/* Soft accent glow tucked into the upper-centre of the
-            pitch — adds the comp colour as a stadium-light wash
-            without disturbing the green pitch identity. */}
-        <div
-          aria-hidden
-          className="absolute pointer-events-none"
-          style={{
-            inset: 0,
-            background: `radial-gradient(60% 28% at 50% 0%, color-mix(in srgb, ${accent} 22%, transparent) 0%, transparent 70%)`,
-          }}
-        />
-        {/* Metric toggle — top-right of the pitch, above the forwards
-            row. Switches the giant rating number on every lineup card
-            from "rating" (FIFA card overall) to "avg pts" (sum / matches
-            played). Pre-tournament avg renders as "—" everywhere. */}
-        <PitchMetricToggle metric={pitchMetric} onChange={setPitchMetric} className="absolute top-2 right-2 z-20" />
-        {/* Lineup Fill — top-left, mirrored against the metric toggle.
-            Compact pill so it doesn't compete with the lineup cards. */}
-        {compId && <LineupFillToggle compId={compId} className="absolute top-2 left-2 z-20" />}
-        {/* Vertical stripes — mowed-turf for the portrait orientation. */}
-        <div
-          className="absolute inset-0"
-          aria-hidden
-          style={{
-            background: `repeating-linear-gradient(180deg,
-              var(--pitch-stripe-a) 0 52px,
-              var(--pitch-stripe-b) 52px 104px)`,
-          }}
-        />
 
-        {/* Pitch lines — portrait. Drawn in a viewport-stretched SVG so
-            the markings scale proportionally regardless of device width. */}
-        <svg
-          viewBox="0 0 100 180"
-          preserveAspectRatio="none"
-          className="absolute inset-0 w-full h-full pointer-events-none"
-          aria-hidden
-        >
-          <g stroke="var(--pitch-line)" strokeWidth="0.25" fill="none">
-            <rect x="2" y="2" width="96" height="176" />
-            <line x1="2" y1="90" x2="98" y2="90" />
-            <circle cx="50" cy="90" r="10" />
-            <rect x="25" y="2" width="50" height="22" />
-            <rect x="25" y="156" width="50" height="22" />
-            <rect x="38" y="2" width="24" height="10" />
-            <rect x="38" y="168" width="24" height="10" />
-          </g>
-        </svg>
-
-        {/* Avatar-dot slots, absolutely positioned by row/col percentages.
-            Order top→bottom: FWD → MID → DEF → GK. */}
-        {slots.map((slot) => {
-          // Row → Y percentage mapping (portrait pitch).
-          const yPct = slot.row === 1 ? 18 : slot.row === 2 ? 44 : slot.row === 3 ? 70 : 88
-          // X% distributes evenly across the row's slots.
-          const col = slot.col - 1
-          const n = slot.totalInRow
-          const xPct = n === 1 ? 50 : 18 + (col * (64 / Math.max(1, n - 1)))
-          return (
-            <MobilePitchSlot
-              key={slot.key}
-              slot={slot}
-              x={xPct}
-              y={yPct}
-              card={starters[slot.key] || null}
-              isCaptain={captainId === starters[slot.key]?.id}
-              isSelected={selectedSlot === slot.key}
-              displayValue={
-                pitchMetric === "avgPoints" && starters[slot.key]
-                  ? avgPoints[starters[slot.key]!.playerId] ?? null
-                  : undefined
-              }
-              onSlotClick={() => handleSlotClick(slot.key)}
-              onCardTap={handleCardSelect}
-              onSetCaptain={() => {
-                const c = starters[slot.key]
-                if (c) setCaptainId(c.id)
-              }}
-              onRemove={() => handleRemoveCard(slot.key)}
-            />
-          )
-        })}
-      </section>
+      <MobilePitch
+        slots={slots}
+        starters={starters}
+        selectedSlot={selectedSlot}
+        captainId={captainId}
+        avgPoints={avgPoints}
+        pitchMetric={pitchMetric}
+        setPitchMetric={setPitchMetric}
+        accent={accent}
+        compId={compId}
+        onSlotClick={handleSlotClick}
+        onCardTap={handleCardSelect}
+        onSetCaptain={(cardId) => setCaptainId(cardId)}
+        onRemoveCard={handleRemoveCard}
+      />
 
       <div className="px-5 md:px-10 pt-4 md:pt-6 pb-6 space-y-6">
-        {/* ---- Desktop pitch (md-up) ------------------------------------- */}
-        <section
-          className="hidden md:block relative rounded-2xl border border-border-subtle p-5 md:p-8 overflow-hidden"
-          style={{
-            background: "linear-gradient(180deg, var(--pitch-stadium) 0%, var(--pitch-stadium-end) 100%)",
-            minHeight: 720,
-          }}
-        >
-          {/* Sprint-6 v5 chrome — per-comp accent stripe across the
-              top of the pitch and a soft accent wash tucked into
-              the upper edge. Same chrome language as the dashboard
-              carousel slide and ONE-THING chip so the team builder
-              reads as a sibling surface. z-10 stays under the page-
-              level comp dropdown (z-30). */}
-          <div
-            aria-hidden
-            className="absolute top-0 left-0 right-0 z-10"
-            style={{ height: 4, background: accent }}
-          />
-          <div
-            aria-hidden
-            className="absolute pointer-events-none"
-            style={{
-              inset: 0,
-              background: `radial-gradient(50% 22% at 50% 0%, color-mix(in srgb, ${accent} 18%, transparent) 0%, transparent 70%)`,
-            }}
-          />
-          {/* Metric toggle (desktop). Same affordance as the mobile pitch
-              header — sits flush in the top-right corner above the
-              forwards row. */}
-          <PitchMetricToggle metric={pitchMetric} onChange={setPitchMetric} className="absolute top-3 right-3 z-20" />
-          {compId && <LineupFillToggle compId={compId} className="absolute top-3 left-3 z-20" />}
-
-          {/* Broadcast layers: mowed-turf stripes + subtle grid overlay. */}
-          <div className="pitch-stripes absolute inset-0 opacity-60" aria-hidden />
-          <div className="pitch-grid absolute inset-0 opacity-25" aria-hidden />
-
-          {/* Pitch markings — halfway line, center circle, both penalty boxes. */}
-          <svg className="absolute inset-0 w-full h-full pointer-events-none" aria-hidden>
-            <g stroke="var(--pitch-line)" strokeWidth="1.5" fill="none">
-              <line x1="4%" y1="50%" x2="96%" y2="50%" />
-              <circle cx="50%" cy="50%" r="70" />
-              <circle cx="50%" cy="50%" r="3" fill="var(--pitch-line-strong)" stroke="none" />
-              <rect x="22%" y="2%" width="56%" height="18%" />
-              <rect x="32%" y="2%" width="36%" height="8%" />
-              <rect x="22%" y="80%" width="56%" height="18%" />
-              <rect x="32%" y="90%" width="36%" height="8%" />
-            </g>
-          </svg>
-
-          {/* Broadcast labels — pushed below the toggles so the top
-              edge of the pitch is clear (Lineup Fill on the left,
-              rating/avg-pts on the right). */}
-          <div className="absolute top-12 left-5 flex items-center gap-2.5 z-10">
-            <span
-              aria-hidden
-              className="tf-pulse"
-              style={{ width: 6, height: 6, borderRadius: "50%", background: accent, display: "inline-block" }}
-            />
-            <span className="eyebrow text-text-secondary">Formation · {formation.label}</span>
-          </div>
-          <div className="absolute top-12 right-5 mono text-[10px] text-muted tracking-[0.1em] z-10">
-            {filledCount} / {totalStarters} STARTERS
-          </div>
-
-          {/* Rows — FWD / MID / DEF / GK from top to bottom. */}
-          <div className="relative h-full flex flex-col justify-around pt-10 pb-5 min-h-[640px]">
-            {[1, 2, 3, 4].map((row) => {
-              const rowSlots = slots.filter((s) => s.row === row)
-              return (
-                <div key={row} className={cn(
-                  "flex justify-around items-start",
-                  rowSlots.length === 1 && "justify-center",
-                  rowSlots.length > 1 && "px-[6%]",
-                )}>
-                  {rowSlots.map((slot) => (
-                    <PitchSlot
-                      key={slot.key}
-                      slot={slot}
-                      card={starters[slot.key] || null}
-                      isSelected={selectedSlot === slot.key}
-                      isCaptain={captainId === starters[slot.key]?.id}
-                      displayValue={
-                        pitchMetric === "avgPoints" && starters[slot.key]
-                          ? avgPoints[starters[slot.key]!.playerId] ?? null
-                          : undefined
-                      }
-                      onSlotClick={() => handleSlotClick(slot.key)}
-                      onCardTap={handleCardSelect}
-                      onSetCaptain={() => {
-                        const c = starters[slot.key]
-                        if (c) setCaptainId(c.id)
-                      }}
-                      onRemove={() => handleRemoveCard(slot.key)}
-                    />
-                  ))}
-                </div>
-              )
-            })}
-          </div>
-        </section>
+        <DesktopPitch
+          slots={slots}
+          starters={starters}
+          selectedSlot={selectedSlot}
+          captainId={captainId}
+          avgPoints={avgPoints}
+          pitchMetric={pitchMetric}
+          setPitchMetric={setPitchMetric}
+          accent={accent}
+          compId={compId}
+          onSlotClick={handleSlotClick}
+          onCardTap={handleCardSelect}
+          onSetCaptain={(cardId) => setCaptainId(cardId)}
+          onRemoveCard={handleRemoveCard}
+          formationLabel={formation.label}
+          filledCount={filledCount}
+          totalStarters={totalStarters}
+        />
 
         <BenchSection
           bench={bench}

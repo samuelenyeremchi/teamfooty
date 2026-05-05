@@ -26,7 +26,10 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
   const [thread, setThread] = useState<ThreadMsg[]>([])
   const [currentOffer, setCurrentOffer] = useState<CardInfo[]>([])
   const [counterOffer, setCounterOffer] = useState<CardInfo[]>([])
-  const [otherCards, setOtherCards] = useState<any[]>([])
+  // /api/collection rows we render against the other party's
+  // inventory. Only id + playerId are read; the rest of the row goes
+  // unused so we keep the type minimal.
+  const [otherCards, setOtherCards] = useState<{ id: string; playerId: string }[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
   const [selectedCards, setSelectedCards] = useState<Set<string>>(new Set())
@@ -63,8 +66,12 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
       setLoading(true)
       await reload()
 
-      // Load other party's collection for counter-offering
-      const targetId = isProposer ? (offer as any).counter_by : offer.proposer_id
+      // Load other party's collection for counter-offering. counter_by
+      // isn't on the BarterOffer type yet (server-only field that the
+      // negotiate flow sets) — narrow via a record cast.
+      const targetId = isProposer
+        ? (offer as unknown as Record<string, string | undefined>).counter_by
+        : offer.proposer_id
       if (targetId) {
         try {
           const res = await fetch(`/api/collection?userId=${targetId}`)
@@ -366,7 +373,7 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
                 ) : loading ? (
                   <p className="text-muted text-sm">{loadError ? "Failed to load collection" : "Loading their collection..."}</p>
                 ) : (
-                  otherCards.map((c: any) => {
+                  otherCards.map((c) => {
                     const player = getPlayerById(c.playerId)
                     if (!player) return null
                     return (

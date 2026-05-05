@@ -69,7 +69,11 @@ export function Leaderboard() {
   const [totalActive, setTotalActive] = useState(0)
   const [rounds, setRounds] = useState<RoundInfo[]>([])
   const [pool, setPool] = useState<PoolSnapshot | null>(null)
-  const [loading, setLoading] = useState(true)
+  // Leaderboard loading is derived: we know what (comp, tab) is
+  // currently rendered (`fetchedKey`); when the user switches comp or
+  // tab, the new key is ahead of fetchedKey until the response lands.
+  // Avoids setLoading(true) inside the effect (React 19 lint flag).
+  const [fetchedKey, setFetchedKey] = useState<string | null>(null)
   const [fetchError, setFetchError] = useState(false)
 
   const comp = getCompMeta(selectedCompId)
@@ -89,10 +93,10 @@ export function Leaderboard() {
   }, [selectedCompId])
 
   // ---- Fetch leaderboard for (comp, tab) ----
+  const requestKey = `${selectedCompId}|${tab}|${userId ?? ""}`
+  const loading = fetchedKey !== requestKey
   useEffect(() => {
     let cancelled = false
-    setLoading(true)
-    setFetchError(false)
     const params = new URLSearchParams({ compId: selectedCompId })
     if (tab !== TOTAL_TAB) params.set("roundId", tab)
     if (userId) params.set("userId", userId)
@@ -103,17 +107,22 @@ export function Leaderboard() {
         if (cancelled) return
         if (d.error) {
           setFetchError(true)
-          return
+        } else {
+          setEntries(d.entries ?? [])
+          setUserEntry(d.userEntry ?? null)
+          setTotalActive(d.totalActive ?? 0)
+          setFetchError(false)
         }
-        setEntries(d.entries ?? [])
-        setUserEntry(d.userEntry ?? null)
-        setTotalActive(d.totalActive ?? 0)
+        setFetchedKey(requestKey)
       })
-      .catch(() => { if (!cancelled) setFetchError(true) })
-      .finally(() => { if (!cancelled) setLoading(false) })
+      .catch(() => {
+        if (cancelled) return
+        setFetchError(true)
+        setFetchedKey(requestKey)
+      })
 
     return () => { cancelled = true }
-  }, [selectedCompId, tab, userId])
+  }, [selectedCompId, tab, userId, requestKey])
 
   // ---- Fetch pool snapshot — drives per-row Pool Share Estimate ----
   useEffect(() => {

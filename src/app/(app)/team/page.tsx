@@ -102,6 +102,34 @@ export default function TeamPage() {
     captainCardId: squad.captainCardId,
   }), [squad, cards])
 
+  // Squad strength for Vicente's details band. Hoisted above the
+  // empty-state early return so React's rules-of-hooks rule is
+  // satisfied — every render path calls these memos in the same order.
+  const squadStrength = useMemo(() => {
+    const cardById = new Map<string, PlayerCard>(cards.map((c) => [c.id, c]))
+    const slotKeys = getStarterSlotKeys(squad.formationId || "1-3-3-1")
+    type SquadRec = Record<string, string | null | unknown>
+    const squadRec = squad as SquadRec
+    const starters = slotKeys
+      .map((k) => squadRec[k])
+      .filter((v): v is string => typeof v === "string")
+      .map((id) => cardById.get(id))
+      .filter((c): c is PlayerCard => Boolean(c))
+    const benchIds = (squad.bench ?? []) as (string | null)[]
+    const benchCards = benchIds
+      .filter((id): id is string => typeof id === "string")
+      .map((id) => cardById.get(id))
+      .filter((c): c is PlayerCard => Boolean(c))
+    return calculateSquadStrength(starters, benchCards, squad.captainCardId ?? null)
+  }, [cards, squad])
+
+  // Captain name for Vicente's details band. Same hoist rationale.
+  const captainName = useMemo(() => {
+    if (!squad.captainCardId) return null
+    const c = cards.find((card) => card.id === squad.captainCardId)
+    return c?.player.shortName ?? null
+  }, [cards, squad.captainCardId])
+
   // Empty-state — same gate as before, applies regardless of comp.
   if (!hasClaimed || cards.length === 0) {
     return (
@@ -172,32 +200,6 @@ export default function TeamPage() {
   const currentRound = roundInfo?.rounds.find((r) => r.id === roundInfo.currentRoundId) ?? null
   const currentRoundLabel = currentRound?.roundLabel ?? null
   const currentLockAt = currentRound ? new Date(currentRound.lockAt) : null
-
-  // Squad strength for Vicente's details band.
-  const squadStrength = useMemo(() => {
-    const cardById = new Map<string, PlayerCard>(cards.map((c) => [c.id, c]))
-    const slotKeys = getStarterSlotKeys(squad.formationId || "1-3-3-1")
-    type SquadRec = Record<string, string | null | unknown>
-    const squadRec = squad as SquadRec
-    const starters = slotKeys
-      .map((k) => squadRec[k])
-      .filter((v): v is string => typeof v === "string")
-      .map((id) => cardById.get(id))
-      .filter((c): c is PlayerCard => Boolean(c))
-    const benchIds = (squad.bench ?? []) as (string | null)[]
-    const benchCards = benchIds
-      .filter((id): id is string => typeof id === "string")
-      .map((id) => cardById.get(id))
-      .filter((c): c is PlayerCard => Boolean(c))
-    return calculateSquadStrength(starters, benchCards, squad.captainCardId ?? null)
-  }, [cards, squad])
-
-  // Captain name for Vicente's details band.
-  const captainName = useMemo(() => {
-    if (!squad.captainCardId) return null
-    const c = cards.find((card) => card.id === squad.captainCardId)
-    return c?.player.shortName ?? null
-  }, [cards, squad.captainCardId])
 
   return (
     <div className="relative">

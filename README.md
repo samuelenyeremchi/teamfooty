@@ -127,11 +127,9 @@ Vercel deploys preview builds on every PR push. `main` deploys to production.
 - `CONTRIBUTING.md` — code conventions, commit format, PR rules
 - `DEPLOY.md` — production deploy runbook
 - `OPERATIONS_RUNBOOK.md` — incident playbooks (settlement, payout, recovery)
-- `TESTING.md` / `STRESS_TESTING.md` — test strategy + load-test scripts
 - `docs/ROADMAP.md` — phase-by-phase build plan
 - `docs/DESIGN_SPECS.md` — design system + token reference
 - `docs/REWARDS_POOL.md` — pool mechanics + per-comp split math
-- `docs/SESSION_HANDOFF.md` — most recent session handoff notes
 
 When in doubt: open the file, read the comment block at the top. Every non-trivial file documents what it does and why.
 

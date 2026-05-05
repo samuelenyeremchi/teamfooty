@@ -25,6 +25,7 @@ import { BarterSheet } from "@/components/ui/barter-sheet"
 import { cn } from "@/lib/utils"
 import type { PlayerCard } from "@/types"
 import type { BarterOffer } from "./barter-carousel"
+import { PlayerSearchPicker } from "./player-search-picker"
 
 type SubTab = "on-mine" | "all" | "mine"
 
@@ -163,22 +164,15 @@ export function BarterTab({
 
             {/* Search for wanted player */}
             <div className="mb-4">
-              <label htmlFor="barter-want-search" className="text-muted text-xs block mb-1">I want this player:</label>
-              <input id="barter-want-search" type="text" placeholder="Search player name..." value={offerSearch}
-                onChange={(e) => { setOfferSearch(e.target.value); setOfferPlayer(null) }}
-                className="w-full bg-background border border-card-border rounded-md px-4 py-2.5 text-foreground text-sm placeholder:text-muted focus:outline-none focus:border-primary" />
-              {offerSearch.length >= 2 && !offerPlayer && (
-                <div className="mt-2 bg-background border border-card-border rounded-md max-h-48 overflow-y-auto">
-                  {ALL_PLAYERS.filter((p) => p.name.toLowerCase().includes(offerSearch.toLowerCase()) || p.shortName.toLowerCase().includes(offerSearch.toLowerCase())).slice(0, 8).map((p) => (
-                    <button key={p.id} onClick={() => { setOfferPlayer(p.id); setOfferSearch(p.shortName); loadBarterOffers(p.id) }}
-                      className="w-full text-left px-4 py-2 hover:bg-foreground/5 flex items-center gap-3 text-sm">
-                      <span className={cn("text-[10px] font-bold px-1.5 py-0.5 rounded text-foreground", p.position === "GK" ? "bg-yellow-500" : p.position === "DEF" ? "bg-blue-500" : p.position === "MID" ? "bg-green-500" : "bg-red-500")}>{p.position}</span>
-                      <span className="text-foreground">{p.shortName}</span>
-                      <span className="text-muted text-xs">{p.nationality}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
+              <PlayerSearchPicker
+                search={offerSearch}
+                onSearchChange={(s) => { setOfferSearch(s); setOfferPlayer(null) }}
+                selectedPlayerId={offerPlayer}
+                onSelect={(id, shortName) => { setOfferPlayer(id); setOfferSearch(shortName); loadBarterOffers(id) }}
+                inputId="barter-want-search"
+                labelText="I want this player:"
+                maxResults={8}
+              />
             </div>
 
             {/* Builder lives in a bottom-sheet. Opening the sheet is

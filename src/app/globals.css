@@ -826,6 +826,40 @@ a:focus-visible,
   background-clip: text;
 }
 
+/* tf-marquee — continuous horizontal scroll. Wrap N×2 copies of the
+   feed inside a flex row, animate the row by -50% to give a seamless
+   loop. Used by the home hero scoreboard's live event ticker and any
+   "broadcast bottom strip" surface. Pair with overflow:hidden on the
+   parent. */
+@keyframes tf-marquee {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+.tf-marquee {
+  animation: tf-marquee 38s linear infinite;
+}
+
+/* tex-turf — pitch surface texture for the v6 broadcast pitch. Two
+   stripe layers + halftone dot-grid stack over the base pitch color.
+   Theme-aware via the layered fills: the base color comes from
+   --pitch-stadium so dark mode stays under floodlights, light mode
+   stays daytime grass. Used on the Vicente's pitch + stat-comp
+   pitches. */
+.tex-turf {
+  background-color: var(--pitch-stadium);
+  background-image:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.30) 0 1px, transparent 1px 36px),
+    repeating-linear-gradient(0deg, rgba(34, 197, 94, 0.05) 0 36px, transparent 36px 72px),
+    radial-gradient(rgba(255, 255, 255, 0.025) 0.6px, transparent 0.7px);
+  background-size: auto, auto, 6px 6px;
+}
+[data-theme="light"] .tex-turf {
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.30) 0 1px, transparent 1px 36px),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.10) 0 36px, transparent 36px 72px),
+    radial-gradient(rgba(0, 0, 0, 0.04) 0.6px, transparent 0.7px);
+}
+
 /* =========================================================
    Reduced-motion compliance — WCAG hygiene.
    =========================================================*/
@@ -843,7 +877,10 @@ a:focus-visible,
   .toast-animate,
   .motion-entrance,
   .motion-attention,
-  .motion-reveal {
+  .motion-reveal,
+  .tf-marquee,
+  .tf-pulse,
+  .tf-foil-sweep {
     animation: none !important;
   }
 }

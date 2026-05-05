@@ -55,7 +55,7 @@ export function BottomSheet({
       {open && (
         <motion.div
           key="bottom-sheet-backdrop"
-          className="fixed inset-0 z-50 bg-black/85 flex items-end justify-stretch"
+          className="fixed inset-0 z-50 bg-black/85 flex items-end justify-stretch md:items-center md:justify-center md:p-6"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -66,26 +66,32 @@ export function BottomSheet({
             role="dialog"
             aria-modal="true"
             aria-label={ariaLabel}
-            initial={{ y: "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: "100%" }}
+            initial={{ y: "100%", opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: "100%", opacity: 0 }}
             transition={{ type: "spring", damping: 30, stiffness: 320 }}
             // Sized in `dvh` (dynamic viewport height) rather than
             // `vh` so mobile browsers don't extend the sheet under
             // the address bar / system chrome — `vh` reports the
             // FULL viewport even when the address bar is visible,
             // making `85vh` look like ~100% of the actually-visible
-            // area on iOS Safari + Chrome Android.
+            // area on iOS Safari + Chrome Android. On desktop (md+)
+            // the sheet becomes a centred dialog with rounded corners
+            // and a max width — the slide-up animation still feels
+            // natural because the spring is short.
             className={cn(
               "relative w-full bg-card border-t border-card-border rounded-t-xl overflow-hidden flex flex-col",
+              "md:max-w-2xl md:rounded-xl md:border md:border-card-border md:shadow-2xl",
               className,
             )}
             style={{ height: `${heightFraction * 100}dvh`, maxHeight: `${heightFraction * 100}dvh` }}
             onClick={(e) => e.stopPropagation()}
           >
             {/* Drag handle — pure visual on mobile; clicking it
-                doesn't drag, but it signals "this can close." */}
-            <div className="shrink-0 pt-2 pb-1 flex justify-center">
+                doesn't drag, but it signals "this can close." Hidden
+                on desktop where the sheet behaves as a centred dialog
+                and the close-X is the only affordance. */}
+            <div className="shrink-0 pt-2 pb-1 flex justify-center md:hidden">
               <span className="block w-10 h-1 rounded-full bg-foreground/20" aria-hidden />
             </div>
             {/* Close X — top right, always available. */}

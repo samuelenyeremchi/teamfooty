@@ -8,7 +8,7 @@ import { logger } from "@/lib/logger"
 import { errorResponse, supabaseErrorResponse } from "@/lib/api-errors"
 import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
 import { marketplaceSchemas, parseBody } from "@/lib/api-schemas"
-import { MARKETPLACE_FEE_RATE, PRIZE_POOL_FEE_SHARE, MAX_CARDS_PER_USER } from "@/lib/utils"
+import { MARKETPLACE_FEE_RATE, REWARDS_FEE_SHARE, MAX_CARDS_PER_USER } from "@/lib/utils"
 import { transferMockUsdc, transferCard, mintCardToUser, getAdminAddress, getPublicClient } from "@/lib/chain"
 import { CONTRACTS, areContractsDeployed } from "@/lib/contracts"
 import type { SupabaseClient } from "@supabase/supabase-js"
@@ -157,7 +157,7 @@ async function settleTrade(db: SupabaseClient, buyerId: string, sellerId: string
   // Match the RPC's rounding so the on-chain numbers reconcile with
   // trades.platform_fee / trades.prize_pool_contribution exactly.
   const platformFee   = Math.round(price * MARKETPLACE_FEE_RATE * 100) / 100
-  const prizeShare    = Math.round(platformFee * PRIZE_POOL_FEE_SHARE * 100) / 100
+  const prizeShare    = Math.round(platformFee * REWARDS_FEE_SHARE * 100) / 100
   const platformShare = Math.round((platformFee - prizeShare) * 100) / 100
   const sellerAmount  = Math.round((price - platformFee) * 100) / 100
 
@@ -814,7 +814,7 @@ export async function POST(req: NextRequest) {
           p_offer_id: offerId,
           p_card_id: cardId,
           p_fee_rate: MARKETPLACE_FEE_RATE,
-          p_prize_share: PRIZE_POOL_FEE_SHARE,
+          p_prize_share: REWARDS_FEE_SHARE,
         })
         if (rpcErr) {
           return supabaseErrorResponse(rpcErr, "fill_open_offer RPC error (accept-offer path)", {
@@ -967,7 +967,7 @@ export async function POST(req: NextRequest) {
           p_offer_id: fillId,
           p_card_id: fillCardId,
           p_fee_rate: MARKETPLACE_FEE_RATE,
-          p_prize_share: PRIZE_POOL_FEE_SHARE,
+          p_prize_share: REWARDS_FEE_SHARE,
         })
 
         if (rpcErr) {

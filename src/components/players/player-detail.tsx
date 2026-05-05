@@ -665,7 +665,7 @@ function MatchPeek({
         <div className="px-4 py-3">
           {rows.length === 0 ? (
             <p className="text-muted text-sm py-2 text-center">
-              Played {event.minutesPlayed}'. No standout events.
+              Played {event.minutesPlayed}&apos;. No standout events.
             </p>
           ) : (
             <ul className="space-y-2">

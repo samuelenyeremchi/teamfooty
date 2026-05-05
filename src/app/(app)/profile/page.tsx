@@ -148,7 +148,13 @@ function ProfilePageInner() {
   const [burnMode, setBurnMode] = useState<"upward" | "downward" | "retirement">("upward")
   const [burnSelected, setBurnSelected] = useState<Set<string>>(new Set())
   const [burnProcessing, setBurnProcessing] = useState(false)
-  const [burnResult, setBurnResult] = useState<any>(null)
+  // Server response shape varies by mode (single result vs results
+  // array vs nothing) — type the union loosely so the consumer
+  // narrows at each render site.
+  const [burnResult, setBurnResult] = useState<{
+    result?: { playerName: string; rank: string }
+    results?: { playerName: string; rank: string }[]
+  } | null>(null)
   const [burnError, setBurnError] = useState<string | null>(null)
   const [burnConfirm, setBurnConfirm] = useState(false)
 

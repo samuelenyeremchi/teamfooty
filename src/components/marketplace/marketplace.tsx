@@ -71,12 +71,12 @@ export function Marketplace() {
   // Initialize state from URL params
   const [search, setSearch] = useState(searchParams.get("q") || "")
   const [posFilter, setPosFilter] = useState<Position | "ALL">(() => {
-    const p = searchParams.get("pos")
-    return VALID_POSITIONS.includes(p as any) ? (p as Position | "ALL") : "ALL"
+    const p = searchParams.get("pos") as Position | "ALL" | null
+    return p && (VALID_POSITIONS as readonly (Position | "ALL")[]).includes(p) ? p : "ALL"
   })
   const [rarityFilter, setRarityFilter] = useState<PlayerRank | "ALL">(() => {
-    const r = searchParams.get("rarity")
-    return VALID_RANKS.includes(r as any) ? (r as PlayerRank | "ALL") : "ALL"
+    const r = searchParams.get("rarity") as PlayerRank | "ALL" | null
+    return r && (VALID_RANKS as readonly (PlayerRank | "ALL")[]).includes(r) ? r : "ALL"
   })
   const [sortBy, setSortBy] = useState<SortBy>(() => {
     // Legacy aliases are normalised here so old URLs / shared links
@@ -105,8 +105,8 @@ export function Marketplace() {
   const { cards, userId } = useAppStore()
   type TabValue = "browse" | "my-cards" | "open-offers" | "barter" | "activity"
   const [tab, setTab] = useState<TabValue>(() => {
-    const t = searchParams.get("tab")
-    return VALID_TABS.includes(t as any) ? (t as TabValue) : "browse"
+    const t = searchParams.get("tab") as TabValue | null
+    return t && (VALID_TABS as readonly TabValue[]).includes(t) ? t : "browse"
   })
 
   // Sync filters to URL params (replaces history entry, no navigation)
@@ -1005,7 +1005,7 @@ export function Marketplace() {
               />
             ) : (() => {
               // Group offers by wanted player
-              const grouped = new Map<string, any[]>()
+              const grouped = new Map<string, BarterOffer[]>()
               for (const bo of barterOffers) {
                 const key = bo.wanted_player_id
                 if (!grouped.has(key)) grouped.set(key, [])
@@ -1835,7 +1835,7 @@ function OfferRowsCarousel({ offers, iOwnThisCard, userId, cards, myOffer, onAcc
   onRefresh: () => void
 }) {
   const [page, setPage] = useState(0)
-  const [editingOffer, setEditingOffer] = useState<any>(null) // inline edit state
+  const [editingOffer, setEditingOffer] = useState<OpenOffer | null>(null) // inline edit state
   const [showMakeOffer, setShowMakeOffer] = useState(false) // inline create state
   const [editPrice, setEditPrice] = useState("")
   const [editQty, setEditQty] = useState("1")

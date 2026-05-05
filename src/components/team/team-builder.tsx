@@ -1,9 +1,8 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { Pencil, Check, X as XIcon } from "lucide-react"
+import { Pencil, Check } from "lucide-react"
 import { PlayerCard, Squad, getPlayerPositions } from "@/types"
-import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { FORMATIONS, type FormationConfig } from "@/lib/formations"
@@ -12,6 +11,8 @@ import { useAppStore } from "@/lib/store"
 import { LineupFillToggle } from "./lineup-fill-toggle"
 import { PitchSlot, MobilePitchSlot, PitchMetricToggle, type Slot } from "./pitch-slots"
 import { SaveSquadPrompt } from "./save-squad-prompt"
+import { BenchSection } from "./bench-section"
+import { AvailableCardsSection } from "./available-cards-section"
 
 interface TeamBuilderProps {
   cards: PlayerCard[]
@@ -651,93 +652,25 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }
           </div>
         </section>
 
-        {/* Bench — inline below the pitch on every breakpoint per spec
-            (was previously stuffed into a desktop right rail). Title
-            stays bare; no "no points earned" sass. */}
-        <section className="tf-card p-5">
-          <h3 className="font-display text-[22px] mb-3.5">Bench</h3>
-          <div className="flex gap-2.5">
-            {bench.map((card, i) => {
-              const benchSlot = `bench${i}`
-              return card ? (
-                <div key={i} className="relative">
-                  <PlayerCardComponent
-                    player={card.player}
-                    card={card}
-                    size="sm"
-                    onClick={() => handleCardSelect(card)}
-                    selected={selectedSlot === benchSlot}
-                  />
-                  <button
-                    onClick={() => handleRemoveCard(benchSlot)}
-                    className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-state-danger rounded-full text-white flex items-center justify-center"
-                    aria-label="Remove"
-                  >
-                    <XIcon className="w-3 h-3" />
-                  </button>
-                </div>
-              ) : (
-                <button
-                  key={i}
-                  onClick={() => handleSlotClick(benchSlot)}
-                  className={cn(
-                    "w-24 aspect-[63/88] rounded-lg border border-dashed flex items-center justify-center transition-colors",
-                    selectedSlot === benchSlot
-                      ? "border-primary bg-primary/10"
-                      : "border-border-subtle hover:border-border-soft",
-                  )}
-                >
-                  <span className="text-muted text-[11px]">Bench {i + 1}</span>
-                </button>
-              )
-            })}
-          </div>
-        </section>
+        <BenchSection
+          bench={bench}
+          selectedSlot={selectedSlot}
+          onCardSelect={handleCardSelect}
+          onSlotClick={handleSlotClick}
+          onRemoveCard={handleRemoveCard}
+        />
 
         {/* Slot for the page-owned details band — sits between Bench and
             Available so the linear flow reads pitch → bench → details
             → available. */}
         {detailsBand}
 
-        {/* Available — owned cards not in lineup or bench. Filtered by
-            the currently selected slot's position when one is active. */}
-        <section className="tf-card p-5">
-          <div className="flex items-baseline justify-between mb-2">
-            <h3 className="font-display text-[22px]">
-              {selectedSlot
-                ? `Pick a ${positionFilter || "card"}`
-                : "Available"}
-            </h3>
-            <span className="mono text-[11px] text-primary">{filteredAvailable.length} cards</span>
-          </div>
-          <p className="text-[11px] text-muted mb-3.5 leading-snug">
-            {selectedSlot
-              ? "Tap a card below to fill this slot."
-              : "Tap a pitch slot to filter by position."}
-          </p>
-
-          {filteredAvailable.length === 0 ? (
-            <div className="text-center py-5">
-              <p className="text-text-primary text-sm">No {positionFilter || ""} cards available</p>
-              <p className="text-muted text-[12px] mt-1 mb-3">Head to the marketplace to trade for more.</p>
-              <Button variant="outline" size="sm" onClick={() => window.location.href = "/marketplace"}>
-                Go to Marketplace
-              </Button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
-              {filteredAvailable.slice(0, 20).map((card) => (
-                <PlayerCardComponent
-                  key={card.id}
-                  player={card.player}
-                  card={card}
-                  size="sm"
-                  onClick={() => handleCardSelect(card)}
-                />
-              ))}
-            </div>
-          )}
-        </section>
+        <AvailableCardsSection
+          cards={filteredAvailable}
+          selectedSlot={selectedSlot}
+          positionFilter={positionFilter}
+          onCardSelect={handleCardSelect}
+        />
       </div>
 
       {/* Unsaved-changes save prompt — fires when the user taps any

@@ -216,60 +216,55 @@ export function getRelevantStats(
     case "points":
       return pointsByPosition(position, subPosition, stats)
     case "goals":
-      // 4th cell = Cristiano's points (sort key for this axis).
+      // Stat Points (Cristiano's) leads — same value the sort uses,
+      // followed by the underlying stat breakdown.
       return [
+        { label: "Stat Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
         { label: "Goals", value: stats.goals },
         { label: "Shot Att", value: stats.shotAttempts },         // scaffold — shots attempted
         { label: "On Target", value: stats.shotsOnTarget },
-        { label: "Stat Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
       ]
     case "assists":
-      // 4th cell = Lionel's points.
       return [
+        { label: "Stat Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
         { label: "Assists", value: stats.assists },
         { label: "Chances Created", value: stats.chancesCreated },
         { label: "Key Passes", value: stats.keyPasses },
-        { label: "Stat Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
       ]
     case "defense":
-      // 4th cell = Ngolo's points.
       return [
+        { label: "Stat Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
         { label: "Tackles", value: stats.tackles },
         { label: "Interceptions", value: stats.interceptions },
         { label: "Recoveries", value: stats.recoveries },         // scaffold; clearances available as fallback
-        { label: "Stat Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
       ]
     case "cards":
-      // 4th cell = Sergio's points (S26/27 placeholder scoring).
       return [
+        { label: "Stat Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
         { label: "Fouls", value: stats.foulsMade },               // scaffold
         { label: "Yellows", value: stats.yellowCards },
         { label: "Reds", value: stats.redCards },
-        { label: "Stat Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
       ]
     case "saves":
-      // 4th cell = Thibaut's points.
       return [
+        { label: "Stat Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
         { label: "Saves", value: stats.saves },
         { label: "Clean Sheets", value: stats.cleanSheets },
         { label: "Goals Conc", value: stats.goalsConceded },
-        { label: "Stat Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
       ]
     case "passing":
-      // 4th cell = Luka's points (passing maps to chance creation).
       return [
+        { label: "Stat Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
         { label: "Pass %", value: stats.passCompletionPct, decimals: 1 },
         { label: "Key Passes", value: stats.keyPasses },
         { label: "Assists", value: stats.assists },
-        { label: "Stat Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
       ]
     case "setpieces":
-      // 4th cell = Juninho's points (no live data — renders 0).
       return [
+        { label: "Stat Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
         { label: "SP Goals", value: stats.spGoals },              // scaffold
         { label: "SP Assists", value: stats.spAssists },          // scaffold
         { label: "Chances Created", value: stats.chancesCreated },
-        { label: "Stat Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
       ]
     // Floor and rating sorts don't imply a stat focus — show the
     // position-relevant defaults so the row reads with whatever's

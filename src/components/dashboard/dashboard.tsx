@@ -33,6 +33,7 @@ import { ManagerCard, type ManagerCardData } from "@/components/dashboard/manage
 import { fetchCardById, fetchListings } from "@/lib/marketplace"
 import { getStarterSlotKeys } from "@/lib/formations"
 import type { Player, PlayerCard, Position, PlayerRank } from "@/types"
+import { RANK_LABELS } from "@/types"
 import { type PlayerBrowseStats, EMPTY_BROWSE_STATS } from "@/lib/player-browse-stats"
 import { getRelevantStats, type StatCell } from "@/components/marketplace/relevant-stats"
 import type { SortKey } from "@/components/marketplace/sort-menu"
@@ -739,12 +740,21 @@ function QuickAction({ href, icon, label, sub }: { href: string; icon: React.Rea
 // Top Rated rail piece — stat-led, no card face
 // ----------------------------------------------------------------
 //
-// Compact tile sized for the horizontal rail (~140px wide). Drops
-// the FIFA-card visual entirely (users see the card on the
-// marketplace browse / player-detail surfaces). Shows the player's
-// name + nationality/position eyebrow + 4 stat rows: the same 3
-// position-relevant cells from the marketplace browse + a "Points"
-// cell with the comp's points for that axis.
+// Compact tile sized for the horizontal rail. Drops the FIFA-card
+// visual entirely — rank communicated via a TCG-style frame +
+// top strip (tier letter chip + rank label, mirroring the player
+// card's chrome). Corner registration marks + halftone overlay
+// echo the printed-card design language.
+//
+// Stat Points cell is filtered OUT here (kept only on the
+// marketplace browse rows where the 4th cell carries the comp's
+// sort score). The home rail leads with the underlying stats —
+// users want to see HOW the player performed, not just the
+// derived score.
+
+function tierLetter(rank: PlayerRank): string {
+  return ({ "world-class": "T1", "elite": "T2", "first-team": "T3", "squad-player": "T4" } as const)[rank]
+}
 
 function TopRatedPiece({
   player, sortBy, stats, onClick, disabled,
@@ -755,38 +765,105 @@ function TopRatedPiece({
   onClick: () => void
   disabled?: boolean
 }) {
+  // Drop the Stat Points cell — it lives on the market row, not here.
   const cells: StatCell[] = getRelevantStats(sortBy, player.position, player.subPosition, stats ?? EMPTY_BROWSE_STATS)
+    .filter((c) => c.label !== "Stat Points" && c.label !== "Match Points")
   const rankVar = `var(--rank-${player.rank.replace(/-/g, "")})`
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      // TCG-style rank-coloured frame — thick sharp-cornered border,
-      // doubled inner ring for the "two-stroke trading card" look.
-      // Gold = world-class, purple = elite, sky = first-team, slate
-      // = squad. No ability stats, no card face — the frame alone
-      // signals tier, the body carries the comp-relevant numbers.
-      className="flex-shrink-0 w-[140px] p-3 text-left disabled:opacity-50 hover:opacity-90 transition-opacity"
+      className="relative flex-shrink-0 w-[150px] text-left disabled:opacity-50 hover:opacity-95 transition-opacity overflow-hidden"
       style={{
-        background: `linear-gradient(180deg, color-mix(in srgb, ${rankVar} 9%, var(--card)) 0%, var(--card) 70%)`,
-        border: `4px solid color-mix(in srgb, ${rankVar} 85%, transparent)`,
-        boxShadow: `inset 0 0 0 2px color-mix(in srgb, ${rankVar} 30%, transparent)`,
+        background: `linear-gradient(180deg, color-mix(in srgb, ${rankVar} 14%, var(--card)) 0%, var(--card) 65%)`,
+        border: `4px solid color-mix(in srgb, ${rankVar} 90%, transparent)`,
+        boxShadow: `inset 0 0 0 2px color-mix(in srgb, ${rankVar} 32%, transparent), 4px 4px 0 var(--ink)`,
       }}
     >
-      <div className="text-foreground text-sm font-semibold truncate">
-        {player.shortName || player.name}
-      </div>
+      {/* Halftone overlay — borrowed from .tex-halftone, fine dot
+          grid that reads as printed paper rather than flat web fill. */}
       <div
-        className="mono uppercase text-[9px] tracking-[0.06em] truncate mt-0.5"
-        style={{ color: `color-mix(in srgb, ${rankVar} 80%, var(--text-muted))` }}
+        aria-hidden
+        className="absolute inset-0 pointer-events-none tex-halftone"
+        style={{ opacity: 0.4 }}
+      />
+
+      {/* Top strip — tier letter chip + rank label. Same chrome
+          language as the player card's top strip so the home rail
+          reads as a sibling of the marketplace cards. */}
+      <div
+        className="relative flex items-center justify-between px-2.5 py-1.5"
+        style={{
+          background: "rgba(11,11,12,0.85)",
+          borderBottom: `1px solid color-mix(in srgb, ${rankVar} 35%, transparent)`,
+        }}
       >
-        {player.nationalityCode} · {player.subPosition ?? player.position}
+        <div className="flex items-center gap-1.5">
+          <span
+            className="mono font-bold"
+            style={{
+              fontSize: 9,
+              letterSpacing: "0.06em",
+              padding: "1.5px 4px",
+              background: rankVar,
+              color: "var(--ink)",
+            }}
+          >
+            {tierLetter(player.rank)}
+          </span>
+          <span
+            className="mono"
+            style={{
+              fontSize: 8,
+              fontWeight: 700,
+              color: rankVar,
+              letterSpacing: "0.16em",
+              textTransform: "uppercase",
+            }}
+          >
+            {RANK_LABELS[player.rank]}
+          </span>
+        </div>
       </div>
-      <div className="mt-3 space-y-1">
-        {cells.map((cell, i) => (
-          <TopRatedRow key={`${cell.label}-${i}`} cell={cell} />
-        ))}
+
+      {/* Corner registration marks — printed-card signature. */}
+      {([
+        { top: 6, left: 6 },
+        { top: 6, right: 6 },
+        { bottom: 6, left: 6 },
+        { bottom: 6, right: 6 },
+      ] as const).map((pos, i) => (
+        <svg
+          key={i}
+          aria-hidden
+          className="absolute pointer-events-none"
+          style={{ ...pos, width: 7, height: 7, opacity: 0.45 }}
+          viewBox="0 0 14 14"
+        >
+          <path d="M0 7 H14 M7 0 V14" stroke={rankVar.replace("var(", "").replace(")", "") === rankVar ? rankVar : rankVar} strokeWidth="0.7" />
+          <circle cx="7" cy="7" r="2.5" fill="none" stroke={rankVar} strokeWidth="0.7" />
+        </svg>
+      ))}
+
+      <div className="relative px-3 pt-2.5 pb-3">
+        <div
+          className="font-display uppercase text-[15px] leading-none truncate tracking-tight"
+          style={{ color: "var(--paper)" }}
+        >
+          {player.shortName || player.name}
+        </div>
+        <div
+          className="mono uppercase text-[8.5px] tracking-[0.1em] truncate mt-1"
+          style={{ color: `color-mix(in srgb, ${rankVar} 80%, var(--text-muted))` }}
+        >
+          {player.nationalityCode} · {player.subPosition ?? player.position}
+        </div>
+        <div className="mt-3 space-y-1">
+          {cells.map((cell, i) => (
+            <TopRatedRow key={`${cell.label}-${i}`} cell={cell} />
+          ))}
+        </div>
       </div>
     </button>
   )

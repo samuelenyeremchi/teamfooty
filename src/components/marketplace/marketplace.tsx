@@ -34,6 +34,7 @@ import { StatStripCell } from "./stat-strip-cell"
 import { OfferDetailModal } from "./offer-detail-modal"
 import { BarterCarousel, type BarterOffer } from "./barter-carousel"
 import { MyCardsTab } from "./my-cards-tab"
+import { ListingGroupPickerModal, type PickerSort } from "./listing-group-picker-modal"
 
 
 // Sort axes — extended in design spec round 5 with comp-stat axes
@@ -192,7 +193,7 @@ export function Marketplace() {
   // this mini-picker before committing to a specific listing's modal.
   const [listingGroupPicker, setListingGroupPicker] = useState<ListingData[] | null>(null)
   // Sort order inside the multi-listing picker (small, self-contained state).
-  const [pickerSort, setPickerSort] = useState<"price-asc" | "price-desc" | "mint-asc" | "mint-desc">("price-asc")
+  const [pickerSort, setPickerSort] = useState<PickerSort>("price-asc")
   // When the user wants to make a general offer on a player from the picker
   // (not tied to a specific listing), we open the modal on the offers tab
   // using the floor listing as a stand-in. Offers are player-scoped anyway.
@@ -1339,139 +1340,19 @@ export function Marketplace() {
         </>
       )}
 
-      {/* Group picker — shown when a Browse tile has multiple listings for
-          the same player. Other sellers' listings are the primary buy list;
-          if the viewer is also selling copies of this player we split those
-          off into their own section with update/cancel entry points. The
-          footer CTA flips between "Make Offer" and "Edit Offer ($X)" based
-          on whether the viewer already has an open offer on the player. */}
-      {listingGroupPicker && listingGroupPicker.length > 0 && (() => {
-        const mine = listingGroupPicker.filter((l) => l.sellerId === userId)
-        const others = listingGroupPicker.filter((l) => l.sellerId !== userId)
-        const sortFn = (a: ListingData, b: ListingData) => {
-          switch (pickerSort) {
-            case "price-asc": return a.price - b.price
-            case "price-desc": return b.price - a.price
-            case "mint-asc": return a.mintNumber - b.mintNumber
-            case "mint-desc": return b.mintNumber - a.mintNumber
-          }
-        }
-        const sortedOthers = [...others].sort(sortFn)
-        const sortedMine = [...mine].sort(sortFn)
-        const floor = [...others].sort((a, b) => a.price - b.price)[0] ?? listingGroupPicker[0]
-        const playerName = listingGroupPicker[0].card.player.shortName
-        // Row height is ~h-14 (56px) with an 8px space-y gap — show 4 rows.
-        const visibleRowPx = 56
-        const gapPx = 8
-        const maxHeight = sortedOthers.length > 4 ? visibleRowPx * 4 + gapPx * 3 : undefined
-        // A viewer who owns a copy of this player should see the CTA swap to
-        // whatever action matches their offer state; otherwise show Make Offer
-        // (but suppress the CTA entirely if they're only a seller and have no
-        // offer — there's nothing to do on the player-level side).
-        const iOwnACopy = cards.some((c) => c.playerId === listingGroupPicker[0].playerId)
-        const canMakeOffer = !iOwnACopy || !!pickerMyOffer
-        return (
-          <div
-            className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4"
-            onClick={() => setListingGroupPicker(null)}
-          >
-            <div
-              role="dialog"
-              aria-modal="true"
-              className="bg-card border border-card-border rounded-xl max-w-md w-full max-h-[90vh] overflow-y-auto"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="p-5">
-                <div className="flex items-start justify-between mb-1 gap-3">
-                  <h3 className="text-foreground font-bold text-lg">{playerName}</h3>
-                  <select
-                    aria-label="Sort listings"
-                    value={pickerSort}
-                    onChange={(e) => setPickerSort(e.target.value as typeof pickerSort)}
-                    className="bg-background border border-card-border rounded-lg text-[11px] text-muted px-2 py-1 focus:outline-none focus:border-primary"
-                  >
-                    <option value="price-asc">Price ↑</option>
-                    <option value="price-desc">Price ↓</option>
-                    <option value="mint-asc">Mint # ↑</option>
-                    <option value="mint-desc">Mint # ↓</option>
-                  </select>
-                </div>
-                <p className="text-muted text-xs mb-4">
-                  {listingGroupPicker.length} listing{listingGroupPicker.length === 1 ? "" : "s"}
-                  {sortedOthers.length > 0 && !iOwnACopy && " — pick one to buy, or make an offer on any copy"}
-                  {sortedOthers.length > 0 && iOwnACopy && " — pick one to buy"}
-                  {sortedOthers.length === 0 && mine.length > 0 && " — only your listings for this player"}
-                </p>
-
-                {sortedOthers.length > 0 && (
-                  <div className="space-y-2 overflow-y-auto pr-1" style={{ maxHeight }}>
-                    {sortedOthers.map((l) => (
-                      <button
-                        key={l.cardId}
-                        onClick={() => { setSelectedListing(l); setListingGroupPicker(null) }}
-                        className="w-full bg-background rounded-xl px-4 py-3 flex items-center justify-between hover:bg-foreground/5 transition-colors text-left"
-                      >
-                        <div>
-                          <p className="text-foreground text-sm font-bold">${l.price.toFixed(2)}</p>
-                          <p className="text-muted text-xs">Mint #{l.mintNumber} · {l.sellerName}</p>
-                        </div>
-                        <div className="text-primary text-xs font-semibold">Buy →</div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {sortedOthers.length > 4 && (
-                  <p className="text-muted text-[11px] text-center mt-2">Scroll to see all {sortedOthers.length} other listings</p>
-                )}
-
-                {/* The viewer's own listings, visually split off so they
-                    don't act like buyable rows. Clicking routes into the
-                    owner modal on the List tab for quick update/cancel. */}
-                {sortedMine.length > 0 && (
-                  <div className={cn(sortedOthers.length > 0 && "mt-4 pt-4 border-t border-card-border/60")}>
-                    <p className="text-muted text-[11px] uppercase tracking-wide mb-2">Your listing{sortedMine.length === 1 ? "" : "s"}</p>
-                    <div className="space-y-2">
-                      {sortedMine.map((l) => (
-                        <button
-                          key={l.cardId}
-                          onClick={() => { setSelectedListing(l); setListingGroupPicker(null) }}
-                          className="w-full bg-primary/5 border border-primary/20 rounded-xl px-4 py-3 flex items-center justify-between hover:bg-primary/10 transition-colors text-left"
-                        >
-                          <div>
-                            <p className="text-foreground text-sm font-bold">${l.price.toFixed(2)}</p>
-                            <p className="text-muted text-xs">Mint #{l.mintNumber} · You</p>
-                          </div>
-                          <div className="text-primary text-xs font-semibold">Update / Cancel →</div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Player-level offer CTA — hidden when user owns a copy and
-                    hasn't made an offer (they can't buy their own stock and
-                    there's nothing to edit). */}
-                {canMakeOffer && (
-                  <button
-                    onClick={() => { setOfferModalListing(floor); setListingGroupPicker(null) }}
-                    className="w-full mt-4 bg-primary/10 border border-primary/20 rounded-xl py-2.5 text-primary text-sm font-semibold hover:bg-primary/20 transition-colors"
-                  >
-                    {pickerMyOffer
-                      ? `Edit Offer ($${pickerMyOffer.amount.toFixed(2)})`
-                      : `Make Offer on Any ${playerName}`}
-                  </button>
-                )}
-              </div>
-              <button
-                onClick={() => setListingGroupPicker(null)}
-                className="w-full py-3 text-muted text-sm hover:text-foreground transition-colors border-t border-card-border"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        )
-      })()}
+      {listingGroupPicker && listingGroupPicker.length > 0 && (
+        <ListingGroupPickerModal
+          listings={listingGroupPicker}
+          userId={userId}
+          cards={cards}
+          pickerSort={pickerSort}
+          onPickerSortChange={setPickerSort}
+          myOffer={pickerMyOffer}
+          onClose={() => setListingGroupPicker(null)}
+          onSelectListing={(l) => { setSelectedListing(l); setListingGroupPicker(null) }}
+          onMakeOffer={(floor) => { setOfferModalListing(floor); setListingGroupPicker(null) }}
+        />
+      )}
 
       {selectedListing && (
         <CardDetailModal

@@ -402,7 +402,7 @@ export function Marketplace() {
           shortcuts (per design spec round 1: marketplace is comp-
           agnostic; one inventory, one strip). HelpButton lives inside
           the strip's first cell so the page chrome stays clean. */}
-      <div className="px-5 md:px-10 pt-5">
+      <div className="px-5 md:px-10 pt-5 max-w-7xl w-full mx-auto">
         <div className="grid grid-cols-3 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden">
           <StatStripCell
             label="Season Pool"
@@ -414,7 +414,7 @@ export function Marketplace() {
         </div>
       </div>
 
-      <div className="px-5 md:px-10 pt-6 pb-16">
+      <div className="px-5 md:px-10 pt-6 pb-16 max-w-7xl w-full mx-auto">
         {/* Tabs — v2 uses an underline-style active indicator, not a pill.
             Reads quieter and lets the content below carry the weight. */}
         <div className="flex gap-1 mb-5 border-b border-border-subtle overflow-x-auto">
@@ -1303,7 +1303,14 @@ export function Marketplace() {
                       </button>
                     </div>
 
-                    <div className="-mx-5 md:-mx-10 border-y border-border-subtle bg-surface-base">
+                    <div className={cn(
+                      "-mx-5 md:-mx-10 border-y border-border-subtle bg-surface-base",
+                      // Desktop: two columns of rows side by side with
+                      // a thin vertical separator between them. The rows
+                      // already render their own bottom border so the
+                      // grid only needs to handle the column divider.
+                      "lg:grid lg:grid-cols-2 lg:[&>*:nth-child(odd)]:border-r lg:[&>*:nth-child(odd)]:border-border-subtle/50",
+                    )}>
                       {visible.map(({ player, listings: rowListings }) => (
                         <MarketPlayerRow
                           key={player.id}

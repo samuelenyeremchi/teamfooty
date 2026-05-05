@@ -364,12 +364,17 @@ export function Dashboard() {
           </div>
         )}
 
-        {/* ---- Single-column flow ---------------------------------------
-            User-specified ordering (top → bottom): In form · Wunderkinds
-            · Top rated · Your collection · Recent sales · Quick actions
-            · Prize Pool · (Signed-out CTA). Bounded to max-w-3xl on
-            desktop so the rails don't sprawl. */}
-        <div className="flex flex-col gap-6 max-w-3xl mx-auto">
+        {/* ---- Layout flow ----------------------------------------------
+            Mobile / md: single column with the user-specified ordering
+            (top → bottom): In form · Wunderkinds · Top rated · Your
+            collection · Recent sales · Quick actions · Prize Pool ·
+            (Signed-out CTA).
+            lg+: two columns — content rails on the left, action /
+            disclosure surfaces on the right. The right rail is fixed-
+            width (~360px) so the cards don't sprawl while the content
+            column gets the remaining horizontal real estate. */}
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-6 max-w-3xl lg:max-w-6xl mx-auto">
+          <div className="flex flex-col gap-6 min-w-0">
             {/* ---- Featured cards carousel — horizontal scroll, points-
                 only meta strip. Cards render player-only (no card prop)
                 so the top strip falls back to "№ POS" instead of a mint
@@ -597,6 +602,10 @@ export function Dashboard() {
               </div>
             </Section>
 
+          </div>
+
+          {/* ---- Right rail (lg+ only) — actions + disclosures ----- */}
+          <div className="flex flex-col gap-6 min-w-0">
             {/* Quick actions */}
             <section className="tf-card p-5">
               <h3 className="font-display text-[22px] mb-3.5">Quick actions</h3>
@@ -667,6 +676,7 @@ export function Dashboard() {
                 <Button onClick={login} className="w-full">Sign in</Button>
               </section>
             )}
+          </div>
         </div>
       </div>
 
@@ -851,14 +861,13 @@ function TopRatedPiece({
 
       <div className="relative px-3 pt-2.5 pb-3">
         <div
-          className="font-display uppercase text-[15px] leading-none truncate tracking-tight"
-          style={{ color: "var(--paper)" }}
+          className="font-display uppercase text-[15px] leading-none truncate tracking-tight text-text-primary"
         >
           {player.shortName || player.name}
         </div>
         <div
           className="mono uppercase text-[8.5px] tracking-[0.1em] truncate mt-1"
-          style={{ color: `color-mix(in srgb, ${rankVar} 80%, var(--text-muted))` }}
+          style={{ color: `color-mix(in srgb, ${rankVar} 65%, var(--text-secondary))` }}
         >
           {player.nationalityCode} · {player.subPosition ?? player.position}
         </div>

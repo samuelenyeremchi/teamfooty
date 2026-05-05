@@ -42,7 +42,13 @@ export function Navbar() {
       <nav
         aria-label="Primary"
         className="md:hidden fixed top-0 left-0 right-0 z-40 border-b border-border-subtle backdrop-blur-xl"
-        style={{ background: "rgba(11,11,12,0.72)", height: 52 }}
+        style={{
+          // Tinted glass off the page surface so it stays legible in
+          // both themes (dark surfaces + light surfaces) instead of
+          // the previous hardcoded near-black tint that broke light.
+          background: "color-mix(in srgb, var(--surface-base) 78%, transparent)",
+          height: 52,
+        }}
       >
         <div className="h-full flex items-center justify-between px-4">
           <GuardedLink href="/" className="flex items-baseline gap-px min-w-0">

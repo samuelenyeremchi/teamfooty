@@ -17,14 +17,14 @@ import { Ratelimit } from "@upstash/ratelimit"
 import { Redis } from "@upstash/redis"
 import { logger } from "./logger"
 
-export interface RateLimitResult {
+interface RateLimitResult {
   allowed: boolean
   remaining: number
   reset: number
   backend: "upstash" | "memory" | "upstash-fail-open"
 }
 
-export interface RateLimitOptions {
+interface RateLimitOptions {
   /** Stable identifier for the bucket (e.g., "pack", "faucet"). */
   key: string
   /** Max requests permitted in the window. */

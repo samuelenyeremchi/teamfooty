@@ -60,7 +60,7 @@ interface CompPlan {
   cumulativeUnits: bigint[]       // 6-decimal token units, same order
 }
 
-export interface CycleSettleResult {
+interface CycleSettleResult {
   cycleKey: string
   cycleIdBytes32: Hex
   alreadySettled: boolean

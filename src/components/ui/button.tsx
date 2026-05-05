@@ -101,4 +101,3 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
 Button.displayName = "Button"
 
 export { Button }
-export type { ButtonProps, ButtonVariant, ButtonSize }

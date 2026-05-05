@@ -69,7 +69,7 @@ async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null
   }
 }
 
-export interface SubscribeResult {
+interface SubscribeResult {
   ok: boolean
   reason?: "unsupported" | "denied" | "vapid-missing" | "sw-failed" | "subscribe-failed" | "api-failed"
 }

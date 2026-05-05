@@ -31,7 +31,7 @@ async function sha256Hex(input: string): Promise<string> {
     .join("")
 }
 
-export interface LogAdminActionOpts {
+interface LogAdminActionOpts {
   req: Request
   endpoint: string
   payload: unknown

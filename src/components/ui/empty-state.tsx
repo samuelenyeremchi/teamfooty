@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils"
  *   - calm         post-event / completed — muted
  *   - warning      failure / retry available — state-warning amber
  */
-export type EmptyStateTone = "default" | "encouraging" | "calm" | "warning"
+type EmptyStateTone = "default" | "encouraging" | "calm" | "warning"
 
 interface EmptyStateProps {
   /** Lucide icon at w-5 h-5 (sm) or w-6 h-6 (md). Optional — if absent

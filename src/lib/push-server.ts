@@ -46,7 +46,7 @@ export function isPushConfigured(): boolean {
   )
 }
 
-export interface PushPayload {
+interface PushPayload {
   title: string
   body: string
   tag?: string                       // coalesces multiple pushes with same tag

@@ -2,6 +2,7 @@
 
 import { Navbar } from "@/components/ui/navbar"
 import { Sidebar } from "@/components/ui/sidebar"
+import { RightRail } from "@/components/ui/right-rail"
 import { ErrorBoundary } from "@/components/ui/error-boundary"
 import { OfflineIndicator } from "@/components/ui/offline-indicator"
 import { ServiceWorkerNavigator } from "@/components/notifications/sw-navigator"
@@ -54,6 +55,11 @@ export default function AppLayout({
           {children}
         </ErrorBoundary>
       </main>
+
+      {/* Desktop-only right context rail. Live event feed + pinned
+          ONE-THING decision card. Hidden below lg (≥1024px) so mobile
+          and tablet keep the existing single-column flow. */}
+      <RightRail />
     </div>
   )
 }

@@ -19,6 +19,8 @@ const testMatches: { description: string; stats: RawMatchStats; expectedRange: [
       dribblesCompleted: 3, passCompletionPct: 78, shotsOnTarget: 4,
       bigChancesMissed: 0, dribbledPast: 0, errorsLeadingToGoal: 0,
       manOfTheMatch: true,
+      goalsInBox: 0, goalsOutsideBox: 0, freekickGoals: 0, penaltyGoals: 0,
+      bigChancesCreated: 0, goalLineClearances: 0,
     },
     expectedRange: [18, 25], // 2 (appearance) + 12 (3 goals * 4) + 3 (MOTM) + 2 (SOT) + 1.5 (dribbles) + 1 (chance) = ~21.5
   },
@@ -34,6 +36,8 @@ const testMatches: { description: string; stats: RawMatchStats; expectedRange: [
       dribblesCompleted: 2, passCompletionPct: 82, shotsOnTarget: 2,
       bigChancesMissed: 0, dribbledPast: 0, errorsLeadingToGoal: 0,
       manOfTheMatch: true,
+      goalsInBox: 0, goalsOutsideBox: 0, freekickGoals: 0, penaltyGoals: 0,
+      bigChancesCreated: 0, goalLineClearances: 0,
     },
     expectedRange: [14, 19], // 2 + 4 + 3 + 3 + 2 + 1 + 1 = ~16
   },
@@ -49,6 +53,8 @@ const testMatches: { description: string; stats: RawMatchStats; expectedRange: [
       dribblesCompleted: 0, passCompletionPct: 65, shotsOnTarget: 0,
       bigChancesMissed: 0, dribbledPast: 0, errorsLeadingToGoal: 0,
       manOfTheMatch: false,
+      goalsInBox: 0, goalsOutsideBox: 0, freekickGoals: 0, penaltyGoals: 0,
+      bigChancesCreated: 0, goalLineClearances: 0,
     },
     expectedRange: [6, 10], // 2 + 5 (pen save) + 2 (saves/3) - 1 (conceded) - 1 (yellow) = ~7
   },
@@ -64,6 +70,8 @@ const testMatches: { description: string; stats: RawMatchStats; expectedRange: [
       dribblesCompleted: 0, passCompletionPct: 88, shotsOnTarget: 0,
       bigChancesMissed: 0, dribbledPast: 1, errorsLeadingToGoal: 0,
       manOfTheMatch: false,
+      goalsInBox: 0, goalsOutsideBox: 0, freekickGoals: 0, penaltyGoals: 0,
+      bigChancesCreated: 0, goalLineClearances: 0,
     },
     expectedRange: [8, 13], // 2 + 4 (CS) + 2 (tackles) + 1 (int) + 0.5 (block) + 1.5 (clear) - 0.5 (drib past) - 1 (yellow) = ~9.5
   },
@@ -79,6 +87,8 @@ const testMatches: { description: string; stats: RawMatchStats; expectedRange: [
       dribblesCompleted: 2, passCompletionPct: 92, shotsOnTarget: 1,
       bigChancesMissed: 0, dribbledPast: 0, errorsLeadingToGoal: 0,
       manOfTheMatch: false,
+      goalsInBox: 0, goalsOutsideBox: 0, freekickGoals: 0, penaltyGoals: 0,
+      bigChancesCreated: 0, goalLineClearances: 0,
     },
     expectedRange: [11, 16], // 2 + 3 + 4 + 1.5 + 1 + 1 + 1 = ~13.5
   },
@@ -94,6 +104,8 @@ const testMatches: { description: string; stats: RawMatchStats; expectedRange: [
       dribblesCompleted: 0, passCompletionPct: 100, shotsOnTarget: 0,
       bigChancesMissed: 0, dribbledPast: 0, errorsLeadingToGoal: 0,
       manOfTheMatch: false,
+      goalsInBox: 0, goalsOutsideBox: 0, freekickGoals: 0, penaltyGoals: 0,
+      bigChancesCreated: 0, goalLineClearances: 0,
     },
     expectedRange: [1, 1], // Just appearance point
   },
@@ -109,6 +121,8 @@ const testMatches: { description: string; stats: RawMatchStats; expectedRange: [
       dribblesCompleted: 0, passCompletionPct: 75, shotsOnTarget: 0,
       bigChancesMissed: 0, dribbledPast: 0, errorsLeadingToGoal: 0,
       manOfTheMatch: false,
+      goalsInBox: 0, goalsOutsideBox: 0, freekickGoals: 0, penaltyGoals: 0,
+      bigChancesCreated: 0, goalLineClearances: 0,
     },
     expectedRange: [-2, 0], // 1 (sub appearance) - 3 (red) + 0.5 (tackle) + 0.3 (clear) = ~-1.2
   },
@@ -124,6 +138,8 @@ const testMatches: { description: string; stats: RawMatchStats; expectedRange: [
       dribblesCompleted: 0, passCompletionPct: 90, shotsOnTarget: 1,
       bigChancesMissed: 0, dribbledPast: 0, errorsLeadingToGoal: 0,
       manOfTheMatch: true,
+      goalsInBox: 0, goalsOutsideBox: 0, freekickGoals: 0, penaltyGoals: 0,
+      bigChancesCreated: 0, goalLineClearances: 0,
     },
     expectedRange: [17, 23], // 2 + 6 (DEF goal) + 4 (CS) + 3 (MOTM) + 1.5 (tackles) + 1 (int) + 1 (blocks) + 1.8 (clear) = ~20.3
   },
@@ -139,6 +155,8 @@ const testMatches: { description: string; stats: RawMatchStats; expectedRange: [
       dribblesCompleted: 0, passCompletionPct: 72, shotsOnTarget: 0,
       bigChancesMissed: 0, dribbledPast: 0, errorsLeadingToGoal: 0,
       manOfTheMatch: true,
+      goalsInBox: 0, goalsOutsideBox: 0, freekickGoals: 0, penaltyGoals: 0,
+      bigChancesCreated: 0, goalLineClearances: 0,
     },
     expectedRange: [10, 14], // 2 + 4 (CS) + 3 (saves/3) + 3 (MOTM) = 12
   },
@@ -154,6 +172,8 @@ const testMatches: { description: string; stats: RawMatchStats; expectedRange: [
       dribblesCompleted: 1, passCompletionPct: 70, shotsOnTarget: 1,
       bigChancesMissed: 3, dribbledPast: 0, errorsLeadingToGoal: 0,
       manOfTheMatch: false,
+      goalsInBox: 0, goalsOutsideBox: 0, freekickGoals: 0, penaltyGoals: 0,
+      bigChancesCreated: 0, goalLineClearances: 0,
     },
     expectedRange: [-2, 1], // 2 - 3 (missed) + 0.5 (SOT) + 0.5 (dribble) - 1 (yellow) = -1
   },

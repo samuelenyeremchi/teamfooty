@@ -16,7 +16,7 @@
 
 import Link from "next/link"
 import { ChevronRight } from "lucide-react"
-import { type Player, type PlayerCard, type Position, type SubPosition, RANK_LABELS, RANK_COLORS } from "@/types"
+import { type Player, type PlayerCard, type Position, type SubPosition, type MatchLogEvent, RANK_LABELS, RANK_COLORS } from "@/types"
 import { PlayerCardComponent } from "./player-card"
 import { cn } from "@/lib/utils"
 import { getPlayerMeta } from "@/data/player-meta"
@@ -30,34 +30,9 @@ export interface FloorStats {
   h24: { trades: number; avgPrice: number; deltaPct: number | null } | null
 }
 
-// Per-fixture match log event — backs the StatsSlide aggregate.
-// Sourced from /api/match-log (which reads `match_scores` populated
-// by the scoring pipeline). Empty array pre-tournament; one row per
-// fixture the player's team played, ordered newest-matchday first.
-export interface MatchLogEvent {
-  matchId: string
-  matchday: number
-  opponentTla: string | null
-  opponentName: string | null
-  goals: number
-  assists: number
-  minutesPlayed: number
-  cleanSheet: boolean
-  manOfTheMatch: boolean
-  yellowCards: number
-  redCards: number
-  totalPoints: number
-  chancesCreated: number
-  keyPasses: number
-  passCompletionPct: number | null
-  saves: number
-  goalsConceded: number
-  tacklesWon: number
-  interceptions: number
-  blocks: number
-  clearances: number
-  rating: number
-}
+// MatchLogEvent (the per-fixture match-log row from /api/match-log) is
+// re-exported from @/types so player-detail and this file share one
+// canonical contract. Imported as a type above; not redefined here.
 
 // ---------------- Shared helpers ----------------
 

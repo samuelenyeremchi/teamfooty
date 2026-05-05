@@ -17,7 +17,7 @@
 import { X as XIcon } from "lucide-react"
 import type { PlayerRank } from "@/types"
 import { cn } from "@/lib/utils"
-import type { MatchLogRow } from "./player-detail-stats"
+import type { MatchLogEvent } from "@/types"
 
 export function matchdayLabel(md: number): string {
   switch (md) {
@@ -33,9 +33,9 @@ export function matchdayLabel(md: number): string {
 export function PerformanceLogBars({
   events, rank, onTap,
 }: {
-  events: MatchLogRow[]
+  events: MatchLogEvent[]
   rank: PlayerRank
-  onTap: (e: MatchLogRow) => void
+  onTap: (e: MatchLogEvent) => void
 }) {
   const sorted = [...events].sort((a, b) => a.matchday - b.matchday)
   // Bars scale to the absolute max — gives negative bars (own goal,
@@ -95,7 +95,7 @@ export function PerformanceLogBars({
 export function MatchPeek({
   event, isGK, onClose,
 }: {
-  event: MatchLogRow
+  event: MatchLogEvent
   isGK: boolean
   onClose: () => void
 }) {

@@ -54,6 +54,35 @@ export const RANK_TIER: Record<PlayerRank, string> = {
   "squad-player": "T4",
 }
 
+// Per-fixture event row from /api/match-log. Backs the player-detail
+// performance log + the composite-card-modal stats slide. One row per
+// fixture the player's team played, ordered newest-matchday first.
+// `rating` is optional because some legacy callers don't surface it.
+export interface MatchLogEvent {
+  matchId: string
+  matchday: number
+  opponentTla: string | null
+  opponentName: string | null
+  goals: number
+  assists: number
+  minutesPlayed: number
+  cleanSheet: boolean
+  manOfTheMatch: boolean
+  yellowCards: number
+  redCards: number
+  totalPoints: number
+  chancesCreated: number
+  keyPasses: number
+  passCompletionPct: number | null
+  saves: number
+  goalsConceded: number
+  tacklesWon: number
+  interceptions: number
+  blocks: number
+  clearances: number
+  rating?: number
+}
+
 export const RANK_COLORS: Record<PlayerRank, { text: string; bg: string; border: string; gradient: string }> = {
   "world-class": { text: "text-yellow-400", bg: "bg-yellow-500/10", border: "border-yellow-500/30", gradient: "from-amber-400 via-yellow-300 to-amber-500" },
   "elite": { text: "text-purple-400", bg: "bg-purple-500/10", border: "border-purple-500/30", gradient: "from-purple-400 via-violet-300 to-purple-500" },

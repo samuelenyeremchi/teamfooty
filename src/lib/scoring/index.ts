@@ -31,7 +31,7 @@ export { scoreLukas } from "./lukas"
 export { scoreNgolos } from "./ngolos"
 export { scoreThibauts } from "./thibauts"
 
-export type CompScorer = (stats: RawMatchStats) => number
+type CompScorer = (stats: RawMatchStats) => number
 
 // Map from canonical competition id to its scorer. The pipeline reads
 // `competitions.id` from DB and uses this to dispatch.

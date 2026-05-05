@@ -9,7 +9,6 @@ import { cn } from "@/lib/utils"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { useAppStore } from "@/lib/store"
 import { getPlayerById } from "@/data/players"
-import { RANK_LABELS, type PlayerRank } from "@/types"
 
 interface Props {
   offer: { id: string; proposer_id: string; proposerName: string; wanted_player_id: string; offered_card_ids: string[]; counter_status?: string | null }
@@ -26,7 +25,10 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
   const [thread, setThread] = useState<ThreadMsg[]>([])
   const [currentOffer, setCurrentOffer] = useState<CardInfo[]>([])
   const [counterOffer, setCounterOffer] = useState<CardInfo[]>([])
-  const [otherCards, setOtherCards] = useState<any[]>([])
+  // /api/collection rows we render against the other party's
+  // inventory. Only id + playerId are read; the rest of the row goes
+  // unused so we keep the type minimal.
+  const [otherCards, setOtherCards] = useState<{ id: string; playerId: string }[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
   const [selectedCards, setSelectedCards] = useState<Set<string>>(new Set())
@@ -63,8 +65,12 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
       setLoading(true)
       await reload()
 
-      // Load other party's collection for counter-offering
-      const targetId = isProposer ? (offer as any).counter_by : offer.proposer_id
+      // Load other party's collection for counter-offering. counter_by
+      // isn't on the BarterOffer type yet (server-only field that the
+      // negotiate flow sets) — narrow via a record cast.
+      const targetId = isProposer
+        ? (offer as unknown as Record<string, string | undefined>).counter_by
+        : offer.proposer_id
       if (targetId) {
         try {
           const res = await fetch(`/api/collection?userId=${targetId}`)
@@ -77,6 +83,11 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
       setLoading(false)
     }
     load()
+    // Intentionally only depends on offer.id — `isProposer` is derived
+    // from the same offer and `reload` is a fresh closure every render.
+    // Re-running this effect on those churn-y deps would re-fetch the
+    // whole collection every time the parent re-renders.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offer.id])
 
   const [pendingConfirm, setPendingConfirm] = useState<{ title: string; message: string; action: () => Promise<void> } | null>(null)
@@ -179,7 +190,12 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
     )
   }
 
-  const toggleCard = (id: string) => { const n = new Set(selectedCards); n.has(id) ? n.delete(id) : n.add(id); setSelectedCards(n) }
+  const toggleCard = (id: string) => {
+    const n = new Set(selectedCards)
+    if (n.has(id)) n.delete(id)
+    else n.add(id)
+    setSelectedCards(n)
+  }
 
   const renderCards = (cardInfos: CardInfo[]) => (
     <div className="flex flex-wrap gap-2 mt-2">
@@ -366,7 +382,7 @@ export function BarterNegotiate({ offer, onClose, onAction }: Props) {
                 ) : loading ? (
                   <p className="text-muted text-sm">{loadError ? "Failed to load collection" : "Loading their collection..."}</p>
                 ) : (
-                  otherCards.map((c: any) => {
+                  otherCards.map((c) => {
                     const player = getPlayerById(c.playerId)
                     if (!player) return null
                     return (

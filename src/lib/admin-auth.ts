@@ -3,7 +3,7 @@
 // Never accept any prefix of ADMIN_PRIVATE_KEY — the private key must
 // only ever be used to sign transactions, not as an HTTP secret.
 
-import type { NextResponse } from "next/server"
+import { NextResponse } from "next/server"
 import { getServiceClient } from "./supabase-server"
 import { logger } from "./logger"
 
@@ -16,7 +16,7 @@ export function isAdminSecretValid(secret: unknown): boolean {
   return false
 }
 
-export function classifySecret(secret: unknown): "admin_api" | "cron" | "unknown" {
+function classifySecret(secret: unknown): "admin_api" | "cron" | "unknown" {
   if (typeof secret !== "string" || secret.length === 0) return "unknown"
   if (process.env.ADMIN_API_SECRET && secret === process.env.ADMIN_API_SECRET) return "admin_api"
   if (process.env.CRON_SECRET && secret === process.env.CRON_SECRET) return "cron"
@@ -31,7 +31,7 @@ async function sha256Hex(input: string): Promise<string> {
     .join("")
 }
 
-export interface LogAdminActionOpts {
+interface LogAdminActionOpts {
   req: Request
   endpoint: string
   payload: unknown
@@ -96,6 +96,32 @@ export async function logAdminAction(opts: LogAdminActionOpts): Promise<void> {
  *     // handler body — returns NextResponse
  *   })
  */
+/**
+ * Single entry point for admin endpoints — gates on the admin secret,
+ * writes a 401 audit row + Unauthorized response on bad secret,
+ * otherwise wraps the handler in `auditAdminCall` so the audit log
+ * captures the final status. Replaces the ~12-line auth + audit block
+ * that every admin route was duplicating.
+ *
+ * Usage:
+ *   return requireAdmin({ req, endpoint, body }, async () => {
+ *     // handler — returns NextResponse
+ *   })
+ */
+export async function requireAdmin(
+  meta: { req: Request; endpoint: string; body: { secret?: unknown } & Record<string, unknown> },
+  handler: () => Promise<NextResponse>,
+): Promise<NextResponse> {
+  const secret = meta.body.secret
+  if (!isAdminSecretValid(secret)) {
+    await logAdminAction({
+      req: meta.req, endpoint: meta.endpoint, payload: null, secret, status: 401, error: "Unauthorized",
+    })
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  }
+  return auditAdminCall({ req: meta.req, endpoint: meta.endpoint, body: meta.body, secret }, handler)
+}
+
 export async function auditAdminCall<T extends NextResponse>(
   meta: { req: Request; endpoint: string; body: unknown; secret: unknown },
   handler: () => Promise<T>,

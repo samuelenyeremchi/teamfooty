@@ -10,7 +10,7 @@
 
 import { getServiceClient } from "./supabase-server"
 
-export interface CompetitionRound {
+interface CompetitionRound {
   id: string
   competitionId: string
   roundLabel: string                    // 'MD1', 'MD2', ... 'F'

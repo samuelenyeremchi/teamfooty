@@ -30,13 +30,6 @@ interface FDMatch {
   }
 }
 
-interface FDPlayer {
-  id: number
-  name: string
-  position: string // "Goalkeeper" | "Defence" | "Midfield" | "Offence"
-  nationality: string
-}
-
 // ============================================
 // API CALLS
 // ============================================
@@ -61,15 +54,6 @@ export async function getFinishedMatches(): Promise<FDMatch[]> {
   return getMatches("FINISHED")
 }
 
-export async function getMatchById(matchId: number): Promise<FDMatch | null> {
-  if (!API_KEY) return null
-  try {
-    const res = await fetch(`${API_BASE}/matches/${matchId}`, { headers: headers() })
-    if (!res.ok) return null
-    return await res.json()
-  } catch { return null }
-}
-
 // ============================================
 // Match events: real goals + assists + cards
 // ============================================
@@ -78,12 +62,12 @@ export async function getMatchById(matchId: number): Promise<FDMatch | null> {
 // We use these to drive REAL goal/assist/card counts per player into the
 // scoring pipeline (instead of zeros, which was the previous behavior).
 
-export interface FDPlayerRef {
+interface FDPlayerRef {
   id: number
   name: string
 }
 
-export interface FDGoalEvent {
+interface FDGoalEvent {
   minute: number
   type: "REGULAR" | "OWN" | "PENALTY"
   team: { id: number; name: string; tla?: string }
@@ -91,14 +75,14 @@ export interface FDGoalEvent {
   assist: FDPlayerRef | null
 }
 
-export interface FDBookingEvent {
+interface FDBookingEvent {
   minute: number
   team: { id: number; name: string; tla?: string }
   player: FDPlayerRef
   card: "YELLOW" | "RED" | "YELLOW_RED"
 }
 
-export interface FDMatchDetail {
+interface FDMatchDetail {
   id: number
   status: string
   homeTeam: { id: number; tla?: string; name?: string }
@@ -136,7 +120,7 @@ export async function getMatchEvents(matchId: number): Promise<{
 // return diacritics + full names ("Vinícius Júnior"); our seed often uses
 // short names ("Vinícius Jr"). Match by lowercased, diacritic-stripped,
 // punctuation-stripped, whitespace-collapsed string.
-export function normalizePlayerName(name: string): string {
+function normalizePlayerName(name: string): string {
   return name
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")  // strip diacritics
@@ -150,7 +134,7 @@ export function normalizePlayerName(name: string): string {
 // Tally per-player goals / assists / cards from a match's events. Players
 // are matched by normalized name within the team — the caller filters to
 // the relevant team's players first.
-export interface PlayerEventTally {
+interface PlayerEventTally {
   goals: number
   assists: number
   ownGoals: number
@@ -188,41 +172,9 @@ export function tallyPlayerEvents(
   return tally
 }
 
-// Get standings (group tables)
-export async function getStandings(): Promise<unknown[]> {
-  if (!API_KEY) return []
-  try {
-    const res = await fetch(`${API_BASE}/competitions/${COMPETITION}/standings`, { headers: headers() })
-    if (!res.ok) return []
-    const data = await res.json()
-    return data.standings || []
-  } catch { return [] }
-}
-
-// Get scorers (top goal scorers)
-export async function getScorers(limit = 20): Promise<unknown[]> {
-  if (!API_KEY) return []
-  try {
-    const res = await fetch(`${API_BASE}/competitions/${COMPETITION}/scorers?limit=${limit}`, { headers: headers() })
-    if (!res.ok) return []
-    const data = await res.json()
-    return data.scorers || []
-  } catch { return [] }
-}
-
 // ============================================
 // TRANSFORM: football-data.org → our scoring format
 // ============================================
-
-function mapPosition(fdPosition: string): Position {
-  switch (fdPosition) {
-    case "Goalkeeper": return "GK"
-    case "Defence": case "Centre-Back": case "Left-Back": case "Right-Back": return "DEF"
-    case "Midfield": case "Central Midfield": case "Attacking Midfield": case "Defensive Midfield": return "MID"
-    case "Offence": case "Centre-Forward": case "Left Winger": case "Right Winger": return "FWD"
-    default: return "MID"
-  }
-}
 
 // football-data.org free tier doesn't give per-player detailed stats
 // (tackles, saves, dribbles, etc.) — only goals, assists, cards

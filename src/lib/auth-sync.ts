@@ -269,6 +269,11 @@ export function AuthSyncProvider() {
       synced.current = false
       storeLogout()
     }
+    // resolveUser is a fresh closure each render — including it would
+    // re-fire the sync on every parent re-render. The synced.current
+    // ref guards against duplicate sync within the same auth session,
+    // which is what the deps-array shape encodes here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, authenticated, user, setUser, storeLogout])
 
   // Watch for embedded wallet becoming available (created async after login)

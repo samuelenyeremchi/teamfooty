@@ -13,7 +13,7 @@ export interface HelpContent {
   link?: { label: string; href: string }
 }
 
-export const HELP_COPY: Record<string, HelpContent> = {
+const HELP_COPY: Record<string, HelpContent> = {
   home: {
     title: "Home",
     intro: "Your Season Zero hub. Six competitions, one inventory, one marketplace.",

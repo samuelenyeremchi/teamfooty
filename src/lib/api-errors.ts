@@ -22,7 +22,7 @@ type SupabaseLikeError = {
   hint?: string | null
 }
 
-export function serializeError(err: unknown): { message: string; payload: Record<string, unknown> } {
+function serializeError(err: unknown): { message: string; payload: Record<string, unknown> } {
   if (err instanceof Error) {
     return { message: err.message, payload: { stack: err.stack } }
   }

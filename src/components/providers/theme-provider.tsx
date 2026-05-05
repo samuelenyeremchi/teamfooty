@@ -9,7 +9,7 @@ import { createContext, useContext, useEffect, useState, useCallback, useSyncExt
 // wrong theme on first paint.
 
 export type ThemeChoice = "auto" | "light" | "dark"
-export type ResolvedTheme = "light" | "dark"
+type ResolvedTheme = "light" | "dark"
 
 const STORAGE_KEY = "teamfooty.theme"
 

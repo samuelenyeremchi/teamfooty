@@ -1,6 +1,6 @@
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
-import { PlayerCard, Squad, Pack } from "@/types"
+import { PlayerCard, Pack } from "@/types"
 
 interface AppState {
   // User
@@ -338,7 +338,3 @@ export const useAppStore = create<AppState>()(
 
 
 
-// Export demo login for use in auth.ts
-export function useDemoLogin() {
-  useAppStore.getState().demoLogin()
-}

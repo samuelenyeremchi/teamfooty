@@ -430,21 +430,6 @@ export function isMockUsdcDeployed(): boolean {
   return CONTRACTS.mockUsdc.address !== ZERO_ADDRESS
 }
 
-// Base chain config for viem
-export const BASE_CHAIN = {
-  id: 8453,
-  name: "Base",
-  network: "base",
-  nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
-  rpcUrls: {
-    default: { http: ["https://mainnet.base.org"] },
-    public: { http: ["https://mainnet.base.org"] },
-  },
-  blockExplorers: {
-    default: { name: "BaseScan", url: "https://basescan.org" },
-  },
-} as const
-
 // Base Sepolia (testnet) for development
 export const BASE_SEPOLIA = {
   id: 84532,

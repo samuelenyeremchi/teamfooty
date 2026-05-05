@@ -9,7 +9,6 @@ import { CompDropdown } from "@/components/ui/comp-dropdown"
 import { DetailsBand } from "@/components/team/details-band"
 import { LogsSection } from "@/components/team/logs-section"
 import { AnalyzeSection } from "@/components/team/analyze-section"
-import { LockCountdown } from "@/components/team/lock-countdown"
 import { Button } from "@/components/ui/button"
 import { useRouter } from "next/navigation"
 import { useAuthFetch } from "@/lib/auth-fetch"
@@ -39,7 +38,12 @@ export default function TeamPage() {
   // Per-comp round metadata — fetched on comp change so the StatComp
   // picker knows which round to scope picks to + when it locks.
   const [roundInfo, setRoundInfo] = useState<{ currentRoundId: string | null; rounds: RoundInfo[] } | null>(null)
-  const [roundLoading, setRoundLoading] = useState(false)
+  // The compId whose data is currently in roundInfo. Used to derive
+  // `roundLoading` (selectedCompId ahead of fetchedCompId == loading)
+  // without setRoundLoading(true) inside the effect — React 19 lint
+  // forbids synchronous setState in effect bodies.
+  const [fetchedCompId, setFetchedCompId] = useState<string | null>(null)
+  const roundLoading = fetchedCompId !== selectedCompId
 
   // Comp metadata for the active selection. Drives the page title
   // (via CompDropdown) + which sub-component renders below.
@@ -63,7 +67,6 @@ export default function TeamPage() {
   // existing builder header) but currently only StatCompPicker reads it.
   useEffect(() => {
     let cancelled = false
-    setRoundLoading(true)
     fetch(`/api/competition-rounds?compId=${selectedCompId}`)
       .then((r) => r.json())
       .then((d) => {
@@ -72,31 +75,64 @@ export default function TeamPage() {
           currentRoundId: d.currentRoundId ?? null,
           rounds: d.rounds ?? [],
         })
+        setFetchedCompId(selectedCompId)
       })
       .catch(() => {
-        if (!cancelled) setRoundInfo({ currentRoundId: null, rounds: [] })
-      })
-      .finally(() => {
-        if (!cancelled) setRoundLoading(false)
+        if (cancelled) return
+        setRoundInfo({ currentRoundId: null, rounds: [] })
+        setFetchedCompId(selectedCompId)
       })
     return () => { cancelled = true }
   }, [selectedCompId])
 
-  // Vicente's-only: build initial squad shape from store
-  const allSlots = ["gk", "def1", "def2", "def3", "def4", "mid1", "mid2", "mid3", "mid4", "fwd1", "fwd2", "fwd3"] as const
-  const initialSquad = useMemo(() => ({
-    formationId: squad.formationId || "1-3-3-1",
-    starters: Object.fromEntries(
-      allSlots.map((slot) => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const cardId = (squad as any)[slot] as string | null
-        const card = cardId ? cards.find((c) => c.id === cardId) : null
-        return [slot, card || null]
-      })
-    ),
-    bench: squad.bench.map((id) => id ? cards.find((c) => c.id === id) || null : null),
-    captainCardId: squad.captainCardId,
-  }), [squad, cards])
+  // Vicente's-only: build initial squad shape from store. allSlots is
+  // declared inside the memo callback so it's not part of the dep
+  // array (top-level const would create a new array each render and
+  // bust the memo).
+  const initialSquad = useMemo(() => {
+    const allSlots = ["gk", "def1", "def2", "def3", "def4", "mid1", "mid2", "mid3", "mid4", "fwd1", "fwd2", "fwd3"] as const
+    return {
+      formationId: squad.formationId || "1-3-3-1",
+      starters: Object.fromEntries(
+        allSlots.map((slot) => {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const cardId = (squad as any)[slot] as string | null
+          const card = cardId ? cards.find((c) => c.id === cardId) : null
+          return [slot, card || null]
+        })
+      ),
+      bench: squad.bench.map((id) => id ? cards.find((c) => c.id === id) || null : null),
+      captainCardId: squad.captainCardId,
+    }
+  }, [squad, cards])
+
+  // Squad strength for Vicente's details band. Hoisted above the
+  // empty-state early return so React's rules-of-hooks rule is
+  // satisfied — every render path calls these memos in the same order.
+  const squadStrength = useMemo(() => {
+    const cardById = new Map<string, PlayerCard>(cards.map((c) => [c.id, c]))
+    const slotKeys = getStarterSlotKeys(squad.formationId || "1-3-3-1")
+    type SquadRec = Record<string, string | null | unknown>
+    const squadRec = squad as SquadRec
+    const starters = slotKeys
+      .map((k) => squadRec[k])
+      .filter((v): v is string => typeof v === "string")
+      .map((id) => cardById.get(id))
+      .filter((c): c is PlayerCard => Boolean(c))
+    const benchIds = (squad.bench ?? []) as (string | null)[]
+    const benchCards = benchIds
+      .filter((id): id is string => typeof id === "string")
+      .map((id) => cardById.get(id))
+      .filter((c): c is PlayerCard => Boolean(c))
+    return calculateSquadStrength(starters, benchCards, squad.captainCardId ?? null)
+  }, [cards, squad])
+
+  // Captain name for Vicente's details band. Same hoist rationale.
+  const captainName = useMemo(() => {
+    if (!squad.captainCardId) return null
+    const c = cards.find((card) => card.id === squad.captainCardId)
+    return c?.player.shortName ?? null
+  }, [cards, squad.captainCardId])
 
   // Empty-state — same gate as before, applies regardless of comp.
   if (!hasClaimed || cards.length === 0) {
@@ -168,32 +204,6 @@ export default function TeamPage() {
   const currentRound = roundInfo?.rounds.find((r) => r.id === roundInfo.currentRoundId) ?? null
   const currentRoundLabel = currentRound?.roundLabel ?? null
   const currentLockAt = currentRound ? new Date(currentRound.lockAt) : null
-
-  // Squad strength for Vicente's details band.
-  const squadStrength = useMemo(() => {
-    const cardById = new Map<string, PlayerCard>(cards.map((c) => [c.id, c]))
-    const slotKeys = getStarterSlotKeys(squad.formationId || "1-3-3-1")
-    type SquadRec = Record<string, string | null | unknown>
-    const squadRec = squad as SquadRec
-    const starters = slotKeys
-      .map((k) => squadRec[k])
-      .filter((v): v is string => typeof v === "string")
-      .map((id) => cardById.get(id))
-      .filter((c): c is PlayerCard => Boolean(c))
-    const benchIds = (squad.bench ?? []) as (string | null)[]
-    const benchCards = benchIds
-      .filter((id): id is string => typeof id === "string")
-      .map((id) => cardById.get(id))
-      .filter((c): c is PlayerCard => Boolean(c))
-    return calculateSquadStrength(starters, benchCards, squad.captainCardId ?? null)
-  }, [cards, squad])
-
-  // Captain name for Vicente's details band.
-  const captainName = useMemo(() => {
-    if (!squad.captainCardId) return null
-    const c = cards.find((card) => card.id === squad.captainCardId)
-    return c?.player.shortName ?? null
-  }, [cards, squad.captainCardId])
 
   return (
     <div className="relative">

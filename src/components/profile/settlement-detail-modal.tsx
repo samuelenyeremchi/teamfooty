@@ -17,7 +17,7 @@ import Link from "next/link"
 import { X as XIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { compAccent, DEFAULT_COMP_ID } from "@/lib/competitions-meta"
-import { cn, formatCurrency } from "@/lib/utils"
+import { formatCurrency } from "@/lib/utils"
 
 export interface SettlementDetail {
   id: string

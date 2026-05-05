@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { isAdminSecretValid, logAdminAction, auditAdminCall } from "@/lib/admin-auth"
+import { requireAdmin } from "@/lib/admin-auth"
 import { processPayoutQueue } from "@/lib/payout-worker"
 import { logger } from "@/lib/logger"
 
@@ -24,8 +24,6 @@ import { logger } from "@/lib/logger"
 // before any chain call lands.
 
 export async function POST(req: NextRequest) {
-  const endpoint = "/api/admin/payout"
-
   let body: { secret?: string; batchSize?: number } = {}
   try {
     body = await req.json()
@@ -33,15 +31,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 })
   }
 
-  const secret = body.secret
-  if (!isAdminSecretValid(secret)) {
-    await logAdminAction({
-      req, endpoint, payload: null, secret, status: 401, error: "Unauthorized",
-    })
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
-
-  return auditAdminCall({ req, endpoint, body, secret }, async () => {
+  return requireAdmin({ req, endpoint: "/api/admin/payout", body }, async () => {
     try {
       const result = await processPayoutQueue({ batchSize: body.batchSize })
       return NextResponse.json(result)

@@ -15,15 +15,6 @@ export const env = {
   },
 } as const
 
-export function isSupabaseConfigured(): boolean {
-  return (
-    env.supabase.url !== "" &&
-    !env.supabase.url.includes("placeholder") &&
-    env.supabase.anonKey !== "" &&
-    !env.supabase.anonKey.includes("placeholder")
-  )
-}
-
 export function isPrivyConfigured(): boolean {
   return (
     env.privy.appId !== "" &&

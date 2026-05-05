@@ -48,19 +48,6 @@ export const ESTIMATED_STAT_FIELDS: readonly (keyof RawMatchStats)[] = [
   "goalLineClearances",
 ] as const
 
-/** Fields always sourced from real API data. goals, assists, cards, and
- *  minutes come from the match-events feed; cleanSheet is derived from
- *  the team-level goals-conceded. */
-export const REAL_STAT_FIELDS: readonly (keyof RawMatchStats)[] = [
-  "goals",
-  "assists",
-  "yellowCards",
-  "redCards",
-  "minutesPlayed",
-  "cleanSheet",
-  "goalsConceded",
-] as const
-
 export interface FixtureSummary {
   /** Provider-specific fixture id. Pass back to getFixturePlayerStats to
    *  fetch detailed per-player data for this match. */

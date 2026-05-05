@@ -16,26 +16,20 @@
 // without a server round-trip per row.
 
 import { useEffect, useMemo, useState } from "react"
-import Link from "next/link"
-import { Trophy } from "lucide-react"
-import { cn } from "@/lib/utils"
+import { useNowMs } from "@/lib/use-now"
 import { Skeleton } from "@/components/ui/skeleton"
-import { HelpButton } from "@/components/ui/help-button"
-import { Button } from "@/components/ui/button"
-import { EmptyState } from "@/components/ui/empty-state"
 import { CompDropdown } from "@/components/ui/comp-dropdown"
 import { PrizePoolWidget } from "./prize-pool-widget"
 import { useAppStore } from "@/lib/store"
-import { WORLD_CUP_START, getCountdown } from "@/lib/utils"
 import { ACTIVE_COMPETITIONS, DEFAULT_COMP_ID, getCompMeta } from "@/lib/competitions-meta"
 import { topNPaid, estimateUserShare } from "@/lib/payout-curve"
-
-interface LeaderboardEntry {
-  rank: number
-  userId: string
-  displayName: string
-  points: number
-}
+import {
+  RoundTabButton,
+  YourPosition,
+  RankingsList,
+  PreTournamentState,
+  type LeaderboardEntry,
+} from "./leaderboard-pieces"
 
 interface RoundInfo {
   id: string
@@ -68,7 +62,11 @@ export function Leaderboard() {
   const [totalActive, setTotalActive] = useState(0)
   const [rounds, setRounds] = useState<RoundInfo[]>([])
   const [pool, setPool] = useState<PoolSnapshot | null>(null)
-  const [loading, setLoading] = useState(true)
+  // Leaderboard loading is derived: we know what (comp, tab) is
+  // currently rendered (`fetchedKey`); when the user switches comp or
+  // tab, the new key is ahead of fetchedKey until the response lands.
+  // Avoids setLoading(true) inside the effect (React 19 lint flag).
+  const [fetchedKey, setFetchedKey] = useState<string | null>(null)
   const [fetchError, setFetchError] = useState(false)
 
   const comp = getCompMeta(selectedCompId)
@@ -88,10 +86,10 @@ export function Leaderboard() {
   }, [selectedCompId])
 
   // ---- Fetch leaderboard for (comp, tab) ----
+  const requestKey = `${selectedCompId}|${tab}|${userId ?? ""}`
+  const loading = fetchedKey !== requestKey
   useEffect(() => {
     let cancelled = false
-    setLoading(true)
-    setFetchError(false)
     const params = new URLSearchParams({ compId: selectedCompId })
     if (tab !== TOTAL_TAB) params.set("roundId", tab)
     if (userId) params.set("userId", userId)
@@ -102,17 +100,22 @@ export function Leaderboard() {
         if (cancelled) return
         if (d.error) {
           setFetchError(true)
-          return
+        } else {
+          setEntries(d.entries ?? [])
+          setUserEntry(d.userEntry ?? null)
+          setTotalActive(d.totalActive ?? 0)
+          setFetchError(false)
         }
-        setEntries(d.entries ?? [])
-        setUserEntry(d.userEntry ?? null)
-        setTotalActive(d.totalActive ?? 0)
+        setFetchedKey(requestKey)
       })
-      .catch(() => { if (!cancelled) setFetchError(true) })
-      .finally(() => { if (!cancelled) setLoading(false) })
+      .catch(() => {
+        if (cancelled) return
+        setFetchError(true)
+        setFetchedKey(requestKey)
+      })
 
     return () => { cancelled = true }
-  }, [selectedCompId, tab, userId])
+  }, [selectedCompId, tab, userId, requestKey])
 
   // ---- Fetch pool snapshot — drives per-row Pool Share Estimate ----
   useEffect(() => {
@@ -149,7 +152,11 @@ export function Leaderboard() {
   // ---- Tab eligibility — gate per-round tabs behind their lock_at ----
   // A round is "tabbable" once its lock_at has passed (round is in
   // play / completed). Pre-tournament: only Total visible.
-  const now = Date.now()
+  // `now` is captured into state on mount and refreshed every 30s so
+  // the lock-gate auto-revises without a hard reload, and Date.now()
+  // doesn't appear in the render path (React's "no impure functions
+  // during render" rule).
+  const now = useNowMs(30_000)
   const visibleRounds = rounds.filter((r) => new Date(r.lockAt).getTime() <= now)
 
   // ---- Sorted entries (the API already sorts; this is defensive) ----
@@ -164,13 +171,6 @@ export function Leaderboard() {
       {totalActive > 0 && (
         <span className="ml-2 mono text-[11px] text-muted">· {totalActive.toLocaleString()} active</span>
       )}
-    </span>
-  )
-
-  const liveChip = !loading && entries.length > 0 && (
-    <span className="inline-flex items-center gap-1.5 mono text-[10px] text-primary tracking-[0.12em]">
-      <span className="w-1.5 h-1.5 rounded-full bg-primary" />
-      LIVE
     </span>
   )
 
@@ -257,278 +257,7 @@ export function Leaderboard() {
   )
 }
 
-// ---- RoundTabButton ----
+// RoundTabButton, YourPosition, RankingsList, and PreTournamentState
+// moved to ./leaderboard-pieces.tsx — they're prop-driven presentational
+// components with no shared hooks.
 
-function RoundTabButton({
-  label, hint, active, onClick,
-}: {
-  label: string
-  hint: string
-  active: boolean
-  onClick: () => void
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={cn(
-        "px-4 py-2.5 text-[14px] font-medium transition-colors whitespace-nowrap -mb-px border-b-2",
-        active
-          ? "text-text-primary border-primary"
-          : "text-muted border-transparent hover:text-text-primary",
-      )}
-    >
-      {label}
-      {hint && (
-        <span className={cn(
-          "mono tab text-[10px] ml-1.5 uppercase",
-          active ? "text-primary" : "text-muted",
-        )}>
-          {hint}
-        </span>
-      )}
-    </button>
-  )
-}
-
-// ---- YourPosition card ----
-
-function YourPosition({
-  entry, totalUsers, poolShareEst,
-}: {
-  entry: LeaderboardEntry
-  totalUsers: number
-  poolShareEst: number
-}) {
-  return (
-    <section
-      className="rounded-lg border p-5 md:p-6"
-      style={{
-        background: "linear-gradient(135deg, rgba(34,197,94,0.1) 0%, rgba(245,182,66,0.06) 100%)",
-        borderColor: "rgba(34,197,94,0.3)",
-      }}
-    >
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-4 min-w-0">
-          <div
-            className="w-14 h-14 md:w-16 md:h-16 rounded-full flex items-center justify-center flex-shrink-0"
-            style={{ background: "rgba(34,197,94,0.15)" }}
-          >
-            <span className="serif tab text-lg md:text-xl text-primary">#{entry.rank}</span>
-          </div>
-          <div className="min-w-0">
-            <div className="eyebrow" style={{ color: "var(--brand)" }}>Your position</div>
-            <div className="text-[14px] text-muted mt-1 mono">
-              {totalUsers > 0 && `Top ${Math.round((entry.rank / Math.max(1, totalUsers)) * 100)}%`}
-              {totalUsers > 0 && " · "}
-              {totalUsers.toLocaleString()} active
-            </div>
-          </div>
-        </div>
-        <div className="flex items-center gap-4 flex-shrink-0">
-          <div className="text-right">
-            <div className="eyebrow text-[9px]">Points</div>
-            <div className="serif tab text-2xl md:text-[32px] leading-none mt-1 text-text-primary">
-              {entry.points.toLocaleString()}
-            </div>
-          </div>
-          {poolShareEst > 0 && (
-            <div className="text-right border-l border-border-subtle pl-4">
-              <div className="eyebrow text-[9px]">Est. payout</div>
-              <div className="serif tab text-xl md:text-2xl leading-none mt-1 text-primary">
-                ${poolShareEst.toFixed(2)}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    </section>
-  )
-}
-
-// ---- RankingsList — desktop table + mobile list ----
-
-function RankingsList({
-  entries, currentUserId, stagePool, placesPaid,
-}: {
-  entries: LeaderboardEntry[]
-  currentUserId: string | null
-  stagePool: number
-  placesPaid: number
-}) {
-  return (
-    <>
-      {/* Desktop table */}
-      <section className="hidden md:block tf-card overflow-hidden">
-        <div
-          className="grid gap-3 px-5 py-2.5 bg-surface-elevated border-b border-border-subtle"
-          style={{ gridTemplateColumns: "40px 1fr 110px 120px" }}
-        >
-          {["#", "Player", "Points", "Est. payout"].map((h, i) => (
-            <div
-              key={i}
-              className={cn("eyebrow text-[9px]", i > 1 && "text-right")}
-            >
-              {h}
-            </div>
-          ))}
-        </div>
-        {entries.map((entry) => {
-          const isYou = entry.userId === currentUserId
-          const rankColor = entry.rank === 1 ? "var(--rank-worldclass)"
-            : entry.rank === 2 ? "var(--rank-squad)"
-            : entry.rank === 3 ? "#c68456"
-            : "var(--text-muted)"
-          const share = stagePool > 0 ? estimateUserShare(stagePool, entry.rank, placesPaid) : 0
-          return (
-            <div
-              key={entry.userId}
-              className={cn(
-                "grid gap-3 px-5 py-3 items-center border-b border-border-subtle last:border-0 transition-colors",
-                isYou && "bg-primary/5",
-              )}
-              style={{ gridTemplateColumns: "40px 1fr 110px 120px" }}
-            >
-              <span
-                className="serif tab text-[18px] leading-none"
-                style={{ color: rankColor }}
-              >
-                {entry.rank}
-              </span>
-              <div className="flex items-center gap-3 min-w-0">
-                <div
-                  className={cn(
-                    "w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold flex-shrink-0",
-                    isYou ? "bg-primary text-brand-foreground" : "bg-surface-elevated text-muted",
-                  )}
-                >
-                  {entry.displayName.substring(0, 2).toUpperCase()}
-                </div>
-                <span className={cn(
-                  "truncate text-sm font-medium",
-                  isYou ? "text-primary" : "text-text-primary",
-                )}>
-                  {entry.displayName}
-                  {isYou && <span className="mono text-[10px] ml-2 text-primary">YOU</span>}
-                </span>
-              </div>
-              <span className="mono tab text-[14px] text-text-secondary text-right">
-                {entry.points.toLocaleString()}
-              </span>
-              <span className={cn(
-                "serif tab text-[14px] text-right",
-                share > 0 ? "text-primary" : "text-muted/50",
-              )}>
-                {share > 0 ? `$${share.toFixed(2)}` : "—"}
-              </span>
-            </div>
-          )
-        })}
-      </section>
-
-      {/* Mobile list */}
-      <section className="md:hidden -mx-5 border-y border-border-subtle divide-y divide-border-subtle bg-surface-base">
-        {entries.map((entry) => {
-          const isYou = entry.userId === currentUserId
-          const rankColor = entry.rank === 1 ? "var(--rank-worldclass)"
-            : entry.rank === 2 ? "var(--rank-squad)"
-            : entry.rank === 3 ? "#c68456"
-            : "var(--text-muted)"
-          const share = stagePool > 0 ? estimateUserShare(stagePool, entry.rank, placesPaid) : 0
-          return (
-            <div
-              key={entry.userId}
-              className={cn(
-                "flex items-center gap-3 px-4 py-2.5",
-                isYou && "bg-primary/5",
-              )}
-            >
-              <span
-                className="serif tab text-[18px] leading-none w-7 text-center flex-shrink-0"
-                style={{ color: rankColor }}
-              >
-                {entry.rank}
-              </span>
-              <div
-                className={cn(
-                  "w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-semibold flex-shrink-0",
-                  isYou ? "bg-primary text-brand-foreground" : "bg-surface-elevated text-muted",
-                )}
-              >
-                {entry.displayName.substring(0, 2).toUpperCase()}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className={cn(
-                  "truncate text-[14px] font-medium",
-                  isYou ? "text-primary" : "text-text-primary",
-                )}>
-                  {entry.displayName}
-                </div>
-                <div className="mono text-[10px] text-muted tracking-[0.06em] mt-0.5">
-                  {entry.points.toLocaleString()} pts
-                  {share > 0 && (
-                    <>
-                      <span className="mx-1.5">·</span>
-                      <span className="text-primary">${share.toFixed(2)}</span>
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
-          )
-        })}
-      </section>
-    </>
-  )
-}
-
-// ---- Pre-tournament empty state ----
-
-function PreTournamentState({ hasClaimed }: { hasClaimed: boolean }) {
-  const { days, hours } = getCountdown(WORLD_CUP_START)
-
-  return (
-    <div>
-      <EmptyState
-        icon={<Trophy />}
-        title="Leaderboard opens at kickoff"
-        description={
-          days > 0
-            ? `${days} day${days === 1 ? "" : "s"} to go. Submit your picks before MD1 to compete.`
-            : `${hours} hour${hours === 1 ? "" : "s"} to kickoff. Submit your picks now.`
-        }
-        action={
-          hasClaimed ? (
-            <Link href="/team">
-              <Button variant="outline" size="sm">Customize your picks</Button>
-            </Link>
-          ) : (
-            <Link href="/profile">
-              <Button size="sm">Claim your pack</Button>
-            </Link>
-          )
-        }
-      />
-      <div className="mt-8 max-w-md mx-auto grid grid-cols-3 gap-3">
-        {[2, 1, 3].map((rank, i) => {
-          const medal = rank === 1 ? "var(--rank-worldclass)"
-            : rank === 2 ? "var(--rank-squad)"
-            : "#c68456"
-          const heights = ["h-20", "h-28", "h-16"]
-          return (
-            <div key={rank} className="flex flex-col items-center gap-2">
-              <div className="w-9 h-9 rounded-full bg-surface-elevated border border-border-subtle flex items-center justify-center">
-                <span className="serif tab text-base" style={{ color: medal }}>{rank}</span>
-              </div>
-              <div
-                className={cn(
-                  "w-full rounded-t-md bg-gradient-to-b from-surface-elevated to-surface-raised border border-b-0 border-border-subtle",
-                  heights[i],
-                )}
-              />
-            </div>
-          )
-        })}
-      </div>
-    </div>
-  )
-}

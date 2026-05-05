@@ -137,7 +137,7 @@ const PLAYER_BY_ID = new Map<string, PlayerInfo>(
 // MAIN: recompute competition_scores for a matchday
 // ============================================================
 
-export interface CompetitionScoringResult {
+interface CompetitionScoringResult {
   matchday: number
   rowsWritten: number
   errors: string[]

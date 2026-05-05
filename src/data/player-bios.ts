@@ -21,7 +21,7 @@
 
 import type { Player } from "@/types"
 
-export const CURATED_BIOS: Record<string, string> = {
+const CURATED_BIOS: Record<string, string> = {
   // ---- Forwards ----
   "e-fwd-1":
     "France's generational talent. Blistering pace, two-footed finishing, and a habit of scoring in finals. Hat-trick in the 2022 World Cup final and still walked off losers — a wound he's been waiting four years to settle.",

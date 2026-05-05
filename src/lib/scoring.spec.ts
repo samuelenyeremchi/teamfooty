@@ -232,19 +232,19 @@ describe("applyCaptainMultiplier", () => {
   })
 })
 
-describe("calculateWeightedScore (group 35% / knockout 65%)", () => {
+describe("calculateWeightedScore (group 40% / knockout 60%)", () => {
   it("applies canonical weights", () => {
     // 100 group + 100 knockout → 100
     expect(calculateWeightedScore(100, 100)).toBe(100)
-    // 0 group + 100 knockout → 65
-    expect(calculateWeightedScore(0, 100)).toBe(65)
-    // 100 group + 0 knockout → 35
-    expect(calculateWeightedScore(100, 0)).toBe(35)
+    // 0 group + 100 knockout → 60
+    expect(calculateWeightedScore(0, 100)).toBe(60)
+    // 100 group + 0 knockout → 40
+    expect(calculateWeightedScore(100, 0)).toBe(40)
   })
 
   it("rounds to 1 decimal", () => {
-    // 37 * 0.35 + 41 * 0.65 = 12.95 + 26.65 = 39.6
-    expect(calculateWeightedScore(37, 41)).toBe(39.6)
+    // 37 * 0.40 + 41 * 0.60 = 14.8 + 24.6 = 39.4
+    expect(calculateWeightedScore(37, 41)).toBe(39.4)
   })
 })
 

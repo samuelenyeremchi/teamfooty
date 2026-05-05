@@ -26,7 +26,7 @@
 import type { Player, PlayerCard, Position } from "@/types"
 
 /** Per-comp slot config: how many starters + bench slots the comp uses. */
-export interface PickConfig {
+interface PickConfig {
   starters: number
   bench: number
 }
@@ -182,7 +182,7 @@ export function compFitScore(
   return compositeScore(competitionId as CompId, player, history)
 }
 
-export interface PickResult {
+interface PickResult {
   starters: PlayerCard[]
   bench: PlayerCard[]
 }

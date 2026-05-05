@@ -30,7 +30,7 @@ export interface OfferData {
   createdAt: string
 }
 
-export interface MarketplaceStats {
+interface MarketplaceStats {
   totalListings: number
   totalVolume: number
   totalTrades: number
@@ -86,13 +86,13 @@ export async function fetchListings(): Promise<{ listings: ListingData[]; stats:
 /** Structured on-chain settlement result, mirrored from the server. When
  *  `success` is false, the DB committed but the NFT/USDC transfer didn't —
  *  the UI should offer a retry. */
-export interface OnChainResult {
+interface OnChainResult {
   success: boolean
   txHashes: string[]
   errors: string[]
 }
 
-export interface MarketplaceActionResult {
+interface MarketplaceActionResult {
   success: boolean
   error?: string
   /** Trade row id, present on buy/accept-offer/fill-open-offer responses. */

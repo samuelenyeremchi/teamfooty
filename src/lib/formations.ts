@@ -10,7 +10,7 @@
 
 import type { Position } from "@/types"
 
-export type FormationId = "1-3-3-1" | "1-3-2-2" | "1-2-3-2" | "1-2-2-3"
+type FormationId = "1-3-3-1" | "1-3-2-2" | "1-2-3-2" | "1-2-2-3"
 
 export interface FormationConfig {
   id: FormationId
@@ -39,12 +39,12 @@ const ALL_DEF_SLOTS = ["def1", "def2", "def3", "def4"] as const
 const ALL_MID_SLOTS = ["mid1", "mid2", "mid3", "mid4"] as const
 const ALL_FWD_SLOTS = ["fwd1", "fwd2", "fwd3"] as const
 
-export type DefSlot = typeof ALL_DEF_SLOTS[number]
-export type MidSlot = typeof ALL_MID_SLOTS[number]
-export type FwdSlot = typeof ALL_FWD_SLOTS[number]
-export type StarterSlot = "gk" | DefSlot | MidSlot | FwdSlot
+type DefSlot = typeof ALL_DEF_SLOTS[number]
+type MidSlot = typeof ALL_MID_SLOTS[number]
+type FwdSlot = typeof ALL_FWD_SLOTS[number]
+type StarterSlot = "gk" | DefSlot | MidSlot | FwdSlot
 
-export interface StarterSlotSpec {
+interface StarterSlotSpec {
   slot: StarterSlot
   position: Position
 }

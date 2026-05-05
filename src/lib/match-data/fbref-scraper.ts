@@ -47,7 +47,7 @@ import { logger } from "../logger"
 const FBREF_BASE = "https://fbref.com"
 const FBREF_THROTTLE_MS = 6_000
 
-export interface FbrefAdvancedStats {
+interface FbrefAdvancedStats {
   /** Our seed player id (looked up via the fixture map's name → id
    *  resolver). Required so the merger can write to the right row. */
   playerId: string

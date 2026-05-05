@@ -151,7 +151,7 @@ export function calculateSquadStrength(
 // Canonical tournament stage derived from a matchday integer.
 // Group stage matchdays are 1–3; knockout matchdays 4–8 (R32 → Final).
 // Anything outside that range is rejected rather than silently bucketed.
-export type TournamentStage = "group" | "knockout" | "unknown"
+type TournamentStage = "group" | "knockout" | "unknown"
 
 export function classifyMatchday(matchday: number): TournamentStage {
   if (!Number.isFinite(matchday)) return "unknown"

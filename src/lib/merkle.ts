@@ -28,7 +28,7 @@ function hashPair(a: Hex, b: Hex): Hex {
   return keccak256(encodePacked(["bytes32", "bytes32"], [lo, hi]))
 }
 
-export interface MerkleTree {
+interface MerkleTree {
   root: Hex
   leaves: Hex[]
   /** Returns the merkle proof for the leaf at `index`. */

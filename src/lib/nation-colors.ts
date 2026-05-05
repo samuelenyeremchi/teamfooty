@@ -7,7 +7,7 @@
 // The gradient is applied at ~35% opacity behind the card's dark inner
 // layer so the rating + rank glow still read clearly.
 
-export interface NationGradient {
+interface NationGradient {
   /** Primary flag color — hex with leading #. */
   from: string
   /** Secondary flag color. */

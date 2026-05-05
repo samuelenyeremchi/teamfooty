@@ -69,12 +69,12 @@ export async function getFinishedMatches(): Promise<FDMatch[]> {
 // We use these to drive REAL goal/assist/card counts per player into the
 // scoring pipeline (instead of zeros, which was the previous behavior).
 
-export interface FDPlayerRef {
+interface FDPlayerRef {
   id: number
   name: string
 }
 
-export interface FDGoalEvent {
+interface FDGoalEvent {
   minute: number
   type: "REGULAR" | "OWN" | "PENALTY"
   team: { id: number; name: string; tla?: string }
@@ -82,14 +82,14 @@ export interface FDGoalEvent {
   assist: FDPlayerRef | null
 }
 
-export interface FDBookingEvent {
+interface FDBookingEvent {
   minute: number
   team: { id: number; name: string; tla?: string }
   player: FDPlayerRef
   card: "YELLOW" | "RED" | "YELLOW_RED"
 }
 
-export interface FDMatchDetail {
+interface FDMatchDetail {
   id: number
   status: string
   homeTeam: { id: number; tla?: string; name?: string }
@@ -141,7 +141,7 @@ function normalizePlayerName(name: string): string {
 // Tally per-player goals / assists / cards from a match's events. Players
 // are matched by normalized name within the team — the caller filters to
 // the relevant team's players first.
-export interface PlayerEventTally {
+interface PlayerEventTally {
   goals: number
   assists: number
   ownGoals: number

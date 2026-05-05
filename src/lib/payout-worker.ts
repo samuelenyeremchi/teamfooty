@@ -75,7 +75,7 @@ async function getTotalEntries(
   return total
 }
 
-export interface PayoutWorkerResult {
+interface PayoutWorkerResult {
   considered: number          // queued rows examined
   delivered: number           // successful on-chain claims
   skipped: number             // rows missing wallet / proof / cumulative

@@ -116,7 +116,7 @@ export interface Player {
   clubId?: string
 }
 
-export interface PlayerStats {
+interface PlayerStats {
   pace: number
   shooting: number
   passing: number
@@ -140,7 +140,7 @@ export interface PlayerStats {
 //
 // When a paid stats feed lands we'll author real per-GK stats into the same
 // six-slot shape and this nuance disappears.
-export interface StatDisplayEntry {
+interface StatDisplayEntry {
   /** Short label rendered on the card (3 chars, caps). */
   label: string
   /** Full name shown in tooltips / modal tooltips. */
@@ -180,7 +180,7 @@ export function getStatDisplay(player: Player): StatDisplayEntry[] {
   return labels.map(([label, fullName], i) => ({ label, fullName, value: values[i] }))
 }
 
-export interface RankHistoryEntry {
+interface RankHistoryEntry {
   season: string          // e.g. "World Cup 2026", "2026/27 Season"
   rank: PlayerRank
   date: string            // ISO date
@@ -245,87 +245,3 @@ export interface Squad {
   captainCardId: string | null
 }
 
-export interface User {
-  id: string
-  displayName: string
-  walletAddress: string
-  hasClaimed: boolean
-  hasPlayedMatchday: boolean   // V2: must play 1 matchday before selling
-  totalPoints: number
-  groupStagePoints: number
-  knockoutPoints: number
-  weightedScore: number
-  rank: number
-  balance: number
-  squad?: Squad
-  cards: PlayerCard[]
-}
-
-export interface MatchScoring {
-  playerId: string
-  matchId: string
-  minutesPlayed: number
-  goals: number
-  assists: number
-  yellowCards: number
-  redCards: number
-  ownGoals: number
-  cleanSheet: boolean
-  saves: number
-  goalsConceded: number
-  penaltySaves: number
-  tacklesWon: number
-  interceptions: number
-  blocks: number
-  clearances: number
-  chancesCreated: number
-  keyPasses: number
-  throughBalls: number
-  dribblesCompleted: number
-  passCompletionPct: number
-  shotsOnTarget: number
-  bigChancesMissed: number
-  dribbledPast: number
-  errorsLeadingToGoal: number
-  manOfTheMatch: boolean
-  totalPoints: number
-  isCaptain: boolean
-  finalPoints: number
-}
-
-export interface LeaderboardEntry {
-  rank: number
-  userId: string
-  displayName: string
-  totalPoints: number
-  weightedScore: number
-  teamName?: string
-}
-
-export interface MarketplaceListing {
-  id: string
-  card: PlayerCard
-  seller: { id: string; displayName: string }
-  price: number
-  listedAt: Date
-  offers: MarketplaceOffer[]
-}
-
-export interface MarketplaceOffer {
-  id: string
-  buyer: { id: string; displayName: string }
-  amount: number
-  createdAt: Date
-  expiresAt: Date
-  status: "pending" | "accepted" | "declined" | "expired"
-}
-
-// V2: Burn types
-export type BurnType = "upward" | "downward" | "retirement" | "elimination"
-
-export interface BurnResult {
-  type: BurnType
-  inputCards: PlayerCard[]
-  outputCards: PlayerCard[]
-  burnedAt: Date
-}

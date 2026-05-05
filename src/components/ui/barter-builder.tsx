@@ -41,7 +41,7 @@ function rankVarName(rank: PlayerRank): string {
   } as const)[rank]
 }
 
-export interface BarterBuilderProps {
+interface BarterBuilderProps {
   /** Player the user wants in the trade. */
   targetPlayer: Player
   /** User's own cards they can offer. Cards with isListed=true are

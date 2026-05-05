@@ -18,7 +18,7 @@ function getPrivyClient(): PrivyClient | null {
   return privyClient
 }
 
-export interface AuthResult {
+interface AuthResult {
   authenticated: boolean
   privyId: string | null
   error?: string

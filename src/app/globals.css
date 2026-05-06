@@ -138,12 +138,15 @@
   --brand-soft: rgba(77, 124, 255, 0.14);
   --brand-foreground: #050810;
 
-  /* Per-competition accent flags — Sprint 1 of the v5 design pass.
+  /* Per-competition accent flags — Sprint 1 of the v5 design pass,
+     decoupled from --brand under v6's cobalt pivot.
      Used by per-comp UI (pitch lighting, scoreboard chrome, settlement
      receipt stripes, mini-card frames where the comp matters) so the
      six active WC comps feel distinct without verbose labelling.
-     Vicente's intentionally reuses --brand so the lineup comp keeps
-     reading as "the canonical comp" in the existing brand palette.
+     Vicente's keeps acid-lime as its signature comp colour — that
+     identity predates v6's brand pivot and stays independent of
+     --brand (now cobalt) so the lineup comp's surface still reads
+     as the canonical comp.
      Juninho's + Sergio's get muted greys — they're placeholders during
      WC and should recede visually until they activate post-WC. */
   --c-vicentes: #d6ff32;

@@ -34,7 +34,7 @@ export function Hero() {
         </h1>
 
         <p className="text-lg sm:text-xl text-muted max-w-2xl mx-auto mb-8 leading-relaxed">
-          Claim your free pack of 11 players. Build a lineup to dominate or chase stats. Whatever path you choose, there will be fun and prizes — your cards work in every competition.
+          Claim your free pack of 11 players. Build a lineup to dominate or chase stats. Whatever path you choose, there will be fun and prizes.
         </p>
 
         {/* CTA buttons — sentence case across the board, primary CTA

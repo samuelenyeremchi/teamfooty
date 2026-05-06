@@ -45,9 +45,12 @@ export const metadata: Metadata = {
     "fantasy sports",
   ],
   metadataBase: new URL("https://teamfooty.vercel.app"),
-  icons: {
-    icon: "/icon.svg",
-  },
+  // Icons are picked up via Next's file conventions:
+  //   src/app/icon.png         — favicon (auto-resampled across sizes)
+  //   src/app/apple-icon.png   — iOS home screen
+  //   src/app/manifest.ts      — PWA install with maskable icons
+  // Don't add an explicit `icons:` block here — it would override the
+  // convention and hide the manifest icons from PWA installers.
   openGraph: {
     title: "TeamFooty | Play Fantasy. Own Your Players.",
     description:

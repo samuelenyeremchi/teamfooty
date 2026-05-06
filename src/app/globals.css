@@ -790,16 +790,17 @@ a:focus-visible,
   background-size: 4px 4px;
 }
 
-/* Acid pitch stripes — the subtle electric-green wash behind the
-   home countdown / kickoff hero. Replaces the soft pitch-stripes
-   above for v3 surfaces; pitch-stripes is kept for the team
-   tactics board only. */
+/* Brand-tinted vertical stripes — the subtle cobalt wash behind the
+   home countdown / kickoff hero. Pivoted from acid-green under v6 to
+   match the cobalt brand identity. pitch-stripes (above) is still
+   acid-green and kept for the team tactics board only — that surface
+   is the actual pitch and stays grass-coloured. */
 .tex-stripes {
   background:
     repeating-linear-gradient(
       90deg,
-      rgba(0, 245, 160, 0.04) 0 60px,
-      rgba(0, 245, 160, 0.01) 60px 120px
+      rgba(77, 124, 255, 0.05) 0 60px,
+      rgba(77, 124, 255, 0.015) 60px 120px
     );
 }
 

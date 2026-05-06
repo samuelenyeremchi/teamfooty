@@ -98,13 +98,13 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ use
             }}
           >
             <span>Team</span>
-            <span style={{ color: "#22c55e" }}>Footy</span>
+            <span style={{ color: "#4d7cff" }}>Footy</span>
           </div>
           <span
             style={{
               fontSize: 14,
-              color: "#22c55e",
-              background: "rgba(34, 197, 94, 0.1)",
+              color: "#4d7cff",
+              background: "rgba(77, 124, 255, 0.10)",
               padding: "4px 12px",
               borderRadius: 999,
               fontWeight: 600,
@@ -205,7 +205,7 @@ function brandedFallback() {
       >
         <div style={{ display: "flex", fontSize: 72, fontWeight: 800 }}>
           <span>Team</span>
-          <span style={{ color: "#22c55e" }}>Footy</span>
+          <span style={{ color: "#4d7cff" }}>Footy</span>
         </div>
         <span style={{ marginTop: 16, color: "#8b94a8", fontSize: 22 }}>
           Fantasy football · World Cup 2026

@@ -162,8 +162,8 @@ export function ProfileCompMosaic({ cards }: ProfileCompMosaicProps) {
       <div
         className="mt-3 rounded-lg border p-4"
         style={{
-          background: "linear-gradient(180deg, rgba(77,124,255,0.08) 0%, var(--surface-raised) 70%)",
-          borderColor: "rgba(77,124,255,0.18)",
+          background: "linear-gradient(180deg, rgba(34,197,94,0.08) 0%, var(--surface-raised) 70%)",
+          borderColor: "rgba(34,197,94,0.18)",
         }}
       >
         <div className="flex items-baseline justify-between gap-3">

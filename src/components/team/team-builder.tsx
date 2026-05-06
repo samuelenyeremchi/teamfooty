@@ -80,10 +80,9 @@ function buildSlots(formation: FormationConfig): Slot[] {
 
 export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }: TeamBuilderProps) {
   // Per-comp pitch accent — Sprint-1 token consumed via the helper.
-  // Vicente's keeps acid-lime as its signature comp colour (decoupled
-  // from --brand under the v6 cobalt pivot); future stat-comp pitches
-  // (if/when they reuse this builder) inherit their own accent. Falls
-  // back to DEFAULT_COMP_ID's accent when no compId is supplied so the
+  // Vicente's reads brand-acid; future stat-comp pitches (if/when
+  // they reuse this builder) inherit their own accent. Falls back
+  // to DEFAULT_COMP_ID's accent when no compId is supplied so the
   // chrome never goes unlit.
   const accent = compAccent(compId ?? DEFAULT_COMP_ID)
   const savedFormation = initialSquad?.formationId

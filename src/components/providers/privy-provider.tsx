@@ -15,7 +15,7 @@ export function PrivyProvider({ children }: { children: React.ReactNode }) {
       config={{
         appearance: {
           theme: "dark",
-          accentColor: "#4d7cff",
+          accentColor: "#22c55e",
         },
         loginMethods: ["email", "google", "twitter", "apple"],
         embeddedWallets: {

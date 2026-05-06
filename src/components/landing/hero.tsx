@@ -13,7 +13,7 @@ export function Hero() {
   return (
     <section className="relative min-h-screen flex items-center justify-center overflow-hidden">
       {/* Background effects */}
-      <div className="absolute inset-0 bg-gradient-to-b from-primary/15 via-background to-background" />
+      <div className="absolute inset-0 bg-gradient-to-b from-green-950/30 via-background to-background" />
       <div className="absolute inset-0 pitch-pattern opacity-30" />
 
       {/* Radial glow */}

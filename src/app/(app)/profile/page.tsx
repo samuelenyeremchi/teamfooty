@@ -181,7 +181,7 @@ function ProfilePageInner() {
         className="px-5 md:px-10 pt-5 md:pt-6 pb-6 border-b border-border-subtle"
         style={{
           background: `
-            radial-gradient(80% 60% at 20% 0%, rgba(77,124,255,0.08) 0%, transparent 50%),
+            radial-gradient(80% 60% at 20% 0%, rgba(34,197,94,0.08) 0%, transparent 50%),
             radial-gradient(50% 60% at 90% 0%, rgba(245,182,66,0.06) 0%, transparent 60%),
             linear-gradient(180deg, var(--surface-raised) 0%, var(--surface-base) 100%)
           `,
@@ -220,8 +220,8 @@ function ProfilePageInner() {
         <div
           className="md:hidden mt-5 rounded-lg border p-4"
           style={{
-            background: "linear-gradient(180deg, rgba(77,124,255,0.10) 0%, var(--surface-raised) 60%)",
-            borderColor: "rgba(77,124,255,0.20)",
+            background: "linear-gradient(180deg, rgba(34,197,94,0.1) 0%, var(--surface-raised) 60%)",
+            borderColor: "rgba(34,197,94,0.2)",
           }}
         >
           <div className="flex items-baseline justify-between">

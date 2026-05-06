@@ -32,13 +32,13 @@ export default async function RootOG() {
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
           <div style={{ display: "flex", fontSize: 36, fontWeight: 800, letterSpacing: -0.5 }}>
             <span>Team</span>
-            <span style={{ color: "#4d7cff" }}>Footy</span>
+            <span style={{ color: "#22c55e" }}>Footy</span>
           </div>
           <span
             style={{
               fontSize: 16,
-              color: "#4d7cff",
-              background: "rgba(77, 124, 255, 0.12)",
+              color: "#22c55e",
+              background: "rgba(34, 197, 94, 0.12)",
               padding: "6px 14px",
               borderRadius: 999,
               fontWeight: 600,
@@ -66,7 +66,7 @@ export default async function RootOG() {
               fontWeight: 800,
               letterSpacing: -2,
               lineHeight: 1.02,
-              background: "linear-gradient(135deg, #4d7cff, #a855f7, #f59e0b)",
+              background: "linear-gradient(135deg, #22c55e, #a855f7, #f59e0b)",
               backgroundClip: "text",
               color: "transparent",
               // @ts-expect-error webkit-specific property supported by Satori

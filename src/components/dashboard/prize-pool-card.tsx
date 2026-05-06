@@ -22,7 +22,7 @@ export function PrizePoolCard({ prizePool }: { prizePool: number | string }) {
         {formatCurrency(Number(prizePool) || 0)}
       </div>
       <p className="text-[14px] text-muted mt-2.5 leading-snug">
-        5% of marketplace fees flow here. S0 pays out in packs + Elite
+        5% of every trade feeds the pool. S0 pays out in packs + Elite
         cards; cash payouts begin with the 2026/27 club season.
       </p>
       <div className="mt-4 pt-4 border-t border-border-subtle">

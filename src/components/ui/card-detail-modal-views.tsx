@@ -25,7 +25,7 @@ import { type PlayerCard } from "@/types"
 import { Button } from "./button"
 import { ExpiryPicker } from "./expiry-picker"
 import { type StatCell } from "@/components/marketplace/relevant-stats"
-import { cn, formatRelativeExpiry } from "@/lib/utils"
+import { cn, formatRelativeExpiry, MARKETPLACE_FEE_RATE } from "@/lib/utils"
 
 export function SheetStatRow({ cell }: { cell: StatCell }) {
   const value = cell.value ?? 0
@@ -119,7 +119,8 @@ export function SellerDetails({
   onCancel: () => void
 }) {
   const isListed = card.isListed
-  const youReceive = listPrice ? (parseFloat(listPrice) * 0.95) : 0
+  const youReceive = listPrice ? (parseFloat(listPrice) * (1 - MARKETPLACE_FEE_RATE)) : 0
+  const feePct = Math.round(MARKETPLACE_FEE_RATE * 100)
 
   return (
     <div className="space-y-4">
@@ -178,7 +179,7 @@ export function SellerDetails({
           />
         </div>
         <p className="text-muted text-xs mt-2">
-          You receive: ${youReceive.toFixed(2)} (5% platform fee)
+          You receive: ${youReceive.toFixed(2)} ({feePct}% marketplace fee)
         </p>
       </div>
 

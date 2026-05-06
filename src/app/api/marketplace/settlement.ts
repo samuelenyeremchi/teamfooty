@@ -7,9 +7,9 @@
 //
 //   1. NFT leg   — transfer the ERC-1155 card seller → buyer
 //   2. USDC legs — split the buyer's testnet USDC three ways:
-//        • seller    (price - 5% fee)
-//        • pool      (5% fee × REWARDS_FEE_SHARE)
-//        • treasury  (5% fee × PLATFORM_FEE_SHARE)
+//        • seller    (price - 6% fee)        ← 94% of price
+//        • pool      (6% fee × REWARDS_FEE_SHARE  = 5% of price)
+//        • treasury  (6% fee × PLATFORM_FEE_SHARE = 1% of price)
 //
 // Both legs are retryable: settlement outcomes are written back onto the
 // trade row (on_chain_status / on_chain_tx_hashes / on_chain_error) so

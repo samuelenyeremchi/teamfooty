@@ -99,7 +99,7 @@ export async function GET(_req: NextRequest) {
       }
     }).filter(Boolean)
 
-    // Sum trade volume + the two halves of the 5% fee (prize-pool share +
+    // Sum trade volume + the two halves of the 6% fee (prize-pool share +
     // platform-revenue share = platform_fee). Computing both here keeps
     // the GET handler self-contained even if the platform_revenue running-
     // total table hasn't been migrated in yet.

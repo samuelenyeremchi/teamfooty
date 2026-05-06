@@ -102,51 +102,46 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  /* v6 Cobalt-Ink ramp. Pivoted from v3 Stadium's near-pure-black to a
-     bluer base — reads as "broadcast" rather than cold black. Four
-     surface steps + inverse for occasional warm-paper inversions. */
-  --surface-base: #0a0d14;
-  --surface-raised: #11151f;
-  --surface-elevated: #1a2030;
-  --surface-elevated-2: #232a3d;
-  --surface-inverse: #f3efe5;
+  /* v3 Stadium ink-black ramp. Slightly cooler/blacker than v2's
+     warm charcoal — pairs better with the acid-lime signal. Four
+     surface steps + inverse for occasional cream-paper inversions. */
+  --surface-base: #0b0b0c;
+  --surface-raised: #131315;
+  --surface-elevated: #1c1c1f;
+  --surface-elevated-2: #25252a;
+  --surface-inverse: #f6f6ee;
 
   /* Hairline borders via rgba — blend with whatever surface they land on
      so we don't need per-surface border tokens. Three strengths:
      subtle = hairline, soft = visible divider, strong = assertive rule. */
-  --border-subtle: rgba(244, 246, 251, 0.08);
-  --border-soft: rgba(244, 246, 251, 0.15);
-  --border-strong: rgba(244, 246, 251, 0.22);
+  --border-subtle: rgba(255, 255, 255, 0.055);
+  --border-soft: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.16);
 
-  /* Cobalt-undertoned ink ramp. 4 steps (primary → quaternary).
-     Slightly cooler than v3 Stadium's warm grey to pair with cobalt
-     surfaces. */
-  --text-primary: #f4f6fb;
-  --text-secondary: #b8bfd0;
-  --text-muted: #7a8294;
-  --text-quaternary: #4a5165;
-  --text-inverse: #0d1220;
+  /* Warm-cast text ramp; the blue-grey ramp we had before competed with
+     the new green brand. 4 steps (primary → quaternary). */
+  --text-primary: #f5f5f4;
+  --text-secondary: #c7c9ce;
+  --text-muted: #8a8f99;
+  --text-quaternary: #5a5f6a;
+  --text-inverse: #0a0c0f;
 
-  /* v6 brand: cobalt. Pivoted from acid-lime — cobalt reads as
-     premium TCG / broadcast, distinct from FUT's cyan and Sorare's
-     purple. Acid lime is demoted to a live/active-state signal
-     (--signal) and kept as Vicente's accent (--c-vicentes); the
-     dominant identity color is now cobalt. Foreground on brand
-     stays near-ink for legibility against the cobalt fill. */
-  --brand: #4d7cff;
-  --brand-emphasis: #6e95ff;
-  --brand-soft: rgba(77, 124, 255, 0.14);
-  --brand-foreground: #050810;
+  /* Signal flag — acid lime against ink black (v3 Stadium). The
+     brand is no longer pitch-green; pitch-green still lives on the
+     team tactics surface (`--pitch-green`) and the FWD position chip,
+     so jerseys/pitch art stay correct. Foreground pairs against acid
+     bg as ink-black. */
+  --brand: #d6ff32;
+  --brand-emphasis: #b6db20;
+  --brand-soft: rgba(214, 255, 50, 0.12);
+  --brand-foreground: #0b0b0c;
 
-  /* Per-competition accent flags — Sprint 1 of the v5 design pass,
-     decoupled from --brand under v6's cobalt pivot.
+  /* Per-competition accent flags — Sprint 1 of the v5 design pass.
      Used by per-comp UI (pitch lighting, scoreboard chrome, settlement
      receipt stripes, mini-card frames where the comp matters) so the
      six active WC comps feel distinct without verbose labelling.
-     Vicente's keeps acid-lime as its signature comp colour — that
-     identity predates v6's brand pivot and stays independent of
-     --brand (now cobalt) so the lineup comp's surface still reads
-     as the canonical comp.
+     Vicente's intentionally reuses --brand so the lineup comp keeps
+     reading as "the canonical comp" in the existing brand palette.
      Juninho's + Sergio's get muted greys — they're placeholders during
      WC and should recede visually until they activate post-WC. */
   --c-vicentes: #d6ff32;
@@ -178,28 +173,28 @@
 [data-theme="light"] {
   color-scheme: light;
 
-  /* v6 warm-paper light mode. Paper feel (#f3efe5) instead of cool
-     off-white reads as a sports-section newsprint surface — pairs
-     with the TCG card aesthetic. Cards lift to white above the
-     paper base. */
-  --surface-base: #f3efe5;
+  /* Warmer off-white base ("paper" feel) so cards on top read as
+     lifted, not flat-on-flat. surface-base is the page background;
+     raised lifts cards above it; elevated/elevated-2 step further. */
+  --surface-base: #f4f4f1;
   --surface-raised: #ffffff;
   --surface-elevated: #ffffff;
-  --surface-elevated-2: #ebe5d6;
-  --surface-inverse: #0d1220;
+  --surface-elevated-2: #ebebe5;
+  --surface-inverse: #0f172a;
 
-  /* Hairlines tuned for cobalt-undertoned ink. Three strengths:
-     subtle (hairline) → soft (visible divider) → strong (assertive
-     rule). */
-  --border-subtle: rgba(13, 18, 32, 0.10);
-  --border-soft: rgba(13, 18, 32, 0.18);
-  --border-strong: rgba(13, 18, 32, 0.32);
+  /* Bumped from rgba(0,0,0,0.06/0.10/0.18) — the previous values were
+     near-invisible against off-white surfaces, leaving cards floating
+     without a clear edge. New values still hairline but actually
+     legible. */
+  --border-subtle: rgba(15, 23, 42, 0.10);
+  --border-soft: rgba(15, 23, 42, 0.16);
+  --border-strong: rgba(15, 23, 42, 0.24);
 
-  --text-primary: #0d1220;
-  --text-secondary: #364056;
-  --text-muted: #6a7388;
-  --text-quaternary: #a3a99a;
-  --text-inverse: #f4f6fb;
+  --text-primary: #0f172a;
+  --text-secondary: #1e293b;
+  --text-muted: #475569;
+  --text-quaternary: #64748b;
+  --text-inverse: #f4f4f1;
 
   /* Light-theme pitch — bright daytime grass green instead of the
      dark-mode greenish-black "stadium at night" gradient. Lines
@@ -216,19 +211,18 @@
   --pitch-stripe-b: rgba(0,0,0,0.04);
   --pitch-glow: rgba(255,255,255,0.18);
 
-  /* v6 deeper cobalt for warm-paper background. Light-mode brand
-     needs more saturation than dark to pass WCAG against the paper
-     base; deeper hue keeps the cobalt identity legible. */
-  --brand: #1d3fb8;
-  --brand-emphasis: #14297a;
-  --brand-soft: rgba(29, 63, 184, 0.12);
+  /* Acid lime is unreadable on a white surface — light theme uses a
+     darker olive-lime that keeps the acid family but passes WCAG on
+     paper. Inverse surfaces (e.g. CTA buttons) still get the full
+     acid via the `--signal` token, paired with ink-black. */
+  --brand: #84a214;
+  --brand-emphasis: #6b8410;
+  --brand-soft: rgba(132, 162, 20, 0.1);
   --brand-foreground: #ffffff;
 
   /* Light-theme per-comp accents — slightly deeper saturation than the
-     dark variants so they pass WCAG against the warm paper surface.
-     Vicente's keeps the acid-lime identity (deepened to olive for
-     light-mode legibility) — decoupled from --brand under v6 so
-     cobalt is the dominant brand color, acid is Vicente's signature. */
+     dark variants so they pass WCAG against the off-white surface.
+     Same hue family, lower lightness. Vicente's mirrors --brand. */
   --c-vicentes: #84a214;
   --c-cristianos: #d04a18;
   --c-lionels: #4a7eb8;
@@ -793,17 +787,16 @@ a:focus-visible,
   background-size: 4px 4px;
 }
 
-/* Brand-tinted vertical stripes — the subtle cobalt wash behind the
-   home countdown / kickoff hero. Pivoted from acid-green under v6 to
-   match the cobalt brand identity. pitch-stripes (above) is still
-   acid-green and kept for the team tactics board only — that surface
-   is the actual pitch and stays grass-coloured. */
+/* Acid pitch stripes — the subtle electric-green wash behind the
+   home countdown / kickoff hero. Replaces the soft pitch-stripes
+   above for v3 surfaces; pitch-stripes is kept for the team
+   tactics board only. */
 .tex-stripes {
   background:
     repeating-linear-gradient(
       90deg,
-      rgba(77, 124, 255, 0.05) 0 60px,
-      rgba(77, 124, 255, 0.015) 60px 120px
+      rgba(0, 245, 160, 0.04) 0 60px,
+      rgba(0, 245, 160, 0.01) 60px 120px
     );
 }
 
@@ -830,40 +823,6 @@ a:focus-visible,
   background-clip: text;
 }
 
-/* tf-marquee — continuous horizontal scroll. Wrap N×2 copies of the
-   feed inside a flex row, animate the row by -50% to give a seamless
-   loop. Used by the home hero scoreboard's live event ticker and any
-   "broadcast bottom strip" surface. Pair with overflow:hidden on the
-   parent. */
-@keyframes tf-marquee {
-  from { transform: translateX(0); }
-  to   { transform: translateX(-50%); }
-}
-.tf-marquee {
-  animation: tf-marquee 38s linear infinite;
-}
-
-/* tex-turf — pitch surface texture for the v6 broadcast pitch. Two
-   stripe layers + halftone dot-grid stack over the base pitch color.
-   Theme-aware via the layered fills: the base color comes from
-   --pitch-stadium so dark mode stays under floodlights, light mode
-   stays daytime grass. Used on the Vicente's pitch + stat-comp
-   pitches. */
-.tex-turf {
-  background-color: var(--pitch-stadium);
-  background-image:
-    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.30) 0 1px, transparent 1px 36px),
-    repeating-linear-gradient(0deg, rgba(34, 197, 94, 0.05) 0 36px, transparent 36px 72px),
-    radial-gradient(rgba(255, 255, 255, 0.025) 0.6px, transparent 0.7px);
-  background-size: auto, auto, 6px 6px;
-}
-[data-theme="light"] .tex-turf {
-  background-image:
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.30) 0 1px, transparent 1px 36px),
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.10) 0 36px, transparent 36px 72px),
-    radial-gradient(rgba(0, 0, 0, 0.04) 0.6px, transparent 0.7px);
-}
-
 /* =========================================================
    Reduced-motion compliance — WCAG hygiene.
    =========================================================*/
@@ -881,10 +840,7 @@ a:focus-visible,
   .toast-animate,
   .motion-entrance,
   .motion-attention,
-  .motion-reveal,
-  .tf-marquee,
-  .tf-pulse,
-  .tf-foil-sweep {
+  .motion-reveal {
     animation: none !important;
   }
 }

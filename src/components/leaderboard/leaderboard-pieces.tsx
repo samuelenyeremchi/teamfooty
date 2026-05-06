@@ -83,15 +83,15 @@ export function YourPosition({
     <section
       className="rounded-lg border p-5 md:p-6"
       style={{
-        background: "linear-gradient(135deg, rgba(77,124,255,0.10) 0%, rgba(245,182,66,0.06) 100%)",
-        borderColor: "rgba(77,124,255,0.30)",
+        background: "linear-gradient(135deg, rgba(34,197,94,0.1) 0%, rgba(245,182,66,0.06) 100%)",
+        borderColor: "rgba(34,197,94,0.3)",
       }}
     >
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-4 min-w-0">
           <div
             className="w-14 h-14 md:w-16 md:h-16 rounded-full flex items-center justify-center flex-shrink-0"
-            style={{ background: "rgba(77,124,255,0.15)" }}
+            style={{ background: "rgba(34,197,94,0.15)" }}
           >
             <span className="serif tab text-lg md:text-xl text-primary">#{entry.rank}</span>
           </div>

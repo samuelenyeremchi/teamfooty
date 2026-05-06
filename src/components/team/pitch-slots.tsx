@@ -281,27 +281,24 @@ export function MobilePitchSlot({
             strokeLinejoin="round"
           />
         </svg>
-        {/* Rating + position chip stacked over the jersey body. The
-            font-display (Anton) keeps the kit-number broadcast feel
-            without dragging a serif into the pitch view. */}
+        {/* Kit number + position chip stacked over the jersey body.
+            The kit number is the per-player squad number from the
+            roster (Player.jerseyNumber). Replaces the rating/avg-pts
+            readout that lived here pre-redesign — the metric chip
+            below the jersey now carries that role. font-display
+            (Anton) keeps the broadcast feel without dragging a serif
+            into the pitch view. Falls back to "—" when the roster
+            scrape didn't provide a number. */}
         <div className="relative flex flex-col items-center pt-3.5 pointer-events-none">
           <span
             className="font-display tab text-white"
             style={{
-              // Decimal display values shrink slightly so "8.4" fits
-              // the same readout area as the integer "92".
-              fontSize: (displayValue !== undefined && displayValue !== null && !Number.isInteger(displayValue) ? 16 : 20),
+              fontSize: 20,
               lineHeight: 0.9,
               textShadow: "0 1px 2px rgba(0,0,0,0.55)",
             }}
           >
-            {displayValue === undefined
-              ? card.player.rating
-              : displayValue === null
-                ? "—"
-                : Number.isInteger(displayValue)
-                  ? displayValue
-                  : displayValue.toFixed(1)}
+            {card.player.jerseyNumber ?? "—"}
           </span>
           <span
             className="mono"
@@ -333,14 +330,38 @@ export function MobilePitchSlot({
         )}
       </button>
 
-      <div
-        className="px-1.5 py-0.5 rounded-[4px] text-[10px] font-semibold text-white max-w-[88px] truncate"
-        style={{
-          background: "rgba(10,12,15,0.85)",
-          border: "1px solid var(--border-subtle)",
-        }}
-      >
-        {card.player.shortName.split(" ").slice(-1)[0]}
+      {/* Name + metric chip row — sits below the jersey. The metric
+          chip flips between rating and avg-pts via the parent's
+          PitchMetricToggle (the displayValue prop). Pre-tournament
+          and avg-pts mode renders "—" honestly. Decimal avg-pts
+          values render with one decimal so 8.4 reads cleanly next to
+          the integer 92. */}
+      <div className="flex items-center gap-1 max-w-[100px]">
+        <div
+          className="px-1.5 py-0.5 rounded-[4px] text-[10px] font-semibold text-white truncate min-w-0"
+          style={{
+            background: "rgba(10,12,15,0.85)",
+            border: "1px solid var(--border-subtle)",
+          }}
+        >
+          {card.player.shortName.split(" ").slice(-1)[0]}
+        </div>
+        <div
+          className="px-1 py-0.5 rounded-[4px] mono tab text-[10px] font-bold text-white shrink-0"
+          style={{
+            background: "rgba(10,12,15,0.85)",
+            border: `1px solid ${rankColor}55`,
+            color: rankColor,
+          }}
+        >
+          {displayValue === undefined
+            ? card.player.rating
+            : displayValue === null
+              ? "—"
+              : Number.isInteger(displayValue)
+                ? displayValue
+                : displayValue.toFixed(1)}
+        </div>
       </div>
 
       {/* Captain toggle + remove tray — only when selected so the dot

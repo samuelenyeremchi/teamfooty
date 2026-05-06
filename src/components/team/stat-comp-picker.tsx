@@ -228,8 +228,8 @@ export function StatCompPicker({ comp, roundId, lockAt }: StatCompPickerProps) {
           className="relative overflow-hidden rounded-md p-4 md:p-5 -mx-1 md:mx-0"
           style={{
             background: `
-              radial-gradient(80% 60% at 50% 30%, rgba(34,197,94,0.20) 0%, transparent 65%),
-              linear-gradient(180deg, #0d1811 0%, #0a120d 100%)
+              radial-gradient(80% 60% at 50% 30%, color-mix(in srgb, ${compAccent(comp.id)} 20%, transparent) 0%, transparent 65%),
+              linear-gradient(180deg, var(--pitch-mobile-stadium) 0%, var(--pitch-mobile-stadium-end) 100%)
             `,
           }}
         >

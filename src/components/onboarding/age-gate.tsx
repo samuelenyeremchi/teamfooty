@@ -82,7 +82,7 @@ export function AgeGate() {
           // Subtle brand-tinted radial in the corner so the modal reads
           // as welcoming / product rather than legal-form.
           backgroundImage:
-            "radial-gradient(60% 40% at 100% 0%, rgba(34,197,94,0.08) 0%, transparent 60%), radial-gradient(40% 30% at 0% 100%, rgba(245,182,66,0.05) 0%, transparent 60%)",
+            "radial-gradient(60% 40% at 100% 0%, rgba(77,124,255,0.08) 0%, transparent 60%), radial-gradient(40% 30% at 0% 100%, rgba(245,182,66,0.05) 0%, transparent 60%)",
         }}
       >
         <div className="eyebrow mb-2">Welcome to TeamFooty</div>
@@ -161,7 +161,7 @@ function CheckTile({
       className="flex items-start gap-3 p-3.5 rounded-md border cursor-pointer select-none transition-colors"
       style={{
         background: checked ? "var(--brand-soft)" : "var(--surface-elevated)",
-        borderColor: checked ? "rgba(34,197,94,0.35)" : "var(--border-subtle)",
+        borderColor: checked ? "rgba(77,124,255,0.35)" : "var(--border-subtle)",
       }}
     >
       <span

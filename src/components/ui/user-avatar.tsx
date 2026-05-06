@@ -50,7 +50,7 @@ export function UserAvatar({ src, name, size = "md", className }: UserAvatarProp
         showImage
           ? undefined
           : {
-              background: "linear-gradient(135deg, #22c55e, #0ea66b 50%, #f5b642 100%)",
+              background: "linear-gradient(135deg, var(--brand) 0%, var(--brand-emphasis) 50%, var(--rank-worldclass) 100%)",
               fontWeight: 700,
             }
       }

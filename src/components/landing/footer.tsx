@@ -15,6 +15,8 @@ export function Footer() {
             <a href="/rules" className="hover:text-foreground transition-colors">Rules &amp; scoring</a>
             <a href="/marketplace" className="hover:text-foreground transition-colors">Marketplace</a>
             <a href="/leaderboard" className="hover:text-foreground transition-colors">Leaderboard</a>
+            <a href="/privacy" className="hover:text-foreground transition-colors">Privacy</a>
+            <a href="/terms" className="hover:text-foreground transition-colors">Terms</a>
           </nav>
         </div>
       </div>

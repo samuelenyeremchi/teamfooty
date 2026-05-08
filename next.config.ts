@@ -63,6 +63,20 @@ const nextConfig: NextConfig = {
       },
     ]
   },
+  // Old DMs and shared links point at the *.vercel.app preview URL.
+  // 308 to the canonical apex so auth (Privy origin allowlist) and OG
+  // metadata resolve against teamfooty.app — no more "Something went
+  // wrong" on stale links.
+  async redirects() {
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "teamfooty.vercel.app" }],
+        destination: "https://teamfooty.app/:path*",
+        permanent: true,
+      },
+    ]
+  },
 };
 
 export default withSentryConfig(nextConfig, {

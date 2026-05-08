@@ -33,6 +33,7 @@
 
 import "server-only"
 import { logger } from "../logger"
+import { fetchWithTimeout } from "../http"
 import type { RawMatchStats } from "../scoring"
 import { ALL_PLAYERS } from "@/data/players"
 import {
@@ -155,9 +156,10 @@ export class ApiFootballProvider implements MatchDataProvider {
   private async fetchPath<T>(path: string): Promise<T> {
     const key = process.env.API_FOOTBALL_KEY
     if (!key) throw new Error("API_FOOTBALL_KEY missing")
-    const res = await fetch(`${API_BASE}${path}`, {
+    const res = await fetchWithTimeout(`${API_BASE}${path}`, {
       headers: { "x-apisports-key": key },
       next: { revalidate: 300 },
+      timeoutMs: 20_000,
     })
     if (!res.ok) {
       throw new Error(`api-football ${res.status} ${res.statusText} ${path}`)

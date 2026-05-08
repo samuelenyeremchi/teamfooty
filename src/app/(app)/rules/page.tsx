@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils"
 import { PageHeader } from "@/components/ui/page-header"
+import { PositionScoring } from "@/components/rules/position-scoring"
 
 // /rules — post-pivot reframe (design spec round 6).
 //
@@ -109,20 +110,47 @@ export default function RulesPage() {
             rows={[
               ["60+ minutes", "+2"],
               ["< 60 minutes (sub)", "+1"],
-              ["Goal · GK", "+10"],
-              ["Goal · DEF", "+6"],
-              ["Goal · MID", "+5"],
-              ["Goal · FWD", "+4"],
               ["Assist", "+3"],
-              ["Clean sheet · GK / DEF", "+4"],
-              ["Penalty save", "+5"],
-              ["Save (per 3)", "+1"],
               ["MOTM", "+3"],
               ["Yellow card", "−1"],
               ["Red card", "−3"],
               ["Own goal", "−2"],
             ]}
-          />
+          >
+            <PositionScoring
+              positions={{
+                GK: [
+                  ["Goal", "+10"],
+                  ["Clean sheet", "+4"],
+                  ["Save (per 3)", "+1"],
+                  ["Penalty save", "+5"],
+                  ["Goals conceded (per 2)", "−1"],
+                ],
+                DEF: [
+                  ["Goal", "+6"],
+                  ["Clean sheet", "+4"],
+                  ["Tackle / interception / block", "+0.5"],
+                  ["Clearance", "+0.3"],
+                  ["Dribbled past", "−0.5"],
+                ],
+                MID: [
+                  ["Goal", "+5"],
+                  ["Chance created", "+1"],
+                  ["Key pass", "+0.5"],
+                  ["Through ball", "+1"],
+                  ["Successful dribble", "+0.5"],
+                  ["90%+ pass completion", "+1"],
+                ],
+                FWD: [
+                  ["Goal", "+4"],
+                  ["Shot on target", "+0.5"],
+                  ["Successful dribble", "+0.5"],
+                  ["Chance created", "+1"],
+                  ["Big chance missed", "−1"],
+                ],
+              }}
+            />
+          </CompCard>
 
           <CompCard
             name="Cristiano's Verdict"
@@ -381,7 +409,7 @@ function Rank({ tone, name, rate }: { tone: string; name: string; rate: string }
 // ---- CompCard ---------------------------------------------------------
 
 function CompCard({
-  name, kind, blurb, position, slots, captain, rows,
+  name, kind, blurb, position, slots, captain, rows, children,
 }: {
   name: string
   kind: string
@@ -390,6 +418,10 @@ function CompCard({
   slots: string
   captain?: boolean
   rows: [string, string][]
+  /** Optional content rendered below the universal scoring table — used
+   *  by Vicente's Patience to add the position-tabbed scoring without
+   *  bloating every other comp card. */
+  children?: React.ReactNode
 }) {
   return (
     <div className="rounded-md border border-border-subtle bg-surface-elevated overflow-hidden">
@@ -413,7 +445,9 @@ function CompCard({
         </div>
       </div>
       <div className="px-4 py-3">
-        <p className="eyebrow text-[8px] mb-2">Scoring</p>
+        <p className="eyebrow text-[8px] mb-2">
+          Scoring{children && " · all positions"}
+        </p>
         <table className="w-full text-sm">
           <tbody>
             {rows.map(([action, pts], i) => (
@@ -425,6 +459,9 @@ function CompCard({
           </tbody>
         </table>
       </div>
+      {children && (
+        <div className="border-t border-border-subtle">{children}</div>
+      )}
     </div>
   )
 }

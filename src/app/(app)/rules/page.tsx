@@ -32,7 +32,7 @@ export default function RulesPage() {
       <PageHeader
         breadcrumb="How the game works"
         title="Rules & scoring"
-        subtitle="One pack, six competitions, test-USDC payouts. Last updated 2026-04-30."
+        subtitle="One pack, six competitions, test-USDC payouts."
       />
 
       <div className="px-5 md:px-10 pt-5 md:pt-6 pb-16 max-w-6xl mx-auto md:flex md:gap-8">
@@ -74,23 +74,26 @@ export default function RulesPage() {
           <p className="text-sm text-text-secondary leading-relaxed">
             TeamFooty has six competitions running across the World Cup. One
             free pack of 11 cards lets you compete in all of them. Each card
-            works in every competition — Mbappé plays in Vicente&apos;s lineup,
-            counts as a goalscorer for Cristiano&apos;s, an assister for
-            Lionel&apos;s, a creator for Luka&apos;s.
+            works in every competition — Mbappé can play in Vicente&apos;s
+            lineup, be used as a goalscorer for Cristiano&apos;s Verdict, an
+            assister for Lionel&apos;s Needle, or a chance creator for
+            Luka&apos;s Lenses.
           </p>
           <Subhead>Multi-use cards</Subhead>
           <p className="text-sm text-text-secondary leading-relaxed">
-            One inventory, six competitions. A free-kick taker who never
-            cracks a points-LB can win Juninho&apos;s; a busy GK on a mid-tier
-            team can outscore a clean-sheet keeper at Real Madrid in
-            Thibaut&apos;s. Trade for the players who fit how you want to win.
+            One inventory, six competitions. A busy GK on a mid-tier team can
+            outscore a clean-sheet GK in Thibaut&apos;s Wall. A set-piece
+            taker who never wins you many points in Vicente&apos;s Patience
+            can be the difference in Juninho&apos;s Gambit. Trade for the
+            players who fit how you want to win.
           </p>
           <Subhead>Season Zero · World Cup 2026</Subhead>
           <p className="text-sm text-text-secondary leading-relaxed">
-            Payouts are in <strong>mock USDC</strong> on Base Sepolia testnet —
-            the system pays you for real, but the currency has no real-world
-            value during WC. Real cash launches at Season 26/27 with the same
-            mechanic.
+            Prize pool payouts for Season Zero are in <strong>mock USDC</strong>.
+            The system shows exactly how it will work when the app goes live
+            with real cash in the 26/27 season. However, leaders in the Season
+            Zero competitions will win <strong>guaranteed packs and cards</strong>{" "}
+            for the 26/27 season.
           </p>
         </Section>
 
@@ -99,7 +102,7 @@ export default function RulesPage() {
           <CompCard
             name="Vicente's Patience"
             kind="Lineup competition"
-            blurb="Build a 1-3-3-1 lineup. 8 starters + 3 bench. Captain earns 1.5×."
+            blurb="Build a lineup. 8 starters + 3 bench. Captain earns 1.5×."
             position="Open · all positions"
             slots="8 starters + 3 bench"
             captain={true}
@@ -124,7 +127,7 @@ export default function RulesPage() {
           <CompCard
             name="Cristiano's Verdict"
             kind="Stat competition"
-            blurb="Pick the goalscorers. Different goal types pay different points."
+            blurb="Pick the most likely goalscorers. Different goal types pay different points."
             position="Open · all positions"
             slots="3 starters + 2 bench"
             rows={[
@@ -147,7 +150,7 @@ export default function RulesPage() {
           <CompCard
             name="Luka's Lenses"
             kind="Stat competition"
-            blurb="Pick the playmakers. Big chance created is the rare bit."
+            blurb="Pick the playmakers. The bigger the chance created, the better."
             position="Open · all positions"
             slots="3 starters + 2 bench"
             rows={[
@@ -159,7 +162,7 @@ export default function RulesPage() {
           <CompCard
             name="Ngolo's Shield"
             kind="Stat competition"
-            blurb="Pick the destroyers. Goal-line clearances are gold."
+            blurb="Pick the defensive juggernauts. The more tackles, the better."
             position="Open · all positions"
             slots="3 starters + 2 bench"
             rows={[
@@ -185,7 +188,7 @@ export default function RulesPage() {
 
           <p className="text-muted text-xs italic">
             Two more competitions — Juninho&apos;s Gambit (set-pieces) and
-            Sergio&apos;s Gamble (cards) — launch at Season 26/27.
+            Sergio&apos;s Gamble (cards) — launch in Season 26/27.
           </p>
         </Section>
 
@@ -200,11 +203,11 @@ export default function RulesPage() {
           </p>
           <Subhead>Pre-filled stat-comp picks</Subhead>
           <p className="text-sm text-text-secondary leading-relaxed">
-            When you open your pack we run a heuristic over your inventory and
-            seed your first round&apos;s picks for the 5 stat competitions —
-            best goalscorers in your pack go to Cristiano&apos;s, best
-            assisters to Lionel&apos;s, etc. Customize anytime before the
-            round-lock.
+            When you open your pack, we run a heuristic over your inventory
+            and seed your first round&apos;s picks for the 5 stat
+            competitions — best goalscorers in your pack go to
+            Cristiano&apos;s, best assisters to Lionel&apos;s, etc. Customize
+            anytime before the round-lock.
           </p>
           <Subhead>Captain (Vicente&apos;s only)</Subhead>
           <p className="text-sm text-text-secondary leading-relaxed">
@@ -219,7 +222,6 @@ export default function RulesPage() {
             <Stat label="Starting pack" value="11 cards" />
             <Stat label="Pulls per Season Zero" value="1 (free)" />
             <Stat label="Card cap" value="22 cards" />
-            <Stat label="Chain" value="Base Sepolia (ERC-1155)" />
           </div>
           <Subhead>Player ranks &amp; pull rates</Subhead>
           <div className="grid grid-cols-2 gap-2 text-sm">
@@ -232,16 +234,17 @@ export default function RulesPage() {
 
         {/* PAYOUTS ------------------------------------------------------ */}
         <Section id="payouts" title="Payouts">
-          <Subhead>Test-USDC during WC</Subhead>
+          <Subhead>End-of-tournament payout</Subhead>
           <p className="text-sm text-text-secondary leading-relaxed">
-            Each competition pays <strong>10% of pool at end of group stage</strong>{" "}
-            and <strong>90% at end of final</strong>. Per-comp pools accrue
-            from marketplace fees during the tournament. Currency is mock
-            USDC on Base Sepolia testnet — no real-world value during WC. Real
-            cash launches Season 26/27 with the same mechanic.
+            Prize pool payouts happen at the <strong>end of the tournament</strong>.
+            Performance is weighted: <strong>40% group stage, 60% knockouts</strong>.
+            Currency is <strong>mock USDC</strong> for Season Zero — real cash
+            arrives in Season 26/27 with the same mechanic. Leaders in each
+            Season Zero competition also win <strong>guaranteed packs and
+            cards</strong> ahead of the 26/27 season.
           </p>
 
-          <Subhead>How many places get paid</Subhead>
+          <Subhead>How many places get paid (USDC)</Subhead>
           <table className="w-full text-sm mt-1 border border-border-subtle rounded-md overflow-hidden">
             <thead className="bg-surface-elevated">
               <tr>
@@ -264,14 +267,18 @@ export default function RulesPage() {
               ))}
             </tbody>
           </table>
+          <p className="text-muted text-xs italic mt-2">
+            Card payouts (packs + Elite cards for 26/27) follow a separate
+            curve, not yet finalized.
+          </p>
 
           <Subhead>Distribution within paid places</Subhead>
           <p className="text-sm text-text-secondary leading-relaxed">
             #1 takes 22%, #2 takes 14%, #3 takes 10%. Places #4–10 get 5%
             each (35% combined). The rest fans out across #11+ at decreasing
             rates. <strong>$1 minimum payout floor</strong> — places below
-            floor are dropped from the curve until each remaining payee gets
-            ≥ $1.
+            the floor are dropped from the curve until each remaining payee
+            gets ≥ $1.
           </p>
         </Section>
 
@@ -311,10 +318,10 @@ export default function RulesPage() {
             <strong>Burn:</strong> Once the group stage ends, cards belonging
             to eliminated teams can be burned for a knockout-team mini-pack.
             <br />
-            <strong>Combine:</strong> Burn 2-10 lower-rank cards for a chance
+            <strong>Combine:</strong> Burn 2–10 lower-rank cards for a chance
             at a higher-rank pull.
             <br />
-            <strong>Replace:</strong> Swap a card for a same-rank random
+            <strong>Replace:</strong> Swap a card for a random same-rank
             player — useful for retired or unsupported players.
           </p>
           <p className="text-muted text-xs italic">
@@ -391,17 +398,17 @@ function CompCard({
         <h4 className="font-display text-lg text-text-primary mt-0.5">{name}</h4>
         <p className="text-text-secondary text-sm mt-1.5">{blurb}</p>
       </div>
-      <div className="px-4 py-3 grid grid-cols-3 gap-3 border-b border-border-subtle text-xs">
-        <div>
-          <p className="eyebrow text-[8px]">Slots</p>
+      <div className="px-4 py-3 grid grid-cols-3 gap-4 border-b border-border-subtle text-xs">
+        <div className="min-w-0">
+          <p className="eyebrow text-[8px] tracking-[0.06em]">Slots</p>
           <p className="text-text-primary mt-0.5 text-[12px]">{slots}</p>
         </div>
-        <div>
-          <p className="eyebrow text-[8px]">Eligibility</p>
+        <div className="min-w-0">
+          <p className="eyebrow text-[8px] tracking-[0.06em]">Eligibility</p>
           <p className="text-text-primary mt-0.5 text-[12px]">{position}</p>
         </div>
-        <div>
-          <p className="eyebrow text-[8px]">Captain</p>
+        <div className="min-w-0">
+          <p className="eyebrow text-[8px] tracking-[0.06em]">Captain</p>
           <p className="text-text-primary mt-0.5 text-[12px]">{captain ? "Yes (1.5×)" : "No"}</p>
         </div>
       </div>

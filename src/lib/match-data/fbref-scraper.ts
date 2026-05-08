@@ -43,6 +43,7 @@
 import "server-only"
 import * as cheerio from "cheerio"
 import { logger } from "../logger"
+import { fetchWithTimeout } from "../http"
 
 const FBREF_BASE = "https://fbref.com"
 const FBREF_THROTTLE_MS = 6_000
@@ -103,12 +104,13 @@ async function fetchHtml(url: string): Promise<string> {
   if (wait > 0) await new Promise((r) => setTimeout(r, wait))
   lastFetchAt = Date.now()
 
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     headers: {
-      "User-Agent": "TeamFooty/0.1 (+https://teamfooty.vercel.app)",
+      "User-Agent": "TeamFooty/0.1 (+https://teamfooty.app)",
       Accept: "text/html",
     },
     next: { revalidate: 600 },
+    timeoutMs: 30_000,
   })
   if (!res.ok) {
     throw new Error(`fbref ${res.status} ${res.statusText} ${url}`)

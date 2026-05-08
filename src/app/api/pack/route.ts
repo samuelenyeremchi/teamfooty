@@ -175,6 +175,23 @@ export async function POST(req: NextRequest) {
         } else {
           logger.info("Pack minted on-chain", { userId, wallet, count: result.minted, txHashes: result.txHashes })
         }
+        // Stamp minted_at so /api/mint sees these as already minted on retry
+        // (idempotency — see migration 057). Conservative on partial failure:
+        // any tokenId in result.failed leaves all cards sharing that tokenId
+        // unstamped so the retry route covers them.
+        const failedTokenIds = new Set<number>(result.failed)
+        const cardsToStamp = tokenAssignments
+          .filter((t) => !failedTokenIds.has(t.tokenId))
+          .map((t) => t.id)
+        if (cardsToStamp.length > 0) {
+          const { error: stampErr } = await db
+            .from("player_cards")
+            .update({ minted_at: new Date().toISOString() })
+            .in("id", cardsToStamp)
+          if (stampErr) {
+            logger.warn("Pack: stamp minted_at failed", { userId, cardsToStamp: cardsToStamp.length, error: stampErr.message })
+          }
+        }
       }
     }
 

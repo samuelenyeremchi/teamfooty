@@ -55,10 +55,15 @@ export async function POST(req: NextRequest) {
       walletAddress = userRow?.wallet_address || null
     }
 
-    // Verify cards belong to user
+    // Verify cards belong to user. `minted_at` filters out cards we've
+    // already successfully minted on a previous call — if a client
+    // double-fires /api/mint with the same cardIds (network blip, hard
+    // retry), the second call sees an empty list and returns a clean
+    // 0-minted success rather than re-issuing on-chain mints. See
+    // migration 057.
     const { data: cards } = await db
       .from("player_cards")
-      .select("id, player_id, token_id")
+      .select("id, player_id, token_id, minted_at")
       .in("id", cardIds)
       .eq("owner_id", userId)
 
@@ -66,13 +71,23 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "No valid cards found" }, { status: 404 })
     }
 
+    const unmintedCards = cards.filter((c) => c.minted_at == null)
+    if (unmintedCards.length === 0) {
+      return NextResponse.json({
+        success: true,
+        minted: 0,
+        message: "All requested cards already minted",
+        onChain: true,
+      })
+    }
+
     // Persist deterministic token IDs for any cards still missing them
-    const tokenAssignments = cards.map((c) => ({
+    const tokenAssignments = unmintedCards.map((c) => ({
       id: c.id,
       tokenId: c.token_id ?? playerIdToTokenId(c.player_id),
     }))
     await Promise.all(
-      cards
+      unmintedCards
         .filter((c) => !c.token_id)
         .map((c) =>
           db.from("player_cards").update({ token_id: playerIdToTokenId(c.player_id) }).eq("id", c.id),
@@ -92,6 +107,26 @@ export async function POST(req: NextRequest) {
     const result = await mintCardsForUser(walletAddress, tokenAssignments.map((t) => t.tokenId))
     if (!result.success) {
       logger.warn("/api/mint: partial or full failure", { userId, walletAddress, error: result.error, failed: result.failed })
+    }
+
+    // Stamp minted_at for cards whose tokenId did NOT appear in result.failed.
+    // Conservative on partial failure: if two cards share a tokenId and that
+    // tokenId failed once but succeeded once mid-batch, neither row is
+    // stamped, and the next retry will re-mint both. On Sepolia an extra
+    // mint is harmless; on mainnet this trades off against a more complex
+    // per-instance success map.
+    const failedTokenIds = new Set<number>(result.failed)
+    const cardsToStamp = tokenAssignments
+      .filter((t) => !failedTokenIds.has(t.tokenId))
+      .map((t) => t.id)
+    if (cardsToStamp.length > 0) {
+      const { error: stampErr } = await db
+        .from("player_cards")
+        .update({ minted_at: new Date().toISOString() })
+        .in("id", cardsToStamp)
+      if (stampErr) {
+        logger.warn("/api/mint: stamp minted_at failed", { userId, cardsToStamp: cardsToStamp.length, error: stampErr.message })
+      }
     }
 
     return NextResponse.json({

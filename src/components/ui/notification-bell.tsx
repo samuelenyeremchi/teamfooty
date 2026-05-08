@@ -173,7 +173,12 @@ export function NotificationBell({ variant = "icon", className }: NotificationBe
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-12 w-[calc(100vw-2rem)] sm:w-[360px] bg-card border border-card-border rounded-lg shadow-2xl z-50 overflow-hidden">
+          {/* Mobile: fixed to the viewport edges so the panel stays on
+              screen even when the bell sits inside narrow navbar chrome
+              (absolute right-0 from a tiny relative wrapper used to push
+              the panel off the left edge). Desktop (sm+): absolute under
+              the bell at the previous 360px width. */}
+          <div className="fixed left-4 right-4 top-14 sm:absolute sm:left-auto sm:right-0 sm:top-12 sm:w-[360px] bg-card border border-card-border rounded-lg shadow-2xl z-50 overflow-hidden">
             <NotificationsPanel
               notifications={notifications}
               unreadCount={unreadCount}

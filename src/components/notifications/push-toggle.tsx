@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useAuthFetch } from "@/lib/auth-fetch"
+import { cn } from "@/lib/utils"
 import {
   currentPermission,
   isPushSupported,
@@ -24,7 +25,6 @@ export function PushToggle({ userId, hideBeforeClaim = false, hasClaimed = true 
   const authFetch = useAuthFetch()
   const [state, setState] = useState<UiState>("loading")
   const [pending, setPending] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
 
   // One-shot capability probe on mount: read browser permission state
   // and snap UI to match. React 19's set-state-in-effect lint flags this
@@ -84,96 +84,46 @@ export function PushToggle({ userId, hideBeforeClaim = false, hasClaimed = true 
     )
   }
 
-  async function handleEnable() {
-    if (!userId) return
+  // Denied: user has to fix in browser settings — switch can't help.
+  if (state === "denied") {
+    return <span className="text-xs text-muted shrink-0">Blocked</span>
+  }
+
+  async function handleToggle() {
+    if (!userId || pending) return
     setPending(true)
-    setMessage(null)
-    const result = await subscribeToPush(userId, authFetch)
-    if (result.ok) {
-      setState("granted")
-      setMessage("Notifications on")
+    if (state === "granted") {
+      const ok = await unsubscribeFromPush(authFetch)
+      setState(ok ? "idle" : "granted")
     } else {
-      setState(result.reason === "denied" ? "denied" : "idle")
-      setMessage(errorMessage(result.reason))
+      const result = await subscribeToPush(userId, authFetch)
+      setState(result.ok ? "granted" : result.reason === "denied" ? "denied" : "idle")
     }
     setPending(false)
-    setTimeout(() => setMessage(null), 3500)
   }
 
-  async function handleDisable() {
-    setPending(true)
-    setMessage(null)
-    const ok = await unsubscribeFromPush(authFetch)
-    setState(ok ? "idle" : "granted")
-    setMessage(ok ? "Notifications off" : "Could not disable")
-    setPending(false)
-    setTimeout(() => setMessage(null), 3500)
-  }
+  const isOn = state === "granted"
 
   return (
-    <div className="bg-card border border-card-border rounded-xl p-3">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-lg">{state === "granted" ? "🔔" : "🔕"}</span>
-          <div className="min-w-0">
-            <p className="text-foreground text-sm font-semibold truncate">
-              {state === "granted" ? "Match alerts on" : "Get match alerts"}
-            </p>
-            {/* Subtitle only when there's something genuinely actionable
-                — the granted / idle "we'll ping you" / "know the moment"
-                lines were redundant explainers (everyone knows what
-                match alerts are). Denied state keeps its line because
-                it tells the user how to recover. */}
-            {state === "denied" && (
-              <p className="text-muted text-[11px] leading-tight">
-                You blocked notifications. Allow them in your browser settings.
-              </p>
-            )}
-          </div>
-        </div>
-        <div className="shrink-0">
-          {state === "granted" ? (
-            <button
-              onClick={handleDisable}
-              disabled={pending}
-              className="text-xs text-muted hover:text-foreground transition-colors disabled:opacity-50"
-            >
-              Turn off
-            </button>
-          ) : state === "denied" ? (
-            <span className="text-xs text-muted">Blocked</span>
-          ) : (
-            <button
-              onClick={handleEnable}
-              disabled={pending || state === "loading"}
-              className="bg-primary/90 hover:bg-primary text-primary-foreground text-xs font-semibold px-3 py-1.5 rounded-lg disabled:opacity-50"
-            >
-              {pending ? "…" : "Enable"}
-            </button>
-          )}
-        </div>
-      </div>
-      {message && (
-        <p
-          className={`text-[11px] mt-2 ${
-            state === "granted" ? "text-primary" : "text-amber-400"
-          }`}
-          role="status"
-        >
-          {message}
-        </p>
+    <button
+      type="button"
+      onClick={handleToggle}
+      disabled={pending || state === "loading"}
+      role="switch"
+      aria-checked={isOn}
+      aria-label="Push notifications"
+      className={cn(
+        "relative w-11 h-6 rounded-full transition-colors shrink-0 disabled:opacity-60",
+        isOn ? "bg-primary" : "bg-muted/30",
       )}
-    </div>
+    >
+      <span
+        className={cn(
+          "absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform",
+          isOn && "translate-x-5",
+        )}
+      />
+    </button>
   )
 }
 
-function errorMessage(reason?: string): string {
-  switch (reason) {
-    case "denied": return "Permission denied"
-    case "vapid-missing": return "Not configured — ask admin"
-    case "sw-failed": return "Service worker blocked"
-    case "subscribe-failed": return "Subscribe failed"
-    case "api-failed": return "Server did not accept the subscription"
-    default: return "Something went wrong"
-  }
-}

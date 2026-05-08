@@ -1,8 +1,68 @@
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs";
 
+// ---- Content-Security-Policy ----
+//
+// Locks down where the browser will fetch / connect / frame from. Only
+// origins we actually hit from client code are listed; pure server-side
+// integrations (football-data.org, api-sports, fbref, Upstash) are not
+// browser-visible and therefore not enumerated.
+//
+// `unsafe-inline` / `unsafe-eval` in script-src cover three needs:
+//   1. Inline theme boot script in app/layout.tsx (FOUC prevention).
+//   2. Privy SDK (auth iframe, embedded wallet) — uses dynamic Function.
+//   3. viem internals occasionally fall back to new Function() for ABI work.
+// These can be tightened by switching the theme script to a nonce and
+// pinning Privy SDK script hashes — out of scope for the launch lockdown.
+const ContentSecurityPolicy = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://auth.privy.io https://*.privy.io https://challenges.cloudflare.com",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://auth.privy.io https://*.privy.io https://lh3.googleusercontent.com https://*.googleusercontent.com https://pbs.twimg.com",
+  "font-src 'self' data:",
+  [
+    "connect-src 'self'",
+    "https://auth.privy.io https://*.privy.io https://*.rpc.privy.systems",
+    "https://*.supabase.co wss://*.supabase.co",
+    "https://*.ingest.sentry.io https://*.ingest.us.sentry.io",
+    "https://mainnet.base.org https://sepolia.base.org",
+    "https://relay.walletconnect.com wss://relay.walletconnect.com",
+    "https://*.walletconnect.com https://*.walletconnect.org",
+    "wss://*.walletconnect.com wss://*.walletconnect.org",
+    "https://explorer-api.walletconnect.com",
+    "https://challenges.cloudflare.com",
+  ].join(" "),
+  "frame-src 'self' https://auth.privy.io https://*.privy.io https://verify.walletconnect.com https://verify.walletconnect.org https://challenges.cloudflare.com",
+  "worker-src 'self' blob:",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  "upgrade-insecure-requests",
+].join("; ")
+
+const securityHeaders = [
+  { key: "Content-Security-Policy", value: ContentSecurityPolicy },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), interest-cohort=()" },
+  // 1 year HSTS without preload — strong protection, easy to back out
+  // if the new domain hits a cert issue. Add `preload` and submit to
+  // hstspreload.org once teamfooty.app has been live ~30 days clean.
+  { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+]
+
 const nextConfig: NextConfig = {
-  /* config options here */
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: securityHeaders,
+      },
+    ]
+  },
 };
 
 export default withSentryConfig(nextConfig, {

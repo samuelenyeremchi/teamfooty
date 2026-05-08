@@ -44,7 +44,7 @@ export const metadata: Metadata = {
     "FIFA",
     "fantasy sports",
   ],
-  metadataBase: new URL("https://teamfooty.vercel.app"),
+  metadataBase: new URL("https://teamfooty.app"),
   // Icons are picked up via Next's file conventions:
   //   src/app/icon.png         — favicon (auto-resampled across sizes)
   //   src/app/apple-icon.png   — iOS home screen
@@ -57,7 +57,7 @@ export const metadata: Metadata = {
       "Claim your pack. Build your squad. Trade for unnoticed gems. Compete for exclusive Elite cards.",
     type: "website",
     siteName: "TeamFooty",
-    url: "https://teamfooty.vercel.app",
+    url: "https://teamfooty.app",
   },
   twitter: {
     card: "summary_large_image",

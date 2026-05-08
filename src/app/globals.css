@@ -774,6 +774,21 @@ a:focus-visible,
 }
 
 /* =========================================================
+   Brand silhouette — the running player mark, painted as a
+   CSS mask so a single PNG can be tinted via `color: ...`
+   anywhere it appears (nav crests, empty states, pack seals,
+   banner ghosts, pattern tiles). Source aspect is 136×211.
+   Set width OR height; aspect-ratio handles the other.
+   ========================================================= */
+.tf-silhouette {
+  display: inline-block;
+  background-color: currentColor;
+  -webkit-mask: url("/brand/silhouette.png") center / contain no-repeat;
+          mask: url("/brand/silhouette.png") center / contain no-repeat;
+  aspect-ratio: 136 / 211;
+}
+
+/* =========================================================
    v3 Stadium textures + brutalist surface utilities
    Use as decorative overlays inside an `inset:0` absolutely-
    positioned div, or on a card surface directly. All cheap

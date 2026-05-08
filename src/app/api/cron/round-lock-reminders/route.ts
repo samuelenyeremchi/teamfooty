@@ -44,7 +44,7 @@ interface RoundRow {
   lock_1h_notified_at: string | null
 }
 
-export async function POST(req: NextRequest) {
+export async function GET(req: NextRequest) {
   const rl = await enforceRateLimit(req, "admin")
   if (rl) return rl
 

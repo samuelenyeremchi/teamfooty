@@ -1,23 +1,94 @@
-// Environment variable access with fallbacks for development
-// In dev mode, missing env vars won't crash — they'll use demo mode
+// Public environment variables — Zod-validated at module load.
+//
+// Behaviour:
+//   Production: required vars (Privy + Supabase) MUST be set. If any
+//     are missing, the module throws on import — surfacing the gap at
+//     boot rather than letting the app drift into demo mode and 401
+//     every authenticated request.
+//   Development: missing vars are tolerated and logged so localhost
+//     without a complete .env still boots in demo mode (the legacy
+//     behaviour). The same isPrivyConfigured() helper drives the demo
+//     branches in providers/auth.
+//
+// Server-only secrets (SUPABASE_SERVICE_ROLE_KEY, PRIVY_APP_SECRET,
+// CRON_SECRET, etc.) are intentionally NOT in this module — they're
+// read directly by the server modules that need them so they never
+// ship to the client. The audit gap was specifically the silent
+// demo-mode fallback on the public set.
 
+import { z } from "zod"
+
+const isProduction = process.env.NODE_ENV === "production"
+
+// All values default to empty string so dev environments without a
+// full .env still pass schema validation. The required-in-prod check
+// below enforces presence when it actually matters.
+const publicSchema = z.object({
+  NEXT_PUBLIC_PRIVY_APP_ID: z.string().default(""),
+  NEXT_PUBLIC_SUPABASE_URL: z.string().default(""),
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().default(""),
+  NEXT_PUBLIC_CHAIN_ID: z.string().regex(/^\d+$/, "must be numeric").default("8453"),
+  NEXT_PUBLIC_BASE_RPC_URL: z.string().default("https://mainnet.base.org"),
+  NEXT_PUBLIC_CARDS_CONTRACT: z.string().default(""),
+  NEXT_PUBLIC_MOCK_USDC_CONTRACT: z.string().default(""),
+  NEXT_PUBLIC_REWARDS_POOL_CONTRACT: z.string().default(""),
+  NEXT_PUBLIC_VAPID_PUBLIC_KEY: z.string().default(""),
+})
+
+const parsed = publicSchema.safeParse({
+  NEXT_PUBLIC_PRIVY_APP_ID: process.env.NEXT_PUBLIC_PRIVY_APP_ID,
+  NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  NEXT_PUBLIC_CHAIN_ID: process.env.NEXT_PUBLIC_CHAIN_ID,
+  NEXT_PUBLIC_BASE_RPC_URL: process.env.NEXT_PUBLIC_BASE_RPC_URL,
+  NEXT_PUBLIC_CARDS_CONTRACT: process.env.NEXT_PUBLIC_CARDS_CONTRACT,
+  NEXT_PUBLIC_MOCK_USDC_CONTRACT: process.env.NEXT_PUBLIC_MOCK_USDC_CONTRACT,
+  NEXT_PUBLIC_REWARDS_POOL_CONTRACT: process.env.NEXT_PUBLIC_REWARDS_POOL_CONTRACT,
+  NEXT_PUBLIC_VAPID_PUBLIC_KEY: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,
+})
+
+if (!parsed.success) {
+  // Schema-level failure means a value didn't even pass type coercion
+  // (e.g. CHAIN_ID set to "abc"). Always loud — this is a real bug.
+  const issues = parsed.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`).join("\n")
+  throw new Error(`Invalid public environment variables:\n${issues}`)
+}
+
+// Required-in-production check. Empty strings are tolerated in dev so
+// localhost can still boot in demo mode without a full .env, but in
+// production they're a fatal misconfiguration — Privy auth and
+// Supabase queries can't possibly work.
+if (isProduction) {
+  const REQUIRED_IN_PROD = [
+    "NEXT_PUBLIC_PRIVY_APP_ID",
+    "NEXT_PUBLIC_SUPABASE_URL",
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+  ] as const
+  const missing = REQUIRED_IN_PROD.filter((k) => parsed.data[k] === "")
+  if (missing.length > 0) {
+    throw new Error(
+      `Missing required production environment variables: ${missing.join(", ")}.\n` +
+      `Set these in Vercel → Settings → Environment Variables → Production.`,
+    )
+  }
+}
+
+// Stable export shape — kept identical to the previous env.ts so
+// callers (privy-provider, auth, auth-fetch, layouts) don't change.
 export const env = {
   privy: {
-    appId: process.env.NEXT_PUBLIC_PRIVY_APP_ID || "",
+    appId: parsed.data.NEXT_PUBLIC_PRIVY_APP_ID,
   },
   supabase: {
-    url: process.env.NEXT_PUBLIC_SUPABASE_URL || "",
-    anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "",
+    url: parsed.data.NEXT_PUBLIC_SUPABASE_URL,
+    anonKey: parsed.data.NEXT_PUBLIC_SUPABASE_ANON_KEY,
   },
   chain: {
-    id: parseInt(process.env.NEXT_PUBLIC_CHAIN_ID || "8453"),
-    rpcUrl: process.env.NEXT_PUBLIC_BASE_RPC_URL || "https://mainnet.base.org",
+    id: parseInt(parsed.data.NEXT_PUBLIC_CHAIN_ID, 10),
+    rpcUrl: parsed.data.NEXT_PUBLIC_BASE_RPC_URL,
   },
 } as const
 
 export function isPrivyConfigured(): boolean {
-  return (
-    env.privy.appId !== "" &&
-    !env.privy.appId.includes("placeholder")
-  )
+  return env.privy.appId !== "" && !env.privy.appId.includes("placeholder")
 }

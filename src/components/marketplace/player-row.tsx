@@ -82,9 +82,13 @@ export function MarketPlayerRow({
 // Mini card — natural sm-size player card scaled into the row. The
 // sm card's natural width is 96px; we scale 0.85× → 82-px wide so
 // the card's height (~115px) matches the 4 stat rows + name block
-// stacked beside it. When the player has a live listing we forward
-// the floor price into the card so its built-in LISTED diagonal
-// banner renders directly on the thumbnail.
+// stacked beside it. Override `sm:w-24` to neutralise the size="sm"
+// preset's `sm:w-28` desktop growth — without it the card would
+// jump to 112×156 at ≥640px, overflow the 82×115 slot, and clip
+// the leading character of the stats column to its right.
+// When the player has a live listing we forward the floor price
+// into the card so its built-in LISTED diagonal banner renders
+// directly on the thumbnail.
 function MiniCard({ player, floorPrice }: { player: Player; floorPrice: number | undefined }) {
   return (
     <div className="shrink-0" style={{ width: 82, height: 115 }}>
@@ -92,6 +96,7 @@ function MiniCard({ player, floorPrice }: { player: Player; floorPrice: number |
         <PlayerCardComponent
           player={player}
           size="sm"
+          className="sm:w-24"
           showPrice={floorPrice !== undefined}
           price={floorPrice}
         />

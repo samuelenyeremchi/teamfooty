@@ -76,7 +76,7 @@ export default function RulesPage() {
             free pack of 11 cards lets you compete in all of them. Each card
             works in every competition — Mbappé can play in Vicente&apos;s
             lineup, be used as a goalscorer for Cristiano&apos;s Verdict, an
-            assister for Lionel&apos;s Needle, a chance creator for
+            assister for Lionel&apos;s Needle, or a chance creator for
             Luka&apos;s Lenses.
           </p>
           <Subhead>Multi-use cards</Subhead>
@@ -188,7 +188,7 @@ export default function RulesPage() {
 
           <p className="text-muted text-xs italic">
             Two more competitions — Juninho&apos;s Gambit (set-pieces) and
-            Sergio&apos;s Gamble (cards) — launch at Season 26/27.
+            Sergio&apos;s Gamble (cards) — launch in Season 26/27.
           </p>
         </Section>
 
@@ -203,11 +203,11 @@ export default function RulesPage() {
           </p>
           <Subhead>Pre-filled stat-comp picks</Subhead>
           <p className="text-sm text-text-secondary leading-relaxed">
-            When you open your pack we run a heuristic over your inventory and
-            seed your first round&apos;s picks for the 5 stat competitions —
-            best goalscorers in your pack go to Cristiano&apos;s, best
-            assisters to Lionel&apos;s, etc. Customize anytime before the
-            round-lock.
+            When you open your pack, we run a heuristic over your inventory
+            and seed your first round&apos;s picks for the 5 stat
+            competitions — best goalscorers in your pack go to
+            Cristiano&apos;s, best assisters to Lionel&apos;s, etc. Customize
+            anytime before the round-lock.
           </p>
           <Subhead>Captain (Vicente&apos;s only)</Subhead>
           <p className="text-sm text-text-secondary leading-relaxed">
@@ -277,8 +277,8 @@ export default function RulesPage() {
             #1 takes 22%, #2 takes 14%, #3 takes 10%. Places #4–10 get 5%
             each (35% combined). The rest fans out across #11+ at decreasing
             rates. <strong>$1 minimum payout floor</strong> — places below
-            floor are dropped from the curve until each remaining payee gets
-            ≥ $1.
+            the floor are dropped from the curve until each remaining payee
+            gets ≥ $1.
           </p>
         </Section>
 
@@ -318,10 +318,10 @@ export default function RulesPage() {
             <strong>Burn:</strong> Once the group stage ends, cards belonging
             to eliminated teams can be burned for a knockout-team mini-pack.
             <br />
-            <strong>Combine:</strong> Burn 2-10 lower-rank cards for a chance
+            <strong>Combine:</strong> Burn 2–10 lower-rank cards for a chance
             at a higher-rank pull.
             <br />
-            <strong>Replace:</strong> Swap a card for a same-rank random
+            <strong>Replace:</strong> Swap a card for a random same-rank
             player — useful for retired or unsupported players.
           </p>
           <p className="text-muted text-xs italic">

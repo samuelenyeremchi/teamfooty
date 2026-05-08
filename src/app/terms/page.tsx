@@ -107,7 +107,7 @@ export default function TermsPage() {
             </li>
             <li>
               Cash trades (buy/sell with mock USDC during Season Zero, real USDC
-              from Season 26/27 onward) carry a <strong>5% fee</strong> on the sale
+              from Season 26/27 onward) carry a <strong>6% fee</strong> on the sale
               price, paid by the seller.
             </li>
             <li>
@@ -123,17 +123,40 @@ export default function TermsPage() {
 
         <Section id="payouts" title="Payouts and rewards">
           <p>
-            <strong>Season Zero (World Cup 2026)</strong> is a non-cash season. The
-            balance you see in-app is mock USDC. Rewards for top performers are
-            exclusive packs and guaranteed Elite cards — <em>not</em> cash. Marketplace
-            fees feed the prize pool counter for transparency, but no cash leaves the
-            platform during Season Zero.
+            <strong>Season Zero (World Cup 2026) is a non-cash season.</strong> The
+            balance you see in-app is mock USDC. No cash, USDC, or other currency
+            leaves the platform during Season Zero. The dollar figure beside listings,
+            offers, and the prize pool is a <em>preview</em> of how the same mechanic
+            will work in Season 26/27 onward — it accumulates but pays out in cards
+            and packs, not money.
           </p>
+          <p>What you can earn during Season Zero:</p>
+          <List>
+            <li>
+              <strong>One free starter pack</strong> on first sign-up — 11 player
+              cards minted to your wallet on Base. Reclaimed when we reset for the
+              practice tournament and again when we reset for the World Cup.
+            </li>
+            <li>
+              <strong>Exclusive end-of-tournament packs</strong> for top performers on
+              each competition leaderboard.
+            </li>
+            <li>
+              <strong>Guaranteed Elite-tier cards</strong> for leaderboard winners and
+              top placements (specific tiers and quantities published per competition
+              in advance).
+            </li>
+            <li>
+              <strong>In-game balance (mock USDC)</strong> usable on the marketplace
+              for buying, selling, and offering on cards. Marketplace fees feed the
+              prize pool counter for transparency.
+            </li>
+          </List>
           <p>
             Starting with the 2026/27 club season, the prize pool may pay out in real
             cash (USDC on Base). The exact mechanics — eligibility, distribution,
-            withholding — will be published in advance of that season and incorporated
-            into these terms by reference.
+            withholding, jurisdictional restrictions — will be published in advance of
+            that season and incorporated into these terms by reference.
           </p>
         </Section>
 

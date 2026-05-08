@@ -103,7 +103,7 @@ export function AgeGate() {
           checked={ageOk}
           onChange={setAgeOk}
           title="I am 18 years or older"
-          sub="Age gate per platform policy — we don't verify ID for S0."
+          sub="Required to play. You confirm here; we don't verify ID during Season Zero."
         />
 
         <div className="h-2.5" />
@@ -133,7 +133,28 @@ export function AgeGate() {
           {submitting ? "Saving…" : "Accept and continue"}
         </Button>
 
-        <p className="text-muted text-[11px] leading-snug mt-3 mb-1 sm:mb-0">
+        <p className="text-muted text-[11px] leading-snug mt-3">
+          By accepting, you agree to our{" "}
+          <a
+            href="/terms"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-text-primary underline underline-offset-2 hover:text-foreground"
+          >
+            Terms
+          </a>{" "}
+          and{" "}
+          <a
+            href="/privacy"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-text-primary underline underline-offset-2 hover:text-foreground"
+          >
+            Privacy Policy
+          </a>
+          .
+        </p>
+        <p className="text-muted text-[11px] leading-snug mt-2 mb-1 sm:mb-0">
           Closing without accepting just asks again next login — you can still
           browse the app either way.
         </p>

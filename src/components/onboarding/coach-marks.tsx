@@ -47,7 +47,7 @@ const STEPS: Step[] = [
     Icon: Package,
     tint: "var(--brand)",
     title: "Claim your free pack",
-    body: "11 player cards, one per account during Season Zero. Your squad across all six competitions.",
+    body: "11 player cards, one per account during Season Zero. Your starting 11 across all six competitions.",
     cta: { label: "Claim my pack", href: "/profile" },
   },
   {

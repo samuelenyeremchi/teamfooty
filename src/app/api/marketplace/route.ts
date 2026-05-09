@@ -675,6 +675,24 @@ export async function POST(req: NextRequest) {
         if (!playerId || !pricePerCard || pricePerCard < 0.01) return NextResponse.json({ error: "playerId and pricePerCard required" }, { status: 400 })
         const qty = quantity || 1
 
+        // Per-user active-offer cap so a single user can't flood the
+        // open-offers table / marketplace listings page. 10 simultaneous
+        // open offers covers serious traders without enabling spam.
+        const { count: activeOfferCount } = await db
+          .from("open_offers")
+          .select("id", { count: "exact", head: true })
+          .eq("buyer_id", userId)
+          .eq("status", "open")
+        if ((activeOfferCount ?? 0) >= 10) {
+          return NextResponse.json(
+            {
+              error: "Active open-offer limit reached (10). Cancel an existing offer before creating a new one.",
+              code: "OFFER_LIMIT",
+            },
+            { status: 400 },
+          )
+        }
+
         const { data: rpcResult, error: rpcErr } = await db.rpc("create_open_offer", {
           p_buyer_id: userId,
           p_player_id: playerId,

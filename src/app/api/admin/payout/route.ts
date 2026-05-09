@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { requireAdmin } from "@/lib/admin-auth"
+import { enforceRateLimit } from "@/lib/rate-limit"
 import { processPayoutQueue } from "@/lib/payout-worker"
 import { logger } from "@/lib/logger"
 
@@ -24,6 +25,12 @@ import { logger } from "@/lib/logger"
 // before any chain call lands.
 
 export async function POST(req: NextRequest) {
+  // Defense-in-depth: even with a valid admin/cron secret, cap the
+  // call rate so a bug in a caller (runaway cron, misconfigured loop)
+  // can't drain the queue 100× faster than intended.
+  const rl = await enforceRateLimit(req, "admin")
+  if (rl) return rl
+
   let body: { secret?: string; batchSize?: number } = {}
   try {
     body = await req.json()

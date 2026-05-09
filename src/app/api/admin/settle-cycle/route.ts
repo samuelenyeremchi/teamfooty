@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { logger } from "@/lib/logger"
 import { requireAdmin } from "@/lib/admin-auth"
+import { enforceRateLimit } from "@/lib/rate-limit"
 import { settleWc2026Cycle } from "@/lib/cycle-settle"
 
 // POST /api/admin/settle-cycle
@@ -30,6 +31,12 @@ import { settleWc2026Cycle } from "@/lib/cycle-settle"
 //   }
 
 export async function POST(req: NextRequest) {
+  // Defense-in-depth: cap the call rate even with a valid admin/cron
+  // secret. A one-shot cycle settle should never be invoked more than
+  // a handful of times per hour; the admin preset is plenty.
+  const rl = await enforceRateLimit(req, "admin")
+  if (rl) return rl
+
   let body: { secret?: string; platformWallet?: string } = {}
   try {
     body = await req.json()

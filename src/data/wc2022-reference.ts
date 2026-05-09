@@ -7,7 +7,7 @@
 // Matchday numbering: 1-3 group, 4 R16, 5 QF, 6 SF, 7 3rd-place,
 // 8 Final — so the slider has 8 cells end-to-end.
 
-import type { TournamentBundle } from "@/types/fixtures"
+import type { KnockoutNode, TournamentBundle } from "@/types/fixtures"
 
 const TEAMS: { code: string; name: string }[] = [
   { code: "QAT", name: "Qatar" },          { code: "ECU", name: "Ecuador" },
@@ -140,7 +140,7 @@ const ROWS: Row[] = [
   ["m064", "final", null, 8, "2022-12-18", "2022-12-18T15:00:00Z", "ARG", "FRA", 3, 3, 4, 2],
 ]
 
-const matches = ROWS.map(([id, stage, group, matchday, date, kickoffUtc, home, away, hs, as, hp, ap]) => ({
+const matches = ROWS.map(([id, stage, group, matchday, date, kickoffUtc, home, away, hs, awS, hp, ap]) => ({
   id,
   stage,
   group: group ?? undefined,
@@ -150,7 +150,7 @@ const matches = ROWS.map(([id, stage, group, matchday, date, kickoffUtc, home, a
   homeCode: home,
   awayCode: away,
   homeScore: hs,
-  awayScore: as,
+  awayScore: awS,
   homeShootoutScore: hp ?? null,
   awayShootoutScore: ap ?? null,
   status: "ft" as const,
@@ -158,16 +158,16 @@ const matches = ROWS.map(([id, stage, group, matchday, date, kickoffUtc, home, a
 
 // Bracket structure — children identify the source matches that fed
 // each slot, so the UI can draw the "X beat Y in R16" connector lines.
-const BRACKET = [
+const BRACKET: KnockoutNode[] = [
   // R16
-  { matchId: "m049", stage: "r16",   feedFromMatchIds: [undefined, undefined] },
-  { matchId: "m050", stage: "r16",   feedFromMatchIds: [undefined, undefined] },
-  { matchId: "m051", stage: "r16",   feedFromMatchIds: [undefined, undefined] },
-  { matchId: "m052", stage: "r16",   feedFromMatchIds: [undefined, undefined] },
-  { matchId: "m053", stage: "r16",   feedFromMatchIds: [undefined, undefined] },
-  { matchId: "m054", stage: "r16",   feedFromMatchIds: [undefined, undefined] },
-  { matchId: "m055", stage: "r16",   feedFromMatchIds: [undefined, undefined] },
-  { matchId: "m056", stage: "r16",   feedFromMatchIds: [undefined, undefined] },
+  { matchId: "m049", stage: "r16",   feedFromMatchIds: [] },
+  { matchId: "m050", stage: "r16",   feedFromMatchIds: [] },
+  { matchId: "m051", stage: "r16",   feedFromMatchIds: [] },
+  { matchId: "m052", stage: "r16",   feedFromMatchIds: [] },
+  { matchId: "m053", stage: "r16",   feedFromMatchIds: [] },
+  { matchId: "m054", stage: "r16",   feedFromMatchIds: [] },
+  { matchId: "m055", stage: "r16",   feedFromMatchIds: [] },
+  { matchId: "m056", stage: "r16",   feedFromMatchIds: [] },
   // QF
   { matchId: "m057", stage: "qf",    feedFromMatchIds: ["m053", "m054"] },
   { matchId: "m058", stage: "qf",    feedFromMatchIds: ["m049", "m050"] },
@@ -179,7 +179,7 @@ const BRACKET = [
   // 3rd + Final
   { matchId: "m063", stage: "3rd",   feedFromMatchIds: ["m061", "m062"] },
   { matchId: "m064", stage: "final", feedFromMatchIds: ["m061", "m062"] },
-] as const
+]
 
 export const WC2022_BUNDLE: TournamentBundle = {
   tournament: {
@@ -195,9 +195,5 @@ export const WC2022_BUNDLE: TournamentBundle = {
   teams: TEAMS,
   groups: GROUPS,
   matches,
-  bracket: BRACKET.map((n) => ({
-    matchId: n.matchId,
-    stage: n.stage as TournamentBundle["bracket"][number]["stage"],
-    feedFromMatchIds: n.feedFromMatchIds as [string?, string?],
-  })),
+  bracket: BRACKET,
 }

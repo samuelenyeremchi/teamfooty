@@ -1,38 +1,73 @@
 import { z } from "zod"
 
-// Reusable primitives
-const uuid = z.string().min(1)
+// =====================================================================
+// Primitives
+// =====================================================================
+//
+// `uuid` previously accepted any non-empty string — fine for safety
+// (DB queries with a non-UUID string just don't match) but a missed
+// validation surface and a footgun if any code path ever spreads the
+// raw value into a downstream call. Now enforces real UUID format so
+// abusive payloads fail at the boundary.
+const uuid = z.string().uuid()
+
+// Player IDs come from src/data/players.ts seed data (e.g. "e-fwd-1"),
+// NOT from a UUID-generating column. Bound the length so the hash in
+// playerIdToTokenId() never sees a megabyte of junk and the value
+// can't be smuggled into log lines unbounded.
+const playerId = z.string().min(1).max(50)
+
+// Ethereum addresses — exactly 0x + 40 hex chars. Catches typos AND
+// any "pending" / "unknown" sentinels that should never reach a
+// chain call.
+const walletAddress = z
+  .string()
+  .regex(/^0x[a-fA-F0-9]{40}$/, "must be a valid 0x-prefixed address")
+
 const positiveNumber = z.number().positive()
 
-// ============================================
-// MARKETPLACE
-// ============================================
+// Duration bounds shared by listings, offers, and barters. Mirrors
+// the resolveExpiresAt clamp inside marketplace/route.ts (1h–365d).
+const durationDays = z.number().min(1 / 24).max(365)
 
-const marketplaceBase = z.object({ action: z.string(), userId: uuid })
+// =====================================================================
+// MARKETPLACE
+// =====================================================================
+//
+// `.strict()` on the base propagates through `.extend()` so every
+// marketplace + barter variant rejects unknown keys at parse time.
+// Without it, a request body like
+//   { action: "list", cardId: "...", price: 1, sellerId: "<other>" }
+// would silently drop the smuggled sellerId, and any future code
+// path that spread the un-parsed body into a Supabase update would
+// leak that field into the DB. Strict mode forces the smuggle to
+// fail at the boundary.
+
+const marketplaceBase = z.object({ action: z.string(), userId: uuid }).strict()
 
 export const marketplaceSchemas = {
-  list: marketplaceBase.extend({ action: z.literal("list"), cardId: uuid, price: positiveNumber, durationDays: z.number().int().optional() }),
-  "update-price": marketplaceBase.extend({ action: z.literal("update-price"), cardId: uuid, price: positiveNumber, durationDays: z.number().int().optional() }),
+  list: marketplaceBase.extend({ action: z.literal("list"), cardId: uuid, price: positiveNumber, durationDays: durationDays.optional() }),
+  "update-price": marketplaceBase.extend({ action: z.literal("update-price"), cardId: uuid, price: positiveNumber, durationDays: durationDays.optional() }),
   cancel: marketplaceBase.extend({ action: z.literal("cancel"), cardId: uuid }),
   buy: marketplaceBase.extend({ action: z.literal("buy"), cardId: uuid, sellerId: uuid, price: positiveNumber }),
   offer: marketplaceBase.extend({
     action: z.literal("offer"),
     cardId: uuid.optional(),
-    playerId: z.string().optional(),
+    playerId: playerId.optional(),
     amount: positiveNumber,
-    durationDays: z.number().int().optional(),
+    durationDays: durationDays.optional(),
   }),
   "update-offer": marketplaceBase.extend({
     action: z.literal("update-offer"),
     cardId: uuid.optional(),
-    playerId: z.string().optional(),
+    playerId: playerId.optional(),
     amount: positiveNumber,
-    durationDays: z.number().int().optional(),
+    durationDays: durationDays.optional(),
   }),
   "cancel-offer": marketplaceBase.extend({
     action: z.literal("cancel-offer"),
     cardId: uuid.optional(),
-    playerId: z.string().optional(),
+    playerId: playerId.optional(),
     offerId: uuid.optional(),
   }),
   "accept-offer": marketplaceBase.extend({ action: z.literal("accept-offer"), offerId: uuid, cardId: uuid }),
@@ -41,65 +76,76 @@ export const marketplaceSchemas = {
   "get-my-offer-for-card": marketplaceBase.extend({ action: z.literal("get-my-offer-for-card"), cardId: uuid }),
   "get-my-outgoing-offers": marketplaceBase.extend({ action: z.literal("get-my-outgoing-offers") }),
   "get-my-incoming-offers": marketplaceBase.extend({ action: z.literal("get-my-incoming-offers") }),
-  "create-open-offer": marketplaceBase.extend({ action: z.literal("create-open-offer"), playerId: uuid, pricePerCard: positiveNumber, quantity: z.number().int().min(1).max(10).optional() }),
+  "create-open-offer": marketplaceBase.extend({ action: z.literal("create-open-offer"), playerId, pricePerCard: positiveNumber, quantity: z.number().int().min(1).max(10).optional() }),
   "cancel-open-offer": marketplaceBase.extend({ action: z.literal("cancel-open-offer"), offerId: uuid }),
   "fill-open-offer": marketplaceBase.extend({ action: z.literal("fill-open-offer"), offerId: uuid, cardId: uuid }),
-  "get-open-offers": marketplaceBase.extend({ action: z.literal("get-open-offers"), playerId: z.string().optional() }),
+  "get-open-offers": marketplaceBase.extend({ action: z.literal("get-open-offers"), playerId: playerId.optional() }),
+  "retry-on-chain-trade": marketplaceBase.extend({ action: z.literal("retry-on-chain-trade"), tradeId: uuid }),
 }
 
-// ============================================
+// =====================================================================
 // BARTER
-// ============================================
+// =====================================================================
 
 export const barterSchemas = {
-  "create-open-barter": marketplaceBase.extend({ action: z.literal("create-open-barter"), wantedPlayerId: uuid, offeredCardIds: z.array(uuid).min(1).max(10) }),
-  "get-open-barters": marketplaceBase.extend({ action: z.literal("get-open-barters"), playerId: z.string().optional() }),
+  "create-open-barter": marketplaceBase.extend({ action: z.literal("create-open-barter"), wantedPlayerId: playerId, offeredCardIds: z.array(uuid).min(1).max(10) }),
+  "get-open-barters": marketplaceBase.extend({ action: z.literal("get-open-barters"), playerId: playerId.optional() }),
   "accept-open-barter": marketplaceBase.extend({ action: z.literal("accept-open-barter"), offerId: uuid, cardId: uuid }),
   negotiate: marketplaceBase.extend({ action: z.literal("negotiate"), offerId: uuid, offeredCardIds: z.array(uuid).min(1).max(10), message: z.string().max(500).optional() }),
-  "accept-counter": marketplaceBase.extend({ action: z.literal("accept-counter"), offerId: uuid, cardId: z.string().optional() }),
+  "accept-counter": marketplaceBase.extend({ action: z.literal("accept-counter"), offerId: uuid, cardId: uuid.optional() }),
   "get-thread": marketplaceBase.extend({ action: z.literal("get-thread"), offerId: uuid }),
   "cancel-open-barter": marketplaceBase.extend({ action: z.literal("cancel-open-barter"), offerId: uuid }),
   propose: marketplaceBase.extend({ action: z.literal("propose"), targetCardId: uuid, offeredCardIds: z.array(uuid).min(1).max(10) }),
+  "retry-on-chain-barter": marketplaceBase.extend({ action: z.literal("retry-on-chain-barter"), offerId: uuid }),
 }
 
-// ============================================
+// =====================================================================
 // BURN / FORGE
-// ============================================
+// =====================================================================
 
 export const burnSchemas = {
-  upward: z.object({ action: z.literal("upward"), userId: uuid, cardIds: z.array(uuid).min(2).max(10) }),
-  downward: z.object({ action: z.literal("downward"), userId: uuid, cardIds: z.array(uuid).length(1) }),
-  retirement: z.object({ action: z.literal("retirement"), userId: uuid, cardIds: z.array(uuid).length(1) }),
+  upward: z.object({ action: z.literal("upward"), userId: uuid, cardIds: z.array(uuid).min(2).max(10) }).strict(),
+  downward: z.object({ action: z.literal("downward"), userId: uuid, cardIds: z.array(uuid).length(1) }).strict(),
+  retirement: z.object({ action: z.literal("retirement"), userId: uuid, cardIds: z.array(uuid).length(1) }).strict(),
 }
 
-// ============================================
-// OTHER ROUTES
-// ============================================
+// =====================================================================
+// USER
+// =====================================================================
 
 export const userPatchSchema = z.object({
   userId: uuid,
   displayName: z.string().min(1).max(30),
-})
+}).strict()
 
 export const userPostSchema = z.object({
-  privyId: z.string().min(1),
+  // Privy DIDs are short (typically `did:privy:<25 chars>`); 100 is
+  // a generous ceiling that still rejects abusive input.
+  privyId: z.string().min(1).max(100),
   displayName: z.string().max(30).optional().nullable(),
-  walletAddress: z.string().optional().nullable(),
+  // Wallet address is optional at signup (Privy provisions async),
+  // but if present must be a valid 0x address — no "pending" string
+  // smuggled into a chain call.
+  walletAddress: walletAddress.optional().nullable(),
   // Provider-supplied profile picture URL (Google / Twitter / Line /
   // Farcaster / Telegram). Capped at 2KB to keep bad input out of the
   // row; full URL validation is server-side opportunistic — invalid
   // URLs simply don't render.
   avatarUrl: z.string().max(2048).optional().nullable(),
-})
+}).strict()
+
+// =====================================================================
+// BALANCE
+// =====================================================================
 
 export const balanceFaucetSchema = z.object({
   action: z.literal("faucet"),
   userId: uuid,
-})
+}).strict()
 
-// ============================================
+// =====================================================================
 // HELPER: Parse body and return validated data or error response
-// ============================================
+// =====================================================================
 
 import { NextResponse } from "next/server"
 

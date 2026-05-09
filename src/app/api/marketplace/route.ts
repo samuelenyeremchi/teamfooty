@@ -163,12 +163,18 @@ export async function POST(req: NextRequest) {
 
       if (!userId) return NextResponse.json({ error: "userId required" }, { status: 400 })
 
-      // Validate body shape for actions that handle money
+      // Validate body shape. Every auth-required action MUST have a
+      // schema in marketplaceSchemas — a missing entry used to silently
+      // skip validation, which means a future action added to the
+      // switch below without a corresponding schema would parse the
+      // body un-validated. Force a 400 instead so the gap surfaces
+      // immediately in dev.
       const schema = marketplaceSchemas[action as keyof typeof marketplaceSchemas]
-      if (schema) {
-        const v = parseBody(schema, body)
-        if (v.error) return v.error
+      if (!schema) {
+        return NextResponse.json({ error: `Unknown action: ${action}` }, { status: 400 })
       }
+      const v = parseBody(schema, body)
+      if (v.error) return v.error
 
       // If Privy verification returned a real privyId, verify the userId belongs to that Privy user
       if (auth.privyId && auth.privyId !== "unverified") {

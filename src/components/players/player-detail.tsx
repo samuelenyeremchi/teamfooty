@@ -38,20 +38,41 @@ function ageFromDob(iso?: string): number | null {
   return Math.floor(ms / (365.25 * 24 * 60 * 60 * 1000))
 }
 
-export function PlayerDetail({ player }: { player: Player }) {
+export function PlayerDetail({
+  player,
+  initialMatchLog,
+}: {
+  player: Player
+  /**
+   * Optional preloaded match log. When provided the component skips
+   * the live /api/match-log fetch and renders against it directly —
+   * used by /dev/preview to drive the surface against deterministic
+   * mock data. Production callers (the /players/[playerId] route)
+   * leave this undefined and let the fetch run.
+   */
+  initialMatchLog?: MatchLogEvent[]
+}) {
   const router = useRouter()
   const isGK = player.position === "GK"
 
-  const [matchLog, setMatchLog] = useState<MatchLogEvent[]>([])
+  const [matchLog, setMatchLog] = useState<MatchLogEvent[]>(initialMatchLog ?? [])
   // What player id we last loaded into matchLog. Drives the `loading`
   // derivation below — if the prop's player.id is ahead of the
   // fetched id, we're loading. Avoids a setLoading(true) inside the
-  // effect, which the React 19 lint rule blocks.
-  const [fetchedPlayerId, setFetchedPlayerId] = useState<string | null>(null)
+  // effect, which the React 19 lint rule blocks. When initialMatchLog
+  // is supplied we mark this player as already-fetched so the loading
+  // state never flips on.
+  const [fetchedPlayerId, setFetchedPlayerId] = useState<string | null>(
+    initialMatchLog ? player.id : null,
+  )
   const [selectedMatch, setSelectedMatch] = useState<MatchLogEvent | null>(null)
   const loading = fetchedPlayerId !== player.id
 
   useEffect(() => {
+    // Skip the fetch when the parent supplies a preloaded log — used
+    // by /dev/preview to render against mock data without hitting
+    // /api/match-log.
+    if (initialMatchLog) return
     let cancelled = false
     fetch(`/api/match-log?playerId=${player.id}`)
       .then((r) => r.json())
@@ -63,7 +84,7 @@ export function PlayerDetail({ player }: { player: Player }) {
         setFetchedPlayerId(player.id)
       })
     return () => { cancelled = true }
-  }, [player.id])
+  }, [player.id, initialMatchLog])
 
   const aggregated = useMemo(() => aggregateLog(matchLog), [matchLog])
   // getPlayerMeta returns curated values for marquee players + a

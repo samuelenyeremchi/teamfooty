@@ -11,6 +11,7 @@
 // file now generates UiReward values; renderers consume one shape.
 
 import type { GroupStanding } from "@/types/fixtures"
+import type { Player, MatchLogEvent } from "@/types"
 import { WC2022_BUNDLE } from "@/data/wc2022-reference"
 import { tierForRank } from "@/lib/rewards-tiers"
 import type { UiReward } from "@/types/rewards"
@@ -227,6 +228,180 @@ export function standingsForScenario(
     }))
   }
   return full
+}
+
+// ---- mock match log generator ---------------------------------------
+//
+// Produces a realistic, deterministic per-player match log that the
+// PlayerDetail screen renders against in /dev/preview. Same shape as
+// the real /api/match-log response so the component's aggregator and
+// performance-bar graph behave exactly like prod.
+//
+// The generator scales the output by the player's overall rating
+// (better players score more, save more, etc.) and shapes per-match
+// stats around their position so a GK never racks up assists, a
+// striker rarely posts saves, and so on. Group-stage matches use the
+// canonical WC '22 group fixtures (team A vs B for matchday 1, etc.)
+// from the WC2022_BUNDLE so opponent abbreviations look real.
+
+interface MockMatchLogOptions {
+  scenario: PreviewScenario
+  /** ISO 3-letter codes of opponents per matchday. Defaults to 7 generic codes. */
+  opponents?: string[]
+}
+
+const DEFAULT_OPPONENTS: { tla: string; name: string }[] = [
+  { tla: "ENG", name: "England" },
+  { tla: "BRA", name: "Brazil" },
+  { tla: "ARG", name: "Argentina" },
+  { tla: "FRA", name: "France" },
+  { tla: "POR", name: "Portugal" },
+  { tla: "ESP", name: "Spain" },
+  { tla: "GER", name: "Germany" },
+]
+
+/**
+ * Per-position score envelopes for a single matchday. Numbers are
+ * intentionally conservative — we want the preview log to feel
+ * plausible, not packed with every event.
+ */
+const POSITION_PROFILE: Record<
+  Player["position"],
+  {
+    goalsRange: [number, number]
+    assistsRange: [number, number]
+    savesRange: [number, number]
+    chancesCreatedRange: [number, number]
+    keyPassesRange: [number, number]
+    tacklesRange: [number, number]
+    interceptionsRange: [number, number]
+    cleanSheetOdds: number      // probability per match
+    motmOdds: number
+    yellowOdds: number
+  }
+> = {
+  GK:  { goalsRange: [0, 0], assistsRange: [0, 0], savesRange: [1, 7], chancesCreatedRange: [0, 0], keyPassesRange: [0, 1], tacklesRange: [0, 0], interceptionsRange: [0, 0], cleanSheetOdds: 0.45, motmOdds: 0.10, yellowOdds: 0.05 },
+  DEF: { goalsRange: [0, 1], assistsRange: [0, 1], savesRange: [0, 0], chancesCreatedRange: [0, 1], keyPassesRange: [0, 2], tacklesRange: [1, 5], interceptionsRange: [0, 4], cleanSheetOdds: 0.40, motmOdds: 0.08, yellowOdds: 0.18 },
+  MID: { goalsRange: [0, 1], assistsRange: [0, 2], savesRange: [0, 0], chancesCreatedRange: [0, 4], keyPassesRange: [0, 4], tacklesRange: [0, 4], interceptionsRange: [0, 3], cleanSheetOdds: 0.30, motmOdds: 0.14, yellowOdds: 0.12 },
+  FWD: { goalsRange: [0, 2], assistsRange: [0, 1], savesRange: [0, 0], chancesCreatedRange: [0, 3], keyPassesRange: [0, 2], tacklesRange: [0, 1], interceptionsRange: [0, 1], cleanSheetOdds: 0.20, motmOdds: 0.18, yellowOdds: 0.10 },
+}
+
+function hashString(s: string): number {
+  let h = 2166136261
+  for (let i = 0; i < s.length; i++) {
+    h = (h ^ s.charCodeAt(i)) >>> 0
+    h = (h + ((h << 1) | (h << 4) | (h << 7) | (h << 8) | (h << 24))) >>> 0
+  }
+  return h >>> 0
+}
+
+function pickInRange(rng: () => number, [lo, hi]: [number, number], skill: number): number {
+  // Skill in [0..1] biases the result toward the upper end.
+  const t = rng() * 0.7 + skill * 0.3
+  return Math.round(lo + (hi - lo) * t)
+}
+
+/**
+ * Build a deterministic match log for a player. Reload-stable: same
+ * player.id + scenario yields the same events.
+ */
+export function generateMockMatchLog(
+  player: Player,
+  { scenario, opponents }: MockMatchLogOptions,
+): MatchLogEvent[] {
+  // How many matchdays the scenario has surfaced so far.
+  const matchdayCount = matchdaysForScenario(scenario)
+  if (matchdayCount === 0) return []
+
+  const seed = hashString(`${player.id}:${scenario}`)
+  const rng = mulberry32(seed)
+  const profile = POSITION_PROFILE[player.position]
+  // Player skill normalized — top-rated stars hit the upper end of
+  // each stat envelope more often, lower-rated players closer to the
+  // lower bound.
+  const skill = Math.max(0, Math.min(1, (player.rating - 65) / 30))
+
+  const opponentList = opponents ?? DEFAULT_OPPONENTS.slice(0, matchdayCount).map((o) => o.tla)
+  const events: MatchLogEvent[] = []
+
+  for (let md = 1; md <= matchdayCount; md++) {
+    const opponentTla = opponentList[md - 1] ?? `T${md}`
+    const opponentName =
+      DEFAULT_OPPONENTS.find((o) => o.tla === opponentTla)?.name ?? opponentTla
+
+    // Minutes — most starters play 70-95, rotation/injuries trim
+    // ~15% of fixtures to a sub appearance.
+    const fullMatch = rng() > 0.15
+    const minutes = fullMatch
+      ? Math.round(70 + rng() * 25)
+      : Math.round(15 + rng() * 35)
+
+    const goals     = fullMatch ? pickInRange(rng, profile.goalsRange, skill) : 0
+    const assists   = fullMatch ? pickInRange(rng, profile.assistsRange, skill) : 0
+    const saves     = pickInRange(rng, profile.savesRange, skill)
+    const chCreated = pickInRange(rng, profile.chancesCreatedRange, skill)
+    const keyPasses = pickInRange(rng, profile.keyPassesRange, skill)
+    const tackles   = pickInRange(rng, profile.tacklesRange, skill)
+    const intercepts = pickInRange(rng, profile.interceptionsRange, skill)
+    const blocks    = Math.round(rng() * 2)
+    const clearances = Math.round(rng() * 4)
+    const cleanSheet = rng() < profile.cleanSheetOdds
+    const goalsConceded = cleanSheet ? 0 : Math.round(rng() * 2)
+    const motm     = rng() < profile.motmOdds
+    const yellow   = rng() < profile.yellowOdds ? 1 : 0
+    const red      = 0
+    const passCompletionPct = Math.round(70 + rng() * 25)
+
+    // Approximate fantasy points — close enough that the bar graph
+    // visualises sensibly. Real scoring happens server-side.
+    const totalPoints =
+      (minutes >= 60 ? 2 : 1) +
+      goals * (player.position === "GK" ? 10 : player.position === "DEF" ? 6 : player.position === "MID" ? 5 : 4) +
+      assists * 3 +
+      (cleanSheet && (player.position === "DEF" || player.position === "GK") ? 4 : 0) +
+      (motm ? 3 : 0) +
+      (yellow ? -1 : 0) +
+      saves * 0.33 +
+      chCreated * 1 +
+      tackles * 0.5
+
+    events.push({
+      matchId: `mock_${player.id}_md${md}`,
+      matchday: md,
+      opponentTla,
+      opponentName,
+      goals,
+      assists,
+      minutesPlayed: minutes,
+      cleanSheet,
+      manOfTheMatch: motm,
+      yellowCards: yellow,
+      redCards: red,
+      totalPoints: Math.round(totalPoints * 10) / 10,
+      chancesCreated: chCreated,
+      keyPasses,
+      passCompletionPct,
+      saves,
+      goalsConceded,
+      tacklesWon: tackles,
+      interceptions: intercepts,
+      blocks,
+      clearances,
+      rating: Math.round((6.5 + skill * 1.5 + rng() * 0.7 + (motm ? 1.0 : 0)) * 10) / 10,
+    })
+  }
+
+  return events
+}
+
+function matchdaysForScenario(scenario: PreviewScenario): number {
+  switch (scenario) {
+    case "pre":         return 0
+    case "group-md1":   return 1
+    case "group-md3":   return 3
+    case "knockout":    return 5   // group + R16 + QF
+    case "complete":    return 7   // group + KO bracket
+  }
 }
 
 // ---- export for renderers -------------------------------------------

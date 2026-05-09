@@ -15,7 +15,6 @@
 // Toggles
 //   Scenario       pre / group-md1 / group-md3 / knockout / complete
 //   Screen         wallet / leaderboard / claim hero (single card)
-//   Badge place    on-pack / adjacent — visual A/B for the gold pack
 
 import { useMemo, useState } from "react"
 import {
@@ -25,7 +24,8 @@ import {
   SCENARIOS,
   type PreviewScenario,
 } from "@/lib/preview-data"
-import { ClaimPack, type BadgePlacement } from "@/components/rewards/claim-pack"
+import type { UiReward } from "@/types/rewards"
+import { ClaimPack } from "@/components/rewards/claim-pack"
 import { WalletRewards } from "@/components/rewards/wallet-rewards"
 import { LeaderboardDistroLegend } from "@/components/leaderboard/leaderboard-distro-legend"
 import { cn } from "@/lib/utils"
@@ -43,7 +43,6 @@ const TOURNAMENT_SHORT = "WC '26"
 export default function PreviewPage() {
   const [scenario, setScenario] = useState<PreviewScenario>("complete")
   const [screen, setScreen] = useState<ScreenId>("wallet")
-  const [badgePlacement, setBadgePlacement] = useState<BadgePlacement>("on-pack")
 
   const managers = useMemo(() => generateMockManagers(scenario, 80), [scenario])
   const me = managers.find((m) => m.isCurrentUser) ?? managers[0]
@@ -83,24 +82,6 @@ export default function PreviewPage() {
         ))}
       </Toolbar>
 
-      {/* Badge placement (only relevant when a pack renders) */}
-      {(screen === "wallet" || screen === "claim-hero") && (
-        <Toolbar label="Badge placement">
-          <Chip
-            active={badgePlacement === "on-pack"}
-            onClick={() => setBadgePlacement("on-pack")}
-          >
-            On-pack (wax seal)
-          </Chip>
-          <Chip
-            active={badgePlacement === "adjacent"}
-            onClick={() => setBadgePlacement("adjacent")}
-          >
-            Adjacent chip
-          </Chip>
-        </Toolbar>
-      )}
-
       {/* Status strip — surfaces what data the screen is rendering against. */}
       <StatusStrip
         scenarioLabel={SCENARIOS.find((s) => s.id === scenario)!.label}
@@ -114,10 +95,7 @@ export default function PreviewPage() {
       {/* Render the selected screen */}
       <main className="pt-2">
         {screen === "wallet" && (
-          <WalletScreen
-            rewards={isComplete ? rewards : []}
-            badgePlacement={badgePlacement}
-          />
+          <WalletScreen rewards={isComplete ? rewards : []} />
         )}
 
         {screen === "leaderboard" && (
@@ -128,10 +106,7 @@ export default function PreviewPage() {
         )}
 
         {screen === "claim-hero" && (
-          <ClaimHeroScreen
-            rewards={isComplete ? rewards : []}
-            badgePlacement={badgePlacement}
-          />
+          <ClaimHeroScreen rewards={isComplete ? rewards : []} />
         )}
       </main>
     </div>
@@ -140,17 +115,11 @@ export default function PreviewPage() {
 
 // ---- screens --------------------------------------------------------
 
-function WalletScreen({
-  rewards, badgePlacement,
-}: {
-  rewards: ReturnType<typeof rewardsForRank>
-  badgePlacement: BadgePlacement
-}) {
+function WalletScreen({ rewards }: { rewards: UiReward[] }) {
   return (
     <WalletRewards
       rewards={rewards}
       tournamentShortName={TOURNAMENT_SHORT}
-      badgePlacement={badgePlacement}
       unlocksAt="2026-08-15T00:00:00Z"
     />
   )
@@ -174,12 +143,7 @@ function LeaderboardScreen({
   )
 }
 
-function ClaimHeroScreen({
-  rewards, badgePlacement,
-}: {
-  rewards: ReturnType<typeof rewardsForRank>
-  badgePlacement: BadgePlacement
-}) {
+function ClaimHeroScreen({ rewards }: { rewards: UiReward[] }) {
   if (rewards.length === 0) {
     return (
       <div className="rounded-lg border border-dashed border-border-subtle p-12 text-center">
@@ -198,7 +162,6 @@ function ClaimHeroScreen({
         reward={rewards[0]}
         tournamentShortName={TOURNAMENT_SHORT}
         mode="hero"
-        badgePlacement={badgePlacement}
       />
     </div>
   )

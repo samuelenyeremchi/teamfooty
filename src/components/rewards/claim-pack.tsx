@@ -1,15 +1,13 @@
 "use client"
 
-// Claim pack — the celebration card a winner sees on /wallet (or
-// the rewards strip).
+// Claim pack — the celebration card a winner sees in their wallet.
 //
 // Visual model
 // ------------
-// One pack design (gold) for every WC winner tier. The tier is
-// communicated via a small wax-seal badge. By default the badge is
-// rendered ON the pack (top-right corner, Polaroid-style); the
-// `badgePlacement="adjacent"` prop swaps it for a chip that sits
-// alongside the pack so we can compare in the preview page.
+// One pack design (gold) for every WC winner tier. Tier is communicated
+// via a wax-seal badge layered on the top-right of the pack. The pack
+// art itself is identical across every tier — the seal is the only
+// differentiator.
 //
 // Claim flow (post-WC)
 // --------------------
@@ -26,15 +24,13 @@ import { motion } from "framer-motion"
 import { useState } from "react"
 import { PackMockup } from "@/components/pack/pack-mockup"
 import { cn } from "@/lib/utils"
-import { TIER_DEFS, type MockReward } from "@/lib/preview-data"
-
-export type BadgePlacement = "on-pack" | "adjacent"
+import { TIER_DEFS } from "@/lib/rewards-tiers"
+import type { UiReward } from "@/types/rewards"
 
 interface ClaimPackProps {
-  reward: MockReward
+  reward: UiReward
   tournamentShortName: string         // e.g. "WC '26"
   mode?: "card" | "hero"
-  badgePlacement?: BadgePlacement     // default "on-pack"
   unlockLabel?: string                // e.g. "Unlocks 26/27 kickoff"
   onClaim?: () => void
   className?: string
@@ -44,7 +40,6 @@ export function ClaimPack({
   reward,
   tournamentShortName,
   mode = "card",
-  badgePlacement = "on-pack",
   unlockLabel = "Unlocks at 26/27 kickoff",
   onClaim,
   className,
@@ -118,25 +113,21 @@ export function ClaimPack({
           : `${tier.contentsLabel}. Claim it now — pack stays sealed until ${unlockLabel.toLowerCase()}.`}
       </p>
 
-      {/* Pack art with optional on-pack badge overlay. */}
+      {/* Pack art with on-pack wax-seal badge overlay. */}
       <div className="relative flex justify-center mb-4">
-        <PackWithBadge
-          tournamentShortName={tournamentShortName}
-          tierBadgeLabel={tier.badgeLabel}
-          placement={badgePlacement}
-          isHero={isHero}
-        />
-      </div>
-
-      {/* Adjacent badge chip (only when placement === "adjacent"). */}
-      {badgePlacement === "adjacent" && (
-        <div className="relative flex justify-center mb-4">
-          <AdjacentBadge
+        <motion.div
+          whileHover={{ rotate: -2, y: -3 }}
+          whileTap={{ scale: 0.97 }}
+          transition={{ type: "spring", stiffness: 280, damping: 18 }}
+          className="relative"
+        >
+          <PackMockup variant="gold" className={isHero ? "w-72 sm:w-80" : "w-44"} />
+          <OnPackBadge
             tournamentShortName={tournamentShortName}
             tierBadgeLabel={tier.badgeLabel}
           />
-        </div>
-      )}
+        </motion.div>
+      </div>
 
       {/* Contents preview chips — the legend on the pack-claim card. */}
       <ul
@@ -165,36 +156,7 @@ export function ClaimPack({
   )
 }
 
-// ---- pack + badge composition ---------------------------------------
-
-function PackWithBadge({
-  tournamentShortName,
-  tierBadgeLabel,
-  placement,
-  isHero,
-}: {
-  tournamentShortName: string
-  tierBadgeLabel: string
-  placement: BadgePlacement
-  isHero: boolean
-}) {
-  return (
-    <motion.div
-      whileHover={{ rotate: -2, y: -3 }}
-      whileTap={{ scale: 0.97 }}
-      transition={{ type: "spring", stiffness: 280, damping: 18 }}
-      className="relative"
-    >
-      <PackMockup variant="gold" className={isHero ? "w-72 sm:w-80" : "w-44"} />
-      {placement === "on-pack" && (
-        <OnPackBadge
-          tournamentShortName={tournamentShortName}
-          tierBadgeLabel={tierBadgeLabel}
-        />
-      )}
-    </motion.div>
-  )
-}
+// ---- on-pack wax-seal badge -----------------------------------------
 
 /**
  * Wax-seal badge sitting on the pack.
@@ -254,26 +216,6 @@ function OnPackBadge({
           </div>
         </div>
       </div>
-    </div>
-  )
-}
-
-function AdjacentBadge({
-  tournamentShortName,
-  tierBadgeLabel,
-}: {
-  tournamentShortName: string
-  tierBadgeLabel: string
-}) {
-  return (
-    <div className="inline-flex items-center gap-2 rounded-md border border-amber-400/40 bg-amber-400/10 px-3 py-1.5">
-      <span className="mono uppercase text-[9px] tracking-[0.18em] text-amber-300/90">
-        {tournamentShortName}
-      </span>
-      <span aria-hidden className="text-amber-400/40">·</span>
-      <span className="mono uppercase text-[10px] tracking-[0.14em] font-semibold text-amber-200">
-        {tierBadgeLabel}
-      </span>
     </div>
   )
 }
@@ -367,7 +309,7 @@ function SealIcon() {
 
 // ---- helpers --------------------------------------------------------
 
-function contentsChips(reward: MockReward): string[] {
+function contentsChips(reward: UiReward): string[] {
   const tier = TIER_DEFS[reward.tier]
   const chips: string[] = [`${tier.cardCount} card${tier.cardCount === 1 ? "" : "s"}`]
   if (tier.eliteCount > 0) chips.push(`${tier.eliteCount} Elite${tier.eliteCount === 1 ? "" : "s"}`)

@@ -11,15 +11,13 @@
 // Empty state nudges users back to the leaderboard distro so they
 // see what they'd need to finish to earn one.
 
-import { ClaimPack, type BadgePlacement } from "@/components/rewards/claim-pack"
-import type { MockReward } from "@/lib/preview-data"
+import { ClaimPack } from "@/components/rewards/claim-pack"
+import type { UiReward } from "@/types/rewards"
 import { cn } from "@/lib/utils"
 
 interface WalletRewardsProps {
-  rewards: MockReward[]
+  rewards: UiReward[]
   tournamentShortName?: string
-  /** Toggle for the on-pack vs adjacent badge — wired to /dev/preview. */
-  badgePlacement?: BadgePlacement
   /** ISO datetime of the next-season unlock; rendered as a countdown chip. */
   unlocksAt?: string
   className?: string
@@ -28,7 +26,6 @@ interface WalletRewardsProps {
 export function WalletRewards({
   rewards,
   tournamentShortName = "WC '26",
-  badgePlacement = "on-pack",
   unlocksAt,
   className,
 }: WalletRewardsProps) {
@@ -62,7 +59,6 @@ export function WalletRewards({
               key={r.id}
               reward={r}
               tournamentShortName={tournamentShortName}
-              badgePlacement={badgePlacement}
               unlockLabel={unlocksAt ? formatUnlockLabel(unlocksAt) : "Unlocks at 26/27 kickoff"}
             />
           ))}

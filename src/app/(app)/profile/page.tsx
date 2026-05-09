@@ -4,7 +4,7 @@ import { useAppStore } from "@/lib/store"
 import { useAuth } from "@/lib/auth"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { CompositeCardModal } from "@/components/ui/composite-card-modal"
-import { TradeTab } from "@/components/profile/trade-tab"
+import { RewardsTab } from "@/components/profile/rewards-tab"
 import { ForgeTab } from "@/components/profile/forge-tab"
 import { PortfolioBlock } from "@/components/profile/portfolio-block"
 import { ProfileCompMosaic } from "@/components/profile/comp-mosaic"
@@ -128,15 +128,17 @@ function ProfilePageInner() {
     setTimeout(() => setFaucetMsg(null), 3000)
   }
 
-  // Tab is driven off ?tab=forge so the sidebar "Card Forge" link + the
-  // /burn redirect both land here. useSearchParams is reactive — navigating
-  // from /profile → /profile?tab=forge updates the URL without remounting,
-  // and this hook picks the change up so the tab switches in place.
-  const tabFromUrl: "collection" | "trade" | "forge" =
+  // Tab is driven off ?tab=forge|rewards so the sidebar "Card Forge"
+  // link, the /burn redirect, and the reward_queued notification deep
+  // link all land on the right tab. useSearchParams is reactive —
+  // /profile → /profile?tab=rewards updates the URL without
+  // remounting, and this hook picks the change up so the tab
+  // switches in place.
+  const tabFromUrl: "collection" | "rewards" | "forge" =
     searchParams.get("tab") === "forge" ? "forge" :
-    searchParams.get("tab") === "trade" ? "trade" :
+    searchParams.get("tab") === "rewards" ? "rewards" :
     "collection"
-  const [profileTab, setProfileTab] = useState<"collection" | "trade" | "forge">(tabFromUrl)
+  const [profileTab, setProfileTab] = useState<"collection" | "rewards" | "forge">(tabFromUrl)
   useEffect(() => {
     setProfileTab(tabFromUrl)
   }, [tabFromUrl])
@@ -319,8 +321,8 @@ function ProfilePageInner() {
           <button onClick={() => setProfileTab("collection")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", profileTab === "collection" ? "bg-primary text-brand-foreground" : "text-muted hover:text-foreground")}>
             Collection
           </button>
-          <button onClick={() => setProfileTab("trade")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", profileTab === "trade" ? "bg-primary text-brand-foreground" : "text-muted hover:text-foreground")}>
-            Trade
+          <button onClick={() => setProfileTab("rewards")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", profileTab === "rewards" ? "bg-primary text-brand-foreground" : "text-muted hover:text-foreground")}>
+            Rewards
           </button>
           <button onClick={() => setProfileTab("forge")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", profileTab === "forge" ? "bg-red-600 text-foreground" : "text-muted hover:text-foreground")}>
             Forge
@@ -394,13 +396,14 @@ function ProfilePageInner() {
         </div>
       )}
 
-      {/* Trade tab — inventory hub for listings / offers / barters.
-          The composite modal collapsed to inspect-only (PR1) so trade
-          actions need a single home; this is it, with deep-links into
-          the relevant marketplace tabs where the action UI lives. */}
-      {profileTab === "trade" && cards.length > 0 && (
+      {/* Rewards tab — sealed packs from finished tournaments. Empty
+          by default until distribute-prizes runs after WC '26 final;
+          claimed packs land here and stay sealed until S26/27 kickoff.
+          Replaces the legacy Trade tab — offer/barter notifications
+          now flow through the navbar bell (notification-bell.tsx). */}
+      {profileTab === "rewards" && cards.length > 0 && (
         <div className="mb-8">
-          <TradeTab />
+          <RewardsTab />
         </div>
       )}
 

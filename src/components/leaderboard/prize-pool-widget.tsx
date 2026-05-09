@@ -145,17 +145,6 @@ export function PrizePoolWidget({ compId, size = "full", className }: PrizePoolW
             Test-USDC payouts at end of group + final stages.
           </p>
         </div>
-        <div className="text-right shrink-0">
-          <div className="eyebrow">Paid this stage</div>
-          <div className="serif tab text-xl md:text-2xl leading-none mt-1.5 text-text-primary">
-            {placesLabel}
-          </div>
-          {data.activeUsers > 0 && (
-            <div className="mono text-[10px] text-muted mt-1 tracking-[0.06em]">
-              {data.activeUsers.toLocaleString()} active managers
-            </div>
-          )}
-        </div>
       </div>
     </div>
   )

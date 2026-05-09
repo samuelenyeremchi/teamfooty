@@ -235,7 +235,6 @@ function LeaderboardScreen({
       <LeaderboardDistroLegend
         currentUserRank={myRank}
         totalManagers={managers.length}
-        tournamentShortName={TOURNAMENT_SHORT}
       />
     </div>
   )

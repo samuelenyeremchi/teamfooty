@@ -8,7 +8,8 @@
 //                       (3) empty lineup tile (jersey silhouette + plus
 //                           crosshair, sized to the filled card footprint)
 //                     Pre-filled (heuristic-picked) cards get a primary
-//                     ring + "Pre-filled" eyebrow underneath.
+//                     ring; no caption — the green hue alone reads as
+//                     "we filled this for you, swap if you want".
 //
 //   SlotPickerModal — tap-to-fill overlay. Same UX as a select — the
 //                     slot's eligible inventory rendered as a grid, tap
@@ -66,13 +67,6 @@ export function SlotTile({
           >
             <X className="w-3.5 h-3.5" strokeWidth={2.5} />
           </button>
-        )}
-        {isPreFilled && (
-          <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2">
-            <span className="mono uppercase text-[8px] tracking-[0.1em] font-semibold text-primary bg-card px-1.5 py-0.5 rounded">
-              Pre-filled
-            </span>
-          </div>
         )}
       </div>
     )

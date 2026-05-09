@@ -6,9 +6,17 @@
 //
 // Pre-tournament: empty state "No matchdays played yet · Updates
 // after each fixture" (per design spec round 3).
+//
+// Tap a bar to open RoundPeek — a popup that lists every player's
+// contribution for that round (G · A · MOTM · captain bonus). In
+// production the breakdown is fetched from the round-detail endpoint;
+// /dev/preview supplies a synchronous mock provider via the
+// `roundBreakdownProvider` prop so the surface renders against
+// deterministic mock data.
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { MatchLogChart, type MatchLogChartEvent } from "@/components/ui/match-log-chart"
+import { RoundPeek, type RoundPlayerContribution } from "@/components/team/round-peek"
 import { cn } from "@/lib/utils"
 
 interface UserCompScoreSeriesItem {
@@ -32,10 +40,23 @@ interface LogsSectionProps {
    */
   initialSeries?: UserCompScoreSeriesItem[]
   initialTotalPoints?: number
+  /**
+   * Optional preview-mode hook for the round-breakdown popup. When
+   * provided, tapping a round bar resolves the per-player
+   * contributions via this callback and opens RoundPeek. Real
+   * callers will eventually wire this to a fetch against the
+   * round-detail endpoint.
+   */
+  roundBreakdownProvider?: (round: UserCompScoreSeriesItem) => RoundPlayerContribution[]
   className?: string
 }
 
-export function LogsSection({ compId, userId, initialSeries, initialTotalPoints, className }: LogsSectionProps) {
+export function LogsSection({
+  compId, userId,
+  initialSeries, initialTotalPoints,
+  roundBreakdownProvider,
+  className,
+}: LogsSectionProps) {
   const usePreloaded = initialSeries !== undefined
   // Lazy init — when there's no userId or initialSeries was supplied,
   // we skip the network and start with a settled state so the effect
@@ -46,6 +67,7 @@ export function LogsSection({ compId, userId, initialSeries, initialTotalPoints,
   )
   const [loading, setLoading] = useState(() => !usePreloaded && Boolean(userId))
   const [totalPoints, setTotalPoints] = useState(() => initialTotalPoints ?? 0)
+  const [peekRound, setPeekRound] = useState<UserCompScoreSeriesItem | null>(null)
 
   useEffect(() => {
     if (usePreloaded) return
@@ -79,6 +101,14 @@ export function LogsSection({ compId, userId, initialSeries, initialTotalPoints,
     redCards: 0,
   }))
 
+  // Resolve the contribution list for the currently-peeked round.
+  // useMemo so we recompute only when the round changes — the
+  // provider is stable across renders in preview mode.
+  const peekContributions = useMemo(() => {
+    if (!peekRound || !roundBreakdownProvider) return null
+    return roundBreakdownProvider(peekRound)
+  }, [peekRound, roundBreakdownProvider])
+
   return (
     <section className={cn("space-y-3", className)}>
       <div className="flex items-center justify-between">
@@ -99,7 +129,27 @@ export function LogsSection({ compId, userId, initialSeries, initialTotalPoints,
         loading={loading}
         emptyTitle="No matchdays played yet"
         emptySubtitle="Updates after each fixture"
+        onTap={
+          // Only enable taps when we have a way to resolve the
+          // round breakdown — keeps production users from clicking
+          // a dead bar before the round-detail endpoint exists.
+          roundBreakdownProvider
+            ? (ev) => {
+                const round = playedRounds.find((r) => r.roundId === ev.matchId)
+                if (round) setPeekRound(round)
+              }
+            : undefined
+        }
       />
+
+      {peekRound && peekContributions && (
+        <RoundPeek
+          roundLabel={peekRound.roundLabel}
+          totalPoints={peekRound.points}
+          contributions={peekContributions}
+          onClose={() => setPeekRound(null)}
+        />
+      )}
     </section>
   )
 }

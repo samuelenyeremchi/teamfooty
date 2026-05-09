@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server"
 import { logger } from "@/lib/logger"
 import { requireAdmin } from "@/lib/admin-auth"
+import { enforceRateLimit } from "@/lib/rate-limit"
 import { settleWc2026Cycle } from "@/lib/cycle-settle"
+import { adminSettleCycleSchema, parseBody } from "@/lib/api-schemas"
 
 // POST /api/admin/settle-cycle
 //
@@ -30,17 +32,24 @@ import { settleWc2026Cycle } from "@/lib/cycle-settle"
 //   }
 
 export async function POST(req: NextRequest) {
-  let body: { secret?: string; platformWallet?: string } = {}
+  // Defense-in-depth: cap the call rate even with a valid admin/cron
+  // secret. A one-shot cycle settle should never be invoked more than
+  // a handful of times per hour; the admin preset is plenty.
+  const rl = await enforceRateLimit(req, "admin")
+  if (rl) return rl
+
+  let rawBody: unknown
   try {
-    body = await req.json()
+    rawBody = await req.json()
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 })
   }
 
+  const v = parseBody(adminSettleCycleSchema, rawBody)
+  if (v.error) return v.error
+  const body = v.data
+
   return requireAdmin({ req, endpoint: "/api/admin/settle-cycle", body }, async () => {
-    if (!body.platformWallet || !body.platformWallet.startsWith("0x")) {
-      return NextResponse.json({ error: "platformWallet (0x-prefixed) is required" }, { status: 400 })
-    }
 
     try {
       const result = await settleWc2026Cycle({ platformWallet: body.platformWallet })

@@ -4,6 +4,7 @@ import { verifyAuth } from "@/lib/api-auth"
 import { enforceRateLimit } from "@/lib/rate-limit"
 import { errorResponse, supabaseErrorResponse } from "@/lib/api-errors"
 import { isPushConfigured } from "@/lib/push-server"
+import { pushSubscribeSchema, pushDeleteQuerySchema, parseBody } from "@/lib/api-schemas"
 
 // POST /api/push/subscribe
 //
@@ -44,10 +45,9 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json().catch(() => ({}))
-    const { userId, subscription } = body
-    if (!userId || !subscription?.endpoint || !subscription.keys?.p256dh || !subscription.keys?.auth) {
-      return NextResponse.json({ error: "userId + subscription with endpoint + keys required" }, { status: 400 })
-    }
+    const v = parseBody(pushSubscribeSchema, body)
+    if (v.error) return v.error
+    const { userId, subscription } = v.data
 
     if (auth.privyId && auth.privyId !== "unverified") {
       const { data: authUser } = await db.from("users").select("id").eq("privy_id", auth.privyId).single()
@@ -90,8 +90,11 @@ export async function DELETE(req: NextRequest) {
   const auth = await verifyAuth(req)
   if (!auth.authenticated) return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: 401 })
 
-  const endpoint = req.nextUrl.searchParams.get("endpoint")
-  if (!endpoint) return NextResponse.json({ error: "endpoint required" }, { status: 400 })
+  const v = parseBody(pushDeleteQuerySchema, {
+    endpoint: req.nextUrl.searchParams.get("endpoint"),
+  })
+  if (v.error) return v.error
+  const { endpoint } = v.data
 
   try {
     // Ownership check: only the subscription's owner may disable it.

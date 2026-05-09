@@ -5,6 +5,7 @@ import { enforceRateLimit } from "@/lib/rate-limit"
 import { logger } from "@/lib/logger"
 import { errorResponse } from "@/lib/api-errors"
 import { mintCardsForUser } from "@/lib/chain"
+import { mintSchema, parseBody } from "@/lib/api-schemas"
 
 // POST /api/mint — mint cards on-chain after pack claim.
 // Used as a retry path: when the wallet wasn't synced at pack-claim time,
@@ -33,10 +34,17 @@ export async function POST(req: NextRequest) {
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
 
   try {
-    const { userId, cardIds, walletAddress: walletAddressInput } = await req.json()
-    if (!userId || !cardIds) {
-      return NextResponse.json({ error: "userId and cardIds required" }, { status: 400 })
-    }
+    const body = await req.json().catch(() => null)
+    const v = parseBody(mintSchema, body)
+    if (v.error) return v.error
+    const { userId, cardIds } = v.data
+    // Body's walletAddress is intentionally ignored. The previous
+    // "prefer input, fall back to DB" pattern let a caller redirect
+    // the on-chain mint to any 0x address — combined with JIT-mint-
+    // on-list in marketplace, that produced on-chain token duplication.
+    // The DB is now the only source of truth for the destination
+    // wallet. Schema still accepts the field so old clients don't
+    // break.
 
     // Verify userId belongs to authenticated user
     if (auth.privyId && auth.privyId !== "unverified") {
@@ -46,14 +54,8 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Resolve wallet address — prefer input, fall back to DB lookup
-    let walletAddress: string | null = null
-    if (walletAddressInput && walletAddressInput !== "pending" && walletAddressInput.startsWith("0x")) {
-      walletAddress = walletAddressInput
-    } else {
-      const { data: userRow } = await db.from("users").select("wallet_address").eq("id", userId).single()
-      walletAddress = userRow?.wallet_address || null
-    }
+    const { data: userRow } = await db.from("users").select("wallet_address").eq("id", userId).single()
+    const walletAddress: string | null = userRow?.wallet_address || null
 
     // Verify cards belong to user. `minted_at` filters out cards we've
     // already successfully minted on a previous call — if a client

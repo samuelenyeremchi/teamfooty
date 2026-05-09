@@ -23,6 +23,7 @@ import {
   generateMockCompScoreSeries,
   generateMockAnalyzeLog,
   generateMockOwnedCards,
+  generateMockRoundBreakdown,
   rewardsForRank,
   PREVIEW_TOURNAMENT,
   SCENARIOS,
@@ -313,6 +314,15 @@ function TeamLogsScreen({
     () => generateMockCompScoreSeries(scenario, compId),
     [scenario, compId],
   )
+  // RoundPeek breakdown — keyed off (compId, roundNumber) so a round
+  // tap always opens the same player contribution list. Closure is
+  // stable across renders so LogsSection's useMemo keys correctly.
+  const breakdownProvider = useMemo(
+    () =>
+      (round: { roundNumber: number }) =>
+        generateMockRoundBreakdown({ compId, roundNumber: round.roundNumber }),
+    [compId],
+  )
   return (
     <div className="rounded-lg border border-border-subtle bg-surface-base p-5">
       <LogsSection
@@ -320,6 +330,7 @@ function TeamLogsScreen({
         userId="mgr_000"
         initialSeries={series}
         initialTotalPoints={totalPoints}
+        roundBreakdownProvider={breakdownProvider}
       />
     </div>
   )

@@ -14,7 +14,9 @@ import type { GroupStanding } from "@/types/fixtures"
 import type { Player, MatchLogEvent, PlayerCard } from "@/types"
 import { WC2022_BUNDLE } from "@/data/wc2022-reference"
 import { tierForRank } from "@/lib/rewards-tiers"
+import { ALL_PLAYERS } from "@/data/players"
 import type { UiReward } from "@/types/rewards"
+import type { RoundPlayerContribution } from "@/components/team/round-peek"
 
 // ---- scenarios -------------------------------------------------------
 
@@ -552,6 +554,142 @@ export function generateMockOwnedCards(players: Player[]): PlayerCard[] {
     listExpiresAt: null,
     acquiredAt: acquired,
   }))
+}
+
+// ---- mock per-round player breakdowns (team logs popup) ------------
+//
+// When the user taps a bar in the team Logs section we open RoundPeek
+// — the popup that lists every player's contribution for that round.
+// This generator produces the contribution list deterministically per
+// (compId, roundNumber) so flipping scenarios + comps stays stable
+// across reloads.
+//
+// Squad shape: 8 starters in the canonical 1-3-3-1 plus 3 bench so
+// the popup can surface DNP rows alongside scorers (matches what a
+// real squad looks like in production).
+
+interface MockSquadSlot {
+  player: Player
+  isStarter: boolean
+  isCaptain: boolean
+}
+
+function defaultPreviewSquad(): MockSquadSlot[] {
+  // Pull a curated, diverse 11 from the seed roster. Prefer
+  // World-Class names so the popup feels recognisable; fall back to
+  // any-rank lookups if the seed shape changes.
+  const findOr = (id: string, fallback: (p: Player) => boolean): Player | null => {
+    const byId = ALL_PLAYERS.find((p) => p.id === id)
+    if (byId) return byId
+    return ALL_PLAYERS.find(fallback) ?? null
+  }
+  // FWD x1, MID x3, DEF x3, GK x1, plus 3 bench (any).
+  const captain = findOr("e-fwd-1", (p) => p.position === "FWD")  // Mbappé
+  const mid1    = findOr("e-mid-2", (p) => p.position === "MID")  // KDB
+  const mid2    = findOr("e-mid-9", (p) => p.position === "MID")  // Rodri
+  const mid3    = findOr("e-mid-3", (p) => p.position === "MID")  // Pedri
+  const def1    = findOr("e-def-1", (p) => p.position === "DEF")  // VVD
+  const def2    = findOr("e-def-3", (p) => p.position === "DEF")  // Koundé
+  const def3    = findOr("e-def-5", (p) => p.position === "DEF")  // Theo
+  const gk      = findOr("e-gk-1",  (p) => p.position === "GK")   // Courtois
+  const bench1  = findOr("e-fwd-3", (p) => p.position === "FWD")  // Vinícius
+  const bench2  = findOr("e-mid-7", (p) => p.position === "MID")  // Yamal
+  const bench3  = findOr("s-def-1", (p) => p.position === "DEF")  // Marquinhos
+
+  const slots: MockSquadSlot[] = []
+  for (const p of [captain, mid1, mid2, mid3, def1, def2, def3, gk]) {
+    if (p) slots.push({ player: p, isStarter: true, isCaptain: p === captain })
+  }
+  for (const p of [bench1, bench2, bench3]) {
+    if (p) slots.push({ player: p, isStarter: false, isCaptain: false })
+  }
+  return slots
+}
+
+/**
+ * Build the per-player contribution list for a single round.
+ *
+ * Scenario controls how many rounds have actually been played; the
+ * caller passes a `roundNumber` corresponding to ROUND_LABELS[i].num.
+ * Bench rows always render as DNP (in the simple preview model the
+ * bench never comes on).
+ */
+export function generateMockRoundBreakdown({
+  compId, roundNumber, squad,
+}: {
+  compId: string
+  roundNumber: number
+  squad?: MockSquadSlot[]
+}): RoundPlayerContribution[] {
+  const slots = squad ?? defaultPreviewSquad()
+  const seed = hashString(`round:${compId}:${roundNumber}`)
+  const rng = mulberry32(seed)
+  const stage: "group" | "knockout" = roundNumber <= 3 ? "group" : "knockout"
+
+  return slots.map((slot) => {
+    if (!slot.isStarter) {
+      return {
+        playerId: slot.player.id,
+        playerName: slot.player.shortName ?? slot.player.name,
+        position: slot.player.position,
+        isCaptain: false,
+        points: 0,
+        goals: 0,
+        assists: 0,
+        manOfTheMatch: false,
+        yellowCards: 0,
+        redCards: 0,
+        played: false,
+      }
+    }
+
+    // Reuse per-player envelope so a striker's points feel like a
+    // striker's points round-over-round. Skill scaled by overall
+    // rating — Mbappé tends to outscore a regular DEF.
+    const profile = POSITION_PROFILE[slot.player.position]
+    const skill = Math.max(0, Math.min(1, (slot.player.rating - 65) / 30))
+    // Slight per-row noise so a single round isn't uniform across the
+    // squad. Bumps slightly for knockouts (clutch goal multipliers).
+    const noise = rng() * 0.4 + (stage === "knockout" ? 0.1 : 0)
+    const goals    = pickInRange(rng, profile.goalsRange,    Math.min(1, skill + noise * 0.5))
+    const assists  = pickInRange(rng, profile.assistsRange,  Math.min(1, skill + noise * 0.5))
+    const motm     = rng() < (slot.isCaptain ? profile.motmOdds * 1.4 : profile.motmOdds)
+    const yellow   = rng() < profile.yellowOdds ? 1 : 0
+    const cleanSheet = rng() < profile.cleanSheetOdds
+    const saves      = pickInRange(rng, profile.savesRange, skill)
+    const tackles    = pickInRange(rng, profile.tacklesRange, skill)
+    const chances    = pickInRange(rng, profile.chancesCreatedRange, skill)
+
+    // Approximate fantasy points — close to scoring.ts ranges so the
+    // popup sums roughly match the LogsSection bar total. Captain
+    // gets the 1.5x multiplier baked in here.
+    let pts =
+      2 + // appearance
+      goals * (slot.player.position === "GK" ? 10 : slot.player.position === "DEF" ? 6 : slot.player.position === "MID" ? 5 : 4) +
+      assists * 3 +
+      (cleanSheet && (slot.player.position === "DEF" || slot.player.position === "GK") ? 4 : 0) +
+      (motm ? 3 : 0) +
+      saves * 0.33 +
+      tackles * 0.5 +
+      chances * 1 +
+      (yellow ? -1 : 0)
+
+    if (slot.isCaptain) pts *= 1.5
+
+    return {
+      playerId: slot.player.id,
+      playerName: slot.player.shortName ?? slot.player.name,
+      position: slot.player.position,
+      isCaptain: slot.isCaptain,
+      points: Math.round(pts * 10) / 10,
+      goals,
+      assists,
+      manOfTheMatch: motm,
+      yellowCards: yellow,
+      redCards: 0,
+      played: true,
+    }
+  })
 }
 
 // ---- export for renderers -------------------------------------------

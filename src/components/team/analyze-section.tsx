@@ -15,9 +15,10 @@
 import { useEffect, useMemo, useState } from "react"
 import { ChevronDown } from "lucide-react"
 import { MatchLogChart, type MatchLogChartEvent } from "@/components/ui/match-log-chart"
+import { MatchPeek } from "@/components/players/player-detail-perf"
 import { useAppStore } from "@/lib/store"
 import { type CompMeta } from "@/lib/competitions-meta"
-import type { PlayerCard } from "@/types"
+import type { PlayerCard, MatchLogEvent } from "@/types"
 import { cn } from "@/lib/utils"
 
 interface MatchLogRow {
@@ -157,6 +158,12 @@ export function AnalyzeSection({ comp, cards: cardsProp, mockMatchLogProvider, c
   // reset via setState in effect (which the React 19 lint flags).
   const effectiveLog = selectedCard ? (previewLog ?? matchLog) : []
   const played = effectiveLog.filter((r) => r.totalPoints !== undefined)
+
+  // Bar tap state — when set, opens MatchPeek for the selected fixture.
+  // Stores the originating MatchLogRow so we can map it back to the
+  // MatchLogEvent shape MatchPeek consumes (different optional fields
+  // for the same underlying data).
+  const [peekRow, setPeekRow] = useState<MatchLogRow | null>(null)
 
   // Aggregate stats line — comp-aware.
   const summary = (() => {
@@ -309,9 +316,59 @@ export function AnalyzeSection({ comp, cards: cardsProp, mockMatchLogProvider, c
             loading={loading}
             emptyTitle="No matches played yet"
             emptySubtitle={selectedCard ? "Updates after each fixture" : "Pick a player to analyze"}
+            onTap={(ev) => {
+              // Reverse-lookup the MatchLogRow that produced this
+              // chart event so the popup can surface the full stat
+              // line (saves, clean sheet, etc) — the chart event
+              // intentionally only carries display-relevant fields.
+              const row = played.find((r) => r.matchId === ev.matchId)
+              if (row) setPeekRow(row)
+            }}
           />
         </>
       )}
+
+      {peekRow && selectedCard && played.some((r) => r.matchId === peekRow.matchId) && (
+        // Guard: if the picker switched mid-popup the peeked row may
+        // no longer belong to the active player. We hide the popup
+        // rather than fight to re-resolve cross-player state.
+        <MatchPeek
+          event={toMatchLogEvent(peekRow)}
+          isGK={selectedCard.player.position === "GK"}
+          onClose={() => setPeekRow(null)}
+        />
+      )}
     </section>
   )
+}
+
+/** Adapt the AnalyzeSection's MatchLogRow shape to the MatchLogEvent
+ *  shape MatchPeek consumes. The two carry the same underlying data
+ *  with slightly different optional fields — fill the gaps with
+ *  zeros / nulls for fields MatchLogRow doesn't track. */
+function toMatchLogEvent(row: MatchLogRow): MatchLogEvent {
+  return {
+    matchId: row.matchId,
+    matchday: row.matchday,
+    opponentTla: row.opponentTla,
+    opponentName: null,
+    goals: row.goals,
+    assists: row.assists,
+    minutesPlayed: 90,  // MatchLogRow doesn't carry minutes; assume full match.
+    cleanSheet: row.cleanSheet ?? false,
+    manOfTheMatch: row.manOfTheMatch,
+    yellowCards: row.yellowCards,
+    redCards: row.redCards,
+    totalPoints: row.totalPoints,
+    chancesCreated: row.chancesCreated ?? 0,
+    keyPasses: 0,
+    passCompletionPct: row.passCompletionPct ?? null,
+    saves: row.saves ?? 0,
+    goalsConceded: row.goalsConceded ?? 0,
+    tacklesWon: row.tacklesWon ?? 0,
+    interceptions: row.interceptions ?? 0,
+    blocks: 0,
+    clearances: row.clearances ?? 0,
+    rating: row.rating,
+  }
 }

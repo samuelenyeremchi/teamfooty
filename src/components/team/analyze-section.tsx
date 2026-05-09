@@ -17,6 +17,7 @@ import { ChevronDown } from "lucide-react"
 import { MatchLogChart, type MatchLogChartEvent } from "@/components/ui/match-log-chart"
 import { useAppStore } from "@/lib/store"
 import { type CompMeta } from "@/lib/competitions-meta"
+import type { PlayerCard } from "@/types"
 import { cn } from "@/lib/utils"
 
 interface MatchLogRow {
@@ -49,6 +50,21 @@ interface MatchLogRow {
 
 interface AnalyzeSectionProps {
   comp: CompMeta
+  /**
+   * Override for the cards source. When undefined the section reads
+   * from useAppStore (production behaviour). /dev/preview supplies a
+   * curated mock array so the picker has something to render without
+   * the user having a real collection in the store.
+   */
+  cards?: PlayerCard[]
+  /**
+   * Optional preview-mode hook. When provided the component skips
+   * the live /api/match-log fetch and resolves the log via this
+   * callback whenever the picker selects a player. Lets /dev/preview
+   * keep the log in sync with the picker without coupling the parent
+   * to the picker's internal state.
+   */
+  mockMatchLogProvider?: (playerId: string) => MatchLogRow[]
   className?: string
 }
 
@@ -63,8 +79,13 @@ function matchdayLabel(md: number): string {
   }
 }
 
-export function AnalyzeSection({ comp, className }: AnalyzeSectionProps) {
-  const { cards } = useAppStore()
+export function AnalyzeSection({ comp, cards: cardsProp, mockMatchLogProvider, className }: AnalyzeSectionProps) {
+  const storeCards = useAppStore((s) => s.cards)
+  // Prop override → store. /dev/preview drives this with a curated
+  // set of cards; real callers omit the prop and inherit the user's
+  // collection from the store.
+  const cards = cardsProp ?? storeCards
+  const usePreviewProvider = mockMatchLogProvider !== undefined
   const [pickerOpen, setPickerOpen] = useState(false)
   // User-picked card id. Null means "use the default" — derived below.
   const [pickedCardId, setPickedCardId] = useState<string | null>(null)
@@ -98,6 +119,9 @@ export function AnalyzeSection({ comp, className }: AnalyzeSectionProps) {
 
   // Fetch player's match log when selection changes.
   useEffect(() => {
+    // /dev/preview supplies a synchronous provider — handled by
+    // useMemo below, no fetch needed.
+    if (usePreviewProvider) return
     if (!selectedCard) {
       // Skip the synchronous reset — render path uses an empty matchLog
       // when selectedCard is null anyway (see `played` computation).
@@ -117,13 +141,21 @@ export function AnalyzeSection({ comp, className }: AnalyzeSectionProps) {
       })
       .catch(() => { if (!cancelled) { setMatchLog([]); setLastFetched(selectedCard.playerId) } })
     return () => { cancelled = true }
-  }, [selectedCard, lastFetched])
+  }, [selectedCard, lastFetched, usePreviewProvider])
 
-  const loading = Boolean(selectedCard && lastFetched !== selectedCard.playerId)
+  // Preview path: derive the log from the provider every render so
+  // the picker's selection drives the chart without setState in
+  // effect (which the React 19 lint blocks).
+  const previewLog = useMemo<MatchLogRow[] | null>(() => {
+    if (!mockMatchLogProvider || !selectedCard) return null
+    return mockMatchLogProvider(selectedCard.playerId)
+  }, [mockMatchLogProvider, selectedCard])
+
+  const loading = !usePreviewProvider && Boolean(selectedCard && lastFetched !== selectedCard.playerId)
 
   // Drop matchLog when there's no selection — derived rather than
   // reset via setState in effect (which the React 19 lint flags).
-  const effectiveLog = selectedCard ? matchLog : []
+  const effectiveLog = selectedCard ? (previewLog ?? matchLog) : []
   const played = effectiveLog.filter((r) => r.totalPoints !== undefined)
 
   // Aggregate stats line — comp-aware.

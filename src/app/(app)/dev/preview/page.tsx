@@ -20,6 +20,9 @@ import { useMemo, useState } from "react"
 import {
   generateMockManagers,
   generateMockMatchLog,
+  generateMockCompScoreSeries,
+  generateMockAnalyzeLog,
+  generateMockOwnedCards,
   rewardsForRank,
   PREVIEW_TOURNAMENT,
   SCENARIOS,
@@ -31,8 +34,10 @@ import { ClaimPack } from "@/components/rewards/claim-pack"
 import { WalletRewards } from "@/components/rewards/wallet-rewards"
 import { LeaderboardDistroLegend } from "@/components/leaderboard/leaderboard-distro-legend"
 import { PlayerDetail } from "@/components/players/player-detail"
-import { ACTIVE_COMPETITIONS } from "@/lib/competitions-meta"
-import { getPlayerById } from "@/data/players"
+import { LogsSection } from "@/components/team/logs-section"
+import { AnalyzeSection } from "@/components/team/analyze-section"
+import { ACTIVE_COMPETITIONS, getCompMeta, type CompMeta } from "@/lib/competitions-meta"
+import { getPlayerById, ALL_PLAYERS } from "@/data/players"
 import { cn } from "@/lib/utils"
 
 // Each active competition runs its own leaderboard, so a top-finishing
@@ -53,13 +58,15 @@ const PREVIEW_PLAYER_IDS: { id: string; positionLabel: string }[] = [
   { id: "e-gk-1",   positionLabel: "GK · Courtois" },
 ]
 
-type ScreenId = "wallet" | "leaderboard" | "claim-hero" | "player-detail"
+type ScreenId = "wallet" | "leaderboard" | "claim-hero" | "player-detail" | "team-logs" | "team-analyze"
 
 const SCREENS: { id: ScreenId; label: string; description: string }[] = [
   { id: "wallet",          label: "Wallet · sealed packs",   description: "Where claimed reward packs live until S26/27 unlocks them." },
   { id: "leaderboard",     label: "Leaderboard + distro",    description: "Top of the leaderboard with the prize map underneath." },
   { id: "claim-hero",      label: "Claim hero (single)",     description: "One reward in hero mode — the post-WC celebration moment." },
   { id: "player-detail",   label: "Player detail",           description: "The 'see more' page from the composite-card-modal — bio, hexagon, tournament stats, performance log." },
+  { id: "team-logs",       label: "Team · logs",             description: "Team page Logs section — points per round bar chart for the selected comp." },
+  { id: "team-analyze",    label: "Team · analyze",          description: "Team page Analyze section — pick a player to drill into their match log + comp-aware summary line." },
 ]
 
 const TOURNAMENT_SHORT = "WC '26"
@@ -68,6 +75,9 @@ export default function PreviewPage() {
   const [scenario, setScenario] = useState<PreviewScenario>("complete")
   const [screen, setScreen] = useState<ScreenId>("wallet")
   const [previewPlayerId, setPreviewPlayerId] = useState<string>(PREVIEW_PLAYER_IDS[0].id)
+  // Team logs + analyze both scope per competition; one toggle drives
+  // both so flipping the comp updates the surface immediately.
+  const [previewCompId, setPreviewCompId] = useState<string>(ACTIVE_COMP_IDS[0])
 
   const managers = useMemo(() => generateMockManagers(scenario, 80), [scenario])
   const me = managers.find((m) => m.isCurrentUser) ?? managers[0]
@@ -131,6 +141,23 @@ export default function PreviewPage() {
         </Toolbar>
       )}
 
+      {/* Comp picker — drives the comp-scoped team logs + analyze
+          screens. Wired to ACTIVE_COMPETITIONS so as comps activate
+          they show up here automatically. */}
+      {(screen === "team-logs" || screen === "team-analyze") && (
+        <Toolbar label="Competition">
+          {ACTIVE_COMPETITIONS.map((c) => (
+            <Chip
+              key={c.id}
+              active={previewCompId === c.id}
+              onClick={() => setPreviewCompId(c.id)}
+            >
+              {c.shortName}
+            </Chip>
+          ))}
+        </Toolbar>
+      )}
+
       {/* Status strip — surfaces what data the screen is rendering against. */}
       <StatusStrip
         scenarioLabel={SCENARIOS.find((s) => s.id === scenario)!.label}
@@ -161,6 +188,20 @@ export default function PreviewPage() {
         {screen === "player-detail" && (
           <PlayerDetailScreen
             playerId={previewPlayerId}
+            scenario={scenario}
+          />
+        )}
+
+        {screen === "team-logs" && (
+          <TeamLogsScreen
+            compId={previewCompId}
+            scenario={scenario}
+          />
+        )}
+
+        {screen === "team-analyze" && (
+          <TeamAnalyzeScreen
+            compId={previewCompId}
             scenario={scenario}
           />
         )}
@@ -258,6 +299,100 @@ function PlayerDetailScreen({
           we just provide a card-like outer wrapper so it sits inside
           the preview shell rather than spanning the full viewport. */}
       <PlayerDetail player={player} initialMatchLog={matchLog} />
+    </div>
+  )
+}
+
+function TeamLogsScreen({
+  compId, scenario,
+}: {
+  compId: string
+  scenario: PreviewScenario
+}) {
+  const { series, totalPoints } = useMemo(
+    () => generateMockCompScoreSeries(scenario, compId),
+    [scenario, compId],
+  )
+  return (
+    <div className="rounded-lg border border-border-subtle bg-surface-base p-5">
+      <LogsSection
+        compId={compId}
+        userId="mgr_000"
+        initialSeries={series}
+        initialTotalPoints={totalPoints}
+      />
+    </div>
+  )
+}
+
+// Curated mock collection for the analyze picker. Pulls the first
+// few World-Class players from the roster so the picker has a
+// recognisable spread; for Thibaut's (GK-locked) we narrow to GKs.
+function buildAnalyzeCards(comp: CompMeta) {
+  if (comp.positionLock === "GK") {
+    const gks = ALL_PLAYERS.filter((p) => p.position === "GK").slice(0, 4)
+    return generateMockOwnedCards(gks)
+  }
+  // Mix one of each outfield position so position diversity is visible.
+  const fwd = ALL_PLAYERS.find((p) => p.position === "FWD")
+  const mid = ALL_PLAYERS.find((p) => p.position === "MID")
+  const def = ALL_PLAYERS.find((p) => p.position === "DEF")
+  const gk  = ALL_PLAYERS.find((p) => p.position === "GK")
+  return generateMockOwnedCards([fwd, mid, def, gk].filter((p): p is Player => Boolean(p)))
+}
+
+function TeamAnalyzeScreen({
+  compId, scenario,
+}: {
+  compId: string
+  scenario: PreviewScenario
+}) {
+  const comp = useMemo(() => getCompMeta(compId), [compId])
+  const mockCards = useMemo(() => (comp ? buildAnalyzeCards(comp) : []), [comp])
+
+  // Match log provider — AnalyzeSection passes the picker's selected
+  // playerId in; we resolve via getPlayerById and project onto the
+  // analyze row shape. Memoised on `scenario` so flipping scenarios
+  // re-keys the provider and refreshes the chart.
+  const provider = useMemo(
+    () => (playerId: string) => {
+      const player = getPlayerById(playerId)
+      if (!player) return []
+      return generateMockAnalyzeLog(player, scenario)
+    },
+    [scenario],
+  )
+
+  if (!comp) {
+    return (
+      <div className="rounded-lg border border-dashed border-border-subtle p-12 text-center">
+        <p className="font-display uppercase tracking-tight text-xl text-text-secondary">
+          Comp not found
+        </p>
+        <p className="mt-2 text-[12px] text-text-quaternary">
+          Picker id <code>{compId}</code> isn&apos;t in <code>competitions-meta.ts</code>.
+        </p>
+      </div>
+    )
+  }
+
+  if (mockCards.length === 0) {
+    return (
+      <div className="rounded-lg border border-dashed border-border-subtle p-12 text-center">
+        <p className="font-display uppercase tracking-tight text-xl text-text-secondary">
+          No eligible cards for {comp.shortName}
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="rounded-lg border border-border-subtle bg-surface-base p-5">
+      <AnalyzeSection
+        comp={comp}
+        cards={mockCards}
+        mockMatchLogProvider={provider}
+      />
     </div>
   )
 }

@@ -11,7 +11,7 @@
 // file now generates UiReward values; renderers consume one shape.
 
 import type { GroupStanding } from "@/types/fixtures"
-import type { Player, MatchLogEvent } from "@/types"
+import type { Player, MatchLogEvent, PlayerCard } from "@/types"
 import { WC2022_BUNDLE } from "@/data/wc2022-reference"
 import { tierForRank } from "@/lib/rewards-tiers"
 import type { UiReward } from "@/types/rewards"
@@ -402,6 +402,156 @@ function matchdaysForScenario(scenario: PreviewScenario): number {
     case "knockout":    return 5   // group + R16 + QF
     case "complete":    return 7   // group + KO bracket
   }
+}
+
+// ---- mock comp score series (team logs section) ---------------------
+//
+// Drives /team's Logs section against deterministic round-by-round
+// scores. The shape mirrors the /api/user-comp-scores response so the
+// LogsSection component renders without a fetch when this is supplied
+// as initialSeries.
+
+export interface MockCompScoreRow {
+  roundId: string
+  roundLabel: string
+  roundNumber: number
+  stage: "group" | "knockout"
+  lockAt: string
+  points: number
+  hasPlayed: boolean
+}
+
+const ROUND_LABELS: { num: number; label: string; stage: "group" | "knockout" }[] = [
+  { num: 1, label: "MD1",  stage: "group" },
+  { num: 2, label: "MD2",  stage: "group" },
+  { num: 3, label: "MD3",  stage: "group" },
+  { num: 4, label: "R32",  stage: "knockout" },
+  { num: 5, label: "R16",  stage: "knockout" },
+  { num: 6, label: "QF",   stage: "knockout" },
+  { num: 7, label: "SF",   stage: "knockout" },
+  { num: 8, label: "F",    stage: "knockout" },
+]
+
+export function generateMockCompScoreSeries(
+  scenario: PreviewScenario,
+  compId: string,
+): { series: MockCompScoreRow[]; totalPoints: number } {
+  const playedCount = matchdaysForScenario(scenario)
+  const rng = mulberry32(hashString(`compScores:${compId}:${scenario}`))
+  let totalPoints = 0
+  const series = ROUND_LABELS.map(({ num, label, stage }) => {
+    const hasPlayed = num <= playedCount
+    // Knockout rounds tend to score higher (captain bumps + clutch
+    // performers); group stage is steadier. Scale lightly per round.
+    const base = stage === "knockout" ? 18 + rng() * 22 : 8 + rng() * 16
+    const points = hasPlayed ? Math.round(base * 10) / 10 : 0
+    if (hasPlayed) totalPoints += points
+    return {
+      roundId: `${compId}_r${num}`,
+      roundLabel: label,
+      roundNumber: num,
+      stage,
+      lockAt: stepDate("2026-06-11", num * 4) + "T16:00:00Z",
+      points,
+      hasPlayed,
+    }
+  })
+  return { series, totalPoints: Math.round(totalPoints * 10) / 10 }
+}
+
+// ---- mock analyze match log (team analyze section) ------------------
+//
+// AnalyzeSection's MatchLogRow has slightly different fields than the
+// MatchLogEvent shape used by PlayerDetail (it carries comp-stat
+// fields like goalsInBox / freekickGoals that some comps surface in
+// their summary line). We synthesize a row by extending the base
+// match-log generator with conservative comp-stat values so the
+// AnalyzeSection summary copy renders with non-zero numbers where
+// realistic.
+
+export interface MockAnalyzeMatchRow {
+  matchId: string
+  matchday: number
+  opponentTla: string | null
+  goals: number
+  assists: number
+  manOfTheMatch: boolean
+  yellowCards: number
+  redCards: number
+  totalPoints: number
+  rating: number
+  goalsInBox?: number
+  goalsOutsideBox?: number
+  freekickGoals?: number
+  penaltyGoals?: number
+  bigChancesCreated?: number
+  goalLineClearances?: number
+  saves?: number
+  goalsConceded?: number
+  cleanSheet?: boolean
+  tacklesWon?: number
+  interceptions?: number
+  clearances?: number
+  chancesCreated?: number
+  passCompletionPct?: number | null
+}
+
+export function generateMockAnalyzeLog(
+  player: Player,
+  scenario: PreviewScenario,
+): MockAnalyzeMatchRow[] {
+  // Reuse the canonical match-log generator and project onto the
+  // analyze shape — same per-player determinism, same realistic stat
+  // ranges. Comp-stat fields default to a fraction of the base goal
+  // count for outfield players (most goals are in-box).
+  const base: MatchLogEvent[] = generateMockMatchLog(player, { scenario })
+  return base.map((b) => ({
+    matchId: b.matchId,
+    matchday: b.matchday,
+    opponentTla: b.opponentTla,
+    goals: b.goals,
+    assists: b.assists,
+    manOfTheMatch: b.manOfTheMatch,
+    yellowCards: b.yellowCards,
+    redCards: b.redCards,
+    totalPoints: b.totalPoints,
+    rating: b.rating ?? 6.5,
+    goalsInBox: Math.round(b.goals * 0.85),
+    goalsOutsideBox: Math.max(0, b.goals - Math.round(b.goals * 0.85)),
+    freekickGoals: 0,
+    penaltyGoals: 0,
+    bigChancesCreated: Math.round(b.chancesCreated * 0.4),
+    goalLineClearances: 0,
+    saves: b.saves,
+    goalsConceded: b.goalsConceded,
+    cleanSheet: b.cleanSheet,
+    tacklesWon: b.tacklesWon,
+    interceptions: b.interceptions,
+    clearances: b.clearances,
+    chancesCreated: b.chancesCreated,
+    passCompletionPct: b.passCompletionPct,
+  }))
+}
+
+// ---- mock owned cards (team analyze section card picker) ------------
+//
+// Wraps a list of Players into PlayerCard rows so AnalyzeSection's
+// picker has something to render in /dev/preview. The mock owner is
+// the bot user ('mgr_000' from generateMockManagers).
+
+export function generateMockOwnedCards(players: Player[]): PlayerCard[] {
+  const acquired = new Date("2026-04-15T10:00:00Z")
+  return players.map((player, i) => ({
+    id: `mock_card_${player.id}`,
+    playerId: player.id,
+    player,
+    mintNumber: 100 + i,
+    ownerId: "mgr_000",
+    isListed: false,
+    listPrice: null,
+    listExpiresAt: null,
+    acquiredAt: acquired,
+  }))
 }
 
 // ---- export for renderers -------------------------------------------

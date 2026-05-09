@@ -53,11 +53,15 @@ export async function POST(req: NextRequest) {
       if (!auth.authenticated) return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: 401 })
       if (!userId) return NextResponse.json({ error: "userId required" }, { status: 400 })
 
+      // Every auth-required action MUST have a schema in barterSchemas.
+      // A missing entry used to silently skip validation; force a 400
+      // so adding a switch case without a schema fails loud in dev.
       const schema = barterSchemas[action as keyof typeof barterSchemas]
-      if (schema) {
-        const v = parseBody(schema, body)
-        if (v.error) return v.error
+      if (!schema) {
+        return NextResponse.json({ error: `Unknown action: ${action}` }, { status: 400 })
       }
+      const v = parseBody(schema, body)
+      if (v.error) return v.error
 
       if (auth.privyId && auth.privyId !== "unverified") {
         const { data: authUser } = await db.from("users").select("id").eq("privy_id", auth.privyId).single()

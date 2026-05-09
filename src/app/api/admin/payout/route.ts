@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server"
 import { requireAdmin } from "@/lib/admin-auth"
+import { enforceRateLimit } from "@/lib/rate-limit"
 import { processPayoutQueue } from "@/lib/payout-worker"
 import { logger } from "@/lib/logger"
+import { adminPayoutSchema, parseBody } from "@/lib/api-schemas"
 
 // POST /api/admin/payout
 //
@@ -24,12 +26,22 @@ import { logger } from "@/lib/logger"
 // before any chain call lands.
 
 export async function POST(req: NextRequest) {
-  let body: { secret?: string; batchSize?: number } = {}
+  // Defense-in-depth: even with a valid admin/cron secret, cap the
+  // call rate so a bug in a caller (runaway cron, misconfigured loop)
+  // can't drain the queue 100× faster than intended.
+  const rl = await enforceRateLimit(req, "admin")
+  if (rl) return rl
+
+  let rawBody: unknown
   try {
-    body = await req.json()
+    rawBody = await req.json()
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 })
   }
+
+  const v = parseBody(adminPayoutSchema, rawBody)
+  if (v.error) return v.error
+  const body = v.data
 
   return requireAdmin({ req, endpoint: "/api/admin/payout", body }, async () => {
     try {

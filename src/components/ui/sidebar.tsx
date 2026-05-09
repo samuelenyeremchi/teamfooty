@@ -22,6 +22,7 @@ import { GuardedLink } from "./guarded-link"
 import {
   Home as HomeIcon,
   Store,
+  CalendarDays,
   User as UserIcon,
   Trophy,
   Flame,
@@ -41,9 +42,10 @@ import { ThemeToggle } from "./theme-toggle"
 import { UserAvatar } from "./user-avatar"
 
 const primaryNav: { href: string; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
-  { href: "/",            label: "Home",   Icon: HomeIcon },
-  { href: "/marketplace", label: "Market", Icon: Store },
-  { href: "/team",        label: "Team",   Icon: FootballPitchIcon },
+  { href: "/",            label: "Home",     Icon: HomeIcon },
+  { href: "/marketplace", label: "Market",   Icon: Store },
+  { href: "/team",        label: "Team",     Icon: FootballPitchIcon },
+  { href: "/fixtures",    label: "Fixtures", Icon: CalendarDays },
 ]
 
 const youNav: { href: string; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [

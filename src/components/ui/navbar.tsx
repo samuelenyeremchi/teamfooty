@@ -12,6 +12,7 @@ import { GuardedLink } from "./guarded-link"
 import {
   Home as HomeIcon,
   Store,
+  CalendarDays,
   User as UserIcon,
 } from "lucide-react"
 import { FootballPitchIcon } from "./icons/football-pitch"
@@ -25,10 +26,11 @@ import { useAppStore } from "@/lib/store"
 import { helpKeyForPathname } from "@/lib/help-key-for-pathname"
 
 const navItems: { href: string; label: string; Icon: React.ComponentType<{ className?: string; strokeWidth?: number }> }[] = [
-  { href: "/",            label: "Home",    Icon: HomeIcon },
-  { href: "/marketplace", label: "Market",  Icon: Store },
-  { href: "/team",        label: "Team",    Icon: FootballPitchIcon },
-  { href: "/profile",     label: "You",     Icon: UserIcon },
+  { href: "/",            label: "Home",     Icon: HomeIcon },
+  { href: "/marketplace", label: "Market",   Icon: Store },
+  { href: "/team",        label: "Team",     Icon: FootballPitchIcon },
+  { href: "/fixtures",    label: "Fixtures", Icon: CalendarDays },
+  { href: "/profile",     label: "You",      Icon: UserIcon },
 ]
 
 export function Navbar() {

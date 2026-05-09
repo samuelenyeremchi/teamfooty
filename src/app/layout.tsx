@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Anton, Inter, JetBrains_Mono } from "next/font/google";
+import { Anton, Inter, Instrument_Serif, JetBrains_Mono } from "next/font/google";
 import { PrivyProvider } from "@/components/providers/privy-provider";
 import { ThemeProvider, THEME_BOOT_SCRIPT } from "@/components/providers/theme-provider";
 import "./globals.css";
@@ -20,6 +20,18 @@ const anton = Anton({
   subsets: ["latin"],
   weight: "400",
   variable: "--font-display",
+  display: "swap",
+});
+
+// Italic editorial serif — used specifically for the "Zero" lockup on
+// the Season Zero pack artwork (and any other editorial accents that
+// want a high-contrast italic). Loaded with `style: italic` only so we
+// don't ship the upright we never use.
+const instrumentSerif = Instrument_Serif({
+  subsets: ["latin"],
+  weight: "400",
+  style: "italic",
+  variable: "--font-editorial",
   display: "swap",
 });
 
@@ -75,7 +87,7 @@ export default function RootLayout({
   return (
     // No hard-coded `dark` class; the boot script flips data-theme
     // based on the stored choice / prefers-color-scheme before paint.
-    <html lang="en" className={`h-full antialiased ${inter.variable} ${anton.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en" className={`h-full antialiased ${inter.variable} ${anton.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable}`}>
       <head>
         {/* Runs synchronously before React hydrates — eliminates the
             flash of the wrong theme. Content is a tiny IIFE defined in

@@ -64,10 +64,8 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
       <AnimatePresence mode="wait">
         {/* SEALED PACK — Newsprint Editorial design (claude-design v2).
             Off-white paper wrapper, ghosted "26" numeral, dark-ink
-            silhouette, italic-serif "Zero" lockup. Composed of three
-            stacked layers (photo / mask-clipped colored art / copy +
-            silhouette layout) inside <PackMockup variant="newsprint">.
-            See pack-mockup.tsx for the layer breakdown. */}
+            silhouette, italic-serif "Zero" lockup. Single pre-rendered
+            PNG via <PackMockup variant="newsprint">. */}
         {phase === "sealed" && (
           <motion.div
             key="sealed"
@@ -92,7 +90,10 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
           </motion.div>
         )}
 
-        {/* OPENING ANIMATION */}
+        {/* OPENING ANIMATION — same Newsprint pack image, shake +
+            scale-up + soft glow. The motion target is the <img> itself
+            so the user sees the same object they tapped, now cracking
+            open instead of swapping to a different prop. */}
         {phase === "opening" && (
           <motion.div
             key="opening"
@@ -101,49 +102,18 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
             exit={{ opacity: 0 }}
             className="absolute inset-0 flex items-center justify-center p-4"
           >
-            <motion.div
-              className="w-56 aspect-[63/88] mx-auto relative"
+            <motion.img
+              src="/brand/pack_cream.png"
+              alt=""
+              draggable={false}
               animate={{
                 rotateY: [0, 10, -10, 15, -15, 0],
                 scale: [1, 1.05, 1.05, 1.1, 1.1, 1.2],
               }}
               transition={{ duration: 1.5 }}
-            >
-              {/* Opening animation — same silver finish as the sealed
-                  pack so the transition reads as the same object
-                  cracking open, not switching to a different prop. */}
-              <div
-                className="absolute inset-0 overflow-hidden"
-                style={{
-                  background:
-                    "linear-gradient(135deg, #ececec 0%, #b6b6bd 30%, #f5f5f6 52%, #8e8e96 76%, #cfcfd4 100%)",
-                  border: "2px solid var(--rank-worldclass)",
-                  boxShadow:
-                    "0 0 60px rgba(245,182,66,0.45), 0 28px 56px -18px rgba(0,0,0,0.65)",
-                }}
-              >
-                <div
-                  className="absolute inset-0"
-                  style={{
-                    background:
-                      "linear-gradient(115deg, transparent 28%, rgba(255,255,255,0.7) 50%, transparent 72%)",
-                    mixBlendMode: "overlay",
-                  }}
-                  aria-hidden
-                />
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <motion.div
-                    animate={{ scale: [1, 1.6, 2.2], opacity: [1, 0.5, 0] }}
-                    transition={{ duration: 1.5 }}
-                    className="font-display"
-                    style={{ color: "#0b0b0c", fontSize: 64, letterSpacing: "0.005em" }}
-                    aria-hidden
-                  >
-                    TF
-                  </motion.div>
-                </div>
-              </div>
-            </motion.div>
+              className="w-72 h-auto select-none"
+              style={{ filter: "drop-shadow(0 0 60px rgba(214,255,50,0.45))" }}
+            />
           </motion.div>
         )}
 

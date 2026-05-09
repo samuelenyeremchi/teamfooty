@@ -21,10 +21,13 @@
 //   knockout  — post-group-stage drop (TODO: needs its own pre-rendered
 //               PNG; until then the variant just falls back to the
 //               newsprint asset).
+//   elite     — end-of-tournament reward pack for top finishers
+//               (Elite Bundle / Elite Card tiers). Uses
+//               /brand/pack_gold.png.
 
 import { cn } from "@/lib/utils"
 
-export type PackVariant = "newsprint" | "knockout"
+export type PackVariant = "newsprint" | "knockout" | "elite"
 
 interface PackMockupProps {
   variant?: PackVariant
@@ -38,11 +41,13 @@ const VARIANT_SRC: Record<PackVariant, string> = {
   // design ships the violet variant. When that asset lands, swap to
   // /brand/pack_purple.png (or whatever name lands in public/brand).
   knockout: "/brand/pack_cream.png",
+  elite: "/brand/pack_gold.png",
 }
 
 const VARIANT_ALT: Record<PackVariant, string> = {
   newsprint: "Season Zero starter pack — 11 player cards",
   knockout: "Knockout drop pack — 11 player cards",
+  elite: "Elite winners pack — guaranteed Elite card",
 }
 
 export function PackMockup({ variant = "newsprint", className }: PackMockupProps) {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { logger } from "@/lib/logger"
 import { requireAdmin } from "@/lib/admin-auth"
+import { enforceRateLimit } from "@/lib/rate-limit"
 import { settleCompetition, settleAllActiveCompetitions, type SettlementStage } from "@/lib/settlement"
 
 // POST /api/admin/settle
@@ -26,6 +27,11 @@ import { settleCompetition, settleAllActiveCompetitions, type SettlementStage } 
 // between "compute and queue" and "execute".
 
 export async function POST(req: NextRequest) {
+  // Defense-in-depth: cap the call rate even with a valid admin/cron
+  // secret so a runaway caller can't double-settle in a tight loop.
+  const rl = await enforceRateLimit(req, "admin")
+  if (rl) return rl
+
   let body: { secret?: string; stage?: SettlementStage; compId?: string } = {}
   try {
     body = await req.json()

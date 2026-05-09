@@ -5,6 +5,7 @@ import { enforceRateLimit } from "@/lib/rate-limit"
 import { logger } from "@/lib/logger"
 import { errorResponse } from "@/lib/api-errors"
 import { mintCardsForUser } from "@/lib/chain"
+import { mintSchema, parseBody } from "@/lib/api-schemas"
 
 // POST /api/mint — mint cards on-chain after pack claim.
 // Used as a retry path: when the wallet wasn't synced at pack-claim time,
@@ -33,10 +34,10 @@ export async function POST(req: NextRequest) {
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
 
   try {
-    const { userId, cardIds, walletAddress: walletAddressInput } = await req.json()
-    if (!userId || !cardIds) {
-      return NextResponse.json({ error: "userId and cardIds required" }, { status: 400 })
-    }
+    const body = await req.json().catch(() => null)
+    const v = parseBody(mintSchema, body)
+    if (v.error) return v.error
+    const { userId, cardIds, walletAddress: walletAddressInput } = v.data
 
     // Verify userId belongs to authenticated user
     if (auth.privyId && auth.privyId !== "unverified") {

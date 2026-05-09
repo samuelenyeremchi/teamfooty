@@ -64,10 +64,8 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
       <AnimatePresence mode="wait">
         {/* SEALED PACK — Newsprint Editorial design (claude-design v2).
             Off-white paper wrapper, ghosted "26" numeral, dark-ink
-            silhouette, italic-serif "Zero" lockup. Composed of three
-            stacked layers (photo / mask-clipped colored art / copy +
-            silhouette layout) inside <PackMockup variant="newsprint">.
-            See pack-mockup.tsx for the layer breakdown. */}
+            silhouette, italic-serif "Zero" lockup. Single pre-rendered
+            PNG via <PackMockup variant="newsprint">. */}
         {phase === "sealed" && (
           <motion.div
             key="sealed"
@@ -92,9 +90,10 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
           </motion.div>
         )}
 
-        {/* OPENING ANIMATION — shake + scale up the same Newsprint pack
-            so the transition reads as "this object cracking open", not
-            switching to a different prop. */}
+        {/* OPENING ANIMATION — same Newsprint pack image, shake +
+            scale-up + soft glow. The motion target is the <img> itself
+            so the user sees the same object they tapped, now cracking
+            open instead of swapping to a different prop. */}
         {phase === "opening" && (
           <motion.div
             key="opening"
@@ -103,16 +102,18 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
             exit={{ opacity: 0 }}
             className="absolute inset-0 flex items-center justify-center p-4"
           >
-            <motion.div
+            <motion.img
+              src="/brand/pack_cream.png"
+              alt=""
+              draggable={false}
               animate={{
                 rotateY: [0, 10, -10, 15, -15, 0],
                 scale: [1, 1.05, 1.05, 1.1, 1.1, 1.2],
               }}
               transition={{ duration: 1.5 }}
+              className="w-72 h-auto select-none"
               style={{ filter: "drop-shadow(0 0 60px rgba(214,255,50,0.45))" }}
-            >
-              <PackMockup variant="newsprint" className="w-72" />
-            </motion.div>
+            />
           </motion.div>
         )}
 

@@ -6,12 +6,11 @@
 // per player instead of row per stat type).
 //
 // Header: round label · opponent for that round · total points.
-// Body:   one row per player who scored points that round. Each row
-//         shows position chip · player name · captain marker · short
-//         event summary (G · A · MOTM) · points value.
+// Body:   one row per player. Each row shows position chip · player
+//         name · captain marker · points. Per-player event details
+//         live on the player profile, not in this round summary.
 
-import { X as XIcon, Star } from "lucide-react"
-import { GiSoccerBall, GiRunningShoe } from "react-icons/gi"
+import { X as XIcon } from "lucide-react"
 import type { Position } from "@/types"
 import { cn } from "@/lib/utils"
 
@@ -97,7 +96,11 @@ export function RoundPeek({
                 <li key={c.playerId} className="flex items-center gap-3 py-1">
                   <span
                     className={cn(
-                      "mono uppercase text-[9px] tracking-[0.08em] px-1 py-px rounded-sm border shrink-0",
+                      // Fixed width so 2-letter codes (GK) line up
+                      // with 3-letter codes (MID/DEF/FWD) — otherwise
+                      // GK rows hang left and the player name column
+                      // jitters between rows.
+                      "mono uppercase text-[9px] tracking-[0.08em] px-1 py-px rounded-sm border shrink-0 w-9 text-center",
                       POSITION_TINT[c.position],
                     )}
                   >
@@ -116,44 +119,7 @@ export function RoundPeek({
                         </span>
                       )}
                     </p>
-                    {c.played ? (
-                      <div className="flex items-center gap-1.5 mt-0.5 leading-none text-muted">
-                        {c.manOfTheMatch && (
-                          <Star className="w-3 h-3 text-amber-300" fill="currentColor" strokeWidth={1.5} aria-label="Man of the Match" />
-                        )}
-                        {c.goals > 0 && (
-                          <span className="inline-flex items-center gap-[1px]" title={`${c.goals} goal${c.goals === 1 ? "" : "s"}`}>
-                            <GiSoccerBall className="w-3 h-3" />
-                            {c.goals > 1 && <span className="mono text-[9px] font-bold">×{c.goals}</span>}
-                          </span>
-                        )}
-                        {c.assists > 0 && (
-                          <span className="inline-flex items-center gap-[1px]" title={`${c.assists} assist${c.assists === 1 ? "" : "s"}`}>
-                            <GiRunningShoe className="w-3 h-3" />
-                            {c.assists > 1 && <span className="mono text-[9px] font-bold">×{c.assists}</span>}
-                          </span>
-                        )}
-                        {c.yellowCards > 0 && (
-                          <span
-                            className="inline-block w-[6px] h-[9px] rounded-[1.5px] bg-yellow-400"
-                            title="Yellow card"
-                            aria-label="Yellow card"
-                          />
-                        )}
-                        {c.redCards > 0 && (
-                          <span
-                            className="inline-block w-[6px] h-[9px] rounded-[1.5px] bg-red-500"
-                            title="Red card"
-                            aria-label="Red card"
-                          />
-                        )}
-                        {!c.manOfTheMatch && c.goals === 0 && c.assists === 0 && c.yellowCards === 0 && c.redCards === 0 && (
-                          <span className="mono text-[9px] uppercase tracking-[0.06em] text-muted/70">
-                            played
-                          </span>
-                        )}
-                      </div>
-                    ) : (
+                    {!c.played && (
                       <p className="mono text-[9px] uppercase tracking-[0.06em] text-muted/70 mt-0.5">
                         DNP
                       </p>

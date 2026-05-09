@@ -15,17 +15,14 @@
 //   2. The bar itself — width fixed, height proportional to
 //      |totalPoints| / max(|totalPoints|). Negatives flip below an
 //      implicit zero baseline (rendered as state-danger).
-//   3. Inline event icons (MOTM star, goals, assists, cards). Multi-
-//      counts render as `×N` inline next to the icon — no overlap or
-//      corner badges.
-//   4. Matchday label ("MD1", "QF") and opponent ("vs ENG") below.
+//   3. Matchday label ("MD1", "QF") and opponent ("vs ENG") below.
 //
-// Bars accept an onTap callback so callers can open per-row popups
-// (per-match peek for AnalyzeSection, per-round player breakdown for
-// LogsSection).
+// Per-fixture event details (goals, assists, MOTM, cards) used to
+// render under each bar but were noisy when the chart had many rows.
+// Tap a bar instead — callers open MatchPeek / RoundPeek with the
+// full event list. The MatchLogChartEvent shape still carries those
+// fields so callers can route them into the popup body.
 
-import { Star } from "lucide-react"
-import { GiSoccerBall, GiRunningShoe } from "react-icons/gi"
 import { type PlayerRank } from "@/types"
 import { cn } from "@/lib/utils"
 
@@ -178,39 +175,6 @@ export function MatchLogChart({
                   />
                 </div>
 
-                {/* Inline event icons — sit underneath the bar in a
-                    single capped row. Multi-counts render as inline
-                    `×N` next to the icon (no overlap). */}
-                <div className="h-4 flex items-center justify-center gap-1 leading-none">
-                  {e.manOfTheMatch && (
-                    <span className="inline-flex text-amber-300" title="Man of the Match" aria-label="Man of the Match">
-                      <Star className="w-3.5 h-3.5" fill="currentColor" strokeWidth={1.5} />
-                    </span>
-                  )}
-                  {e.goals > 0 && (
-                    <span className="inline-flex items-center gap-[1px] text-foreground" title={`${e.goals} goal${e.goals === 1 ? "" : "s"}`}>
-                      <GiSoccerBall className="w-3.5 h-3.5" />
-                      {e.goals > 1 && (
-                        <span className="mono text-[9px] font-bold leading-none">×{e.goals}</span>
-                      )}
-                    </span>
-                  )}
-                  {e.assists > 0 && (
-                    <span className="inline-flex items-center gap-[1px] text-foreground" title={`${e.assists} assist${e.assists === 1 ? "" : "s"}`}>
-                      <GiRunningShoe className="w-3.5 h-3.5" />
-                      {e.assists > 1 && (
-                        <span className="mono text-[9px] font-bold leading-none">×{e.assists}</span>
-                      )}
-                    </span>
-                  )}
-                  {e.yellowCards > 0 && (
-                    <CardGlyph color="yellow" />
-                  )}
-                  {e.redCards > 0 && (
-                    <CardGlyph color="red" />
-                  )}
-                </div>
-
                 {/* Matchday label */}
                 <p className="mono uppercase text-[9px] text-muted tracking-[0.06em] truncate w-full text-center">
                   {e.label}
@@ -226,19 +190,5 @@ export function MatchLogChart({
         </div>
       </div>
     </div>
-  )
-}
-
-// Card glyph — a small rounded rectangle with realistic card aspect
-// (≈3:4) so it reads as a card at a glance, not a thin bar.
-function CardGlyph({ color }: { color: "yellow" | "red" }) {
-  const bg = color === "yellow" ? "bg-yellow-400" : "bg-red-500"
-  const label = color === "yellow" ? "Yellow card" : "Red card"
-  return (
-    <span
-      className={cn("inline-block w-[7px] h-[10px] rounded-[1.5px] shadow-sm", bg)}
-      title={label}
-      aria-label={label}
-    />
   )
 }

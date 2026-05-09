@@ -17,15 +17,12 @@ interface LeaderboardDistroLegendProps {
   currentUserRank?: number | null
   /** Total managers in the leaderboard — needed for top 1% / top 10% bucket math. */
   totalManagers?: number
-  /** Tournament short name shown in the header chip. */
-  tournamentShortName?: string
   className?: string
 }
 
 export function LeaderboardDistroLegend({
   currentUserRank,
   totalManagers,
-  tournamentShortName = "WC '26",
   className,
 }: LeaderboardDistroLegendProps) {
   const userTier: BadgeTier | null =
@@ -41,13 +38,10 @@ export function LeaderboardDistroLegend({
         className,
       )}
     >
-      <header className="flex items-center justify-between px-4 py-3 border-b border-border-subtle">
+      <header className="px-4 py-3 border-b border-border-subtle">
         <h3 className="mono uppercase text-[10px] tracking-[0.18em] font-semibold text-text-secondary">
           Prize distribution
         </h3>
-        <span className="mono uppercase text-[9px] tracking-[0.18em] text-text-quaternary">
-          {tournamentShortName} · sealed until S26/27
-        </span>
       </header>
 
       <ul role="list" className="divide-y divide-border-subtle">

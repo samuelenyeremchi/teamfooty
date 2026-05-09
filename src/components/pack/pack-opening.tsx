@@ -103,7 +103,7 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
             className="absolute inset-0 flex items-center justify-center p-4"
           >
             <motion.img
-              src="/brand/pack_cream.png"
+              src="/brand/cream_pack.png"
               alt=""
               draggable={false}
               animate={{

@@ -3,6 +3,7 @@ import { logger } from "@/lib/logger"
 import { requireAdmin } from "@/lib/admin-auth"
 import { enforceRateLimit } from "@/lib/rate-limit"
 import { settleCompetition, settleAllActiveCompetitions, type SettlementStage } from "@/lib/settlement"
+import { adminSettleSchema, parseBody } from "@/lib/api-schemas"
 
 // POST /api/admin/settle
 //
@@ -32,18 +33,19 @@ export async function POST(req: NextRequest) {
   const rl = await enforceRateLimit(req, "admin")
   if (rl) return rl
 
-  let body: { secret?: string; stage?: SettlementStage; compId?: string } = {}
+  let rawBody: unknown
   try {
-    body = await req.json()
+    rawBody = await req.json()
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 })
   }
 
+  const v = parseBody(adminSettleSchema, rawBody)
+  if (v.error) return v.error
+  const body = v.data
+
   return requireAdmin({ req, endpoint: "/api/admin/settle", body }, async () => {
-    const stage = body.stage
-    if (stage !== "group" && stage !== "final") {
-      return NextResponse.json({ error: 'stage must be "group" or "final"' }, { status: 400 })
-    }
+    const stage = body.stage as SettlementStage
 
     try {
       if (body.compId) {

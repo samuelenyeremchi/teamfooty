@@ -315,17 +315,21 @@ function ProfilePageInner() {
         </div>
       )}
 
-      {/* Tab switcher */}
+      {/* Tab switcher — Collection / Forge / Rewards. Forge sits in
+          the middle because it's the always-on inventory action;
+          Rewards is end-of-tournament content that's empty most of
+          the year, so trailing position avoids it pulling attention
+          when there's nothing to claim. */}
       {cards.length > 0 && (
         <div className="flex gap-1 bg-card border border-card-border rounded-md p-1 mb-6">
           <button onClick={() => setProfileTab("collection")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", profileTab === "collection" ? "bg-primary text-brand-foreground" : "text-muted hover:text-foreground")}>
             Collection
           </button>
-          <button onClick={() => setProfileTab("rewards")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", profileTab === "rewards" ? "bg-primary text-brand-foreground" : "text-muted hover:text-foreground")}>
-            Rewards
-          </button>
           <button onClick={() => setProfileTab("forge")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", profileTab === "forge" ? "bg-red-600 text-foreground" : "text-muted hover:text-foreground")}>
             Forge
+          </button>
+          <button onClick={() => setProfileTab("rewards")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", profileTab === "rewards" ? "bg-primary text-brand-foreground" : "text-muted hover:text-foreground")}>
+            Rewards
           </button>
         </div>
       )}
@@ -396,6 +400,11 @@ function ProfilePageInner() {
         </div>
       )}
 
+      {/* Card Forge tab */}
+      {profileTab === "forge" && cards.length > 0 && (
+        <ForgeTab cards={cards} userId={userId} />
+      )}
+
       {/* Rewards tab — sealed packs from finished tournaments. Empty
           by default until distribute-prizes runs after WC '26 final;
           claimed packs land here and stay sealed until S26/27 kickoff.
@@ -405,11 +414,6 @@ function ProfilePageInner() {
         <div className="mb-8">
           <RewardsTab />
         </div>
-      )}
-
-      {/* Card Forge tab */}
-      {profileTab === "forge" && cards.length > 0 && (
-        <ForgeTab cards={cards} userId={userId} />
       )}
 
       {/* Contextual "edit squad" CTA — only shows when the user has cards

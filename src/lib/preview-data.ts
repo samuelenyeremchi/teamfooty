@@ -170,20 +170,37 @@ function stepDate(startIso: string, days: number): string {
 
 const S26_27_KICKOFF = "2026-08-15T00:00:00Z"
 
-export function rewardsForRank(rank: number, totalManagers: number, tournamentId: string): UiReward[] {
+/**
+ * Generates one mock reward per active competition the manager would
+ * have qualified for. In the live system the rank a user finishes at
+ * varies per competition (different leaderboards), but for visual
+ * iteration we reuse the same overall rank across each comp so every
+ * comp pack shows up on the wallet preview.
+ *
+ * Pass an explicit `competitionIds` array to scope output (e.g. just
+ * Vicente's). Default returns one reward for the lineup comp so the
+ * preview screen renders a single well-known badge.
+ */
+export function rewardsForRank(
+  rank: number,
+  totalManagers: number,
+  tournamentId: string,
+  competitionIds: string[] = ["wc2026-vicentes"],
+): UiReward[] {
   const tier = tierForRank(rank, totalManagers)
   if (!tier) return []
-  return [{
-    id: `prize_${tournamentId}_${rank}_${tier}`,
+  return competitionIds.map((compId) => ({
+    id: `prize_${tournamentId}_${compId}_${rank}_${tier}`,
     managerId: `mgr_000`,
     tournamentId,
+    competitionId: compId,
     rank,
     tier,
-    status: "queued",
+    status: "queued" as const,
     awardedAt: "2026-07-19T22:00:00Z",
     claimedAt: null,
     unlocksAt: S26_27_KICKOFF,
-  }]
+  }))
 }
 
 // ---- standings filter for in-progress scenarios ---------------------

@@ -127,6 +127,30 @@ export function getCompMeta(competitionId: string): CompMeta | null {
 export const DEFAULT_COMP_ID = "wc2026-vicentes" as const
 
 /**
+ * Two-letter abbreviation for a competition, formatted as the
+ * sticker-style "<X>'s <Y>" — used on the wax-seal badge that lives
+ * on top of the gold reward pack so winners see the comp they won
+ * the pack from at a glance ("V's P top 10", "T's W winner").
+ *
+ * Derived from `name` rather than maintained as a separate field so
+ * adding a new comp doesn't require a second source of truth. All
+ * current comp names follow the "Person's Noun" pattern; if a future
+ * comp deviates (e.g. a single-word name) the helper falls back to
+ * the comp's `shortName`.
+ */
+export function compAbbrev(competitionId: string): string {
+  const meta = getCompMeta(competitionId)
+  if (!meta) return "WC"
+  const parts = meta.name.split(" ")
+  if (parts.length < 2) return meta.shortName
+  // "Vicente's" → "V"
+  const firstInitial = parts[0].split("'")[0].slice(0, 1).toUpperCase()
+  // "Patience" → "P"
+  const secondInitial = parts[1].slice(0, 1).toUpperCase()
+  return `${firstInitial}'s ${secondInitial}`
+}
+
+/**
  * Resolve the per-comp accent CSS variable for a competition. Returns
  * a `var(--c-*)` string suitable for inline styles, theme-aware via
  * the underlying CSS custom property (dark vs light variants live in

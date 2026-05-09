@@ -28,7 +28,14 @@ import type { UiReward } from "@/types/rewards"
 import { ClaimPack } from "@/components/rewards/claim-pack"
 import { WalletRewards } from "@/components/rewards/wallet-rewards"
 import { LeaderboardDistroLegend } from "@/components/leaderboard/leaderboard-distro-legend"
+import { ACTIVE_COMPETITIONS } from "@/lib/competitions-meta"
 import { cn } from "@/lib/utils"
+
+// Each active competition runs its own leaderboard, so a top-finishing
+// manager earns one sealed pack per comp. The wallet screen mocks all
+// six so every comp-abbrev variant of the on-pack wax-seal badge
+// renders side by side.
+const ACTIVE_COMP_IDS = ACTIVE_COMPETITIONS.map((c) => c.id)
 
 type ScreenId = "wallet" | "leaderboard" | "claim-hero"
 
@@ -46,7 +53,14 @@ export default function PreviewPage() {
 
   const managers = useMemo(() => generateMockManagers(scenario, 80), [scenario])
   const me = managers.find((m) => m.isCurrentUser) ?? managers[0]
-  const rewards = useMemo(
+  // Wallet → multi-comp; claim hero → single comp. Same generator,
+  // different scope so the wallet shows the full badge variety while
+  // the hero stays focused on one celebration moment.
+  const walletRewards = useMemo(
+    () => rewardsForRank(me.rank, managers.length, PREVIEW_TOURNAMENT.id, ACTIVE_COMP_IDS),
+    [me.rank, managers.length],
+  )
+  const heroReward = useMemo(
     () => rewardsForRank(me.rank, managers.length, PREVIEW_TOURNAMENT.id),
     [me.rank, managers.length],
   )
@@ -89,13 +103,13 @@ export default function PreviewPage() {
         myRank={me.rank}
         myScore={me.weightedScore}
         totalManagers={managers.length}
-        rewardCount={rewards.length}
+        rewardCount={walletRewards.length}
       />
 
       {/* Render the selected screen */}
       <main className="pt-2">
         {screen === "wallet" && (
-          <WalletScreen rewards={isComplete ? rewards : []} />
+          <WalletScreen rewards={isComplete ? walletRewards : []} />
         )}
 
         {screen === "leaderboard" && (
@@ -106,7 +120,7 @@ export default function PreviewPage() {
         )}
 
         {screen === "claim-hero" && (
-          <ClaimHeroScreen rewards={isComplete ? rewards : []} />
+          <ClaimHeroScreen rewards={isComplete ? heroReward : []} />
         )}
       </main>
     </div>

@@ -45,6 +45,7 @@ const S26_27_KICKOFF_ISO = "2026-08-15T00:00:00Z"
 interface DistRow {
   id: string
   tournament_id: string
+  competition_id: string | null
   phase: "group" | "final"
   rank: number
   user_id: string
@@ -84,7 +85,7 @@ export async function GET(req: NextRequest) {
 
   const { data, error } = await db
     .from("prize_distributions")
-    .select("id, tournament_id, phase, rank, user_id, reward_type, status, awarded_at, delivered_at")
+    .select("id, tournament_id, competition_id, phase, rank, user_id, reward_type, status, awarded_at, delivered_at")
     .eq("user_id", userId)
     .in("status", ["queued", "delivered"])
     .in("reward_type", PACK_REWARD_TYPES as unknown as string[])
@@ -100,6 +101,7 @@ export async function GET(req: NextRequest) {
     id: r.id,
     managerId: r.user_id,
     tournamentId: r.tournament_id,
+    competitionId: r.competition_id,
     rank: r.rank,
     tier: tierFromLegacyRewardType(r.reward_type as LegacyRewardType, r.rank),
     status: dbStatusToUiStatus(r.status),

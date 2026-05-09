@@ -25,11 +25,13 @@ import { useState } from "react"
 import { PackMockup } from "@/components/pack/pack-mockup"
 import { cn } from "@/lib/utils"
 import { TIER_DEFS } from "@/lib/rewards-tiers"
+import { compAbbrev } from "@/lib/competitions-meta"
 import type { UiReward } from "@/types/rewards"
 
 interface ClaimPackProps {
   reward: UiReward
-  tournamentShortName: string         // e.g. "WC '26"
+  /** Tournament prefix for the meta-strip header (e.g. "WC '26"). */
+  tournamentShortName: string
   mode?: "card" | "hero"
   unlockLabel?: string                // e.g. "Unlocks 26/27 kickoff"
   onClaim?: () => void
@@ -113,7 +115,13 @@ export function ClaimPack({
           : `${tier.contentsLabel}. Claim it now — pack stays sealed until ${unlockLabel.toLowerCase()}.`}
       </p>
 
-      {/* Pack art with on-pack wax-seal badge overlay. */}
+      {/* Pack art with on-pack wax-seal badge overlay. The badge
+          carries the *competition* abbreviation (e.g. "V's P") +
+          tier — not the tournament short name. Each comp has its own
+          leaderboard so each pack belongs to one comp; the badge is
+          how a winner reads which comp they earned it from. Falls
+          back to the tournament prefix when the reward isn't tied
+          to a comp (legacy tournament-level rewards). */}
       <div className="relative flex justify-center mb-4">
         <motion.div
           whileHover={{ rotate: -2, y: -3 }}
@@ -123,7 +131,7 @@ export function ClaimPack({
         >
           <PackMockup variant="gold" className={isHero ? "w-72 sm:w-80" : "w-44"} />
           <OnPackBadge
-            tournamentShortName={tournamentShortName}
+            sourceLabel={reward.competitionId ? compAbbrev(reward.competitionId) : tournamentShortName}
             tierBadgeLabel={tier.badgeLabel}
           />
         </motion.div>
@@ -164,17 +172,17 @@ export function ClaimPack({
  * Placement: top-right corner, slightly off the top edge so it reads
  * like a real foil sticker applied after the pack was printed. The
  * pack art itself doesn't include any tier marking, so this overlay
- * is the only signal of which winner tier the pack belongs to.
+ * is the only signal of which competition + tier the pack belongs to.
  *
  * Visually it's a circular gold disc with two-line text:
- *   line 1 — tournament short prefix (e.g. "WC '26")
- *   line 2 — tier label             (e.g. "WINNER")
+ *   line 1 — comp abbreviation (e.g. "V's P", "T's W")
+ *   line 2 — tier label        (e.g. "Winner", "Top 10")
  */
 function OnPackBadge({
-  tournamentShortName,
+  sourceLabel,
   tierBadgeLabel,
 }: {
-  tournamentShortName: string
+  sourceLabel: string
   tierBadgeLabel: string
 }) {
   return (
@@ -206,7 +214,7 @@ function OnPackBadge({
             className="mono uppercase font-semibold tracking-[0.10em] text-amber-950"
             style={{ fontSize: "clamp(7px, 1.6vw, 10px)" }}
           >
-            {tournamentShortName}
+            {sourceLabel}
           </div>
           <div
             className="mono uppercase font-bold tracking-[0.06em] text-amber-950 mt-0.5"

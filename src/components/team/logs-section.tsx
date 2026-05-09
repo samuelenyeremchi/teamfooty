@@ -24,18 +24,31 @@ interface UserCompScoreSeriesItem {
 interface LogsSectionProps {
   compId: string
   userId: string | null
+  /**
+   * Optional preloaded series. When provided the live fetch is
+   * skipped and the chart renders against these rows directly —
+   * used by /dev/preview to drive the surface against deterministic
+   * mock data. Production callers leave it undefined.
+   */
+  initialSeries?: UserCompScoreSeriesItem[]
+  initialTotalPoints?: number
   className?: string
 }
 
-export function LogsSection({ compId, userId, className }: LogsSectionProps) {
-  // Lazy init — when there's no userId, `series=[]` and `loading=false`
-  // from the start so the effect doesn't have to setState synchronously
-  // (which trips React 19's set-state-in-effect lint).
-  const [series, setSeries] = useState<UserCompScoreSeriesItem[] | null>(() => userId ? null : [])
-  const [loading, setLoading] = useState(() => Boolean(userId))
-  const [totalPoints, setTotalPoints] = useState(0)
+export function LogsSection({ compId, userId, initialSeries, initialTotalPoints, className }: LogsSectionProps) {
+  const usePreloaded = initialSeries !== undefined
+  // Lazy init — when there's no userId or initialSeries was supplied,
+  // we skip the network and start with a settled state so the effect
+  // doesn't have to setState synchronously (which trips React 19's
+  // set-state-in-effect lint).
+  const [series, setSeries] = useState<UserCompScoreSeriesItem[] | null>(() =>
+    usePreloaded ? initialSeries! : userId ? null : [],
+  )
+  const [loading, setLoading] = useState(() => !usePreloaded && Boolean(userId))
+  const [totalPoints, setTotalPoints] = useState(() => initialTotalPoints ?? 0)
 
   useEffect(() => {
+    if (usePreloaded) return
     if (!userId) return
     let cancelled = false
     fetch(`/api/user-comp-scores?compId=${compId}&userId=${userId}`)
@@ -48,7 +61,7 @@ export function LogsSection({ compId, userId, className }: LogsSectionProps) {
       .catch(() => { if (!cancelled) setSeries([]) })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [compId, userId])
+  }, [compId, userId, usePreloaded])
 
   // Show only rounds whose lock has passed (in-play / completed).
   // Pre-tournament: series filters to empty array.

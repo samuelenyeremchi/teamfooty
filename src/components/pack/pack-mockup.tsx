@@ -16,18 +16,20 @@
 // straight onto whatever scrim the pack-opening flow renders behind it.
 //
 // Variants:
-//   newsprint — Season Zero starter pack (free claim). Uses
-//               /brand/pack_cream.png.
+//   newsprint — Season Zero free starter pack (auto-opens 2h after
+//               claim). Uses /brand/cream_pack.png.
 //   knockout  — post-group-stage drop (TODO: needs its own pre-rendered
 //               PNG; until then the variant just falls back to the
 //               newsprint asset).
-//   elite     — end-of-tournament reward pack for top finishers
-//               (Elite Bundle / Elite Card tiers). Uses
-//               /brand/pack_gold.png.
+//   gold      — WC winners reward pack. Single design across every
+//               winner tier (WINNER / 2-3 / 4-10 / TOP 1% / TOP 10%);
+//               tier is communicated via a badge overlay rendered by
+//               the consumer (see ClaimPack). Uses
+//               /brand/gold_pack.png.
 
 import { cn } from "@/lib/utils"
 
-export type PackVariant = "newsprint" | "knockout" | "elite"
+export type PackVariant = "newsprint" | "knockout" | "gold"
 
 interface PackMockupProps {
   variant?: PackVariant
@@ -36,18 +38,18 @@ interface PackMockupProps {
 }
 
 const VARIANT_SRC: Record<PackVariant, string> = {
-  newsprint: "/brand/pack_cream.png",
+  newsprint: "/brand/cream_pack.png",
   // Knockout image not yet authored — re-use newsprint until claude-
   // design ships the violet variant. When that asset lands, swap to
-  // /brand/pack_purple.png (or whatever name lands in public/brand).
-  knockout: "/brand/pack_cream.png",
-  elite: "/brand/pack_gold.png",
+  // /brand/purple_pack.png (or whatever name lands in public/brand).
+  knockout: "/brand/cream_pack.png",
+  gold: "/brand/gold_pack.png",
 }
 
 const VARIANT_ALT: Record<PackVariant, string> = {
   newsprint: "Season Zero starter pack — 11 player cards",
   knockout: "Knockout drop pack — 11 player cards",
-  elite: "Elite winners pack — guaranteed Elite card",
+  gold: "WC winners pack — sealed until next season's kickoff",
 }
 
 export function PackMockup({ variant = "newsprint", className }: PackMockupProps) {

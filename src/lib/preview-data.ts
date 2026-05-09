@@ -46,6 +46,79 @@ function mulberry32(seed: number) {
 
 const PREVIEW_SEED = 0xC0FFEE
 
+// ---- reward tiers ----------------------------------------------------
+//
+// One pack design (gold) for every WC winner. Tier is communicated
+// via a badge on the sealed pack in the user's wallet. The tier maps
+// to what the pack will draw open at S26/27 kickoff.
+//
+// Distro mirrors what's printed under the global leaderboard so users
+// see the prize map while the tournament is still live.
+
+export type BadgeTier = "winner" | "podium" | "top10" | "top1pct" | "top10pct"
+
+export interface TierDef {
+  id: BadgeTier
+  badgeLabel: string        // short label for the wax-seal overlay
+  rangeLabel: string        // human-readable rank range, e.g. "2ND-3RD"
+  contentsLabel: string     // legend copy, e.g. "11 cards · 3 Elites · 1 World-Class"
+  cardCount: number
+  eliteCount: number
+  worldClassCount: number
+}
+
+export const TIER_DEFS: Record<BadgeTier, TierDef> = {
+  winner: {
+    id: "winner",
+    badgeLabel: "Winner",
+    rangeLabel: "Winner",
+    contentsLabel: "11 cards · 3 Elites · 1 World-Class",
+    cardCount: 11, eliteCount: 3, worldClassCount: 1,
+  },
+  podium: {
+    id: "podium",
+    badgeLabel: "2nd-3rd",
+    rangeLabel: "2nd & 3rd",
+    contentsLabel: "11 cards · 3 Elites",
+    cardCount: 11, eliteCount: 3, worldClassCount: 0,
+  },
+  top10: {
+    id: "top10",
+    badgeLabel: "Top 10",
+    rangeLabel: "4th-10th",
+    contentsLabel: "7 cards · 2 Elites",
+    cardCount: 7, eliteCount: 2, worldClassCount: 0,
+  },
+  top1pct: {
+    id: "top1pct",
+    badgeLabel: "Top 1%",
+    rangeLabel: "Top 1%",
+    contentsLabel: "5 cards",
+    cardCount: 5, eliteCount: 0, worldClassCount: 0,
+  },
+  top10pct: {
+    id: "top10pct",
+    badgeLabel: "Top 10%",
+    rangeLabel: "Top 10%",
+    contentsLabel: "2 cards",
+    cardCount: 2, eliteCount: 0, worldClassCount: 0,
+  },
+}
+
+export const TIER_ORDER: BadgeTier[] = ["winner", "podium", "top10", "top1pct", "top10pct"]
+
+/** Returns the tier a given finishing rank earns, or null if outside the prize range. */
+export function tierForRank(rank: number, totalManagers: number): BadgeTier | null {
+  if (rank === 1) return "winner"
+  if (rank === 2 || rank === 3) return "podium"
+  if (rank >= 4 && rank <= 10) return "top10"
+  const top1 = Math.max(11, Math.floor(totalManagers * 0.01))
+  if (rank <= top1) return "top1pct"
+  const top10 = Math.max(top1 + 1, Math.floor(totalManagers * 0.10))
+  if (rank <= top10) return "top10pct"
+  return null
+}
+
 // ---- mock manager generation ----------------------------------------
 
 const MANAGER_FIRST = [
@@ -119,7 +192,7 @@ export function generateMockManagers(scenario: PreviewScenario, count = 80): Moc
   managers.forEach((m, idx) => { m.rank = idx + 1 })
 
   // Force "you" into a satisfying preview position — top-10% so the
-  // claim card on the rewards page renders as the elite-bundle tier.
+  // claim card on the wallet renders with a winner-tier badge.
   const youIdx = managers.findIndex((m) => m.isCurrentUser)
   if (youIdx > 0 && scenario === "complete") {
     const targetRank = Math.max(2, Math.floor(count * 0.05))
@@ -163,67 +236,45 @@ function stepDate(startIso: string, days: number): string {
   return d.toISOString().slice(0, 10)
 }
 
-// ---- queued rewards (claim pack tier) -------------------------------
+// ---- queued rewards (sealed gold packs in the wallet) ---------------
+//
+// All winners get the same gold pack. Tier varies; tier maps to the
+// badge overlay and to what the pack will draw open at S26/27 kickoff.
+// Status flow:
+//   queued    — earned by the leaderboard, not yet claimed
+//   sealed    — claimed; sitting in wallet, locked until next-season unlock
+//   delivered — opened at S26/27 kickoff; cards live in inventory
 
-export type RewardType = "elite_bundle" | "elite_card" | "pack" | "starter_pack"
-export type RewardStatus = "queued" | "delivered"
+export type RewardStatus = "queued" | "sealed" | "delivered"
 
 export interface MockReward {
   id: string
   managerId: string
   tournamentId: string
-  phase: "group" | "final"
   rank: number
-  rewardType: RewardType
+  tier: BadgeTier
   status: RewardStatus
   awardedAt: string
-  deliveredAt: string | null
-  // Pack-flavour fields, used by the claim pack card to render the
-  // tier-specific copy. Mirrors what /api/rewards/claim will return.
-  tierLabel: string
-  packArt: "gold" | "cream"
-  guaranteedRarity: "elite" | "common"
-  cardCount: number
+  claimedAt: string | null
+  unlocksAt: string         // S26/27 kickoff, ISO date
 }
+
+const S26_27_KICKOFF = "2026-08-15T00:00:00Z"
 
 export function rewardsForRank(rank: number, totalManagers: number, tournamentId: string): MockReward[] {
-  const ratio = rank / totalManagers
-  const rewards: MockReward[] = []
-  if (ratio <= 0.10) {
-    rewards.push(makeReward(rank, tournamentId, "elite_bundle"))
-  } else if (ratio <= 0.15) {
-    rewards.push(makeReward(rank, tournamentId, "elite_card"))
-  } else if (ratio <= 0.30) {
-    rewards.push(makeReward(rank, tournamentId, "pack"))
-  } else {
-    rewards.push(makeReward(rank, tournamentId, "starter_pack"))
-  }
-  return rewards
-}
-
-function makeReward(rank: number, tournamentId: string, type: RewardType): MockReward {
-  const meta: Record<RewardType, { label: string; art: "gold" | "cream"; rarity: "elite" | "common"; count: number }> = {
-    elite_bundle: { label: "Elite Bundle",  art: "gold",  rarity: "elite",  count: 11 },
-    elite_card:   { label: "Elite Card",    art: "gold",  rarity: "elite",  count: 1  },
-    pack:         { label: "Free Pack",     art: "cream", rarity: "common", count: 11 },
-    starter_pack: { label: "Starter Pack",  art: "cream", rarity: "common", count: 11 },
-  }
-  const m = meta[type]
-  return {
-    id: `prize_${tournamentId}_${rank}_${type}`,
+  const tier = tierForRank(rank, totalManagers)
+  if (!tier) return []
+  return [{
+    id: `prize_${tournamentId}_${rank}_${tier}`,
     managerId: `mgr_000`,
     tournamentId,
-    phase: "final",
     rank,
-    rewardType: type,
+    tier,
     status: "queued",
     awardedAt: "2026-07-19T22:00:00Z",
-    deliveredAt: null,
-    tierLabel: m.label,
-    packArt: m.art,
-    guaranteedRarity: m.rarity,
-    cardCount: m.count,
-  }
+    claimedAt: null,
+    unlocksAt: S26_27_KICKOFF,
+  }]
 }
 
 // ---- standings filter for in-progress scenarios ---------------------

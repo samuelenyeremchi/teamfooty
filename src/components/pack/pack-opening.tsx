@@ -173,18 +173,7 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
                 />
               </div>
 
-              <div className="flex flex-wrap justify-center gap-3 mb-8">
-                {pack.cards.map((card, i) => (
-                  <motion.div
-                    key={card.id}
-                    initial={{ scale: 0.5, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    transition={{ duration: 0.3, delay: i * 0.03 }}
-                  >
-                    <PlayerCardComponent player={card.player} card={card} size="sm" />
-                  </motion.div>
-                ))}
-              </div>
+              <HaulSpread cards={pack.cards} />
               <Button onClick={handleContinue} size="lg">Continue</Button>
             </div>
           </motion.div>
@@ -205,6 +194,106 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
           </motion.div>
         )}
       </AnimatePresence>
+    </div>
+  )
+}
+
+// HaulSpread — burst arrangement for the "complete" phase. The pack's
+// highest-rated card lands horizontal in the middle as the feature pull;
+// the remaining cards split into a top bouquet + mirrored bottom bouquet,
+// each card pivoted at the bottom (top fan) or top (bottom fan) so the
+// fans converge on the centre card. Replaces the flex-wrap grid.
+//
+// Geometry: every card is absolute-positioned at the container centre
+// then transformed. Top-fan rotates around its own bottom-edge so the
+// cards splay upward; bottom-fan mirrors with origin at top-edge.
+// CENTER_TUCK_PX is the gap between the centre card and either fan —
+// keep small for tightness, big enough that the centre card's frame
+// reads as separate from the fan tips.
+
+function HaulSpread({ cards }: { cards: Pack["cards"] }) {
+  if (cards.length < 3) {
+    return (
+      <div className="flex flex-wrap justify-center gap-3 mb-8">
+        {cards.map((card) => (
+          <PlayerCardComponent key={card.id} player={card.player} card={card} size="sm" />
+        ))}
+      </div>
+    )
+  }
+
+  // Highest-rated card anchors the centre. Tied? First in pack order wins.
+  const sortedByRating = [...cards].sort((a, b) => b.player.rating - a.player.rating)
+  const center = sortedByRating[0]
+  const rest = cards.filter((c) => c.id !== center.id)
+  const half = Math.ceil(rest.length / 2)
+  const topFan = rest.slice(0, half)
+  const bottomFan = rest.slice(half)
+
+  const MAX_ANGLE = 28 // degrees — wide enough to read as a fan, tight enough to not overflow
+  const angleFor = (i: number, total: number) =>
+    total === 1 ? 0 : -MAX_ANGLE + (i / (total - 1)) * (2 * MAX_ANGLE)
+
+  // Container is sized for sm cards (~96 × 134 px) plus rotation buffer.
+  // Center card rotated 90° occupies ~134 × 96 visually.
+  const CENTER_TUCK_PX = 32
+
+  return (
+    <div className="relative mx-auto mb-7" style={{ width: 320, height: 360 }}>
+      {topFan.map((card, i) => (
+        <motion.div
+          key={card.id}
+          initial={{ scale: 0.4, opacity: 0, y: 12 }}
+          animate={{ scale: 1, opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, delay: i * 0.05, ease: [0.2, 0.7, 0.3, 1] }}
+          className="absolute"
+          style={{
+            left: "50%",
+            top: `calc(50% - ${CENTER_TUCK_PX}px)`,
+            transform: `translate(-50%, -100%) rotate(${angleFor(i, topFan.length)}deg)`,
+            transformOrigin: "50% 100%",
+          }}
+        >
+          <PlayerCardComponent player={card.player} card={card} size="sm" />
+        </motion.div>
+      ))}
+
+      <motion.div
+        initial={{ scale: 0.4, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ duration: 0.5, delay: topFan.length * 0.05, ease: [0.2, 0.7, 0.3, 1] }}
+        className="absolute"
+        style={{
+          left: "50%",
+          top: "50%",
+          transform: "translate(-50%, -50%) rotate(-90deg)",
+          zIndex: 10,
+        }}
+      >
+        <PlayerCardComponent player={center.player} card={center} size="sm" />
+      </motion.div>
+
+      {bottomFan.map((card, i) => (
+        <motion.div
+          key={card.id}
+          initial={{ scale: 0.4, opacity: 0, y: -12 }}
+          animate={{ scale: 1, opacity: 1, y: 0 }}
+          transition={{
+            duration: 0.45,
+            delay: (topFan.length + 1 + i) * 0.05,
+            ease: [0.2, 0.7, 0.3, 1],
+          }}
+          className="absolute"
+          style={{
+            left: "50%",
+            top: `calc(50% + ${CENTER_TUCK_PX}px)`,
+            transform: `translate(-50%, 0%) rotate(${-angleFor(i, bottomFan.length)}deg)`,
+            transformOrigin: "50% 0%",
+          }}
+        >
+          <PlayerCardComponent player={card.player} card={card} size="sm" />
+        </motion.div>
+      ))}
     </div>
   )
 }

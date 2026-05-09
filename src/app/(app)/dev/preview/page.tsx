@@ -14,21 +14,25 @@
 //
 // Toggles
 //   Scenario       pre / group-md1 / group-md3 / knockout / complete
-//   Screen         wallet / leaderboard / claim hero (single card)
+//   Screen         wallet / leaderboard / claim hero / player detail
 
 import { useMemo, useState } from "react"
 import {
   generateMockManagers,
+  generateMockMatchLog,
   rewardsForRank,
   PREVIEW_TOURNAMENT,
   SCENARIOS,
   type PreviewScenario,
 } from "@/lib/preview-data"
 import type { UiReward } from "@/types/rewards"
+import type { Player } from "@/types"
 import { ClaimPack } from "@/components/rewards/claim-pack"
 import { WalletRewards } from "@/components/rewards/wallet-rewards"
 import { LeaderboardDistroLegend } from "@/components/leaderboard/leaderboard-distro-legend"
+import { PlayerDetail } from "@/components/players/player-detail"
 import { ACTIVE_COMPETITIONS } from "@/lib/competitions-meta"
+import { getPlayerById } from "@/data/players"
 import { cn } from "@/lib/utils"
 
 // Each active competition runs its own leaderboard, so a top-finishing
@@ -37,12 +41,25 @@ import { cn } from "@/lib/utils"
 // renders side by side.
 const ACTIVE_COMP_IDS = ACTIVE_COMPETITIONS.map((c) => c.id)
 
-type ScreenId = "wallet" | "leaderboard" | "claim-hero"
+// Player detail picker — one well-known star per outfield position
+// + a top GK, all from the World-Class tier so the attribute hexagon
+// reads strongly. The id->Player resolution is deferred to render time
+// so we surface a clear empty state if the seed roster doesn't have
+// the id (rather than crashing the page).
+const PREVIEW_PLAYER_IDS: { id: string; positionLabel: string }[] = [
+  { id: "e-fwd-1",  positionLabel: "FWD · Mbappé" },
+  { id: "e-mid-2",  positionLabel: "MID · De Bruyne" },
+  { id: "e-def-1",  positionLabel: "DEF · Van Dijk" },
+  { id: "e-gk-1",   positionLabel: "GK · Courtois" },
+]
+
+type ScreenId = "wallet" | "leaderboard" | "claim-hero" | "player-detail"
 
 const SCREENS: { id: ScreenId; label: string; description: string }[] = [
-  { id: "wallet",       label: "Wallet · sealed packs",  description: "Where claimed reward packs live until S26/27 unlocks them." },
-  { id: "leaderboard",  label: "Leaderboard + distro",   description: "Top of the leaderboard with the prize map underneath." },
-  { id: "claim-hero",   label: "Claim hero (single)",    description: "One reward in hero mode — the post-WC celebration moment." },
+  { id: "wallet",          label: "Wallet · sealed packs",   description: "Where claimed reward packs live until S26/27 unlocks them." },
+  { id: "leaderboard",     label: "Leaderboard + distro",    description: "Top of the leaderboard with the prize map underneath." },
+  { id: "claim-hero",      label: "Claim hero (single)",     description: "One reward in hero mode — the post-WC celebration moment." },
+  { id: "player-detail",   label: "Player detail",           description: "The 'see more' page from the composite-card-modal — bio, hexagon, tournament stats, performance log." },
 ]
 
 const TOURNAMENT_SHORT = "WC '26"
@@ -50,6 +67,7 @@ const TOURNAMENT_SHORT = "WC '26"
 export default function PreviewPage() {
   const [scenario, setScenario] = useState<PreviewScenario>("complete")
   const [screen, setScreen] = useState<ScreenId>("wallet")
+  const [previewPlayerId, setPreviewPlayerId] = useState<string>(PREVIEW_PLAYER_IDS[0].id)
 
   const managers = useMemo(() => generateMockManagers(scenario, 80), [scenario])
   const me = managers.find((m) => m.isCurrentUser) ?? managers[0]
@@ -96,6 +114,23 @@ export default function PreviewPage() {
         ))}
       </Toolbar>
 
+      {/* Player picker — only relevant for the player-detail screen.
+          Sits above the status strip so changing the player feels
+          adjacent to the screen toggle, not buried below the status. */}
+      {screen === "player-detail" && (
+        <Toolbar label="Player">
+          {PREVIEW_PLAYER_IDS.map((p) => (
+            <Chip
+              key={p.id}
+              active={previewPlayerId === p.id}
+              onClick={() => setPreviewPlayerId(p.id)}
+            >
+              {p.positionLabel}
+            </Chip>
+          ))}
+        </Toolbar>
+      )}
+
       {/* Status strip — surfaces what data the screen is rendering against. */}
       <StatusStrip
         scenarioLabel={SCENARIOS.find((s) => s.id === scenario)!.label}
@@ -121,6 +156,13 @@ export default function PreviewPage() {
 
         {screen === "claim-hero" && (
           <ClaimHeroScreen rewards={isComplete ? heroReward : []} />
+        )}
+
+        {screen === "player-detail" && (
+          <PlayerDetailScreen
+            playerId={previewPlayerId}
+            scenario={scenario}
+          />
         )}
       </main>
     </div>
@@ -177,6 +219,45 @@ function ClaimHeroScreen({ rewards }: { rewards: UiReward[] }) {
         tournamentShortName={TOURNAMENT_SHORT}
         mode="hero"
       />
+    </div>
+  )
+}
+
+function PlayerDetailScreen({
+  playerId, scenario,
+}: {
+  playerId: string
+  scenario: PreviewScenario
+}) {
+  const player: Player | undefined = useMemo(() => getPlayerById(playerId), [playerId])
+
+  // Mock log is keyed off (playerId, scenario) so flipping the
+  // scenario back to "pre" empties the log and surfaces the empty
+  // state, while "complete" gives a full 7-match log.
+  const matchLog = useMemo(
+    () => (player ? generateMockMatchLog(player, { scenario }) : []),
+    [player, scenario],
+  )
+
+  if (!player) {
+    return (
+      <div className="rounded-lg border border-dashed border-border-subtle p-12 text-center">
+        <p className="font-display uppercase tracking-tight text-xl text-text-secondary">
+          Player not found in seed roster
+        </p>
+        <p className="mt-2 text-[12px] text-text-quaternary">
+          Picker id <code>{playerId}</code> isn&apos;t in <code>data/players.ts</code>.
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="rounded-lg border border-border-subtle bg-surface-base overflow-hidden">
+      {/* PlayerDetail owns its own sticky header + max-width chrome —
+          we just provide a card-like outer wrapper so it sits inside
+          the preview shell rather than spanning the full viewport. */}
+      <PlayerDetail player={player} initialMatchLog={matchLog} />
     </div>
   )
 }

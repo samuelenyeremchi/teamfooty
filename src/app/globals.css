@@ -395,7 +395,7 @@ a:focus-visible,
   font-size: 14px;
   transition: top var(--motion-fast) var(--motion-ease-standard);
 }
-.skip-link:focus {
+.skip-link:focus-visible {
   top: 12px;
   outline: 2px solid var(--text-primary);
   outline-offset: 2px;

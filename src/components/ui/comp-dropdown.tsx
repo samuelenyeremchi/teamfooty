@@ -25,6 +25,11 @@ interface CompDropdownProps {
   onChange: (key: string) => void
   /** Page-mode only — subtitle displayed beneath the title. */
   subtitle?: React.ReactNode
+  /** Optional label prefix for the page-mode trigger only (not the
+   *  menu items). The leaderboard passes "RANK" so the title reads as
+   *  "RANK: <COMP NAME>" — but the dropdown options stay clean comp
+   *  names. The colon + space separator is added automatically. */
+  titlePrefix?: string
   /** Render the trigger + menu at parent width rather than hugging
    *  content. Supported on both page and pill modes — pill mode uses
    *  this on the homepage rails so the Wunderkinds + Top Rated
@@ -39,6 +44,7 @@ export function CompDropdown({
   options,
   onChange,
   subtitle,
+  titlePrefix,
   fullWidth,
   className,
 }: CompDropdownProps) {
@@ -83,7 +89,7 @@ export function CompDropdown({
           aria-expanded={open}
         >
           <span className="font-display text-[22px] md:text-[28px] leading-none text-text-primary tracking-tight whitespace-nowrap">
-            {label}
+            {titlePrefix ? `${titlePrefix.toUpperCase()}: ${label}` : label}
           </span>
           <ChevronDown
             className={cn(

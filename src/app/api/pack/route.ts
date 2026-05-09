@@ -22,12 +22,25 @@ function playerIdToTokenId(playerId: string): number {
 
 // Wait up to ~12s for the user's wallet to appear in the DB. Privy embedded
 // wallets are provisioned async after sign-in, and can take a few seconds.
+// Resolve the user's canonical wallet address from the DB.
+//
+// Earlier this function trusted a `walletFromBody` short-circuit so the
+// client could skip the DB-sync wait by passing its own Privy-known
+// address. That trust opened a foot-gun: a caller (compromised session,
+// XSS) could redirect the on-chain mint to ANY 0x address. Combined
+// with JIT-mint-on-list in the marketplace, the result was on-chain
+// token duplication — DB stayed correct, but the chain accumulated
+// extra copies at attacker-chosen wallets. Harmless on Sepolia; real
+// money on mainnet.
+//
+// Body input is now ignored. The DB is the only source of truth for
+// where mints land. Retry loop preserves the original 12s window so
+// async Privy wallet provisioning still has time to land before we
+// bail out.
 async function resolveWalletAddress(
   db: NonNullable<ReturnType<typeof getServiceClient>>,
   userId: string,
-  walletFromBody: string | null,
 ): Promise<string | null> {
-  if (walletFromBody?.startsWith("0x")) return walletFromBody
   for (let attempt = 0; attempt < 6; attempt++) {
     const { data: userRow } = await db.from("users").select("wallet_address").eq("id", userId).single()
     const wallet = userRow?.wallet_address
@@ -46,7 +59,9 @@ export async function POST(req: NextRequest) {
   // different accounts.
   const body = await req.json().catch(() => null)
   const userId: string | undefined = body && typeof body.userId === "string" ? body.userId : undefined
-  const walletFromBody: string | null = body && typeof body.walletAddress === "string" ? body.walletAddress : null
+  // Body's walletAddress is no longer trusted (see resolveWalletAddress
+  // comment). Kept here as a no-op so old clients sending it don't get
+  // a 400 from a body-shape mismatch.
 
   const rl = await enforceRateLimit(req, "pack", userId)
   if (rl) return rl
@@ -159,7 +174,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (areContractsDeployed()) {
-      const wallet = await resolveWalletAddress(db, userId, walletFromBody)
+      const wallet = await resolveWalletAddress(db, userId)
       if (!wallet) {
         // Cards exist in DB but no wallet to mint to. Don't fail the claim
         // (user can re-trigger via /api/mint when wallet appears), but flag it.

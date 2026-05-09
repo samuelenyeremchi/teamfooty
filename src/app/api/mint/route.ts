@@ -37,7 +37,14 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => null)
     const v = parseBody(mintSchema, body)
     if (v.error) return v.error
-    const { userId, cardIds, walletAddress: walletAddressInput } = v.data
+    const { userId, cardIds } = v.data
+    // Body's walletAddress is intentionally ignored. The previous
+    // "prefer input, fall back to DB" pattern let a caller redirect
+    // the on-chain mint to any 0x address — combined with JIT-mint-
+    // on-list in marketplace, that produced on-chain token duplication.
+    // The DB is now the only source of truth for the destination
+    // wallet. Schema still accepts the field so old clients don't
+    // break.
 
     // Verify userId belongs to authenticated user
     if (auth.privyId && auth.privyId !== "unverified") {
@@ -47,14 +54,8 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Resolve wallet address — prefer input, fall back to DB lookup
-    let walletAddress: string | null = null
-    if (walletAddressInput && walletAddressInput !== "pending" && walletAddressInput.startsWith("0x")) {
-      walletAddress = walletAddressInput
-    } else {
-      const { data: userRow } = await db.from("users").select("wallet_address").eq("id", userId).single()
-      walletAddress = userRow?.wallet_address || null
-    }
+    const { data: userRow } = await db.from("users").select("wallet_address").eq("id", userId).single()
+    const walletAddress: string | null = userRow?.wallet_address || null
 
     // Verify cards belong to user. `minted_at` filters out cards we've
     // already successfully minted on a previous call — if a client

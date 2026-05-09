@@ -1,25 +1,29 @@
 "use client"
 
-// Pack mockup — composited from claude-design's "Pack Designs" v2.
+// Pack mockup — pure-CSS recreation of claude-design's "Pack Designs"
+// v2. The original design layered a `pack-blank.png` foil texture under
+// the colored fill, but the exported asset had a transparency-checker
+// pattern baked in (no alpha channel) which looked broken inside the
+// app. We get the foil look with pure CSS instead — the mask still
+// defines the wrapper shape, and gradients approximate the wrinkle +
+// edge-curl highlights.
 //
-// Three layers stacked at the same square aspect:
-//   1. .pack-photo  — pack-blank.png (the foil/paper texture base, supplies
-//                     wrinkles, highlights, edge curl). z=1.
-//   2. .pack-art    — colored fill masked to the pack silhouette via
-//                     pack-mask-loose.png; rendered with mix-blend-mode
-//                     multiply so the photo's wrinkles + shadows tint the
-//                     artwork naturally. Variant-specific gradients +
-//                     decorations live here. z=2.
-//   3. .pack-layout — copy + silhouette, padding inset 19% / 14% / 19%
-//                     keeps everything inside the wrapper bounds. z=4.
+// Layer stack:
+//   1. .wrapper-fill — colored fill clipped to the pack silhouette via
+//                      pack-mask-loose.png alpha. Variant-specific
+//                      gradients + decorations live here.
+//   2. .wrinkle-highlights — subtle radial-gradient sheen + edge-curl
+//                            shadows, also masked, sitting above the
+//                            fill via mix-blend-mode for depth without
+//                            tinting the colors.
+//   3. .layout — copy + silhouette, padding inset 19% / 14% / 19%
+//                keeps everything inside the wrapper bounds.
 //
 // Variants:
 //   newsprint — off-white paper stock, ghosted "26" numeral, dark ink.
 //               The Season Zero starter pack (free claim).
 //   knockout  — violet gradient, diagonal weave, outlined "11" numeral.
 //               The post-group-stage knockout drop reward.
-//
-// Both use the same layout structure; only colors + decorations differ.
 
 import { cn } from "@/lib/utils"
 
@@ -34,8 +38,20 @@ interface PackMockupProps {
 const TOP_LABEL = "TEAMFOOTY · WORLD CUP '26"
 const BOTTOM_LABEL = "11-CARD STARTER"
 
+const MASK_STYLE = {
+  WebkitMaskImage: "url('/brand/pack-mask-loose.png')",
+  maskImage: "url('/brand/pack-mask-loose.png')",
+  WebkitMaskSize: "contain",
+  maskSize: "contain",
+  WebkitMaskPosition: "center",
+  maskPosition: "center",
+  WebkitMaskRepeat: "no-repeat",
+  maskRepeat: "no-repeat",
+} as const
+
 export function PackMockup({ variant = "newsprint", className }: PackMockupProps) {
   const isNewsprint = variant === "newsprint"
+
   return (
     <div
       className={cn(
@@ -44,28 +60,19 @@ export function PackMockup({ variant = "newsprint", className }: PackMockupProps
         className ?? "w-72",
       )}
     >
-      {/* Pack-art layer — colored fill clipped to the pack silhouette,
-          multiplied with the photo below so wrinkles read through. */}
+      {/* Wrapper fill — colored base clipped to the pack silhouette. */}
       <div
-        className="absolute inset-0 overflow-hidden"
+        className="absolute inset-0"
         style={{
-          WebkitMaskImage: "url('/brand/pack-mask-loose.png')",
-          maskImage: "url('/brand/pack-mask-loose.png')",
-          WebkitMaskSize: "contain",
-          maskSize: "contain",
-          WebkitMaskPosition: "center",
-          maskPosition: "center",
-          WebkitMaskRepeat: "no-repeat",
-          maskRepeat: "no-repeat",
-          mixBlendMode: "multiply",
-          zIndex: 2,
+          ...MASK_STYLE,
+          zIndex: 1,
           background: isNewsprint
             ? "#f5f1e6"
             : "radial-gradient(ellipse at 70% 20%, rgba(192,132,252,0.55), transparent 55%), radial-gradient(ellipse at 20% 90%, rgba(124,58,237,0.55), transparent 60%), linear-gradient(180deg, #1a112e 0%, #0c0a14 100%)",
         }}
       >
-        {/* Variant-specific decorations sit inside .pack-art so they
-            inherit the same mask + multiply blend. */}
+        {/* Variant-specific decorations sit inside the fill so they
+            inherit the same mask and don't bleed outside the wrapper. */}
         {isNewsprint ? (
           <>
             {/* Faint print grid */}
@@ -81,10 +88,10 @@ export function PackMockup({ variant = "newsprint", className }: PackMockupProps
             <div
               className="absolute inset-x-0 text-center"
               style={{
-                top: "22%",
+                top: "30%",
                 fontFamily: "var(--font-editorial), 'Times New Roman', serif",
                 fontStyle: "italic",
-                fontSize: "184px",
+                fontSize: "38%",
                 lineHeight: 0.9,
                 letterSpacing: "-0.06em",
                 color: "rgba(10,12,15,0.07)",
@@ -107,10 +114,10 @@ export function PackMockup({ variant = "newsprint", className }: PackMockupProps
             <div
               className="absolute inset-x-0 text-center"
               style={{
-                top: "22%",
+                top: "28%",
                 fontFamily: "var(--font-editorial), 'Times New Roman', serif",
                 fontStyle: "italic",
-                fontSize: "200px",
+                fontSize: "42%",
                 lineHeight: 0.9,
                 letterSpacing: "-0.06em",
                 color: "transparent",
@@ -123,35 +130,42 @@ export function PackMockup({ variant = "newsprint", className }: PackMockupProps
         )}
       </div>
 
-      {/* Pack-photo layer — the foil/paper texture base. */}
+      {/* Foil sheen — wrinkle approximation via radial highlights and a
+          soft inner edge shadow. Same mask so it stays inside the bag.
+          Multiply for newsprint (darkens highlights into a paper-grain
+          look), screen for the dark knockout pack (brightens). */}
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
-          backgroundImage: "url('/brand/pack-blank.png')",
-          backgroundSize: "contain",
-          backgroundPosition: "center",
-          backgroundRepeat: "no-repeat",
-          zIndex: 1,
+          ...MASK_STYLE,
+          zIndex: 2,
+          mixBlendMode: isNewsprint ? "multiply" : "screen",
+          background: isNewsprint
+            ? `radial-gradient(ellipse at 30% 25%, rgba(255,255,255,0.6), transparent 45%),
+               radial-gradient(ellipse at 75% 70%, rgba(0,0,0,0.07), transparent 55%),
+               linear-gradient(95deg, transparent 35%, rgba(0,0,0,0.04) 50%, transparent 65%)`
+            : `radial-gradient(ellipse at 30% 25%, rgba(255,255,255,0.18), transparent 45%),
+               radial-gradient(ellipse at 75% 70%, rgba(255,255,255,0.06), transparent 55%)`,
         }}
       />
 
       {/* Layout — copy + silhouette. Padding insets from the square
-          edges; matches the wrapper bounds because pack-blank.png is
-          centered + contained. */}
+          edges; matches the wrapper bounds because pack-mask-loose.png
+          covers the full square minus the natural pack curl. */}
       <div
         className="absolute inset-0 grid"
         style={{
           gridTemplateRows: "auto 1fr auto",
-          padding: "19% 14% 19%",
+          padding: "13% 16%",
           zIndex: 4,
         }}
       >
         {/* Top eyebrow */}
         <div
-          className="text-center"
+          className="text-center whitespace-nowrap"
           style={{
             fontFamily: "var(--font-mono-text), ui-monospace, monospace",
-            fontSize: "13px",
+            fontSize: "clamp(8px, 2.6%, 13px)",
             letterSpacing: "0.18em",
             textTransform: "uppercase",
             fontWeight: 600,
@@ -179,11 +193,14 @@ export function PackMockup({ variant = "newsprint", className }: PackMockupProps
         </div>
 
         {/* Bottom block: SEASON / Zero / rule / 11-CARD STARTER */}
-        <div className="flex flex-col items-center text-center" style={{ gap: "4px" }}>
+        <div
+          className="flex flex-col items-center text-center"
+          style={{ gap: "1%" }}
+        >
           <div
             style={{
               fontFamily: "var(--font-mono-text), ui-monospace, monospace",
-              fontSize: "11px",
+              fontSize: "clamp(7px, 2.2%, 11px)",
               letterSpacing: "0.26em",
               textTransform: "uppercase",
               fontWeight: 500,
@@ -196,10 +213,10 @@ export function PackMockup({ variant = "newsprint", className }: PackMockupProps
             style={{
               fontFamily: "var(--font-editorial), 'Times New Roman', serif",
               fontStyle: "italic",
-              fontSize: "56px",
+              fontSize: "clamp(28px, 11.5%, 56px)",
               lineHeight: 0.95,
               letterSpacing: "-0.02em",
-              margin: "1px 0 4px",
+              margin: "0",
               color: isNewsprint ? "#0a0c0f" : "#fff",
             }}
           >
@@ -207,17 +224,19 @@ export function PackMockup({ variant = "newsprint", className }: PackMockupProps
           </div>
           <div
             style={{
-              width: "32px",
+              width: "12%",
+              maxWidth: "32px",
               height: "1px",
-              margin: "6px 0",
+              margin: "1.5% 0",
               opacity: isNewsprint ? 0.5 : 1,
               background: isNewsprint ? "#0a0c0f" : "#c084fc",
             }}
           />
           <div
+            className="whitespace-nowrap"
             style={{
               fontFamily: "var(--font-mono-text), ui-monospace, monospace",
-              fontSize: "11px",
+              fontSize: "clamp(7px, 2.2%, 11px)",
               letterSpacing: "0.22em",
               textTransform: "uppercase",
               fontWeight: 600,

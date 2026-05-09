@@ -134,6 +134,14 @@ export function NotificationBell({ variant = "icon", className }: NotificationBe
       router.push(`/marketplace?tab=${tab}${playerQuery}`)
       return
     }
+    // Reward-queued notifications land on the Rewards tab in Profile,
+    // where the user's sealed packs live. The composite modal is for
+    // inspecting cards; reward packs aren't cards yet (they're still
+    // sealed) so the modal would render nothing useful.
+    if (n.type === "reward_queued") {
+      router.push("/profile?tab=rewards")
+      return
+    }
     if (n.data?.cardId) {
       const match = cards.find((c) => c.id === n.data?.cardId)
       if (match) {

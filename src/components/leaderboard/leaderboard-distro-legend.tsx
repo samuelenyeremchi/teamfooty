@@ -9,7 +9,7 @@
 // finished now, I'd get a 4th-10th pack". The same gold pack is
 // awarded across every tier; only the badge + contents differ.
 
-import { TIER_DEFS, TIER_ORDER, tierForRank, type BadgeTier } from "@/lib/preview-data"
+import { TIER_DEFS, TIER_ORDER, tierForRank, type BadgeTier } from "@/lib/rewards-tiers"
 import { cn } from "@/lib/utils"
 
 interface LeaderboardDistroLegendProps {

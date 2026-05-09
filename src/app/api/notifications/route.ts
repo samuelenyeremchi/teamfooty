@@ -64,7 +64,17 @@ export async function POST(req: NextRequest) {
       }
 
       if (action === "mark-read" && notificationId) {
-        await db.from("notifications").update({ read: true }).eq("id", notificationId)
+        // Scope by user_id even though we already verified the body's
+        // userId matches auth — without it, a user can pass their own
+        // userId (passes the ownership check) plus another user's
+        // notificationId and silently flip its `read` flag. With the
+        // extra .eq, the UPDATE matches 0 rows on a foreign id and
+        // becomes a safe no-op.
+        await db
+          .from("notifications")
+          .update({ read: true })
+          .eq("id", notificationId)
+          .eq("user_id", userId)
         return NextResponse.json({ success: true })
       }
 

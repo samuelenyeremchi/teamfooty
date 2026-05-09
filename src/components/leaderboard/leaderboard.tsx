@@ -46,8 +46,13 @@ interface PoolSnapshot {
   placesPaid: number
 }
 
+// Two tabs only: cumulative across the whole comp ("Overall") and
+// the most recent locked round ("Last Round"). The per-round tab
+// strip we used to render is gone — drilling into a specific round
+// is a future feature, not the leaderboard's primary axis.
 const TOTAL_TAB = "total" as const
-type RoundTab = string | typeof TOTAL_TAB
+const LAST_ROUND_TAB = "last-round" as const
+type RoundTab = typeof TOTAL_TAB | typeof LAST_ROUND_TAB
 
 export function Leaderboard() {
   const { userId, hasClaimed } = useAppStore()
@@ -85,13 +90,38 @@ export function Leaderboard() {
     return () => { cancelled = true }
   }, [selectedCompId])
 
+  // ---- Tab eligibility — gate per-round tabs behind their lock_at ----
+  // A round is "tabbable" once its lock_at has passed (round is in
+  // play / completed). Pre-tournament: only Overall is visible.
+  // `now` is captured into state on mount and refreshed every 30s so
+  // the lock-gate auto-revises without a hard reload, and Date.now()
+  // doesn't appear in the render path (React's "no impure functions
+  // during render" rule).
+  const now = useNowMs(30_000)
+  const visibleRounds = useMemo(
+    () => rounds.filter((r) => new Date(r.lockAt).getTime() <= now),
+    [rounds, now],
+  )
+  // The most-recent locked round drives the Last Round tab. When a
+  // new round locks (visibleRounds extends), this id flips to the
+  // newer round and the in-flight fetch + requestKey re-key, so
+  // staying on Last Round always shows the latest data.
+  const lastRoundId = visibleRounds.length > 0
+    ? visibleRounds[visibleRounds.length - 1].id
+    : null
+  const lastRound = visibleRounds[visibleRounds.length - 1] ?? null
+  const showLastRoundTab = lastRoundId !== null
+
   // ---- Fetch leaderboard for (comp, tab) ----
-  const requestKey = `${selectedCompId}|${tab}|${userId ?? ""}`
+  // Bake the resolved roundId into the request key so a new lock
+  // tick refires the fetch even if the tab state hasn't changed.
+  const activeRoundId = tab === LAST_ROUND_TAB ? lastRoundId : null
+  const requestKey = `${selectedCompId}|${tab}|${activeRoundId ?? ""}|${userId ?? ""}`
   const loading = fetchedKey !== requestKey
   useEffect(() => {
     let cancelled = false
     const params = new URLSearchParams({ compId: selectedCompId })
-    if (tab !== TOTAL_TAB) params.set("roundId", tab)
+    if (activeRoundId) params.set("roundId", activeRoundId)
     if (userId) params.set("userId", userId)
 
     fetch(`/api/leaderboard?${params.toString()}`)
@@ -115,7 +145,7 @@ export function Leaderboard() {
       })
 
     return () => { cancelled = true }
-  }, [selectedCompId, tab, userId, requestKey])
+  }, [selectedCompId, activeRoundId, userId, requestKey])
 
   // ---- Fetch pool snapshot — drives per-row Pool Share Estimate ----
   useEffect(() => {
@@ -149,16 +179,6 @@ export function Leaderboard() {
   const placesPaid = pool?.placesPaid ?? 0
   const stagePool = pool ? pool.accruedUsdc * getStagePct() : 0
 
-  // ---- Tab eligibility — gate per-round tabs behind their lock_at ----
-  // A round is "tabbable" once its lock_at has passed (round is in
-  // play / completed). Pre-tournament: only Total visible.
-  // `now` is captured into state on mount and refreshed every 30s so
-  // the lock-gate auto-revises without a hard reload, and Date.now()
-  // doesn't appear in the render path (React's "no impure functions
-  // during render" rule).
-  const now = useNowMs(30_000)
-  const visibleRounds = rounds.filter((r) => new Date(r.lockAt).getTime() <= now)
-
   // ---- Sorted entries (the API already sorts; this is defensive) ----
   const sorted = useMemo(() => entries, [entries])
 
@@ -183,6 +203,7 @@ export function Leaderboard() {
           options={compOptions}
           onChange={(k) => { setSelectedCompId(k); setTab(TOTAL_TAB) }}
           subtitle={subtitle}
+          titlePrefix="RANK"
           fullWidth
         />
       </div>
@@ -191,23 +212,25 @@ export function Leaderboard() {
         {/* Pool widget */}
         <PrizePoolWidget compId={selectedCompId} />
 
-        {/* Round tabs — TOTAL plus per-round once each round locks */}
-        <div className="flex gap-1 border-b border-border-subtle overflow-x-auto">
+        {/* Two-tab strip — cumulative vs most-recent locked round.
+            Last Round only appears once at least one round has locked;
+            its hint surfaces the round label (e.g. "QF") so users can
+            see which round it currently maps to without opening it. */}
+        <div className="flex gap-1 border-b border-border-subtle">
           <RoundTabButton
-            label="Total"
+            label="Overall"
             hint=""
             active={tab === TOTAL_TAB}
             onClick={() => setTab(TOTAL_TAB)}
           />
-          {visibleRounds.map((r) => (
+          {showLastRoundTab && (
             <RoundTabButton
-              key={r.id}
-              label={r.roundLabel}
-              hint={r.stage === "group" ? "group" : "ko"}
-              active={tab === r.id}
-              onClick={() => setTab(r.id)}
+              label="Last Round"
+              hint={lastRound?.roundLabel ?? ""}
+              active={tab === LAST_ROUND_TAB}
+              onClick={() => setTab(LAST_ROUND_TAB)}
             />
-          ))}
+          )}
         </div>
 
         {/* Your position */}

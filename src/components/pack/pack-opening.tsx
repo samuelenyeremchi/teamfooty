@@ -141,7 +141,7 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
             key="complete"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="absolute inset-0 overflow-y-auto flex items-center justify-center p-4 py-8"
+            className="absolute inset-0 overflow-y-auto flex items-start justify-center p-4 py-8"
           >
             <div className="max-w-md w-full text-center">
               <p className="mono uppercase text-[10px] tracking-[0.18em] text-white/50 mb-1.5">

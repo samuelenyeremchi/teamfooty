@@ -24,6 +24,10 @@ import {
   generateMockAnalyzeLog,
   generateMockOwnedCards,
   generateMockRoundBreakdown,
+  generateMockLeaderboardEntries,
+  generateMockCompRounds,
+  generateMockPoolSnapshot,
+  generateMockPrizePoolData,
   rewardsForRank,
   PREVIEW_TOURNAMENT,
   SCENARIOS,
@@ -34,6 +38,7 @@ import type { Player } from "@/types"
 import { ClaimPack } from "@/components/rewards/claim-pack"
 import { WalletRewards } from "@/components/rewards/wallet-rewards"
 import { LeaderboardDistroLegend } from "@/components/leaderboard/leaderboard-distro-legend"
+import { Leaderboard } from "@/components/leaderboard/leaderboard"
 import { PlayerDetail } from "@/components/players/player-detail"
 import { LogsSection } from "@/components/team/logs-section"
 import { AnalyzeSection } from "@/components/team/analyze-section"
@@ -177,7 +182,8 @@ export default function PreviewPage() {
 
         {screen === "leaderboard" && (
           <LeaderboardScreen
-            managers={managers}
+            scenario={scenario}
+            totalManagers={managers.length}
             myRank={me.rank}
           />
         )}
@@ -224,17 +230,48 @@ function WalletScreen({ rewards }: { rewards: UiReward[] }) {
 }
 
 function LeaderboardScreen({
-  managers, myRank,
+  scenario, totalManagers, myRank,
 }: {
-  managers: ReturnType<typeof generateMockManagers>
+  scenario: PreviewScenario
+  totalManagers: number
   myRank: number
 }) {
+  // Single provider that resolves the entire data bundle per
+  // selected comp. Lets the in-component dropdown actually switch
+  // comps in preview — clicking the title re-runs the provider with
+  // the new compId and the rankings, your-position, pool widget +
+  // last-round tab gate all refresh coherently.
+  const previewDataProvider = useMemo(
+    () => (compId: string) => {
+      const { entries, userEntry, totalActive } =
+        generateMockLeaderboardEntries(scenario, totalManagers)
+      return {
+        entries,
+        userEntry,
+        totalActive,
+        rounds: generateMockCompRounds(scenario, compId),
+        pool: generateMockPoolSnapshot(scenario, totalActive),
+        prizePoolData: generateMockPrizePoolData(scenario, totalActive),
+      }
+    },
+    [scenario, totalManagers],
+  )
+
   return (
     <div className="space-y-5">
-      <MockLeaderboardTable managers={managers.slice(0, 12)} myRank={myRank} />
+      {/* Real Leaderboard — same component prod renders. The
+          rounded card wrapper keeps the surface inside the preview
+          shell rather than spanning the full viewport. */}
+      <div className="rounded-lg border border-border-subtle bg-surface-base overflow-hidden">
+        <Leaderboard
+          previewDataProvider={previewDataProvider}
+          userIdOverride="mgr_000"
+          hasClaimedOverride={true}
+        />
+      </div>
       <LeaderboardDistroLegend
         currentUserRank={myRank}
-        totalManagers={managers.length}
+        totalManagers={totalManagers}
       />
     </div>
   )
@@ -404,65 +441,6 @@ function TeamAnalyzeScreen({
         mockMatchLogProvider={provider}
       />
     </div>
-  )
-}
-
-// ---- mock leaderboard table ----------------------------------------
-//
-// Lightweight table — not the production leaderboard. Just enough
-// styling to evaluate how the distro legend reads underneath it.
-
-function MockLeaderboardTable({
-  managers, myRank,
-}: {
-  managers: ReturnType<typeof generateMockManagers>
-  myRank: number
-}) {
-  return (
-    <section className="rounded-lg border border-border-subtle bg-surface-elevated overflow-hidden">
-      <header className="px-4 py-3 border-b border-border-subtle">
-        <h3 className="font-display uppercase tracking-tight text-xl leading-none">
-          {TOURNAMENT_SHORT} Leaderboard
-        </h3>
-        <p className="mono uppercase text-[9px] tracking-[0.18em] text-text-quaternary mt-1">
-          Top of the table
-        </p>
-      </header>
-      <ul role="list" className="divide-y divide-border-subtle">
-        {managers.map((m) => (
-          <li
-            key={m.id}
-            className={cn(
-              "flex items-center gap-3 px-4 py-2.5",
-              m.rank === myRank && "bg-primary/5",
-            )}
-          >
-            <span className="mono uppercase text-[10px] tracking-[0.16em] font-semibold w-8 text-text-quaternary">
-              #{m.rank}
-            </span>
-            <Avatar hue={m.avatarHue} />
-            <span className={cn("flex-1 text-[13px] truncate", m.rank === myRank && "font-semibold text-primary")}>
-              {m.displayName}{m.rank === myRank ? " · You" : ""}
-            </span>
-            <span className="mono text-[11px] tabular-nums text-text-secondary">
-              {m.weightedScore.toFixed(1)}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-function Avatar({ hue }: { hue: number }) {
-  return (
-    <span
-      aria-hidden
-      className="block w-6 h-6 rounded-full shrink-0"
-      style={{
-        background: `linear-gradient(135deg, hsl(${hue}, 70%, 55%), hsl(${(hue + 40) % 360}, 70%, 35%))`,
-      }}
-    />
   )
 }
 

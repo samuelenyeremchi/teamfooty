@@ -19,7 +19,7 @@ import { useEffect, useMemo, useState } from "react"
 import { useNowMs } from "@/lib/use-now"
 import { Skeleton } from "@/components/ui/skeleton"
 import { CompDropdown } from "@/components/ui/comp-dropdown"
-import { PrizePoolWidget } from "./prize-pool-widget"
+import { PrizePoolWidget, type PrizePoolWidgetData } from "./prize-pool-widget"
 import { useAppStore } from "@/lib/store"
 import { ACTIVE_COMPETITIONS, DEFAULT_COMP_ID, getCompMeta } from "@/lib/competitions-meta"
 import { topNPaid, estimateUserShare } from "@/lib/payout-curve"
@@ -54,11 +54,54 @@ const TOTAL_TAB = "total" as const
 const LAST_ROUND_TAB = "last-round" as const
 type RoundTab = typeof TOTAL_TAB | typeof LAST_ROUND_TAB
 
-export function Leaderboard() {
-  const { userId, hasClaimed } = useAppStore()
+/**
+ * Synchronous resolver that /dev/preview hands in to drive the
+ * Leaderboard against deterministic mock data. Called whenever the
+ * user switches comp via the in-component dropdown so the entire
+ * surface (rankings, your-position, pool widget, last-round tab gate)
+ * refreshes coherently against the picked comp's mock numbers.
+ */
+export interface LeaderboardPreviewData {
+  entries: LeaderboardEntry[]
+  userEntry: LeaderboardEntry | null
+  totalActive: number
+  rounds: RoundInfo[]
+  pool: PoolSnapshot | null
+  prizePoolData: PrizePoolWidgetData
+}
+
+interface LeaderboardProps {
+  /**
+   * Preview-mode hook. When supplied the component skips every
+   * /api/* fetch and resolves all data via this callback whenever
+   * the comp changes. Production callers omit it and the component
+   * fetches normally.
+   */
+  previewDataProvider?: (compId: string) => LeaderboardPreviewData
+  /** Initial comp id (preview only — production reads DEFAULT_COMP_ID). */
+  initialCompId?: string
+  /** Substitute for useAppStore().userId — /dev/preview has an empty store. */
+  userIdOverride?: string | null
+  /** Substitute for useAppStore().hasClaimed — same reason. */
+  hasClaimedOverride?: boolean
+}
+
+export function Leaderboard({
+  previewDataProvider,
+  initialCompId,
+  userIdOverride,
+  hasClaimedOverride,
+}: LeaderboardProps = {}) {
+  const store = useAppStore()
+  // Override hooks read first; fall back to the store. The override
+  // path is only used by /dev/preview — production callers omit
+  // these props and inherit the auth store as before.
+  const userId = userIdOverride !== undefined ? userIdOverride : store.userId
+  const hasClaimed = hasClaimedOverride !== undefined ? hasClaimedOverride : store.hasClaimed
+  const usePreviewData = previewDataProvider !== undefined
 
   // ---- Comp + round selection ----
-  const [selectedCompId, setSelectedCompId] = useState<string>(DEFAULT_COMP_ID)
+  const [selectedCompId, setSelectedCompId] = useState<string>(initialCompId ?? DEFAULT_COMP_ID)
   const [tab, setTab] = useState<RoundTab>(TOTAL_TAB)
 
   // ---- Server data ----
@@ -74,10 +117,28 @@ export function Leaderboard() {
   const [fetchedKey, setFetchedKey] = useState<string | null>(null)
   const [fetchError, setFetchError] = useState(false)
 
+  // ---- Preview-mode derived data ----
+  // When previewDataProvider is set we resolve all data synchronously
+  // per-comp via useMemo and use it in place of the fetched state
+  // below. No setState in effect — the picker drives the chart by
+  // re-running the memo (the React 19 lint blocks setState inside an
+  // effect that fires every render).
+  const previewData = useMemo(
+    () => (previewDataProvider ? previewDataProvider(selectedCompId) : null),
+    [previewDataProvider, selectedCompId],
+  )
+  const effEntries     = previewData?.entries     ?? entries
+  const effUserEntry   = previewData?.userEntry   ?? userEntry
+  const effTotalActive = previewData?.totalActive ?? totalActive
+  const effRounds      = previewData?.rounds      ?? rounds
+  const effPool        = previewData?.pool        ?? pool
+  const effPrizePoolData = previewData?.prizePoolData
+
   const comp = getCompMeta(selectedCompId)
 
   // ---- Fetch rounds when comp changes ----
   useEffect(() => {
+    if (usePreviewData) return
     let cancelled = false
     fetch(`/api/competition-rounds?compId=${selectedCompId}`)
       .then((r) => r.json())
@@ -88,7 +149,7 @@ export function Leaderboard() {
       })
       .catch(() => { if (!cancelled) setRounds([]) })
     return () => { cancelled = true }
-  }, [selectedCompId])
+  }, [selectedCompId, usePreviewData])
 
   // ---- Tab eligibility — gate per-round tabs behind their lock_at ----
   // A round is "tabbable" once its lock_at has passed (round is in
@@ -99,8 +160,8 @@ export function Leaderboard() {
   // during render" rule).
   const now = useNowMs(30_000)
   const visibleRounds = useMemo(
-    () => rounds.filter((r) => new Date(r.lockAt).getTime() <= now),
-    [rounds, now],
+    () => effRounds.filter((r) => new Date(r.lockAt).getTime() <= now),
+    [effRounds, now],
   )
   // The most-recent locked round drives the Last Round tab. When a
   // new round locks (visibleRounds extends), this id flips to the
@@ -117,8 +178,11 @@ export function Leaderboard() {
   // tick refires the fetch even if the tab state hasn't changed.
   const activeRoundId = tab === LAST_ROUND_TAB ? lastRoundId : null
   const requestKey = `${selectedCompId}|${tab}|${activeRoundId ?? ""}|${userId ?? ""}`
-  const loading = fetchedKey !== requestKey
+  // In preview mode loading stays false — the surface boots already
+  // settled against the preloaded data (no fetch to wait on).
+  const loading = !usePreviewData && fetchedKey !== requestKey
   useEffect(() => {
+    if (usePreviewData) return
     let cancelled = false
     const params = new URLSearchParams({ compId: selectedCompId })
     if (activeRoundId) params.set("roundId", activeRoundId)
@@ -145,10 +209,11 @@ export function Leaderboard() {
       })
 
     return () => { cancelled = true }
-  }, [selectedCompId, activeRoundId, userId, requestKey])
+  }, [selectedCompId, activeRoundId, userId, requestKey, usePreviewData])
 
   // ---- Fetch pool snapshot — drives per-row Pool Share Estimate ----
   useEffect(() => {
+    if (usePreviewData) return
     let cancelled = false
     fetch(`/api/competition-pool?compId=${selectedCompId}`)
       .then((r) => r.json())
@@ -162,7 +227,7 @@ export function Leaderboard() {
       })
       .catch(() => {})
     return () => { cancelled = true }
-  }, [selectedCompId, tab])
+  }, [selectedCompId, tab, usePreviewData])
 
   // ---- Per-row Pool Share Estimate ----
   // Stage % = 10% on group-stage rounds, 90% on the final round, 0%
@@ -176,11 +241,11 @@ export function Leaderboard() {
     return 0
   }
 
-  const placesPaid = pool?.placesPaid ?? 0
-  const stagePool = pool ? pool.accruedUsdc * getStagePct() : 0
+  const placesPaid = effPool?.placesPaid ?? 0
+  const stagePool = effPool ? effPool.accruedUsdc * getStagePct() : 0
 
   // ---- Sorted entries (the API already sorts; this is defensive) ----
-  const sorted = useMemo(() => entries, [entries])
+  const sorted = useMemo(() => effEntries, [effEntries])
 
   // ---- Render ----
 
@@ -188,8 +253,8 @@ export function Leaderboard() {
   const subtitle = (
     <span>
       {comp?.kind === "lineup" ? "Best lineup managers" : "Best stat-comp picks"}
-      {totalActive > 0 && (
-        <span className="ml-2 mono text-[11px] text-muted">· {totalActive.toLocaleString()} active</span>
+      {effTotalActive > 0 && (
+        <span className="ml-2 mono text-[11px] text-muted">· {effTotalActive.toLocaleString()} active</span>
       )}
     </span>
   )
@@ -210,7 +275,7 @@ export function Leaderboard() {
 
       <div className="px-5 md:px-10 pt-5 md:pt-6 pb-16 flex flex-col gap-6">
         {/* Pool widget */}
-        <PrizePoolWidget compId={selectedCompId} />
+        <PrizePoolWidget compId={selectedCompId} initialData={effPrizePoolData} />
 
         {/* Two-tab strip — cumulative vs most-recent locked round.
             Last Round only appears once at least one round has locked;
@@ -234,11 +299,11 @@ export function Leaderboard() {
         </div>
 
         {/* Your position */}
-        {userEntry && (
+        {effUserEntry && (
           <YourPosition
-            entry={userEntry}
-            totalUsers={totalActive}
-            poolShareEst={stagePool > 0 ? estimateUserShare(stagePool, userEntry.rank, placesPaid) : 0}
+            entry={effUserEntry}
+            totalUsers={effTotalActive}
+            poolShareEst={stagePool > 0 ? estimateUserShare(stagePool, effUserEntry.rank, placesPaid) : 0}
           />
         )}
 

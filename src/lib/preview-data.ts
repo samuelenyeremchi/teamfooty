@@ -692,6 +692,154 @@ export function generateMockRoundBreakdown({
   })
 }
 
+// ---- mock leaderboard data (production /leaderboard surface) --------
+//
+// Drives the real Leaderboard component in /dev/preview against
+// deterministic mock data. Same shapes as the live API responses so
+// the component renders without any fetch — the chrome (your
+// position card, rankings list, prize pool widget) reads exactly
+// like production.
+
+export interface MockLeaderboardEntry {
+  rank: number
+  userId: string
+  displayName: string
+  points: number
+}
+
+export interface MockRoundInfo {
+  id: string
+  roundLabel: string
+  roundNumber: number
+  stage: "group" | "knockout"
+  firstKickoffAt: string
+  lockAt: string
+}
+
+export interface MockPoolSnapshot {
+  accruedUsdc: number
+  activeUsers: number
+  placesPaid: number
+}
+
+export interface MockPrizePoolData {
+  accruedUsdc: number
+  paidOutUsdc: number
+  pendingPayoutUsdc: number
+  activeUsers: number
+  placesPaid: number
+}
+
+/**
+ * Adapt a MockManager list to the leaderboard entry + user-row +
+ * total-active shape the production Leaderboard component consumes.
+ * The current user (mgr_000 by convention) is also returned as
+ * `userEntry` so the YourPosition card has something to render.
+ */
+export function generateMockLeaderboardEntries(
+  scenario: PreviewScenario,
+  totalManagers = 80,
+): {
+  entries: MockLeaderboardEntry[]
+  userEntry: MockLeaderboardEntry | null
+  totalActive: number
+} {
+  const managers = generateMockManagers(scenario, totalManagers)
+  const sorted = [...managers].sort((a, b) => b.weightedScore - a.weightedScore)
+  // Top 50 is plenty for the rendered list — production paginates
+  // anyway, and the YourPosition card surfaces the user separately.
+  const entries = sorted.slice(0, 50).map((m, i) => ({
+    rank: i + 1,
+    userId: m.id,
+    displayName: m.displayName,
+    points: m.weightedScore,
+  }))
+  const userIndex = sorted.findIndex((m) => m.isCurrentUser)
+  const userEntry = userIndex === -1
+    ? null
+    : {
+        rank: userIndex + 1,
+        userId: sorted[userIndex].id,
+        displayName: sorted[userIndex].displayName,
+        points: sorted[userIndex].weightedScore,
+      }
+  return { entries, userEntry, totalActive: managers.length }
+}
+
+/**
+ * 8-round bracket (MD1-MD3 + R32 + R16 + QF + SF + F) with lock_at
+ * timestamps spread around June-July 2026. The scenario controls how
+ * many rounds have ALREADY locked — lockAt sits in the past for
+ * those, in the future for the rest. Drives the Last Round tab gate.
+ */
+export function generateMockCompRounds(
+  scenario: PreviewScenario,
+  compId: string,
+): MockRoundInfo[] {
+  const playedCount = matchdaysForScenario(scenario)
+  // Anchor "now" to the project's current date so the lock_at offsets
+  // make sense relative to whatever day the preview is loaded on.
+  const nowMs = Date.now()
+  const dayMs = 24 * 60 * 60 * 1000
+  return ROUND_LABELS.map(({ num, label, stage }) => {
+    // Locked rounds: 4 days apart, ending one day before "today".
+    // Future rounds: 4 days apart, starting one day after "today".
+    const offsetDays = num <= playedCount
+      ? -((playedCount - num) * 4 + 1)
+      : ((num - playedCount) * 4) + 1
+    const lockAt = new Date(nowMs + offsetDays * dayMs).toISOString()
+    return {
+      id: `${compId}_r${num}`,
+      roundLabel: label,
+      roundNumber: num,
+      stage,
+      firstKickoffAt: lockAt,
+      lockAt,
+    }
+  })
+}
+
+/**
+ * Pool snapshot used inside Leaderboard for the per-row Pool Share
+ * Estimate. Pool size scales with active-user count — same heuristic
+ * as the live trigger (more managers = more trades = more pool).
+ */
+export function generateMockPoolSnapshot(
+  scenario: PreviewScenario,
+  totalActive: number,
+): MockPoolSnapshot {
+  const rng = mulberry32(hashString(`pool:${scenario}:${totalActive}`))
+  // Pool ramps with scenario progression — pre-tournament has barely
+  // any accrual, complete has the full bake.
+  const ramp = matchdaysForScenario(scenario) / 7
+  const accruedUsdc = Math.round((100 + 60 * totalActive * ramp + rng() * 200) * 100) / 100
+  const placesPaid = Math.max(1, Math.round(totalActive * 0.1))
+  return { accruedUsdc, activeUsers: totalActive, placesPaid }
+}
+
+/**
+ * Variant of the above for the embedded PrizePoolWidget — same
+ * underlying numbers, plus the paidOut + pending fields the widget
+ * renders. We fake paidOut at 40% of accrued in the `complete`
+ * scenario (post-final settlement) and 0 elsewhere.
+ */
+export function generateMockPrizePoolData(
+  scenario: PreviewScenario,
+  totalActive: number,
+): MockPrizePoolData {
+  const base = generateMockPoolSnapshot(scenario, totalActive)
+  const paidOutUsdc = scenario === "complete"
+    ? Math.round(base.accruedUsdc * 0.4 * 100) / 100
+    : 0
+  return {
+    accruedUsdc: base.accruedUsdc,
+    paidOutUsdc,
+    pendingPayoutUsdc: 0,
+    activeUsers: base.activeUsers,
+    placesPaid: base.placesPaid,
+  }
+}
+
 // ---- export for renderers -------------------------------------------
 
 export const PREVIEW_TOURNAMENT = WC2022_BUNDLE.tournament

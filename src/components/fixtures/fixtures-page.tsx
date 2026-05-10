@@ -4,8 +4,8 @@
 //
 // Layout (top to bottom):
 //   1. Tournament header strip — name + dates + phase chip
-//   2. Tab toggle: Matches | Standings
-//   3. Tab body — MatchesTab or StandingsTab
+//   2. Tab toggle: Matches | Standings | Bracket
+//   3. Tab body — MatchesTab, StandingsTab, or KnockoutBracket
 //
 // All data comes from /api/tournament in a single fetch (small payload).
 // Live polling lives inside MatchesTab so the rest of the page doesn't
@@ -15,9 +15,10 @@ import { useState } from "react"
 import { useTournament } from "./use-tournament"
 import { MatchesTab } from "./matches-tab"
 import { StandingsTab } from "./standings-tab"
+import { KnockoutBracket } from "./knockout-bracket"
 import { cn } from "@/lib/utils"
 
-type Tab = "matches" | "standings"
+type Tab = "matches" | "standings" | "bracket"
 
 export function FixturesPage() {
   const { data, loading, error } = useTournament()
@@ -74,11 +75,14 @@ export function FixturesPage() {
         <div className="px-4 flex gap-6 border-t border-border-subtle/40">
           <TabButton label="Matches"   active={tab === "matches"}   onClick={() => setTab("matches")} />
           <TabButton label="Standings" active={tab === "standings"} onClick={() => setTab("standings")} />
+          <TabButton label="Bracket"   active={tab === "bracket"}   onClick={() => setTab("bracket")} />
         </div>
       </header>
 
       <div className="px-4 pt-4">
-        {tab === "matches" ? <MatchesTab data={data} /> : <StandingsTab data={data} />}
+        {tab === "matches" && <MatchesTab data={data} />}
+        {tab === "standings" && <StandingsTab data={data} />}
+        {tab === "bracket" && <KnockoutBracket data={data} />}
       </div>
     </div>
   )

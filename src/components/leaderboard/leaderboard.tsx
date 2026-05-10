@@ -302,7 +302,6 @@ export function Leaderboard({
         {effUserEntry && (
           <YourPosition
             entry={effUserEntry}
-            totalUsers={effTotalActive}
             poolShareEst={stagePool > 0 ? estimateUserShare(stagePool, effUserEntry.rank, placesPaid) : 0}
           />
         )}

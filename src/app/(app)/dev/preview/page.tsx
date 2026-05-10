@@ -48,6 +48,7 @@ import { SettlementDetailModal, type SettlementDetail } from "@/components/profi
 import { AgeGate } from "@/components/onboarding/age-gate"
 import { WelcomeBack, type WelcomeBackPreview } from "@/components/onboarding/welcome-back"
 import { GeoBanner, type GeoBannerPreview } from "@/components/onboarding/geo-banner"
+import { CoachMarks } from "@/components/onboarding/coach-marks"
 import { Marketplace } from "@/components/marketplace/marketplace"
 import { OfferDetailModal } from "@/components/marketplace/offer-detail-modal"
 import type { OpenOffer } from "@/lib/marketplace"
@@ -548,6 +549,7 @@ function OnboardingGatesScreen() {
   const [showAge, setShowAge] = useState(false)
   const [welcomePreview, setWelcomePreview] = useState<WelcomeBackPreview | null>(null)
   const [geoPreview, setGeoPreview] = useState<GeoBannerPreview | null>(null)
+  const [showCoachMarks, setShowCoachMarks] = useState(false)
 
   const launchAge = () => {
     useAppStore.setState({
@@ -583,6 +585,7 @@ function OnboardingGatesScreen() {
     setShowAge(false)
     setWelcomePreview(null)
     setGeoPreview(null)
+    setShowCoachMarks(false)
   }
 
   const gates: { name: string; what: string; trigger: string; launchEl: React.ReactNode; note?: string }[] = [
@@ -613,11 +616,11 @@ function OnboardingGatesScreen() {
       ),
     },
     {
-      name: "OnboardingGate",
-      what: "First-run coach marks tour. Wraps CoachMarks; dismisses by setting onboardingCompleted in store.",
-      trigger: "Logged in + onboardingCompleted=false. CoachMarks owns the tour UI.",
-      launchEl: <span className="mono uppercase text-[9px] tracking-[0.14em] text-text-quaternary">Followup</span>,
-      note: "CoachMarks has a heavier internal flow (multi-step tour with DOM anchors). Best previewed against a real mounted page; skipped from this round.",
+      name: "CoachMarks (OnboardingGate body)",
+      what: "First-run coach marks tour. 4 sequential cards orienting a brand-new user — claim pack → six comps → trade for fit → mock-USDC payouts. OnboardingGate is just a thin store-gated wrapper around this.",
+      trigger: "Logged in + onboardingCompleted=false. The wrapper mounts CoachMarks; CoachMarks owns the visual surface.",
+      launchEl: <LaunchBtn onClick={() => setShowCoachMarks(true)}>Launch tour</LaunchBtn>,
+      note: "CTA buttons on each step deep-link to /profile, /team, /marketplace, /rules — clicking those navigates away from the preview. Dismissing via Esc / X / final-step Done returns to the preview shell.",
     },
   ]
 
@@ -672,6 +675,16 @@ function OnboardingGatesScreen() {
       {showAge && <AgeGate />}
       {welcomePreview && <WelcomeBack previewMode={welcomePreview} />}
       {geoPreview && <GeoBanner previewMode={geoPreview} />}
+      {showCoachMarks && (
+        <CoachMarks
+          // null userId means CoachMarks won't try to persist
+          // 'complete-onboarding' to /api/user when the tour finishes
+          // — desirable in preview where we have no session.
+          userId={null}
+          hasCompletedOnboarding={false}
+          onFinished={() => setShowCoachMarks(false)}
+        />
+      )}
     </div>
   )
 }

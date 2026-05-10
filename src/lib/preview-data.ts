@@ -634,11 +634,6 @@ export function generateMockRoundBreakdown({
         position: slot.player.position,
         isCaptain: false,
         points: 0,
-        goals: 0,
-        assists: 0,
-        manOfTheMatch: false,
-        yellowCards: 0,
-        redCards: 0,
         played: false,
       }
     }
@@ -682,11 +677,6 @@ export function generateMockRoundBreakdown({
       position: slot.player.position,
       isCaptain: slot.isCaptain,
       points: Math.round(pts * 10) / 10,
-      goals,
-      assists,
-      manOfTheMatch: motm,
-      yellowCards: yellow,
-      redCards: 0,
       played: true,
     }
   })

@@ -94,11 +94,6 @@ export function LogsSection({
     label: r.roundLabel,
     opponentTla: null,
     totalPoints: r.points,
-    goals: 0,
-    assists: 0,
-    manOfTheMatch: false,
-    yellowCards: 0,
-    redCards: 0,
   }))
 
   // Resolve the contribution list for the currently-peeked round.

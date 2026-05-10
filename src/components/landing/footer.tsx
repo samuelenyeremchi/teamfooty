@@ -1,4 +1,7 @@
+import Link from "next/link"
 import { Brandmark } from "@/components/ui/brandmark"
+
+const SUPPORT_EMAIL = "support@teamfooty.app"
 
 export function Footer() {
   return (
@@ -10,13 +13,17 @@ export function Footer() {
             <p className="text-muted text-sm">Play fantasy. Own your players.</p>
           </div>
 
+          {/* Internal links use <Link> per Next's no-html-link-for-pages
+              rule; in-page anchor + mailto stay plain <a> (no client-
+              side route to prefetch). */}
           <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-muted">
             <a href="#how-it-works" className="hover:text-foreground transition-colors">How it works</a>
-            <a href="/rules" className="hover:text-foreground transition-colors">Rules &amp; scoring</a>
-            <a href="/marketplace" className="hover:text-foreground transition-colors">Marketplace</a>
-            <a href="/leaderboard" className="hover:text-foreground transition-colors">Leaderboard</a>
-            <a href="/privacy" className="hover:text-foreground transition-colors">Privacy</a>
-            <a href="/terms" className="hover:text-foreground transition-colors">Terms</a>
+            <Link href="/rules" className="hover:text-foreground transition-colors">Rules &amp; scoring</Link>
+            <Link href="/marketplace" className="hover:text-foreground transition-colors">Marketplace</Link>
+            <Link href="/leaderboard" className="hover:text-foreground transition-colors">Leaderboard</Link>
+            <Link href="/privacy" className="hover:text-foreground transition-colors">Privacy</Link>
+            <Link href="/terms" className="hover:text-foreground transition-colors">Terms</Link>
+            <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-foreground transition-colors">Contact</a>
           </nav>
         </div>
       </div>

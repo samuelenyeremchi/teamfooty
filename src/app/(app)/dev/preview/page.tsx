@@ -28,6 +28,7 @@ import {
   generateMockCompRounds,
   generateMockPoolSnapshot,
   generateMockPrizePoolData,
+  generateMockMarketplaceListings,
   rewardsForRank,
   PREVIEW_TOURNAMENT,
   SCENARIOS,
@@ -262,7 +263,7 @@ export default function PreviewPage() {
         )}
 
         {screen === "marketplace" && (
-          <MarketplaceScreen />
+          <MarketplaceScreen scenario={scenario} />
         )}
 
         {screen === "offer-modal" && (
@@ -571,35 +572,40 @@ function OfferModalScreen() {
   )
 }
 
-function MarketplaceScreen() {
+function MarketplaceScreen({ scenario }: { scenario: PreviewScenario }) {
+  // Mock listings drive the Browse tab against deterministic data
+  // so designers can review row layout, filters, sort menu, and
+  // pagination chrome with realistic prices and seller names. Other
+  // tabs (My Cards, Open Offers, Barter, Activity) continue to use
+  // their live fetch paths — those return empty without a session,
+  // so the tabs show their respective empty states.
+  const previewMode = useMemo(
+    () => generateMockMarketplaceListings(scenario, 36),
+    [scenario],
+  )
+
   return (
     <div className="space-y-5">
       <p className="mono uppercase text-[10px] tracking-[0.18em] text-text-quaternary">
         Marketplace · /marketplace shell mounted inline
       </p>
 
-      <div className="rounded-lg border border-dashed border-border-subtle p-4 bg-state-warning/5">
-        <p className="mono uppercase text-[10px] tracking-[0.14em] text-state-warning font-semibold">
-          Preview note
+      <div className="rounded-lg border border-dashed border-border-subtle p-4 bg-surface-elevated/40">
+        <p className="mono uppercase text-[10px] tracking-[0.14em] text-text-secondary font-semibold">
+          Preview scope
         </p>
         <p className="text-[12px] text-text-secondary leading-relaxed mt-2">
-          The full marketplace shell mounts here against the live
-          /api/listings + /api/offers + /api/activity endpoints. Without
-          a backend session, listings will be empty and tabs may show
-          empty states — review chrome, filters, sort menu, tab strip,
-          and visual hierarchy. Sub-surfaces (offer detail modal, barter
-          negotiate) exercise their own mock-data props in production
-          flow; deep-dive previews of those can come in a follow-up.
+          Browse tab renders against {previewMode.listings.length} mock
+          listings (rating-banded prices, realistic seller names, ~40%
+          with open offers). Per-row stats are absent in preview — rows
+          fall back to the EMPTY_BROWSE_STATS placeholder. My Cards /
+          Open Offers / Barter / Activity tabs hit their live endpoints
+          and stay in their empty states without a session.
         </p>
       </div>
 
-      {/* Embed the real /marketplace shell. Marketplace is a normal
-          client component — useSearchParams + useRouter both resolve
-          against the current /dev/preview route, which is fine because
-          marketplace state is URL-driven via query params and we're
-          not actually navigating. */}
       <div className="rounded-lg border border-border-subtle overflow-hidden">
-        <Marketplace />
+        <Marketplace previewMode={previewMode} />
       </div>
     </div>
   )

@@ -54,6 +54,9 @@ import { Marketplace } from "@/components/marketplace/marketplace"
 import { OfferDetailModal } from "@/components/marketplace/offer-detail-modal"
 import { BarterNegotiate } from "@/components/marketplace/barter-negotiate"
 import { NewsTab } from "@/components/fixtures/news-tab"
+import { PlayerCardComponent } from "@/components/ui/player-card"
+import NotFound from "@/app/not-found"
+import RouteError from "@/app/error"
 import type { OpenOffer } from "@/lib/marketplace"
 import { useAppStore } from "@/lib/store"
 import { PlayerDetail } from "@/components/players/player-detail"
@@ -81,7 +84,7 @@ const PREVIEW_PLAYER_IDS: { id: string; positionLabel: string }[] = [
   { id: "e-gk-1",   positionLabel: "GK · Courtois" },
 ]
 
-type ScreenId = "wallet" | "leaderboard" | "claim-hero" | "player-detail" | "team-logs" | "team-analyze" | "lock-countdown" | "lock-banner" | "pack-opening" | "card-modal" | "settlement-modal" | "onboarding-gates" | "marketplace" | "offer-modal" | "barter-negotiate" | "news-feed"
+type ScreenId = "wallet" | "leaderboard" | "claim-hero" | "player-detail" | "team-logs" | "team-analyze" | "lock-countdown" | "lock-banner" | "pack-opening" | "card-modal" | "settlement-modal" | "onboarding-gates" | "marketplace" | "offer-modal" | "barter-negotiate" | "news-feed" | "card-overlay" | "not-found-page" | "error-page"
 
 const SCREENS: { id: ScreenId; label: string; description: string }[] = [
   { id: "wallet",            label: "Wallet · sealed packs",   description: "Where claimed reward packs live until S26/27 unlocks them." },
@@ -100,6 +103,9 @@ const SCREENS: { id: ScreenId; label: string; description: string }[] = [
   { id: "offer-modal",       label: "Offer detail modal",      description: "Marketplace sub-surface — paged ladder of open offers for one player + inline create/edit. Renders against mock offers; accept/cancel actions are stubbed." },
   { id: "barter-negotiate",  label: "Barter negotiate",        description: "Marketplace sub-surface — barter thread + counter-offer composer. Mounts against a mock offer; thread + other-party collection fetch fail without backend (chrome only)." },
   { id: "news-feed",         label: "News feed",               description: "/fixtures News tab — injuries, suspensions, hat-tricks, MOTM. Renders against a curated mock list so the design is reviewable before /api/news has data." },
+  { id: "card-overlay",      label: "Card overlay states",     description: "Player-card status overlays — clean / injured (out N days) / doubtful / suspended (N matches). Same chrome the team page + collection will render once player_status sync lands." },
+  { id: "not-found-page",    label: "404 page",                description: "Branded 404 fired by notFound() calls + bad URLs. Mounts the real /not-found.tsx in an iframe so the chrome reads exactly as it'll surface in production." },
+  { id: "error-page",        label: "Error page",              description: "Branded route-level error boundary. Mounts /error.tsx with a synthetic Error so the recovery chrome (Try again, Back to home, digest reference) is reviewable without crashing the app." },
 ]
 
 const TOURNAMENT_SHORT = "WC '26"
@@ -278,6 +284,18 @@ export default function PreviewPage() {
 
         {screen === "news-feed" && (
           <NewsFeedScreen />
+        )}
+
+        {screen === "card-overlay" && (
+          <CardOverlayScreen />
+        )}
+
+        {screen === "not-found-page" && (
+          <NotFoundPageScreen />
+        )}
+
+        {screen === "error-page" && (
+          <ErrorPageScreen />
         )}
       </main>
     </div>
@@ -548,6 +566,121 @@ function NewsFeedScreen() {
       </p>
       <div className="rounded-lg border border-border-subtle bg-surface-base p-4">
         <NewsTab initialItems={items} />
+      </div>
+    </div>
+  )
+}
+
+function CardOverlayScreen() {
+  // Pick four well-known players so the overlay reads on a
+  // recognisable card. Each row pairs a card render with a
+  // description of when that overlay would surface in production.
+  const player = useMemo(() => getPlayerById("e-fwd-1"), [])
+
+  if (!player) {
+    return (
+      <div className="rounded-lg border border-dashed border-border-subtle p-12 text-center">
+        <p className="font-display uppercase tracking-tight text-xl text-text-secondary">
+          Player not found in seed roster
+        </p>
+      </div>
+    )
+  }
+
+  const variants: { label: string; description: string; state?: { kind: "injured" | "suspended"; detail?: string } }[] = [
+    {
+      label: "Available (no overlay)",
+      description: "Default state — player is fit, no injury/suspension news. Card renders unchanged.",
+    },
+    {
+      label: "Injured · 14 days out",
+      description: "Confirmed out with a return estimate. Drives the INJURED stamp + dim treatment. News-feed item type 'injury'.",
+      state: { kind: "injured", detail: "14D OUT" },
+    },
+    {
+      label: "Doubtful",
+      description: "Late fitness test / 50-50. Same INJURED chrome with softer sub-text (no day count).",
+      state: { kind: "injured", detail: "DOUBTFUL" },
+    },
+    {
+      label: "Suspended · 1 match",
+      description: "Yellow card accumulation or red-card carryover. SUSPENDED stamp + state-danger tint.",
+      state: { kind: "suspended", detail: "1 MATCH" },
+    },
+    {
+      label: "Suspended · 2 matches",
+      description: "Heavier suspension (e.g. red card with violence). Same chrome, different sub-line.",
+      state: { kind: "suspended", detail: "2 MATCHES" },
+    },
+  ]
+
+  return (
+    <div className="space-y-5">
+      <p className="mono uppercase text-[10px] tracking-[0.18em] text-text-quaternary">
+        PlayerCard overlay states · INJURED + SUSPENDED
+      </p>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        {variants.map((v) => (
+          <div key={v.label} className="rounded-lg border border-border-subtle bg-surface-base p-4">
+            <div className="flex justify-center mb-4">
+              <PlayerCardComponent player={player} size="md" state={v.state} />
+            </div>
+            <p className="mono uppercase text-[10px] tracking-[0.14em] text-text-secondary font-semibold">
+              {v.label}
+            </p>
+            <p className="text-[12px] text-muted leading-snug mt-1">
+              {v.description}
+            </p>
+          </div>
+        ))}
+      </div>
+      <div className="rounded-lg border border-dashed border-border-subtle p-4">
+        <p className="mono uppercase text-[10px] tracking-[0.18em] text-text-quaternary">
+          Wiring (followup)
+        </p>
+        <p className="text-[12px] text-text-secondary mt-2 leading-relaxed">
+          The overlay reads the <code>state</code> prop on PlayerCardComponent
+          today. Once the api-football sync writes to <code>player_status</code>,
+          a thin selector hook will resolve a player&apos;s active row and pass
+          the right shape into every card render — team page, browse rows,
+          collection grid, composite modal.
+        </p>
+      </div>
+    </div>
+  )
+}
+
+function NotFoundPageScreen() {
+  return (
+    <div className="space-y-3">
+      <p className="mono uppercase text-[10px] tracking-[0.18em] text-text-quaternary">
+        /not-found.tsx · branded 404
+      </p>
+      <div className="rounded-lg border border-border-subtle bg-surface-base overflow-hidden">
+        <NotFound />
+      </div>
+    </div>
+  )
+}
+
+function ErrorPageScreen() {
+  // Synthetic Error so the recovery surface (Try again, Back to home,
+  // digest reference) is reviewable without crashing the app. The
+  // component logs to console on mount; that's fine in /dev/preview.
+  // Lazy useState init runs once outside render so Math.random
+  // doesn't trip the React 19 purity rule.
+  const [fakeError] = useState(() => {
+    const err = new Error("Synthetic error for /dev/preview review.") as Error & { digest?: string }
+    err.digest = "preview-digest-" + Math.random().toString(36).slice(2, 10)
+    return err
+  })
+  return (
+    <div className="space-y-3">
+      <p className="mono uppercase text-[10px] tracking-[0.18em] text-text-quaternary">
+        /error.tsx · route-level error boundary
+      </p>
+      <div className="rounded-lg border border-border-subtle bg-surface-base overflow-hidden">
+        <RouteError error={fakeError} unstable_retry={() => { /* no-op in preview */ }} />
       </div>
     </div>
   )

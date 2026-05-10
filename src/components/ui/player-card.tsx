@@ -84,12 +84,16 @@ interface PlayerCardProps {
    *  render an em-dash (pre-tournament / no-data state). When unset
    *  the card falls back to player.rating. */
   displayValue?: number | null
-  /** Card status overlay. `locked` / `injured` / `sold` dim the card
-   *  body and stamp a rotated label centre-card with the appropriate
-   *  signal colour. `listed` is handled separately via `showPrice` +
-   *  `price` and renders a corner ribbon instead of dimming. Default
-   *  undefined = no overlay. */
-  state?: "locked" | "injured" | "sold"
+  /** Card status overlay. Dims the card body and stamps a rotated
+   *  label centre-card in the appropriate signal colour. `detail`
+   *  drives the sub-line under the headline label — '14D OUT',
+   *  '2 MATCHES', etc. Default undefined = no overlay. `listed`
+   *  is handled separately via `showPrice` + `price` and renders a
+   *  corner ribbon instead of dimming. */
+  state?: {
+    kind: "locked" | "injured" | "suspended"
+    detail?: string
+  }
 }
 
 /** Captain stitched-ribbon graphic — replaces the legacy chip stamp.
@@ -274,12 +278,15 @@ export function PlayerCardComponent({
   const contentLeft = frame + wordmarkW
 
   // State stamp config — LOCKED / INJURED / SOLD all dim the card and
-  // place a rotated label centre-card. LISTED is handled by showPrice
-  // (corner ribbon, no dim).
+  // Status overlay metadata. Each kind has a fixed label + colour;
+  // `detail` overrides the default sub-line so callers can pass
+  // realistic context ('14D OUT', 'DOUBTFUL', '2 MATCHES'). The
+  // overlay also dims the card body (handled in the JSX below).
+  // LISTED is handled by showPrice (corner ribbon, no dim).
   const stamp = state && (
-    state === "locked"  ? { label: "LOCKED",  sub: "PRE-LOCK", color: "#7ec8ff" } :
-    state === "injured" ? { label: "INJURED", sub: "OUT",      color: "#ff8c42" } :
-    state === "sold"    ? { label: "SOLD",    sub: "OWNER",    color: "var(--state-danger)" } :
+    state.kind === "locked"    ? { label: "LOCKED",    sub: state.detail ?? "PRE-LOCK", color: "#7ec8ff" } :
+    state.kind === "injured"   ? { label: "INJURED",   sub: state.detail ?? "OUT",      color: "#ff8c42" } :
+    state.kind === "suspended" ? { label: "SUSPENDED", sub: state.detail ?? "OUT",      color: "var(--state-danger)" } :
     null
   )
 

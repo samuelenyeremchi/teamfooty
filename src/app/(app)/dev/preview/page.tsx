@@ -16,7 +16,7 @@
 //   Scenario       pre / group-md1 / group-md3 / knockout / complete
 //   Screen         wallet / leaderboard / claim hero / player detail
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import {
   generateMockManagers,
   generateMockMatchLog,
@@ -39,6 +39,7 @@ import { ClaimPack } from "@/components/rewards/claim-pack"
 import { WalletRewards } from "@/components/rewards/wallet-rewards"
 import { LeaderboardDistroLegend } from "@/components/leaderboard/leaderboard-distro-legend"
 import { Leaderboard } from "@/components/leaderboard/leaderboard"
+import { LockCountdown } from "@/components/team/lock-countdown"
 import { PlayerDetail } from "@/components/players/player-detail"
 import { LogsSection } from "@/components/team/logs-section"
 import { AnalyzeSection } from "@/components/team/analyze-section"
@@ -64,7 +65,7 @@ const PREVIEW_PLAYER_IDS: { id: string; positionLabel: string }[] = [
   { id: "e-gk-1",   positionLabel: "GK · Courtois" },
 ]
 
-type ScreenId = "wallet" | "leaderboard" | "claim-hero" | "player-detail" | "team-logs" | "team-analyze"
+type ScreenId = "wallet" | "leaderboard" | "claim-hero" | "player-detail" | "team-logs" | "team-analyze" | "lock-countdown"
 
 const SCREENS: { id: ScreenId; label: string; description: string }[] = [
   { id: "wallet",          label: "Wallet · sealed packs",   description: "Where claimed reward packs live until S26/27 unlocks them." },
@@ -73,6 +74,7 @@ const SCREENS: { id: ScreenId; label: string; description: string }[] = [
   { id: "player-detail",   label: "Player detail",           description: "The 'see more' page from the composite-card-modal — bio, hexagon, tournament stats, performance log." },
   { id: "team-logs",       label: "Team · logs",             description: "Team page Logs section — points per round bar chart for the selected comp." },
   { id: "team-analyze",    label: "Team · analyze",          description: "Team page Analyze section — pick a player to drill into their match log + comp-aware summary line." },
+  { id: "lock-countdown",  label: "Lock countdown",          description: "The 'Locks in Xh Ym' chip that surfaces on /team chrome — every urgency state side-by-side, full + compact variants." },
 ]
 
 const TOURNAMENT_SHORT = "WC '26"
@@ -211,6 +213,10 @@ export default function PreviewPage() {
             compId={previewCompId}
             scenario={scenario}
           />
+        )}
+
+        {screen === "lock-countdown" && (
+          <LockCountdownScreen />
         )}
       </main>
     </div>
@@ -386,6 +392,78 @@ function buildAnalyzeCards(comp: CompMeta) {
   const def = ALL_PLAYERS.find((p) => p.position === "DEF")
   const gk  = ALL_PLAYERS.find((p) => p.position === "GK")
   return generateMockOwnedCards([fwd, mid, def, gk].filter((p): p is Player => Boolean(p)))
+}
+
+function LockCountdownScreen() {
+  // Tick every second so the live countdowns refresh in this view
+  // even when LockCountdown's own internal interval is cycling at 60s
+  // (the "hours away" branch). Means a designer reviewing the chip
+  // sees its tone shift in real time as it crosses thresholds.
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1_000)
+    return () => clearInterval(id)
+  }, [])
+
+  // Each row anchors its lockAt off `now` so the relative offsets
+  // stay meaningful — e.g. "1h 30m away" really IS 1h30m from this
+  // instant, not from page mount.
+  const cases: { label: string; description: string; lockAt: Date | null }[] = [
+    { label: "Far out · default tone",   description: "Lock more than 2h away. Muted text, clock glyph.",                       lockAt: new Date(now + 1.5 * 24 * 60 * 60_000) },
+    { label: "Close (<2h) · brand tint", description: "Lock between 1h and 2h away. Brand-colored, clock glyph.",                lockAt: new Date(now + 1.5 * 60 * 60_000) },
+    { label: "Urgent (<1h) · warning",   description: "Lock under an hour away. State-warning amber, alert glyph.",              lockAt: new Date(now + 30 * 60_000) },
+    { label: "Critical (<5m) · warning", description: "Same urgent tone. Internal interval ticks at 1s — watch the seconds.",    lockAt: new Date(now + 90_000) },
+    { label: "Locked",                    description: "lockAt has passed. State-danger red + lock glyph; chip text reads 'Locked'.", lockAt: new Date(now - 60_000) },
+    { label: "No lock",                   description: "lockAt = null returns null (chip hides entirely).",                       lockAt: null },
+  ]
+
+  return (
+    <div className="space-y-6">
+      <p className="mono uppercase text-[10px] tracking-[0.18em] text-text-quaternary">
+        LockCountdown · /team chrome
+      </p>
+      <div className="rounded-lg border border-border-subtle bg-surface-base divide-y divide-border-subtle">
+        {cases.map((c) => (
+          <div key={c.label} className="grid grid-cols-12 gap-4 px-5 py-4 items-center">
+            <div className="col-span-5">
+              <p className="mono uppercase text-[10px] tracking-[0.14em] text-text-secondary font-semibold">
+                {c.label}
+              </p>
+              <p className="text-[12px] text-muted leading-snug mt-1">
+                {c.description}
+              </p>
+            </div>
+            <div className="col-span-4 flex items-center">
+              <LockCountdown lockAt={c.lockAt} />
+              {c.lockAt === null && (
+                <span className="mono uppercase text-[9px] tracking-[0.14em] text-text-quaternary">
+                  (renders nothing)
+                </span>
+              )}
+            </div>
+            <div className="col-span-3 flex items-center justify-end">
+              <LockCountdown lockAt={c.lockAt} compact />
+              {c.lockAt === null && (
+                <span className="mono uppercase text-[9px] tracking-[0.14em] text-text-quaternary">
+                  (renders nothing)
+                </span>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="rounded-lg border border-dashed border-border-subtle p-4">
+        <p className="mono uppercase text-[10px] tracking-[0.18em] text-text-quaternary">
+          Notes
+        </p>
+        <ul className="text-[12px] text-text-secondary mt-2 space-y-1 leading-relaxed list-disc pl-5">
+          <li>Update interval auto-switches between 60s (far) and 1s (under 5m).</li>
+          <li>Compact variant drops the leading icon and uses 9px text — used in tight cells.</li>
+          <li>Tone tiers: muted · brand (&lt;2h) · state-warning (&lt;1h) · state-danger (locked).</li>
+        </ul>
+      </div>
+    </div>
+  )
 }
 
 function TeamAnalyzeScreen({

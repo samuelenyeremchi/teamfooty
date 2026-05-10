@@ -218,14 +218,26 @@ export function Leaderboard({
     fetch(`/api/competition-pool?compId=${selectedCompId}`)
       .then((r) => r.json())
       .then((d) => {
-        if (cancelled || d.error) return
+        if (cancelled) return
+        if (d.error) {
+          // Server returned an error envelope — clear pool so stale
+          // numbers from a previous comp don't bleed into per-row
+          // payout estimates after a comp switch.
+          setPool(null)
+          return
+        }
         setPool({
           accruedUsdc: Number(d.accruedUsdc) || 0,
           activeUsers: Number(d.activeUsers) || 0,
           placesPaid: Number(d.placesPaid) || topNPaid(Number(d.activeUsers) || 0),
         })
       })
-      .catch(() => {})
+      .catch(() => {
+        // Network error / non-JSON response. Same reasoning — drop
+        // any prior pool so stale data doesn't render against the
+        // newly-selected comp.
+        if (!cancelled) setPool(null)
+      })
     return () => { cancelled = true }
   }, [selectedCompId, tab, usePreviewData])
 

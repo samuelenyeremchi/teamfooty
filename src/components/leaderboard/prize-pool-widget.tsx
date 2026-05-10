@@ -154,9 +154,6 @@ export function PrizePoolWidget({ compId, size = "full", initialData, className 
           <div className="serif tab text-3xl md:text-4xl leading-none mt-1.5 text-text-primary">
             {accrued}
           </div>
-          <p className="text-[11px] text-muted mt-1.5 leading-snug">
-            Test-USDC payouts at end of group + final stages.
-          </p>
         </div>
       </div>
     </div>

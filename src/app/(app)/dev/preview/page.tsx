@@ -43,6 +43,7 @@ import { LockCountdown } from "@/components/team/lock-countdown"
 import { LockBanner, type LockBannerRound } from "@/components/ui/lock-banner"
 import { PackOpening } from "@/components/pack/pack-opening"
 import { generatePack } from "@/lib/pack-generator"
+import { CompositeCardModal } from "@/components/ui/composite-card-modal"
 import { PlayerDetail } from "@/components/players/player-detail"
 import { LogsSection } from "@/components/team/logs-section"
 import { AnalyzeSection } from "@/components/team/analyze-section"
@@ -68,7 +69,7 @@ const PREVIEW_PLAYER_IDS: { id: string; positionLabel: string }[] = [
   { id: "e-gk-1",   positionLabel: "GK · Courtois" },
 ]
 
-type ScreenId = "wallet" | "leaderboard" | "claim-hero" | "player-detail" | "team-logs" | "team-analyze" | "lock-countdown" | "lock-banner" | "pack-opening"
+type ScreenId = "wallet" | "leaderboard" | "claim-hero" | "player-detail" | "team-logs" | "team-analyze" | "lock-countdown" | "lock-banner" | "pack-opening" | "card-modal"
 
 const SCREENS: { id: ScreenId; label: string; description: string }[] = [
   { id: "wallet",          label: "Wallet · sealed packs",   description: "Where claimed reward packs live until S26/27 unlocks them." },
@@ -80,6 +81,7 @@ const SCREENS: { id: ScreenId; label: string; description: string }[] = [
   { id: "lock-countdown",  label: "Lock countdown",          description: "The 'Locks in Xh Ym' chip that surfaces on /team chrome — every urgency state side-by-side, full + compact variants." },
   { id: "lock-banner",     label: "Lock banner",             description: "Persistent strip under the navbar — every lifecycle state stacked: pre-tournament gate, urgency tones, mid-round hidden, between-rounds." },
   { id: "pack-opening",    label: "Pack opening",            description: "New-user starter pack flow — sealed → reveal → complete → comps handoff. Click to launch the fullscreen experience against a mock pack." },
+  { id: "card-modal",      label: "Composite card modal",    description: "4-slide read-only card detail — face → bio → positions → key stats. Pick a player to inspect; modal opens on the chosen slide." },
 ]
 
 const TOURNAMENT_SHORT = "WC '26"
@@ -230,6 +232,10 @@ export default function PreviewPage() {
 
         {screen === "pack-opening" && (
           <PackOpeningScreen />
+        )}
+
+        {screen === "card-modal" && (
+          <CardModalScreen />
         )}
       </main>
     </div>
@@ -405,6 +411,90 @@ function buildAnalyzeCards(comp: CompMeta) {
   const def = ALL_PLAYERS.find((p) => p.position === "DEF")
   const gk  = ALL_PLAYERS.find((p) => p.position === "GK")
   return generateMockOwnedCards([fwd, mid, def, gk].filter((p): p is Player => Boolean(p)))
+}
+
+function CardModalScreen() {
+  // Slide picker — boots the modal directly onto the chosen slide so
+  // designers can review the bio / positions / key-stats panels
+  // without paging there manually each time.
+  const [previewPlayerId, setPreviewPlayerId] = useState<string>(PREVIEW_PLAYER_IDS[0].id)
+  const [initialSlide, setInitialSlide] = useState<"face" | "bio" | "positions" | "key-stats">("face")
+  const [open, setOpen] = useState(false)
+
+  const player = useMemo(() => getPlayerById(previewPlayerId), [previewPlayerId])
+  // Build a single mock card from the picked player. Mint number is
+  // deliberately small + Series 1 to surface the rank-banded chrome.
+  const card = useMemo(() => {
+    if (!player) return null
+    return generateMockOwnedCards([player])[0]
+  }, [player])
+
+  const SLIDE_LABELS: { id: typeof initialSlide; label: string }[] = [
+    { id: "face",      label: "Face" },
+    { id: "bio",       label: "Bio" },
+    { id: "positions", label: "Positions" },
+    { id: "key-stats", label: "Key stats" },
+  ]
+
+  return (
+    <div className="space-y-5">
+      <p className="mono uppercase text-[10px] tracking-[0.18em] text-text-quaternary">
+        CompositeCardModal · 4-slide read-only inspector
+      </p>
+
+      <Toolbar label="Player">
+        {PREVIEW_PLAYER_IDS.map((p) => (
+          <Chip
+            key={p.id}
+            active={previewPlayerId === p.id}
+            onClick={() => setPreviewPlayerId(p.id)}
+          >
+            {p.positionLabel}
+          </Chip>
+        ))}
+      </Toolbar>
+
+      <Toolbar label="Open on slide">
+        {SLIDE_LABELS.map((s) => (
+          <Chip
+            key={s.id}
+            active={initialSlide === s.id}
+            onClick={() => setInitialSlide(s.id)}
+          >
+            {s.label}
+          </Chip>
+        ))}
+      </Toolbar>
+
+      <div className="rounded-lg border border-border-subtle bg-surface-base p-8 text-center">
+        <p className="font-display uppercase tracking-tight text-xl text-text-primary">
+          {player ? `Inspect ${player.shortName ?? player.name}` : "No player"}
+        </p>
+        <p className="text-[13px] text-text-secondary mt-2">
+          Boots on the <strong>{initialSlide}</strong> slide.
+          Swipe / arrow-key to advance; close to return here.
+        </p>
+        <div className="mt-6">
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            disabled={!card}
+            className="bg-primary text-background font-display tracking-tight uppercase text-sm px-6 py-3 rounded-md hover:opacity-90 disabled:opacity-40 transition-opacity"
+          >
+            Open card modal
+          </button>
+        </div>
+      </div>
+
+      {open && card && (
+        <CompositeCardModal
+          card={card}
+          initialSlide={initialSlide}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </div>
+  )
 }
 
 function PackOpeningScreen() {

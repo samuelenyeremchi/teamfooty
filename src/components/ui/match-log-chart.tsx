@@ -121,11 +121,20 @@ export function MatchLogChart({
               ? "color-mix(in srgb, var(--state-danger) 75%, transparent)"
               : `color-mix(in srgb, var(${rankVar}) 65%, transparent)`
             const RowEl = onTap ? "button" : "div"
+            // Screen-reader label for tappable bars — opponent goes
+            // first because that's the primary identifier the user
+            // is looking for in the log; matchday is secondary
+            // context. Visual rendering is unchanged.
+            const barAriaLabel = onTap
+              ? `${e.label}${e.opponentTla ? ` vs ${e.opponentTla}` : ""}, ${formatPoints(e.totalPoints)} points`
+              : undefined
 
             return (
               <RowEl
                 key={e.matchId}
-                {...(onTap ? { type: "button" as const, onClick: () => onTap(e) } : {})}
+                {...(onTap
+                  ? { type: "button" as const, onClick: () => onTap(e), "aria-label": barAriaLabel }
+                  : {})}
                 className={cn(
                   "flex flex-col items-center gap-1 w-14 shrink-0",
                   onTap && "group cursor-pointer",

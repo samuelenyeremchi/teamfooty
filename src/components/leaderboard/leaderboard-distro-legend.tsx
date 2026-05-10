@@ -87,7 +87,7 @@ export function LeaderboardDistroLegend({
         })}
         {currentUserRank && totalManagers && userTier === null && (
           <li className="px-4 py-3 mono uppercase text-[10px] tracking-[0.16em] text-text-quaternary">
-            You&apos;re outside the prize range — climb into the top 10% to earn a sealed pack.
+            You&apos;re outside the prize tiers — climb into the top 10% to earn a sealed pack.
           </li>
         )}
       </ul>

@@ -213,6 +213,10 @@ export default function SettingsPage() {
           </div>
           <ChevronRight className="w-4 h-4 text-muted group-hover:text-text-primary transition-colors" />
         </Link>
+        {/* Self-serve data export — fulfils GDPR right-to-portability
+            without an admin loop. Account deletion still routes
+            through support per the privacy policy. */}
+        <ExportDataRow />
       </Section>
     </div>
   )
@@ -314,5 +318,65 @@ function NotificationCategoryToggles({ userId }: { userId: string }) {
         )
       })}
     </>
+  )
+}
+
+/**
+ * Self-serve data export row. Hits /api/user/export, which returns
+ * a JSON attachment; we forward it through Blob → object URL → an
+ * <a download> click so the file lands directly in the user's
+ * downloads folder without leaving /settings. Auth headers attach
+ * via authFetch so the route's verifyAuth gate passes.
+ */
+function ExportDataRow() {
+  const authFetch = useAuthFetch()
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const handleExport = async () => {
+    if (pending) return
+    setPending(true)
+    setError(null)
+    try {
+      const res = await authFetch("/api/user/export")
+      if (!res.ok) {
+        setError("Couldn't generate export — try again in a moment.")
+        return
+      }
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = url
+      a.download = `teamfooty-export-${new Date().toISOString().slice(0, 10)}.json`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+    } catch {
+      setError("Network error — please try again.")
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <div className="px-5 py-4">
+      <div className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-text-primary text-sm font-semibold">Export your data</p>
+          <p className="text-muted text-xs mt-0.5 leading-snug">
+            Download a JSON file with your profile, cards, squads, picks, notifications, and transactions.
+          </p>
+        </div>
+        <Button onClick={handleExport} disabled={pending} size="sm" variant="outline">
+          {pending ? "Preparing…" : "Download"}
+        </Button>
+      </div>
+      {error && (
+        <p className="text-state-danger text-xs mt-2" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
   )
 }

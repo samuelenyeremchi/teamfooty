@@ -23,18 +23,31 @@ interface PoolData {
   placesPaid: number
 }
 
+// Re-export so the parent Leaderboard can type its prop forwarding
+// without re-declaring the shape.
+export type PrizePoolWidgetData = PoolData
+
 interface PrizePoolWidgetProps {
   compId: string
   size?: "full" | "compact"
+  /**
+   * Optional preloaded snapshot. When provided the live fetch +
+   * 30s poll are skipped and the widget renders against this row
+   * directly — used by /dev/preview to drive the surface against
+   * deterministic mock data. Production callers leave it undefined.
+   */
+  initialData?: PoolData
   className?: string
 }
 
-export function PrizePoolWidget({ compId, size = "full", className }: PrizePoolWidgetProps) {
-  const [data, setData] = useState<PoolData | null>(null)
-  const [loading, setLoading] = useState(true)
+export function PrizePoolWidget({ compId, size = "full", initialData, className }: PrizePoolWidgetProps) {
+  const usePreloaded = initialData !== undefined
+  const [data, setData] = useState<PoolData | null>(initialData ?? null)
+  const [loading, setLoading] = useState(!usePreloaded)
   const [error, setError] = useState(false)
 
   useEffect(() => {
+    if (usePreloaded) return
     let cancelled = false
 
     const fetchPool = async () => {
@@ -64,7 +77,7 @@ export function PrizePoolWidget({ compId, size = "full", className }: PrizePoolW
       cancelled = true
       clearInterval(interval)
     }
-  }, [compId])
+  }, [compId, usePreloaded])
 
   if (loading) {
     return (

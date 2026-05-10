@@ -37,6 +37,9 @@
 import { useEffect, useState } from "react"
 import { Clock, AlertTriangle } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { useAppStore } from "@/lib/store"
+import { useAuthFetch } from "@/lib/auth-fetch"
+import { currentPermission, subscribeToPush } from "@/lib/push-client"
 
 export interface LockBannerRound {
   id: string
@@ -52,6 +55,11 @@ interface LockBannerProps {
   rounds: LockBannerRound[]
   /** Override "now" for /dev/preview deterministic rendering. */
   nowOverride?: Date
+  /** Optional inline CTA rendered to the right of the lock message —
+   *  used by LockBannerLive to surface an "Enable reminders" prompt
+   *  while the user's push permission is still 'default'. Stays
+   *  optional so /dev/preview renders the bare banner. */
+  permissionPrompt?: React.ReactNode
   className?: string
 }
 
@@ -105,7 +113,7 @@ export function pickActiveLockRound(
   return next
 }
 
-export function LockBanner({ rounds, nowOverride, className }: LockBannerProps) {
+export function LockBanner({ rounds, nowOverride, permissionPrompt, className }: LockBannerProps) {
   // Two paths for "now":
   //   - Live: state updated by an interval. Cadence picks 1s when
   //     within 5min of the next lock, 60s otherwise.
@@ -162,6 +170,12 @@ export function LockBanner({ rounds, nowOverride, className }: LockBannerProps) 
           {formatRelative(remaining)}
         </span>
       </span>
+      {permissionPrompt && (
+        <>
+          <span aria-hidden className="opacity-50 mx-1">·</span>
+          {permissionPrompt}
+        </>
+      )}
     </div>
   )
 }
@@ -231,5 +245,64 @@ export function LockBannerLive({ className }: { className?: string }) {
     return () => { cancelled = true }
   }, [])
 
-  return <LockBanner rounds={rounds} className={className} />
+  // Permission CTA — surfaces when the banner appears AND the user
+  // hasn't been asked yet. Once they grant or deny, the prompt
+  // disappears for good (the browser keeps the choice; we never
+  // re-prompt). Lives behind the LockBanner so the visibility logic
+  // automatically silences the CTA between rounds + during matches.
+  const prompt = <EnableRemindersPrompt />
+
+  return <LockBanner rounds={rounds} permissionPrompt={prompt} className={className} />
+}
+
+/**
+ * Inline "Enable reminders" CTA. Renders as nothing in three states:
+ *   - push isn't supported (older browsers, iOS non-PWA)
+ *   - user is logged out (no userId in store)
+ *   - permission has already been answered (granted or denied)
+ *
+ * Otherwise renders a small underlined link that triggers the
+ * existing subscribeToPush flow. Same plumbing the /profile push
+ * toggle uses — DRY rather than reimplementing the subscription
+ * dance here.
+ */
+function EnableRemindersPrompt() {
+  const authFetch = useAuthFetch()
+  const userId = useAppStore((s) => s.userId)
+  // Permission state — initialized lazily from the browser so we
+  // don't have to setState in an effect (React 19 lint flag). Both
+  // helpers are SSR-safe (return "unsupported" off-window) so the
+  // first render on the client matches what the user actually sees.
+  // Refreshed after every click attempt so the CTA hides the moment
+  // the user picks "Allow" or "Block".
+  const [permission, setPermission] = useState<NotificationPermission | "unsupported">(
+    () => currentPermission(),
+  )
+  const [pending, setPending] = useState(false)
+
+  if (!userId) return null
+  if (permission !== "default") return null
+
+  const handleEnable = async () => {
+    if (pending || !userId) return
+    setPending(true)
+    const result = await subscribeToPush(userId, authFetch)
+    // Snap to whatever the browser settled on — `granted` hides the
+    // CTA via the gate above; `denied` does the same. `default` (user
+    // dismissed the prompt without choosing) leaves the CTA in place
+    // so they can try again.
+    setPermission(result.ok ? "granted" : currentPermission())
+    setPending(false)
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleEnable}
+      disabled={pending}
+      className="underline underline-offset-2 hover:opacity-80 disabled:opacity-50 transition-opacity"
+    >
+      {pending ? "Enabling…" : "Enable reminders"}
+    </button>
+  )
 }

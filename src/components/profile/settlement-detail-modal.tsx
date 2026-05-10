@@ -66,7 +66,7 @@ export function SettlementDetailModal({ detail, onClose }: SettlementDetailModal
       aria-label={`${detail.compName} settlement detail`}
     >
       <div
-        className="relative bg-card border border-card-border rounded-xl max-w-md w-full overflow-hidden shadow-2xl"
+        className="relative bg-card border border-card-border rounded-xl max-w-md w-full overflow-hidden shadow-2xl flex flex-col max-h-[calc(100vh-2rem)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Per-comp accent stripe down the left edge — same chrome
@@ -78,7 +78,7 @@ export function SettlementDetailModal({ detail, onClose }: SettlementDetailModal
           className="absolute left-0 top-0 bottom-0"
           style={{ width: 4, background: accent }}
         />
-        <div className="pl-5 pr-5 pt-5 pb-3 flex items-start justify-between gap-3 border-b border-border-subtle">
+        <div className="pl-5 pr-5 pt-5 pb-3 flex items-start justify-between gap-3 border-b border-border-subtle shrink-0">
           <div>
             <div
               className="mono uppercase text-[10px] tracking-[0.14em]"
@@ -99,6 +99,13 @@ export function SettlementDetailModal({ detail, onClose }: SettlementDetailModal
             <XIcon className="w-5 h-5" strokeWidth={1.75} />
           </button>
         </div>
+
+        {/* Scrollable middle — placement card + breakdown. Caps the
+            modal height; header stays pinned above and the action
+            buttons stay pinned below. min-h-0 lets the flex child
+            actually shrink (otherwise the auto height wins and the
+            scroll never engages). */}
+        <div className="flex-1 min-h-0 overflow-y-auto">
 
         {/* Placement card — the "moment". Massive rank number with
             hard-offset shadow in the accent colour, accent-tinted
@@ -199,7 +206,12 @@ export function SettlementDetailModal({ detail, onClose }: SettlementDetailModal
           )}
         </div>
 
-        <div className="px-5 py-4 flex items-center gap-3">
+        </div>
+
+        {/* Sticky footer — action buttons stay reachable even when
+            the body is scrollable. shrink-0 + the border-t isolates
+            them visually from the scrolled content above. */}
+        <div className="px-5 py-4 flex items-center gap-3 shrink-0 border-t border-border-subtle bg-card">
           <Link href="/rules#payouts" onClick={onClose} className="flex-1">
             <Button variant="outline" className="w-full" size="sm">How payouts work ↗</Button>
           </Link>

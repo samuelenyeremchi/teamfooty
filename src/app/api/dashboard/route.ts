@@ -2,11 +2,15 @@ import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { getPlayerById } from "@/data/players"
 import { logger } from "@/lib/logger"
+import { enforceRateLimit } from "@/lib/rate-limit"
 
 // GET /api/dashboard?userId=xxx — aggregated dashboard data
 // Returns: top 10 leaderboard, recent sales, user rank
 // Public data (no auth required) — userId is optional for personalized rank
 export async function GET(req: NextRequest) {
+  const rl = await enforceRateLimit(req, "read")
+  if (rl) return rl
+
   const db = getServiceClient()
   if (!db) return NextResponse.json({ top10: [], recentSales: [], userRank: null })
 

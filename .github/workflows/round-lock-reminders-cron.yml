@@ -1,0 +1,60 @@
+# 15-minute ping to /api/cron/round-lock-reminders.
+#
+# Fires the round-lock push reminder schedule (12h / 6h / 3h / 2h / 1h
+# / 30m before lock_at). Each round's flags (migration 058) make
+# every threshold idempotent — re-pinging the same round mid-window
+# is a no-op once that tier's flag is set.
+#
+# Vercel Hobby plan caps built-in crons at daily, so we schedule this
+# from GitHub Actions. Free within every reasonable limit (each run
+# is a single curl call, a few seconds). Scheduling can drift ±10 min
+# vs. exact cron time — the cron's idempotency + the 30m smallest
+# tier's window absorb that.
+#
+# One-time setup:
+#   1. Repo → Settings → Secrets and variables → Actions → New secret:
+#        CRON_SECRET   = same value as the Vercel env var
+#        APP_URL       = https://teamfooty.vercel.app  (or your prod URL)
+#   2. That's it — first run fires within 15 min.
+#
+# Manual trigger:
+#   Repo → Actions → "round-lock-reminders cron" → Run workflow.
+
+name: round-lock-reminders cron
+
+on:
+  schedule:
+    # Every 15 minutes (UTC).
+    - cron: "*/15 * * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  # Don't let two runs pile up if a previous one is still in flight.
+  group: round-lock-reminders
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping /api/cron/round-lock-reminders
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ secrets.APP_URL }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::error::CRON_SECRET repo secret is not set"
+            exit 1
+          fi
+          if [ -z "$APP_URL" ]; then
+            echo "::error::APP_URL repo secret is not set (e.g. https://teamfooty.vercel.app)"
+            exit 1
+          fi
+          # -f makes curl exit non-zero on 4xx/5xx so the job fails loudly
+          # on misconfigured secrets or a broken deploy.
+          curl -fsS \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$APP_URL/api/cron/round-lock-reminders"
+          echo
+          echo "Ping complete."

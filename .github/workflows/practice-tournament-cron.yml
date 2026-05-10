@@ -1,0 +1,57 @@
+# 30-minute ping to /api/cron/practice-tournament.
+#
+# Drives the recurring practice tournament (migration 056) — bot
+# squads, matchday rolls, score updates. Idempotent on the endpoint:
+# advances state only when the next tick is due.
+#
+# Vercel Hobby plan caps built-in crons at daily, so we schedule this
+# from GitHub Actions. Free within every reasonable limit (each run
+# is a single curl call, a few seconds).
+#
+# One-time setup:
+#   1. Repo → Settings → Secrets and variables → Actions → New secret:
+#        CRON_SECRET   = same value as the Vercel env var
+#        APP_URL       = https://teamfooty.vercel.app  (or your prod URL)
+#   2. That's it — first run fires within 30 min.
+#
+# Manual trigger:
+#   Repo → Actions → "practice-tournament cron" → Run workflow.
+
+name: practice-tournament cron
+
+on:
+  schedule:
+    # Every 30 minutes (UTC).
+    - cron: "*/30 * * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  # Don't let two runs pile up if a previous one is still in flight.
+  group: practice-tournament
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping /api/cron/practice-tournament
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ secrets.APP_URL }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::error::CRON_SECRET repo secret is not set"
+            exit 1
+          fi
+          if [ -z "$APP_URL" ]; then
+            echo "::error::APP_URL repo secret is not set (e.g. https://teamfooty.vercel.app)"
+            exit 1
+          fi
+          # -f makes curl exit non-zero on 4xx/5xx so the job fails loudly
+          # on misconfigured secrets or a broken deploy.
+          curl -fsS \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$APP_URL/api/cron/practice-tournament"
+          echo
+          echo "Ping complete."

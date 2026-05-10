@@ -217,7 +217,7 @@ export default function SettingsPage() {
             without an admin loop. Account deletion still routes
             through support per the privacy policy. */}
         <ExportDataRow />
-        <RequestDeletionRow />
+        <DeleteAccountRow />
       </Section>
     </div>
   )
@@ -383,42 +383,129 @@ function ExportDataRow() {
 }
 
 /**
- * 'Request account deletion' row. Privacy policy routes deletion
- * through support@teamfooty.app today (auth-flow surgery for a
- * self-serve delete is significant work — the mailto path is honest
- * about the current state). The row pre-fills a mailto with the
- * caller's user id so support can identify the account without a
- * back-and-forth.
+ * Self-serve account deletion row. Hits DELETE /api/user/account
+ * which rotates privy_id to a sentinel + clears PII. After success
+ * the client logs out (Privy session lives in their browser, not
+ * server-side) and redirects to /. Confirmation modal requires the
+ * user to type their display name to enable the destructive action.
  */
-function RequestDeletionRow() {
-  const { userId, displayName } = useAppStore()
-  const subject = "Account deletion request"
-  const lines = [
-    "Hi TeamFooty support,",
-    "",
-    "Please delete my account and associated off-chain data.",
-    "",
-    `User id: ${userId ?? "(not signed in)"}`,
-    displayName ? `Display name: ${displayName}` : null,
-    "",
-    "Per your privacy policy, on-chain card history is permanent — that's understood.",
-    "",
-    "Thanks.",
-  ].filter(Boolean).join("\n")
-  const href = `mailto:support@teamfooty.app?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines)}`
+function DeleteAccountRow() {
+  const router = useRouter()
+  const { displayName, logout } = useAuth()
+  const authFetch = useAuthFetch()
+  const [confirming, setConfirming] = useState(false)
+  const [typed, setTyped] = useState("")
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const expected = displayName ?? ""
+  const matches = expected.length > 0 && typed.trim() === expected
+
+  const close = () => {
+    if (pending) return
+    setConfirming(false)
+    setTyped("")
+    setError(null)
+  }
+
+  const handleDelete = async () => {
+    if (!matches || pending) return
+    setPending(true)
+    setError(null)
+    try {
+      const res = await authFetch("/api/user/account", { method: "DELETE" })
+      if (!res.ok) {
+        const data = await res.json().catch(() => null)
+        setError(data?.error || "Couldn't delete account — try again in a moment.")
+        setPending(false)
+        return
+      }
+      // Clear local store + Privy session, then leave the app. The
+      // server has already rotated the privy_id; staying here would
+      // make every subsequent fetch start failing as the user.
+      logout()
+      router.push("/")
+    } catch {
+      setError("Network error — please try again.")
+      setPending(false)
+    }
+  }
 
   return (
-    <div className="px-5 py-4 flex items-center justify-between gap-4">
-      <div className="min-w-0">
-        <p className="text-text-primary text-sm font-semibold">Request account deletion</p>
-        <p className="text-muted text-xs mt-0.5 leading-snug">
-          Opens a pre-filled email to support. We&apos;ll process the
-          request manually within a few business days.
-        </p>
+    <>
+      <div className="px-5 py-4 flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-state-danger text-sm font-semibold">Delete account</p>
+          <p className="text-muted text-xs mt-0.5 leading-snug">
+            Permanently removes your profile, display name, and wallet
+            address. On-chain card history stays — that&apos;s public
+            blockchain data.
+          </p>
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => setConfirming(true)}
+          disabled={!displayName}
+        >
+          Delete
+        </Button>
       </div>
-      <a href={href}>
-        <Button size="sm" variant="outline">Email support</Button>
-      </a>
-    </div>
+
+      {confirming && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm account deletion"
+          className="fixed inset-0 z-[60] bg-black/85 flex items-center justify-center p-4"
+          onClick={close}
+        >
+          <div
+            className="bg-card border border-card-border rounded-xl max-w-md w-full p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="font-display text-2xl text-text-primary tracking-tight">
+              Delete this account?
+            </h2>
+            <p className="text-text-secondary text-sm mt-2 leading-relaxed">
+              We&apos;ll clear your display name, wallet address, and avatar,
+              and rotate your sign-in id so this account can&apos;t be
+              reactivated. Your on-chain cards stay where they are
+              — that&apos;s public blockchain data we can&apos;t alter.
+            </p>
+            <p className="text-text-secondary text-sm mt-3">
+              Type <span className="mono text-text-primary font-bold">{expected}</span> to confirm.
+            </p>
+            <input
+              type="text"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              autoFocus
+              disabled={pending}
+              placeholder="Type your display name"
+              className="mt-2 w-full bg-background border border-card-border rounded-md px-3 py-2 text-foreground text-sm focus:outline-none focus:border-state-danger disabled:opacity-50"
+            />
+            {error && (
+              <p className="text-state-danger text-xs mt-2" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={close} disabled={pending}>
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                onClick={handleDelete}
+                disabled={!matches || pending}
+                className="bg-state-danger hover:bg-state-danger/90 text-white border-state-danger"
+              >
+                {pending ? "Deleting…" : "Delete account"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   )
 }

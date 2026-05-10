@@ -45,7 +45,25 @@ const VALID_POSITIONS = ["ALL", "GK", "DEF", "MID", "FWD"] as const
 const VALID_RANKS = ["ALL", "world-class", "elite", "first-team", "squad"] as const
 const VALID_TABS = ["browse", "my-cards", "open-offers", "barter", "activity"] as const
 
-export function Marketplace() {
+/**
+ * Preview-only override. When supplied the component skips its
+ * /api/listings + /api/player-stats fetches and renders against
+ * the preloaded data directly. /dev/preview uses this to drive
+ * the surface against deterministic mock data; production callers
+ * omit it and the live fetch path runs unchanged.
+ *
+ * Scope is intentionally narrow: only Browse-tab data is mocked
+ * here. Open-offers, barter, my-cards tabs continue to use their
+ * live fetch paths (which return empty without a session, leaving
+ * those tabs in their empty states). Adding mocks for the other
+ * tabs is a follow-up.
+ */
+export interface MarketplacePreviewMode {
+  listings: ListingData[]
+  stats: { totalListings: number; totalVolume: number; totalTrades: number; prizePool: number }
+}
+
+export function Marketplace({ previewMode }: { previewMode?: MarketplacePreviewMode } = {}) {
   const searchParams = useSearchParams()
   const router = useRouter()
 
@@ -66,9 +84,11 @@ export function Marketplace() {
   })
   const { balance: prizePoolBalance } = usePrizePool()
   const [selectedListing, setSelectedListing] = useState<ListingData | null>(null)
-  const [listings, setListings] = useState<ListingData[]>([])
-  const [stats, setStats] = useState({ totalListings: 0, totalVolume: 0, totalTrades: 0, prizePool: 0 })
-  const [isLoading, setIsLoading] = useState(true)
+  const [listings, setListings] = useState<ListingData[]>(previewMode?.listings ?? [])
+  const [stats, setStats] = useState(previewMode?.stats ?? { totalListings: 0, totalVolume: 0, totalTrades: 0, prizePool: 0 })
+  // Loading is settled at mount when preview data is supplied —
+  // the chrome should read as 'data ready' immediately.
+  const [isLoading, setIsLoading] = useState(previewMode === undefined)
   // "Listed only" filter — when off, every WC player is shown (rows
   // with 0 listings render lower-opacity, route to a synthesised
   // CardDetailModal preview on tap). When on, rows hidden.
@@ -132,6 +152,7 @@ export function Marketplace() {
   // and the WC roster sits well under that. Fire-and-forget; on
   // failure we fall back to EMPTY_BROWSE_STATS at the row level.
   useEffect(() => {
+    if (previewMode) return  // preview omits per-row stats; rows fall back to EMPTY_BROWSE_STATS
     const period: "all" | "last-round" = sortBy.endsWith("-last-round") ? "last-round" : "all"
     let cancelled = false
     const ids = ALL_PLAYERS.map((p) => p.id).join(",")
@@ -143,7 +164,7 @@ export function Marketplace() {
       })
       .catch(() => { if (!cancelled) setPlayerStats({}) })
     return () => { cancelled = true }
-  }, [sortBy])
+  }, [sortBy, previewMode])
 
   // Load the Offers-tab data when the user lands on it (either via click or
   // direct URL like /marketplace?tab=open-offers). Without this, incoming/
@@ -230,6 +251,7 @@ export function Marketplace() {
 
   // Load real listings from API
   useEffect(() => {
+    if (previewMode) return  // preview seeds listings + stats from props at mount
     async function loadData() {
       try {
         const result = await fetchListings()
@@ -245,7 +267,7 @@ export function Marketplace() {
       fetchListings().then((r) => { setListings(r.listings); setStats(r.stats) })
     }, 15000)
     return () => clearInterval(interval)
-  }, [])
+  }, [previewMode])
 
   // Reset display count when filters change
   const filterKey = `${search}|${posFilter}|${rarityFilter}|${sortBy}`

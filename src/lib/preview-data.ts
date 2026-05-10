@@ -17,6 +17,7 @@ import { tierForRank } from "@/lib/rewards-tiers"
 import { ALL_PLAYERS } from "@/data/players"
 import type { UiReward } from "@/types/rewards"
 import type { RoundPlayerContribution } from "@/components/team/round-peek"
+import type { ListingData } from "@/lib/marketplace"
 
 // ---- scenarios -------------------------------------------------------
 
@@ -828,6 +829,85 @@ export function generateMockPrizePoolData(
     activeUsers: base.activeUsers,
     placesPaid: base.placesPaid,
   }
+}
+
+// ---- mock marketplace listings (browse tab) -------------------------
+//
+// Adapts the seed roster into ListingData rows the production
+// /marketplace component renders against. Distribution mirrors a
+// realistic mid-tournament market: top players priced highest,
+// per-row noise on price + offer count, deterministic per scenario.
+
+export interface MockMarketplaceStats {
+  totalListings: number
+  totalVolume: number
+  totalTrades: number
+  prizePool: number
+}
+
+const SELLER_NAMES = [
+  "Niklas Quartz", "Camila Crest", "Jovan Quartz", "Zeno Slate", "Mira Frost",
+  "Luka Vega", "Saif Halo", "Nia Storm", "Ren Jade", "Pia Onyx",
+]
+
+/**
+ * Build a realistic browse-tab listings page.
+ * Returns a typed pair of listings + summary stats matching the
+ * shape /api/listings would have returned in production.
+ */
+export function generateMockMarketplaceListings(
+  scenario: PreviewScenario,
+  count = 24,
+): { listings: ListingData[]; stats: MockMarketplaceStats } {
+  const rng = mulberry32(hashString(`market:${scenario}`))
+  // Sample players roughly ordered by rating so the rows feel
+  // recognisable. Slice rather than shuffle so reloads stay stable.
+  const sampledPlayers = [...ALL_PLAYERS]
+    .sort((a, b) => b.rating - a.rating)
+    .slice(0, count)
+
+  const listings: ListingData[] = sampledPlayers.map((player, i) => {
+    // Price loosely tracks overall rating with per-listing noise.
+    // Top players (rating 90+) sit in the $15-$30 band, mid 80s
+    // in the $5-$15 band, lower in the $1-$5 band.
+    const ratingBand = player.rating >= 90 ? 18 : player.rating >= 85 ? 8 : 3
+    const price = Math.round((ratingBand + rng() * ratingBand * 0.6) * 100) / 100
+    const offerCount = rng() < 0.4 ? Math.floor(rng() * 4) + 1 : 0
+    const highestOffer = offerCount > 0 ? Math.round((price * (0.7 + rng() * 0.25)) * 100) / 100 : null
+    const sellerName = SELLER_NAMES[i % SELLER_NAMES.length]
+    const card: PlayerCard = {
+      id: `mock_listing_card_${player.id}`,
+      playerId: player.id,
+      player,
+      mintNumber: 100 + i,
+      ownerId: `mock_seller_${i}`,
+      isListed: true,
+      listPrice: price,
+      listExpiresAt: null,
+      acquiredAt: new Date("2026-04-01T00:00:00Z"),
+    }
+    return {
+      cardId: card.id,
+      playerId: player.id,
+      sellerId: card.ownerId,
+      sellerName,
+      price,
+      mintNumber: card.mintNumber,
+      offerCount,
+      highestOffer,
+      listExpiresAt: null,
+      card,
+    }
+  })
+
+  const totalVolume = Math.round(listings.reduce((s, l) => s + l.price, 0) * 100) / 100
+  const stats: MockMarketplaceStats = {
+    totalListings: listings.length,
+    totalVolume,
+    totalTrades: Math.round(listings.length * (1.2 + rng())),
+    prizePool: Math.round(totalVolume * 0.05 * 100) / 100,
+  }
+  return { listings, stats }
 }
 
 // ---- export for renderers -------------------------------------------

@@ -53,15 +53,15 @@ export async function adjustBartersForRemovedCard(db: SupabaseClient, cardId: st
             message_type: "cancel", message: `Auto-cancelled: ${burnedPlayerName} was burned/sold (no cards left)`,
           })
           notifyUser(
-            offer.proposer_id, "barter_update", "Barter Cancelled",
-            `Your barter offer for ${wantedName} was cancelled — ${burnedPlayerName} was burned/sold and no offered cards remain.`
+            offer.proposer_id, "barter_update", "Barter cancelled",
+            `Your barter offer for ${wantedName} was cancelled — ${burnedPlayerName} was burned/sold and no offered cards remain`
           ).catch(() => {})
         } else {
           // Shrink the offered array
           await db.from("open_barter_offers").update({ offered_card_ids: remaining }).eq("id", offer.id)
           notifyUser(
-            offer.proposer_id, "barter_update", "Update Barter Offer",
-            `${burnedPlayerName} was burned/sold and removed from your offer for ${wantedName} (${remaining.length} card${remaining.length > 1 ? "s" : ""} remaining). Review your offer.`
+            offer.proposer_id, "barter_update", "Barter offer updated",
+            `${burnedPlayerName} was burned/sold and removed from your offer for ${wantedName} — ${remaining.length} card${remaining.length > 1 ? "s" : ""} remaining`
           ).catch(() => {})
         }
       }
@@ -76,16 +76,16 @@ export async function adjustBartersForRemovedCard(db: SupabaseClient, cardId: st
           }).eq("id", offer.id)
           if (offer.counter_by) {
             notifyUser(
-              offer.counter_by, "barter_update", "Counter-Offer Cancelled",
-              `Your counter-offer for ${wantedName} was cancelled — ${burnedPlayerName} was burned/sold.`
+              offer.counter_by, "barter_update", "Counter-offer cancelled",
+              `Your counter-offer for ${wantedName} was cancelled — ${burnedPlayerName} was burned/sold`
             ).catch(() => {})
           }
         } else {
           await db.from("open_barter_offers").update({ counter_card_ids: remaining }).eq("id", offer.id)
           if (offer.counter_by) {
             notifyUser(
-              offer.counter_by, "barter_update", "Counter-Offer Updated",
-              `${burnedPlayerName} was removed from your counter-offer for ${wantedName} (${remaining.length} card${remaining.length > 1 ? "s" : ""} remaining).`
+              offer.counter_by, "barter_update", "Counter-offer updated",
+              `${burnedPlayerName} was removed from your counter-offer for ${wantedName} — ${remaining.length} card${remaining.length > 1 ? "s" : ""} remaining`
             ).catch(() => {})
           }
         }

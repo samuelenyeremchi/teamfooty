@@ -159,11 +159,11 @@ export function PlayerDetail({
           </p>
           {loading ? (
             <p className="text-muted text-sm py-6 text-center bg-card border border-card-border rounded-md">
-              Loading…
+              Loading tournament stats…
             </p>
           ) : matchLog.length === 0 ? (
             <p className="text-muted text-sm py-6 text-center bg-card border border-card-border rounded-md">
-              No matches played yet — stats fill in after kickoff.
+              No matches played yet — stats fill in after the first match
             </p>
           ) : (
             <StatDictionary agg={aggregated} matches={matchLog.length} isGK={isGK} />
@@ -178,11 +178,11 @@ export function PlayerDetail({
           </p>
           {loading ? (
             <p className="text-muted text-sm py-6 text-center bg-card border border-card-border rounded-md">
-              Loading…
+              Loading performance log…
             </p>
           ) : matchLog.length === 0 ? (
             <p className="text-muted text-sm py-6 text-center bg-card border border-card-border rounded-md">
-              Log lights up after Matchday 1.
+              No matches played yet — log fills in after the first match
             </p>
           ) : (
             <PerformanceLogBars

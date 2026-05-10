@@ -53,7 +53,7 @@ export function PortfolioBlock() {
       <PortfolioCell
         label="Cash"
         value={data ? formatUsd(data.cash) : null}
-        sub="mock USDC"
+        sub="test-USDC"
         action={{
           label: "Withdraw",
           icon: <ArrowUpFromLine className="w-3.5 h-3.5" strokeWidth={2} />,

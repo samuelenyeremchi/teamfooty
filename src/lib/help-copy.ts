@@ -20,7 +20,7 @@ const HELP_COPY: Record<string, HelpContent> = {
     bullets: [
       "Claim your free pack of 11 player cards if you haven't yet — one-per-user during Season Zero.",
       "Each card works in every competition: build Vicente's lineup, pick goalscorers for Cristiano's, busy GKs for Thibaut's, and so on.",
-      "Watch each comp's prize pool tick up from marketplace fees. Test-USDC payouts at end of group + final.",
+      "Watch each comp's prize pool tick up from marketplace fees. test-USDC payouts at end of group + final.",
       "Real cash starts Season 26/27.",
     ],
     link: { label: "Full game rules →", href: "/rules" },

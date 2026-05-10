@@ -10,7 +10,7 @@ import { logger } from "@/lib/logger"
 //                  current marketplace floor price. Cards whose
 //                  player has no active listings count as 0 — we
 //                  don't fabricate a notional value.
-//   * cash       — users.balance (mock USDC during Season 0)
+//   * cash       — users.balance (test-USDC during Season 0)
 //   * total      — cardsFloor + cash, the headline portfolio number
 //
 // Two batched queries (cards + listings) so the cost stays flat

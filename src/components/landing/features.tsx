@@ -112,14 +112,15 @@ export function Features() {
         </div>
 
         {/* Per-comp prize pools — design spec round 4 §"Landing".
-            Each comp has its own prize pool, fed by 5% of marketplace
-            fees. Test-USDC during WC; real cash from S26/27. */}
+            Each comp has its own prize pool, fed by 5% of every cash
+            trade (the marketplace charges 6% total: 5% to the pool,
+            1% platform). test-USDC during WC; real cash from S26/27. */}
         <div className="mt-20">
           <h3 className="font-display text-2xl sm:text-3xl font-bold text-foreground text-center mb-3 tracking-tight">
             Prize pools
           </h3>
           <p className="text-muted text-sm text-center max-w-md mx-auto mb-8">
-            Each competition has its own pool, fed by 5% of marketplace fees. Test-USDC payouts plus guaranteed packs and cards ahead of the 26/27 season.
+            Each competition has its own pool, fed by 5% of every cash trade. test-USDC payouts plus guaranteed packs and cards ahead of the 26/27 season.
           </p>
           <div className="max-w-md mx-auto bg-card border border-card-border rounded-lg overflow-hidden divide-y divide-card-border">
             {ACTIVE_COMPETITIONS.map((comp) => (

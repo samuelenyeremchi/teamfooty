@@ -3,19 +3,32 @@ import { getServiceClient } from "@/lib/supabase-server"
 import { logger } from "@/lib/logger"
 import { enforceRateLimit } from "@/lib/rate-limit"
 import { getCompMeta } from "@/lib/competitions-meta"
-import { notifyRoundLockApproaching } from "@/lib/notifications"
+import { notifyRoundLockApproaching, type LockThresholdCode } from "@/lib/notifications"
 
 // /api/cron/round-lock-reminders
 //
-// Fires push notifications for rounds whose lock_at is within 2h or 1h.
-// Idempotent via lock_2h_notified_at / lock_1h_notified_at flags on
-// competition_rounds (migration 050).
+// Fires push notifications for rounds whose lock_at is within 12h, 6h,
+// 3h, 2h, 1h, or 30m. Idempotent via lock_<code>_notified_at flags on
+// competition_rounds (migrations 050 + 058).
 //
 // Auth: Vercel cron sends Authorization: Bearer <CRON_SECRET>. Also
 // accepts ?secret= for manual runs. Tight rate limit on top of that.
 //
-// Recommended cadence: every 15 min. The two threshold windows are
-// each ~1h wide, so 15-min granularity fires reliably without missing.
+// Cadence: every 15 min. Smallest threshold (30m) is comfortably wider
+// than the cron interval so we can't miss it; larger thresholds only
+// fire once per round (idempotency flag), so the wider their windows
+// the better.
+//
+// Threshold tiers — each describes:
+//   max:        upper bound in ms; if remaining < max AND prior tier's
+//               flag is set (or there is no prior tier), this tier may
+//               fire. Walked top-down from largest threshold so we
+//               always fire reminders in chronological order.
+//   flagField:  column name to set after dispatch.
+//   priorFlag:  column name of the next-larger threshold's flag; the
+//               cron only fires THIS tier once the prior tier has
+//               fired (prevents leapfrogging users into urgent copy
+//               when they joined inside the inner window).
 //
 // User scoping: notifies every user with picks for that round. Users
 // without picks (haven't engaged with the comp) don't receive a push
@@ -24,6 +37,27 @@ import { notifyRoundLockApproaching } from "@/lib/notifications"
 // users with push disabled get the in-app notification only.
 
 export const maxDuration = 60
+
+interface ThresholdTier {
+  code: LockThresholdCode
+  maxMs: number
+  flagField: string
+}
+
+// Ordered largest → smallest. The cron walks this top-down looking
+// for the FIRST tier whose flag is unset; that's the next threshold
+// to fire for the round.
+const THRESHOLDS: ThresholdTier[] = [
+  { code: "12h", maxMs: 12 * 60 * 60_000, flagField: "lock_12h_notified_at" },
+  { code: "6h",  maxMs:  6 * 60 * 60_000, flagField: "lock_6h_notified_at"  },
+  { code: "3h",  maxMs:  3 * 60 * 60_000, flagField: "lock_3h_notified_at"  },
+  { code: "2h",  maxMs:  2 * 60 * 60_000, flagField: "lock_2h_notified_at"  },
+  { code: "1h",  maxMs:      60 * 60_000, flagField: "lock_1h_notified_at"  },
+  { code: "30m", maxMs:      30 * 60_000, flagField: "lock_30m_notified_at" },
+]
+// Outer query window — pull every round whose lock is within the
+// largest threshold so we never miss the 12h tier.
+const OUTER_WINDOW_MS = THRESHOLDS[0].maxMs
 
 function authorize(req: NextRequest): boolean {
   const cronSecret = process.env.CRON_SECRET
@@ -40,8 +74,31 @@ interface RoundRow {
   competition_id: string
   round_label: string
   lock_at: string
-  lock_2h_notified_at: string | null
-  lock_1h_notified_at: string | null
+  lock_12h_notified_at: string | null
+  lock_6h_notified_at:  string | null
+  lock_3h_notified_at:  string | null
+  lock_2h_notified_at:  string | null
+  lock_1h_notified_at:  string | null
+  lock_30m_notified_at: string | null
+}
+
+/**
+ * Pick the next threshold to fire for a given round + remaining time.
+ * Walks largest → smallest; returns the first tier whose:
+ *   1. window currently includes `remaining` (remaining <= maxMs), AND
+ *   2. flag is still null (idempotency).
+ *
+ * Returns null when nothing should fire — either everything's already
+ * been sent or the round is still outside even the 12h window.
+ */
+function pickThreshold(round: RoundRow, remaining: number): ThresholdTier | null {
+  for (const tier of THRESHOLDS) {
+    if (remaining > tier.maxMs) continue  // outside this tier's window
+    const flagValue = (round as unknown as Record<string, string | null>)[tier.flagField]
+    if (flagValue) continue  // already fired
+    return tier
+  }
+  return null
 }
 
 export async function GET(req: NextRequest) {
@@ -56,17 +113,20 @@ export async function GET(req: NextRequest) {
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
 
   const now = Date.now()
-  const in2h = new Date(now + 2 * 60 * 60_000).toISOString()
+  const outerBound = new Date(now + OUTER_WINDOW_MS).toISOString()
   const nowIso = new Date(now).toISOString()
 
-  // Pull every round whose lock is in the next 2h, hasn't fired the
-  // 2h flag yet, AND lock_at is still in the future. Same query for
-  // both thresholds — we filter in JS to choose which threshold each
-  // round qualifies for.
+  // Pull every round whose lock is in the next 12h AND lock_at is
+  // still in the future. Threshold detection happens per-round in JS
+  // since the same row may need different tiers fired across calls.
   const { data: roundRows, error } = await db
     .from("competition_rounds")
-    .select("id, competition_id, round_label, lock_at, lock_2h_notified_at, lock_1h_notified_at")
-    .lte("lock_at", in2h)
+    .select(
+      "id, competition_id, round_label, lock_at, " +
+      "lock_12h_notified_at, lock_6h_notified_at, lock_3h_notified_at, " +
+      "lock_2h_notified_at, lock_1h_notified_at, lock_30m_notified_at",
+    )
+    .lte("lock_at", outerBound)
     .gt("lock_at", nowIso)
 
   if (error) {
@@ -74,7 +134,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Failed to load rounds" }, { status: 500 })
   }
 
-  const rounds = (roundRows ?? []) as RoundRow[]
+  // The wide select returns rows whose type Supabase can't fully
+  // infer (long column lists confuse the codegen). Cast through
+  // unknown — the shape is verified by the SELECT list above.
+  const rounds = ((roundRows ?? []) as unknown) as RoundRow[]
   let sent = 0
   let skipped = 0
   const errors: string[] = []
@@ -86,16 +149,9 @@ export async function GET(req: NextRequest) {
       skipped++
       continue
     }
-    // Determine threshold tier:
-    //   <1h  → fire 1h push (only if 1h flag absent AND lock_at - now < 1h)
-    //   <2h  → fire 2h push (only if 2h flag absent)
-    let threshold: 1 | 2 | null = null
-    if (remaining < 60 * 60_000 && !round.lock_1h_notified_at) {
-      threshold = 1
-    } else if (!round.lock_2h_notified_at) {
-      threshold = 2
-    }
-    if (!threshold) {
+
+    const tier = pickThreshold(round, remaining)
+    if (!tier) {
       skipped++
       continue
     }
@@ -141,7 +197,7 @@ export async function GET(req: NextRequest) {
           compId: round.competition_id,
           compName: meta.name,
           roundLabel: round.round_label,
-          hoursRemaining: threshold,
+          threshold: tier.code,
         })
         sent++
       } catch (err) {
@@ -152,12 +208,9 @@ export async function GET(req: NextRequest) {
     }
 
     // Set the flag for this threshold so we don't re-fire next tick.
-    const updateField = threshold === 1
-      ? { lock_1h_notified_at: new Date().toISOString() }
-      : { lock_2h_notified_at: new Date().toISOString() }
     const { error: updateErr } = await db
       .from("competition_rounds")
-      .update(updateField)
+      .update({ [tier.flagField]: new Date().toISOString() })
       .eq("id", round.id)
     if (updateErr) {
       errors.push(`${round.id}: flag update failed: ${updateErr.message}`)

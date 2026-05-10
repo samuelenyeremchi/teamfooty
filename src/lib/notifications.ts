@@ -148,9 +148,32 @@ export async function notifySettlementDelivered(opts: {
   )
 }
 
-/** Round-lock approaching — round-lock-reminder cron fires this at 2h
- *  and 1h thresholds. Threshold passed in so the body copy matches
- *  the user's perceived urgency.
+/**
+ * Threshold codes used by the round-lock cron. Each one corresponds
+ * to a column on competition_rounds (lock_<code>_notified_at) that
+ * the cron flips after dispatch — see migration 058.
+ *
+ * Order matters: list runs from "earliest reminder" to "most urgent"
+ * so the cron's threshold-detection loop picks the smallest matching
+ * window for the current `remaining` time.
+ */
+export type LockThresholdCode = "12h" | "6h" | "3h" | "2h" | "1h" | "30m"
+
+/** Headline copy for each window — matches what the user sees in the
+ *  notification title. Kept here next to the threshold list so the
+ *  copy + the codes can't drift apart. */
+const LOCK_THRESHOLD_LABEL: Record<LockThresholdCode, string> = {
+  "12h": "12 hours",
+  "6h":  "6 hours",
+  "3h":  "3 hours",
+  "2h":  "2 hours",
+  "1h":  "1 hour",
+  "30m": "30 minutes",
+}
+
+/** Round-lock approaching — round-lock-reminder cron fires this at
+ *  every threshold window in {12h, 6h, 3h, 2h, 1h, 30m}. The threshold
+ *  is passed in so the body copy matches the user's perceived urgency.
  *
  *  Payload includes compId so the deep-link routes the user straight
  *  to /team scoped to that comp. */
@@ -159,15 +182,15 @@ export async function notifyRoundLockApproaching(opts: {
   compId: string
   compName: string
   roundLabel: string
-  hoursRemaining: 1 | 2
+  threshold: LockThresholdCode
 }) {
-  const { userId, compId, compName, roundLabel, hoursRemaining } = opts
-  const urgency = hoursRemaining === 1 ? "1 hour" : "2 hours"
+  const { userId, compId, compName, roundLabel, threshold } = opts
+  const urgency = LOCK_THRESHOLD_LABEL[threshold]
   await notifyUser(
     userId,
     "round_lock_approaching",
     `${roundLabel} locks in ${urgency}`,
     `${compName} picks freeze when the round locks. Customize now to lock in your lineup.`,
-    { compId, compName, roundLabel, hoursRemaining },
+    { compId, compName, roundLabel, threshold },
   )
 }

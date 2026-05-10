@@ -3,20 +3,27 @@ import { getServiceClient, getAnonClient } from "@/lib/supabase-server"
 import { getPlayerById } from "@/data/players"
 import { logger } from "@/lib/logger"
 
-// GET /api/news?userId=<id?>
+// GET /api/news?userId=<id?>&all=<1?>
 //
-// Hot-news feed for the dashboard's HotNewsCarousel. Returns a small
-// set of headline-worthy events from match_scores in the recent
-// window. Player-driven items intentionally DO NOT pre-compose the
-// full headline — the client knows whether the viewer owns the
-// player's card and prepends "Your " accordingly. Same item shape
-// drives both ownership branches.
+// Hot-news feed for the dashboard's HotNewsCarousel + the fuller
+// News tab on /fixtures. Returns headline-worthy events from
+// match_scores + player_status in the recent window. Player-driven
+// items intentionally DO NOT pre-compose the full headline — the
+// client knows whether the viewer owns the player's card and
+// prepends "Your " accordingly. Same item shape drives both
+// ownership branches.
 //
 // Categories:
 //   - hat-trick:     goals >= 3 in a single fixture
 //   - motm:          man_of_the_match = true
 //   - personal-best: top best_round_points on cards the user OWNS
+//   - injury:        player_status row with status = 'out' (or 'doubtful')
+//   - suspension:    player_status row with status = 'suspended'
 //   - seasonal:      pre-tournament fallback so the bar's never silent
+//
+// `all=1` — return the full feed (used by /fixtures News tab); the
+// default cap of 8 items keeps the home strip light. Both branches
+// use the same shape so callers don't have to special-case.
 //
 // The carousel resolves the action target at render time:
 //   - owned card → open composite modal on the user's card
@@ -34,7 +41,7 @@ interface NewsPlayer {
 
 interface NewsItem {
   id: string
-  type: "hat-trick" | "motm" | "personal-best" | "seasonal"
+  type: "hat-trick" | "motm" | "personal-best" | "injury" | "suspension" | "seasonal"
   /** Player driving the story. Null for seasonal placeholders. */
   player: NewsPlayer | null
   /** Verb phrase appended after the player name. Empty for seasonal. */
@@ -46,28 +53,93 @@ interface NewsItem {
   seasonalHref?: string
   /** Carousel sort order (lower = earlier). */
   weight: number
+  /** ISO timestamp — drives News-tab ordering on the full feed. */
+  publishedAt?: string
 }
 
 const RECENT_WINDOW_HOURS = 72
+
+interface PlayerStatusRow {
+  player_id: string
+  status: "available" | "doubtful" | "out" | "suspended"
+  reason: string | null
+  returns_at: string | null
+  matches_out: number | null
+  updated_at: string
+}
 
 export async function GET(req: NextRequest) {
   const db = getAnonClient() || getServiceClient()
   if (!db) return NextResponse.json({ items: [] })
 
   const userId = req.nextUrl.searchParams.get("userId")
+  // `all=1` returns the full feed for the /fixtures News tab.
+  // Default to the 8-item home-strip cap.
+  const wantAll = req.nextUrl.searchParams.get("all") === "1"
+  const cap = wantAll ? 50 : 8
 
   try {
     const since = new Date(Date.now() - RECENT_WINDOW_HOURS * 60 * 60 * 1000).toISOString()
-    const { data: scores } = await db
-      .from("match_scores")
-      .select("player_id, match_id, matchday, goals, total_points, man_of_the_match, opponent_tla, opponent_name, created_at")
-      .gte("created_at", since)
-      .order("created_at", { ascending: false })
-      .limit(60)
+    const [scoresRes, statusRes] = await Promise.all([
+      db
+        .from("match_scores")
+        .select("player_id, match_id, matchday, goals, total_points, man_of_the_match, opponent_tla, opponent_name, created_at")
+        .gte("created_at", since)
+        .order("created_at", { ascending: false })
+        .limit(60),
+      db
+        .from("player_status")
+        .select("player_id, status, reason, returns_at, matches_out, updated_at")
+        .neq("status", "available")
+        .order("updated_at", { ascending: false })
+        .limit(40),
+    ])
 
-    const rows = scores ?? []
+    const rows = scoresRes.data ?? []
+    const statusRows = (statusRes.data ?? []) as PlayerStatusRow[]
     const items: NewsItem[] = []
     const seenPlayers = new Set<string>()
+
+    // Injuries + suspensions land first. These outweigh
+    // performance items for the news strip — fitness news drives
+    // squad decisions before kickoff. Hat-tricks / MOTM are
+    // post-match consumption.
+    for (const r of statusRows) {
+      const player = getPlayerById(r.player_id)
+      if (!player) continue
+      if (seenPlayers.has(r.player_id)) continue
+      seenPlayers.add(r.player_id)
+
+      if (r.status === "suspended") {
+        const matches = r.matches_out
+        const ctx = matches ? `out ${matches} match${matches === 1 ? "" : "es"}` : (r.reason ?? "suspended")
+        items.push({
+          id: `suspension-${r.player_id}-${r.updated_at}`,
+          type: "suspension",
+          player: shapePlayer(player),
+          verb: "suspended",
+          context: ctx,
+          weight: 5,
+          publishedAt: r.updated_at,
+        })
+      } else {
+        // 'out' or 'doubtful' both render under 'injury' news; the
+        // overlay component distinguishes severity via card chrome.
+        const days = r.returns_at ? daysBetween(new Date(), new Date(r.returns_at)) : null
+        const ctx = days != null
+          ? `out ${days}d${r.reason ? ` · ${r.reason}` : ""}`
+          : r.reason ?? (r.status === "doubtful" ? "doubtful" : "out")
+        items.push({
+          id: `injury-${r.player_id}-${r.updated_at}`,
+          type: "injury",
+          player: shapePlayer(player),
+          verb: r.status === "doubtful" ? "is doubtful" : "ruled out",
+          context: ctx,
+          weight: r.status === "doubtful" ? 7 : 4,
+          publishedAt: r.updated_at,
+        })
+      }
+    }
 
     // Personal best — top-3 best_round_points on cards the viewer owns.
     if (userId) {
@@ -145,11 +217,16 @@ export async function GET(req: NextRequest) {
     }
 
     items.sort((a, b) => a.weight - b.weight)
-    return NextResponse.json({ items: items.slice(0, 8) })
+    return NextResponse.json({ items: items.slice(0, cap) })
   } catch (err) {
     logger.error("news GET error", { error: err instanceof Error ? err.message : String(err) })
     return NextResponse.json({ items: seasonalPlaceholders() })
   }
+}
+
+function daysBetween(from: Date, to: Date): number {
+  const ms = to.getTime() - from.getTime()
+  return Math.max(0, Math.ceil(ms / (24 * 60 * 60_000)))
 }
 
 function matchdayLabel(md: number): string {

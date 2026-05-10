@@ -90,16 +90,15 @@ export function YourPosition({
       }}
     >
       <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-4 min-w-0">
-          <div
-            className="w-14 h-14 md:w-16 md:h-16 rounded-full flex items-center justify-center flex-shrink-0"
-            style={{ background: "rgba(34,197,94,0.15)" }}
-          >
-            <span className="serif tab text-lg md:text-xl text-primary">#{entry.rank}</span>
-          </div>
-          <div className="min-w-0">
-            <div className="eyebrow" style={{ color: "var(--brand)" }}>Your position</div>
-          </div>
+        {/* Rank circle. The badge alone communicates 'this is you'
+            — every viewer is reading their own card, so the
+            'Your position' eyebrow that used to sit beside it was
+            just chrome. */}
+        <div
+          className="w-14 h-14 md:w-16 md:h-16 rounded-full flex items-center justify-center flex-shrink-0"
+          style={{ background: "rgba(34,197,94,0.15)" }}
+        >
+          <span className="serif tab text-lg md:text-xl text-primary">#{entry.rank}</span>
         </div>
         <div className="flex items-center gap-4 flex-shrink-0">
           <div className="text-right">

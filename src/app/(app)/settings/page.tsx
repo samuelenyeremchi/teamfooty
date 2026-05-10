@@ -217,6 +217,7 @@ export default function SettingsPage() {
             without an admin loop. Account deletion still routes
             through support per the privacy policy. */}
         <ExportDataRow />
+        <RequestDeletionRow />
       </Section>
     </div>
   )
@@ -377,6 +378,47 @@ function ExportDataRow() {
           {error}
         </p>
       )}
+    </div>
+  )
+}
+
+/**
+ * 'Request account deletion' row. Privacy policy routes deletion
+ * through support@teamfooty.app today (auth-flow surgery for a
+ * self-serve delete is significant work — the mailto path is honest
+ * about the current state). The row pre-fills a mailto with the
+ * caller's user id so support can identify the account without a
+ * back-and-forth.
+ */
+function RequestDeletionRow() {
+  const { userId, displayName } = useAppStore()
+  const subject = "Account deletion request"
+  const lines = [
+    "Hi TeamFooty support,",
+    "",
+    "Please delete my account and associated off-chain data.",
+    "",
+    `User id: ${userId ?? "(not signed in)"}`,
+    displayName ? `Display name: ${displayName}` : null,
+    "",
+    "Per your privacy policy, on-chain card history is permanent — that's understood.",
+    "",
+    "Thanks.",
+  ].filter(Boolean).join("\n")
+  const href = `mailto:support@teamfooty.app?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines)}`
+
+  return (
+    <div className="px-5 py-4 flex items-center justify-between gap-4">
+      <div className="min-w-0">
+        <p className="text-text-primary text-sm font-semibold">Request account deletion</p>
+        <p className="text-muted text-xs mt-0.5 leading-snug">
+          Opens a pre-filled email to support. We&apos;ll process the
+          request manually within a few business days.
+        </p>
+      </div>
+      <a href={href}>
+        <Button size="sm" variant="outline">Email support</Button>
+      </a>
     </div>
   )
 }

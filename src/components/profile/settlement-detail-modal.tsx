@@ -210,16 +210,19 @@ export function SettlementDetailModal({ detail, onClose }: SettlementDetailModal
 
         {/* Sticky footer — action buttons stay reachable even when
             the body is scrollable. shrink-0 + the border-t isolates
-            them visually from the scrolled content above. */}
+            them visually from the scrolled content above. min-w-0
+            on each Link lets the button truncate inside its half;
+            without it the flex child refuses to shrink below its
+            content and the row overflows the modal. */}
         <div className="px-5 py-4 flex items-center gap-3 shrink-0 border-t border-border-subtle bg-card">
-          <Link href="/rules#payouts" onClick={onClose} className="flex-1">
+          <Link href="/rules#payouts" onClick={onClose} className="flex-1 min-w-0">
             <Button variant="outline" className="w-full" size="sm">How payouts work ↗</Button>
           </Link>
           {detail.compId && (
             <Link
               href={`/leaderboard?compId=${detail.compId}`}
               onClick={onClose}
-              className="flex-1"
+              className="flex-1 min-w-0"
             >
               <Button className="w-full" size="sm">View leaderboard →</Button>
             </Link>

@@ -12,16 +12,15 @@
 // fit the container width. Layout per bar (top → bottom):
 //   1. Total-points label (e.g. "+15.5") in serif, capped above the
 //      tallest bar so the text never sits on top of the fill.
-//   2. The bar itself — width fixed, height proportional to
-//      |totalPoints| / max(|totalPoints|). Negatives flip below an
-//      implicit zero baseline (rendered as state-danger).
+//   2. The bar itself — height proportional to |totalPoints| /
+//      max(|totalPoints|). Negatives flip below an implicit zero
+//      baseline and tint state-danger.
 //   3. Matchday label ("MD1", "QF") and opponent ("vs ENG") below.
 //
-// Per-fixture event details (goals, assists, MOTM, cards) used to
-// render under each bar but were noisy when the chart had many rows.
-// Tap a bar instead — callers open MatchPeek / RoundPeek with the
-// full event list. The MatchLogChartEvent shape still carries those
-// fields so callers can route them into the popup body.
+// Bars accept an onTap callback so callers can open per-row popups
+// (per-match peek for AnalyzeSection, per-round player breakdown for
+// LogsSection). Callers reverse-look-up the originating row by
+// matchId — the chart event itself only carries display fields.
 
 import { type PlayerRank } from "@/types"
 import { cn } from "@/lib/utils"
@@ -35,14 +34,8 @@ export interface MatchLogChartEvent {
   /** Total points earned in this fixture. Negative values flip below
    *  the zero baseline and tint state-danger. */
   totalPoints: number
-  /** Optional inline events surfaced underneath the bar. */
-  goals: number
-  assists: number
-  manOfTheMatch: boolean
-  yellowCards: number
-  redCards: number
-  /** Opta-style 0-10 rating used to highlight standout fixtures with
-   *  rank-tinted text. */
+  /** Opta-style 0-10 rating. When >= 8 the points label tints with
+   *  the rank color so standout fixtures pop in a long log. */
   rating?: number
 }
 

@@ -20,11 +20,6 @@ export interface RoundPlayerContribution {
   position: Position
   isCaptain: boolean
   points: number
-  goals: number
-  assists: number
-  manOfTheMatch: boolean
-  yellowCards: number
-  redCards: number
   /** Did the player feature in this round's fixture. Bench players
    *  who didn't come on render with a "DNP" pill instead of stats. */
   played: boolean

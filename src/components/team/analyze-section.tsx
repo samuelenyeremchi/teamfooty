@@ -213,11 +213,6 @@ export function AnalyzeSection({ comp, cards: cardsProp, mockMatchLogProvider, c
     label: matchdayLabel(r.matchday),
     opponentTla: r.opponentTla,
     totalPoints: r.totalPoints,
-    goals: r.goals,
-    assists: r.assists,
-    manOfTheMatch: r.manOfTheMatch,
-    yellowCards: r.yellowCards,
-    redCards: r.redCards,
     rating: r.rating,
   }))
 

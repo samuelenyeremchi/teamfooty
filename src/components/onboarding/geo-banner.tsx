@@ -28,11 +28,26 @@ type GeoResponse = {
   city: string | null
 }
 
-export function GeoBanner() {
-  const [visible, setVisible] = useState(false)
-  const [regionCopy, setRegionCopy] = useState<string | null>(null)
+/**
+ * Preview-only override. Skips both the /api/geo fetch and the
+ * localStorage dismiss flag so /dev/preview can surface the banner
+ * for any of the flagged regions on demand. Production callers
+ * leave this undefined and the live geo path runs unchanged.
+ */
+export type GeoBannerPreview = { country: "DE" | "GB" | "UK" } | { country: "US"; region: "GA" | "AZ" | "NY" }
+
+export function GeoBanner({ previewMode }: { previewMode?: GeoBannerPreview } = {}) {
+  const [visible, setVisible] = useState(Boolean(previewMode))
+  const [regionCopy, setRegionCopy] = useState<string | null>(() => {
+    // Lazy init from previewMode so the banner mounts already-open
+    // in the preview without a setState-in-effect.
+    if (!previewMode) return null
+    if (previewMode.country === "US") return copyForUsRegion(previewMode.region)
+    return copyForCountry(previewMode.country)
+  })
 
   useEffect(() => {
+    if (previewMode) return  // preview drives both flags via state init
     // Skip entirely if the user already dismissed it once. Dismissal is
     // intentionally sticky per browser/device — we don't want to re-nag
     // on every visit.
@@ -64,10 +79,14 @@ export function GeoBanner() {
       })
 
     return () => { cancelled = true }
-  }, [])
+  }, [previewMode])
 
   const handleDismiss = () => {
-    try { localStorage.setItem(DISMISS_KEY, "1") } catch {}
+    // Preview mode skips localStorage so a dismissed preview banner
+    // can be re-launched from the onboarding-gates screen.
+    if (!previewMode) {
+      try { localStorage.setItem(DISMISS_KEY, "1") } catch {}
+    }
     setVisible(false)
   }
 

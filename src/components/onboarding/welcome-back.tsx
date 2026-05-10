@@ -33,13 +33,26 @@ interface FetchResult {
 
 const SESSION_DISMISSED_KEY = "tf-welcome-back-dismissed-this-session"
 
-export function WelcomeBack() {
-  const { userId, displayName } = useAppStore()
+/**
+ * Preview-only override. Skips the live /api/welcome-back fetch +
+ * the session-dismiss flag, and renders against the supplied
+ * sample. Production callers leave this undefined and the live
+ * path runs unchanged.
+ */
+export type WelcomeBackPreview = FetchResult & { displayName?: string }
+
+export function WelcomeBack({ previewMode }: { previewMode?: WelcomeBackPreview } = {}) {
+  const { userId: storeUserId, displayName: storeDisplayName } = useAppStore()
   const authFetch = useAuthFetch()
-  const [data, setData] = useState<FetchResult | null>(null)
-  const [open, setOpen] = useState(false)
+  const userId = previewMode ? "preview-user" : storeUserId
+  const displayName = previewMode?.displayName ?? storeDisplayName
+  // Lazy init from previewMode so the popup mounts already-open in
+  // the preview without a setState-in-effect (React 19 lint).
+  const [data, setData] = useState<FetchResult | null>(() => previewMode ?? null)
+  const [open, setOpen] = useState(Boolean(previewMode?.shouldShow))
 
   useEffect(() => {
+    if (previewMode) return  // preview drives state via lazy init
     if (!userId) return
     // Session-scoped dismiss flag. Once dismissed in this tab the
     // popup won't re-fire even if the API still says shouldShow=true
@@ -59,10 +72,13 @@ export function WelcomeBack() {
         // Silent — not critical. User just doesn't see the popup this visit.
       })
     return () => { cancelled = true }
-  }, [userId, authFetch])
+  }, [userId, authFetch, previewMode])
 
   const dismiss = async () => {
     setOpen(false)
+    // Preview mode skips both the sessionStorage flag and the
+    // server-side dismiss POST so the popup can be re-launched.
+    if (previewMode) return
     if (typeof window !== "undefined") {
       window.sessionStorage.setItem(SESSION_DISMISSED_KEY, "1")
     }

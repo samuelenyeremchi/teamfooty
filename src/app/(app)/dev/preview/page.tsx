@@ -46,8 +46,11 @@ import { generatePack } from "@/lib/pack-generator"
 import { CompositeCardModal } from "@/components/ui/composite-card-modal"
 import { SettlementDetailModal, type SettlementDetail } from "@/components/profile/settlement-detail-modal"
 import { AgeGate } from "@/components/onboarding/age-gate"
-import { WelcomeBack } from "@/components/onboarding/welcome-back"
+import { WelcomeBack, type WelcomeBackPreview } from "@/components/onboarding/welcome-back"
+import { GeoBanner, type GeoBannerPreview } from "@/components/onboarding/geo-banner"
 import { Marketplace } from "@/components/marketplace/marketplace"
+import { OfferDetailModal } from "@/components/marketplace/offer-detail-modal"
+import type { OpenOffer } from "@/lib/marketplace"
 import { useAppStore } from "@/lib/store"
 import { PlayerDetail } from "@/components/players/player-detail"
 import { LogsSection } from "@/components/team/logs-section"
@@ -74,7 +77,7 @@ const PREVIEW_PLAYER_IDS: { id: string; positionLabel: string }[] = [
   { id: "e-gk-1",   positionLabel: "GK · Courtois" },
 ]
 
-type ScreenId = "wallet" | "leaderboard" | "claim-hero" | "player-detail" | "team-logs" | "team-analyze" | "lock-countdown" | "lock-banner" | "pack-opening" | "card-modal" | "settlement-modal" | "onboarding-gates" | "marketplace"
+type ScreenId = "wallet" | "leaderboard" | "claim-hero" | "player-detail" | "team-logs" | "team-analyze" | "lock-countdown" | "lock-banner" | "pack-opening" | "card-modal" | "settlement-modal" | "onboarding-gates" | "marketplace" | "offer-modal"
 
 const SCREENS: { id: ScreenId; label: string; description: string }[] = [
   { id: "wallet",            label: "Wallet · sealed packs",   description: "Where claimed reward packs live until S26/27 unlocks them." },
@@ -90,6 +93,7 @@ const SCREENS: { id: ScreenId; label: string; description: string }[] = [
   { id: "settlement-modal",  label: "Settlement modal",        description: "Post-WC payout breakdown — winner / mid-tier paid / outside paying ranks, group vs final phase. Each archetype side-by-side." },
   { id: "onboarding-gates",  label: "Onboarding gates",        description: "AgeGate · GeoBanner · WelcomeBack · OnboardingGate. Each launcher mocks the store state needed to surface that gate; close to return." },
   { id: "marketplace",       label: "Marketplace shell",       description: "The full /marketplace page mounted inline. Browse / My Cards / Open Offers / Barter / Activity tabs. Empty states + chrome render against the live API; full interactivity needs a backend session." },
+  { id: "offer-modal",       label: "Offer detail modal",      description: "Marketplace sub-surface — paged ladder of open offers for one player + inline create/edit. Renders against mock offers; accept/cancel actions are stubbed." },
 ]
 
 const TOURNAMENT_SHORT = "WC '26"
@@ -256,6 +260,10 @@ export default function PreviewPage() {
 
         {screen === "marketplace" && (
           <MarketplaceScreen />
+        )}
+
+        {screen === "offer-modal" && (
+          <OfferModalScreen />
         )}
       </main>
     </div>
@@ -433,6 +441,72 @@ function buildAnalyzeCards(comp: CompMeta) {
   return generateMockOwnedCards([fwd, mid, def, gk].filter((p): p is Player => Boolean(p)))
 }
 
+function OfferModalScreen() {
+  const [open, setOpen] = useState(false)
+  // Mock open-offer ladder for one popular player so the modal's
+  // paged carousel + accept/cancel chrome both render. Production
+  // sorts these desc by price; we mirror that shape here.
+  const playerId = "e-fwd-1"  // Mbappé
+  const mockOffers: OpenOffer[] = [
+    { id: "o1", buyer_id: "buyer_a", buyerName: "Niklas Q.",   player_id: playerId, price_per_card: 18.50, quantity: 1, filled: 0, remaining: 1, status: "open", created_at: "2026-05-09T18:30:00Z" },
+    { id: "o2", buyer_id: "buyer_b", buyerName: "Camila C.",   player_id: playerId, price_per_card: 17.00, quantity: 2, filled: 0, remaining: 2, status: "open", created_at: "2026-05-08T22:15:00Z" },
+    { id: "o3", buyer_id: "buyer_c", buyerName: "Jovan Q.",    player_id: playerId, price_per_card: 15.00, quantity: 1, filled: 0, remaining: 1, status: "open", created_at: "2026-05-07T11:42:00Z" },
+    { id: "o4", buyer_id: "buyer_d", buyerName: "Zeno S.",     player_id: playerId, price_per_card: 14.25, quantity: 3, filled: 1, remaining: 2, status: "open", created_at: "2026-05-06T09:10:00Z" },
+    { id: "o5", buyer_id: "buyer_e", buyerName: "Luka V.",     player_id: playerId, price_per_card: 12.00, quantity: 1, filled: 0, remaining: 1, status: "open", created_at: "2026-05-05T15:00:00Z" },
+    { id: "o6", buyer_id: "buyer_f", buyerName: "Mira F.",     player_id: playerId, price_per_card: 10.50, quantity: 2, filled: 0, remaining: 2, status: "open", created_at: "2026-05-04T08:33:00Z" },
+  ]
+
+  return (
+    <div className="space-y-5">
+      <p className="mono uppercase text-[10px] tracking-[0.18em] text-text-quaternary">
+        OfferDetailModal · marketplace sub-surface
+      </p>
+
+      <div className="rounded-lg border border-border-subtle bg-surface-base p-8 text-center">
+        <p className="font-display uppercase tracking-tight text-xl text-text-primary">
+          Mbappé · open offers ladder
+        </p>
+        <p className="text-[13px] text-text-secondary mt-2 max-w-md mx-auto leading-relaxed">
+          6 sample offers across two carousel pages. Click an offer
+          to see the row chrome; accept / cancel actions go through
+          the production marketplace functions but will fail without
+          a backend session — visual review only.
+        </p>
+        <div className="mt-6">
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="bg-primary text-background font-display tracking-tight uppercase text-sm px-6 py-3 rounded-md hover:opacity-90 transition-opacity"
+          >
+            Open offers modal
+          </button>
+        </div>
+      </div>
+
+      {open && (
+        <OfferDetailModal
+          playerId={playerId}
+          onClose={() => setOpen(false)}
+          // 'preview-user' is treated as the seller of the card so
+          // the modal renders the accept-row UI variant too. iOwn flag
+          // is derived from cards prop matching playerId — pass an
+          // owned card to surface the seller chrome.
+          userId="preview-user"
+          cards={generateMockOwnedCards([getPlayerById(playerId)!])}
+          openOffers={mockOffers}
+          onRefresh={() => { /* no-op: nothing to refresh in preview */ }}
+          // No-op: in production the Marketplace shell owns the
+          // confirmation modal that this callback triggers. In
+          // preview we silently swallow the request — Accept / Cancel
+          // clicks register as visual feedback only, no follow-up
+          // confirm dialog renders.
+          setConfirmAction={() => {}}
+        />
+      )}
+    </div>
+  )
+}
+
 function MarketplaceScreen() {
   return (
     <div className="space-y-5">
@@ -468,14 +542,12 @@ function MarketplaceScreen() {
 }
 
 function OnboardingGatesScreen() {
-  // Each launcher mocks the necessary slice of useAppStore so the
-  // gate's visibility check passes. Components mount and run their
-  // real flows — actions that hit /api/* will fail in preview
-  // (no backend session), which is fine for a visual review pass.
-  // 'Reset' restores a logged-out store so the next launcher boots
-  // from a clean slate.
+  // AgeGate still mocks store state (it gates on store flags directly).
+  // GeoBanner + WelcomeBack now have previewMode props that bypass
+  // their API + localStorage paths cleanly — no store mutation needed.
   const [showAge, setShowAge] = useState(false)
-  const [showWelcome, setShowWelcome] = useState(false)
+  const [welcomePreview, setWelcomePreview] = useState<WelcomeBackPreview | null>(null)
+  const [geoPreview, setGeoPreview] = useState<GeoBannerPreview | null>(null)
 
   const launchAge = () => {
     useAppStore.setState({
@@ -486,56 +558,66 @@ function OnboardingGatesScreen() {
     setShowAge(true)
   }
 
+  // Sample welcome-back data — covers both branches of the JSX
+  // (items present vs no items, "you've been gone X days").
   const launchWelcome = () => {
-    useAppStore.setState({
-      isAuthenticated: true,
-      userId: "preview-user",
-      // Bypass session-dismiss flag so it can re-fire across reviews.
-      // Reading sessionStorage is browser-only; guard for SSR.
-      ...{},
+    setWelcomePreview({
+      shouldShow: true,
+      daysAway: 14,
+      displayName: "Vicente",
+      items: [
+        { id: "1", type: "settlement", title: "Group stage settled", message: "You earned $4.80 in Luka's Vision · #18 of 5,103", glyph: "settlement" },
+        { id: "2", type: "alert", title: "Mbappé locked you in", message: "MD3 vs ESP starts in 2h", glyph: "alert" },
+        { id: "3", type: "trade", title: "Offer received", message: "Someone offered $14 for your Pedri", glyph: "trade" },
+        { id: "4", type: "info", title: "Round 3 results", message: "You finished MD3 #247 of 8,420", glyph: "info" },
+      ],
     })
-    if (typeof window !== "undefined") {
-      window.sessionStorage.removeItem("tf-welcome-back-dismissed-this-session")
-    }
-    setShowWelcome(true)
   }
 
-  const resetStore = () => {
+  const resetAll = () => {
     useAppStore.setState({
       isAuthenticated: false,
       userId: null,
       termsAcceptedAt: undefined,
     })
     setShowAge(false)
-    setShowWelcome(false)
+    setWelcomePreview(null)
+    setGeoPreview(null)
   }
 
-  const gates: { name: string; what: string; trigger: string; launch?: () => void; note?: string }[] = [
+  const gates: { name: string; what: string; trigger: string; launchEl: React.ReactNode; note?: string }[] = [
     {
       name: "AgeGate",
       what: "First-login modal — confirms 18+ + Season Zero is free-to-play. Blocks accept until both checkboxes ticked.",
       trigger: "Logged in user with users.terms_accepted_at = null. Production check: useAppStore termsAcceptedAt === null.",
-      launch: launchAge,
-      note: "Accept button POSTs /api/user — will fail in preview (no session). Close the modal manually after visual review; click 'Reset' below.",
+      launchEl: <LaunchBtn onClick={launchAge}>Launch</LaunchBtn>,
+      note: "Accept button POSTs /api/user — will fail in preview (no session). Close the modal manually after visual review; click 'Reset all' below to clear store state.",
     },
     {
       name: "WelcomeBack",
       what: "Returning-user popup — shows up to 5 'what changed while you were away' line items. Fires once per session for users >7 days idle.",
       trigger: "Userid present + /api/welcome-back returns shouldShow=true. Production data: notifications since last_seen_at.",
-      launch: launchWelcome,
-      note: "Live fetch will fail in preview; the popup won't appear unless the API returns mock data. To see the JSX, point /api/welcome-back at a stub return.",
+      launchEl: <LaunchBtn onClick={launchWelcome}>Launch with sample data</LaunchBtn>,
     },
     {
       name: "GeoBanner",
       what: "Regional notice — informational, sticky on first dismiss. Targets DE / UK / GA / AZ / NY users.",
       trigger: "/api/geo returns a flagged country/region AND localStorage 'teamfooty.geoBannerDismissed.v1' is unset.",
-      note: "Couples to /api/geo + a localStorage flag — needs a previewMode prop to surface here. Skipped from this round; flagged as followup.",
+      launchEl: (
+        <div className="flex flex-wrap gap-1.5 justify-end">
+          <LaunchBtn small onClick={() => setGeoPreview({ country: "DE" })}>DE</LaunchBtn>
+          <LaunchBtn small onClick={() => setGeoPreview({ country: "GB" })}>GB</LaunchBtn>
+          <LaunchBtn small onClick={() => setGeoPreview({ country: "US", region: "GA" })}>US-GA</LaunchBtn>
+          <LaunchBtn small onClick={() => setGeoPreview({ country: "US", region: "NY" })}>US-NY</LaunchBtn>
+        </div>
+      ),
     },
     {
       name: "OnboardingGate",
       what: "First-run coach marks tour. Wraps CoachMarks; dismisses by setting onboardingCompleted in store.",
       trigger: "Logged in + onboardingCompleted=false. CoachMarks owns the tour UI.",
-      note: "CoachMarks has a heavier internal flow (multi-step tour with anchors). Best previewed against a real mounted page; skipped from this round.",
+      launchEl: <span className="mono uppercase text-[9px] tracking-[0.14em] text-text-quaternary">Followup</span>,
+      note: "CoachMarks has a heavier internal flow (multi-step tour with DOM anchors). Best previewed against a real mounted page; skipped from this round.",
     },
   ]
 
@@ -552,19 +634,7 @@ function OnboardingGatesScreen() {
               <p className="font-display tracking-tight text-lg text-text-primary">
                 {g.name}
               </p>
-              {g.launch ? (
-                <button
-                  type="button"
-                  onClick={g.launch}
-                  className="bg-primary text-background mono uppercase text-[10px] tracking-[0.14em] font-bold px-3 py-1.5 rounded-md hover:opacity-90 transition-opacity"
-                >
-                  Launch
-                </button>
-              ) : (
-                <span className="mono uppercase text-[9px] tracking-[0.14em] text-text-quaternary">
-                  Followup
-                </span>
-              )}
+              {g.launchEl}
             </div>
             <p className="text-[12px] text-text-secondary leading-relaxed">
               {g.what}
@@ -586,22 +656,38 @@ function OnboardingGatesScreen() {
 
       <div className="rounded-lg border border-dashed border-border-subtle p-4 flex items-center justify-between gap-4">
         <p className="text-[12px] text-muted leading-snug">
-          Launchers mutate the global useAppStore so the gates&apos; visibility
-          checks pass. Click <strong>Reset</strong> to restore a logged-out
-          store before navigating away.
+          AgeGate mutates useAppStore to surface; GeoBanner + WelcomeBack
+          use previewMode props that bypass their API/localStorage paths.
+          Click <strong>Reset all</strong> to clear state before navigating away.
         </p>
         <button
           type="button"
-          onClick={resetStore}
-          className="bg-surface-elevated text-text-primary border border-border-subtle mono uppercase text-[10px] tracking-[0.14em] font-bold px-3 py-1.5 rounded-md hover:bg-surface-raised transition-colors"
+          onClick={resetAll}
+          className="bg-surface-elevated text-text-primary border border-border-subtle mono uppercase text-[10px] tracking-[0.14em] font-bold px-3 py-1.5 rounded-md hover:bg-surface-raised transition-colors shrink-0"
         >
-          Reset
+          Reset all
         </button>
       </div>
 
       {showAge && <AgeGate />}
-      {showWelcome && <WelcomeBack />}
+      {welcomePreview && <WelcomeBack previewMode={welcomePreview} />}
+      {geoPreview && <GeoBanner previewMode={geoPreview} />}
     </div>
+  )
+}
+
+function LaunchBtn({ children, onClick, small }: { children: React.ReactNode; onClick: () => void; small?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "bg-primary text-background mono uppercase font-bold rounded-md hover:opacity-90 transition-opacity",
+        small ? "text-[9px] tracking-[0.12em] px-2 py-1" : "text-[10px] tracking-[0.14em] px-3 py-1.5",
+      )}
+    >
+      {children}
+    </button>
   )
 }
 

@@ -11,7 +11,7 @@
 //   <OfferRowsCarousel>    — paged list (5 per page) with inline
 //                            edit / create forms
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { getPlayerById } from "@/data/players"
 import { PlayerCardComponent } from "@/components/ui/player-card"
@@ -46,8 +46,24 @@ export function OfferDetailModal({
   const iOwnThisCard = cards.some((c) => c.playerId === playerId)
   const myOffer = playerOffers.find((oo) => oo.buyer_id === userId)
 
+  // Escape closes the modal — matches the keyboard idiom every other
+  // dialog in this app uses.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose()
+    }
+    document.addEventListener("keydown", onKey)
+    return () => document.removeEventListener("keydown", onKey)
+  }, [onClose])
+
   return (
-    <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={detailPlayer ? `Open offers for ${detailPlayer.name}` : "Open offers"}
+    >
       <div className="bg-card border border-card-border rounded-xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="pt-6 text-center">
           <h3 className="text-lg font-bold text-foreground mb-3">{detailPlayer?.name}</h3>

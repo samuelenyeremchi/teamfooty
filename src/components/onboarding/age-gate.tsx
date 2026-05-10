@@ -204,7 +204,9 @@ function CheckTile({
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
         className="sr-only"
-        aria-label={title}
+        // No aria-label override — the wrapping <label> names the
+        // input from its visible content (title + subtitle), so AT
+        // reads the full context, not just the headline.
       />
       <span className="min-w-0 flex-1">
         <span className="block text-text-primary text-[14px] font-semibold leading-snug">{title}</span>

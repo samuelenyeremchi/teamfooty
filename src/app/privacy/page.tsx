@@ -9,6 +9,7 @@
 // regions).
 
 import type { Metadata } from "next"
+import Link from "next/link"
 import { Brandmark } from "@/components/ui/brandmark"
 
 export const metadata: Metadata = {
@@ -24,9 +25,9 @@ export default function PrivacyPage() {
     <main className="min-h-screen bg-background text-foreground">
       <header className="border-b border-border-subtle px-5 md:px-10 pt-6 md:pt-10 pb-6">
         <div className="max-w-3xl mx-auto">
-          <a href="/" className="inline-block mb-6">
+          <Link href="/" className="inline-block mb-6">
             <Brandmark variant="horizontal" size="md" />
-          </a>
+          </Link>
           <div className="eyebrow mb-2">Legal · {LAST_UPDATED}</div>
           <h1 className="font-display leading-none text-text-primary text-3xl md:text-[44px]">
             Privacy Policy

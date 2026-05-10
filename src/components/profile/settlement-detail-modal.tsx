@@ -6,7 +6,7 @@
 // Per design spec round 4. Two reframes per outcome:
 //   - Paid: shows placement card with rank + amount, "How it
 //     breaks down" math, optional curve viz.
-//   - Outside paying ranks: reframes "what got paid · top N
+//   - Outside the prize tiers: reframes "what got paid · top N
 //     paid · keep going for the final."
 //
 // Wallet address is captured at settlement time and stored on the
@@ -87,7 +87,7 @@ export function SettlementDetailModal({ detail, onClose }: SettlementDetailModal
               {detail.compName} · {stageLabel}
             </div>
             <h2 className="font-display text-2xl mt-1.5 text-text-primary">
-              {isPaid ? "Settlement complete" : "Outside paying ranks"}
+              {isPaid ? "Settlement complete" : "Outside the prize tiers"}
             </h2>
           </div>
           <button

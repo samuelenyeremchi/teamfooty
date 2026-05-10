@@ -39,6 +39,16 @@ const POSITION_TINT: Record<Position, string> = {
   FWD: "bg-rose-500/15 text-rose-400 border-rose-500/30",
 }
 
+// Full position word for screen readers — the visible 2-3 letter
+// chip ('GK', 'MID') is short for visual density, but reads as a
+// stub on assistive tech without expansion.
+const POSITION_LABEL: Record<Position, string> = {
+  GK:  "Goalkeeper",
+  DEF: "Defender",
+  MID: "Midfielder",
+  FWD: "Forward",
+}
+
 function formatPoints(n: number): string {
   const rounded = Math.round(n * 10) / 10
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
@@ -90,6 +100,7 @@ export function RoundPeek({
               {sorted.map((c) => (
                 <li key={c.playerId} className="flex items-center gap-3 py-1">
                   <span
+                    aria-label={POSITION_LABEL[c.position]}
                     className={cn(
                       // Fixed width so 2-letter codes (GK) line up
                       // with 3-letter codes (MID/DEF/FWD) — otherwise

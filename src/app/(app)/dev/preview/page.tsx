@@ -47,6 +47,7 @@ import { CompositeCardModal } from "@/components/ui/composite-card-modal"
 import { SettlementDetailModal, type SettlementDetail } from "@/components/profile/settlement-detail-modal"
 import { AgeGate } from "@/components/onboarding/age-gate"
 import { WelcomeBack } from "@/components/onboarding/welcome-back"
+import { Marketplace } from "@/components/marketplace/marketplace"
 import { useAppStore } from "@/lib/store"
 import { PlayerDetail } from "@/components/players/player-detail"
 import { LogsSection } from "@/components/team/logs-section"
@@ -73,7 +74,7 @@ const PREVIEW_PLAYER_IDS: { id: string; positionLabel: string }[] = [
   { id: "e-gk-1",   positionLabel: "GK · Courtois" },
 ]
 
-type ScreenId = "wallet" | "leaderboard" | "claim-hero" | "player-detail" | "team-logs" | "team-analyze" | "lock-countdown" | "lock-banner" | "pack-opening" | "card-modal" | "settlement-modal" | "onboarding-gates"
+type ScreenId = "wallet" | "leaderboard" | "claim-hero" | "player-detail" | "team-logs" | "team-analyze" | "lock-countdown" | "lock-banner" | "pack-opening" | "card-modal" | "settlement-modal" | "onboarding-gates" | "marketplace"
 
 const SCREENS: { id: ScreenId; label: string; description: string }[] = [
   { id: "wallet",            label: "Wallet · sealed packs",   description: "Where claimed reward packs live until S26/27 unlocks them." },
@@ -88,6 +89,7 @@ const SCREENS: { id: ScreenId; label: string; description: string }[] = [
   { id: "card-modal",        label: "Composite card modal",    description: "4-slide read-only card detail — face → bio → positions → key stats. Pick a player to inspect; modal opens on the chosen slide." },
   { id: "settlement-modal",  label: "Settlement modal",        description: "Post-WC payout breakdown — winner / mid-tier paid / outside paying ranks, group vs final phase. Each archetype side-by-side." },
   { id: "onboarding-gates",  label: "Onboarding gates",        description: "AgeGate · GeoBanner · WelcomeBack · OnboardingGate. Each launcher mocks the store state needed to surface that gate; close to return." },
+  { id: "marketplace",       label: "Marketplace shell",       description: "The full /marketplace page mounted inline. Browse / My Cards / Open Offers / Barter / Activity tabs. Empty states + chrome render against the live API; full interactivity needs a backend session." },
 ]
 
 const TOURNAMENT_SHORT = "WC '26"
@@ -250,6 +252,10 @@ export default function PreviewPage() {
 
         {screen === "onboarding-gates" && (
           <OnboardingGatesScreen />
+        )}
+
+        {screen === "marketplace" && (
+          <MarketplaceScreen />
         )}
       </main>
     </div>
@@ -425,6 +431,40 @@ function buildAnalyzeCards(comp: CompMeta) {
   const def = ALL_PLAYERS.find((p) => p.position === "DEF")
   const gk  = ALL_PLAYERS.find((p) => p.position === "GK")
   return generateMockOwnedCards([fwd, mid, def, gk].filter((p): p is Player => Boolean(p)))
+}
+
+function MarketplaceScreen() {
+  return (
+    <div className="space-y-5">
+      <p className="mono uppercase text-[10px] tracking-[0.18em] text-text-quaternary">
+        Marketplace · /marketplace shell mounted inline
+      </p>
+
+      <div className="rounded-lg border border-dashed border-border-subtle p-4 bg-state-warning/5">
+        <p className="mono uppercase text-[10px] tracking-[0.14em] text-state-warning font-semibold">
+          Preview note
+        </p>
+        <p className="text-[12px] text-text-secondary leading-relaxed mt-2">
+          The full marketplace shell mounts here against the live
+          /api/listings + /api/offers + /api/activity endpoints. Without
+          a backend session, listings will be empty and tabs may show
+          empty states — review chrome, filters, sort menu, tab strip,
+          and visual hierarchy. Sub-surfaces (offer detail modal, barter
+          negotiate) exercise their own mock-data props in production
+          flow; deep-dive previews of those can come in a follow-up.
+        </p>
+      </div>
+
+      {/* Embed the real /marketplace shell. Marketplace is a normal
+          client component — useSearchParams + useRouter both resolve
+          against the current /dev/preview route, which is fine because
+          marketplace state is URL-driven via query params and we're
+          not actually navigating. */}
+      <div className="rounded-lg border border-border-subtle overflow-hidden">
+        <Marketplace />
+      </div>
+    </div>
+  )
 }
 
 function OnboardingGatesScreen() {

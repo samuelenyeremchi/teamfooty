@@ -41,6 +41,8 @@ import { LeaderboardDistroLegend } from "@/components/leaderboard/leaderboard-di
 import { Leaderboard } from "@/components/leaderboard/leaderboard"
 import { LockCountdown } from "@/components/team/lock-countdown"
 import { LockBanner, type LockBannerRound } from "@/components/ui/lock-banner"
+import { PackOpening } from "@/components/pack/pack-opening"
+import { generatePack } from "@/lib/pack-generator"
 import { PlayerDetail } from "@/components/players/player-detail"
 import { LogsSection } from "@/components/team/logs-section"
 import { AnalyzeSection } from "@/components/team/analyze-section"
@@ -66,7 +68,7 @@ const PREVIEW_PLAYER_IDS: { id: string; positionLabel: string }[] = [
   { id: "e-gk-1",   positionLabel: "GK · Courtois" },
 ]
 
-type ScreenId = "wallet" | "leaderboard" | "claim-hero" | "player-detail" | "team-logs" | "team-analyze" | "lock-countdown" | "lock-banner"
+type ScreenId = "wallet" | "leaderboard" | "claim-hero" | "player-detail" | "team-logs" | "team-analyze" | "lock-countdown" | "lock-banner" | "pack-opening"
 
 const SCREENS: { id: ScreenId; label: string; description: string }[] = [
   { id: "wallet",          label: "Wallet · sealed packs",   description: "Where claimed reward packs live until S26/27 unlocks them." },
@@ -77,6 +79,7 @@ const SCREENS: { id: ScreenId; label: string; description: string }[] = [
   { id: "team-analyze",    label: "Team · analyze",          description: "Team page Analyze section — pick a player to drill into their match log + comp-aware summary line." },
   { id: "lock-countdown",  label: "Lock countdown",          description: "The 'Locks in Xh Ym' chip that surfaces on /team chrome — every urgency state side-by-side, full + compact variants." },
   { id: "lock-banner",     label: "Lock banner",             description: "Persistent strip under the navbar — every lifecycle state stacked: pre-tournament gate, urgency tones, mid-round hidden, between-rounds." },
+  { id: "pack-opening",    label: "Pack opening",            description: "New-user starter pack flow — sealed → reveal → complete → comps handoff. Click to launch the fullscreen experience against a mock pack." },
 ]
 
 const TOURNAMENT_SHORT = "WC '26"
@@ -223,6 +226,10 @@ export default function PreviewPage() {
 
         {screen === "lock-banner" && (
           <LockBannerScreen />
+        )}
+
+        {screen === "pack-opening" && (
+          <PackOpeningScreen />
         )}
       </main>
     </div>
@@ -398,6 +405,68 @@ function buildAnalyzeCards(comp: CompMeta) {
   const def = ALL_PLAYERS.find((p) => p.position === "DEF")
   const gk  = ALL_PLAYERS.find((p) => p.position === "GK")
   return generateMockOwnedCards([fwd, mid, def, gk].filter((p): p is Player => Boolean(p)))
+}
+
+function PackOpeningScreen() {
+  // Each click of "Open mock pack" mints a fresh Pack so designers
+  // can review the per-card commentary against varying rank pulls.
+  // Stored in state so the open animation always runs against the
+  // pack the user just minted, not a stale one.
+  const [pack, setPack] = useState<ReturnType<typeof generatePack> | null>(null)
+
+  const launch = () => {
+    setPack(generatePack(`preview-${Date.now()}`))
+  }
+
+  return (
+    <div className="space-y-6">
+      <p className="mono uppercase text-[10px] tracking-[0.18em] text-text-quaternary">
+        PackOpening · new-user flow (sealed → reveal → complete → comps)
+      </p>
+
+      <div className="rounded-lg border border-border-subtle bg-surface-base p-8 text-center">
+        <p className="font-display uppercase tracking-tight text-xl text-text-primary">
+          Mint + open a starter pack
+        </p>
+        <p className="text-[13px] text-text-secondary mt-2 leading-relaxed max-w-md mx-auto">
+          Generates a fresh 11-card pack via the production
+          pack-generator (rarity curves + position spread are
+          identical to live mints). Launches the same overlay users
+          see in production. Close any phase to return here; click
+          again to see a different pull.
+        </p>
+        <div className="mt-6">
+          <button
+            type="button"
+            onClick={launch}
+            className="bg-primary text-background font-display tracking-tight uppercase text-sm px-6 py-3 rounded-md hover:opacity-90 transition-opacity"
+          >
+            Open mock pack
+          </button>
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-dashed border-border-subtle p-4">
+        <p className="mono uppercase text-[10px] tracking-[0.18em] text-text-quaternary">
+          Phases
+        </p>
+        <ol className="text-[12px] text-text-secondary mt-2 space-y-1 leading-relaxed list-decimal pl-5">
+          <li><strong>Sealed</strong> · newsprint pack art, single tap to begin.</li>
+          <li><strong>Opening</strong> · brief shake + scale animation (1.5s).</li>
+          <li><strong>Revealing</strong> · one card at a time with rank-tinted ray-burst backdrop. Sticky-bottom CTA advances; skip jumps straight to the haul.</li>
+          <li><strong>Complete</strong> · scoreboard panel (World Class · Elite · Others) + grid of every card in the pull.</li>
+          <li><strong>Competitions</strong> · 6-comp tile grid showing prefill status. Primary CTA hands off to /team in production; here it just closes the overlay.</li>
+        </ol>
+      </div>
+
+      {pack && (
+        <PackOpening
+          pack={pack}
+          onComplete={() => setPack(null)}
+        />
+      )}
+    </div>
+  )
 }
 
 function LockBannerScreen() {

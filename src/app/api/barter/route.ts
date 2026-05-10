@@ -194,7 +194,7 @@ export async function POST(req: NextRequest) {
         }
 
         const wantedPlayer = getPlayerById(barter.wanted_player_id)
-        await notifyUser(barter.proposer_id, "offer_accepted", "Barter Accepted!", `Your barter for ${wantedPlayer?.shortName || "a card"} was accepted!`, {
+        await notifyUser(barter.proposer_id, "offer_accepted", "Barter accepted", `Your barter for ${wantedPlayer?.shortName || "a card"} was accepted`, {
           playerId: barter.wanted_player_id, playerName: wantedPlayer?.shortName,
         }).catch((e) => logger.warn("Barter side-effect failed", { error: String(e) }))
 
@@ -275,7 +275,7 @@ export async function POST(req: NextRequest) {
         // Notify the other party
         const otherUserId = isProposer ? barter.counter_by : barter.proposer_id
         if (otherUserId) {
-          await notifyUser(otherUserId, "offer_received", "Counter Offer", "New counter-offer on your barter. Check your offers!", {
+          await notifyUser(otherUserId, "offer_received", "Counter offer", "New counter on your barter — check your offers", {
             playerId: barter.wanted_player_id,
           }).catch((e) => logger.warn("Barter side-effect failed", { error: String(e) }))
         }
@@ -370,7 +370,7 @@ export async function POST(req: NextRequest) {
         }).eq("id", acceptCounterId)
         await db.from("barter_messages").insert({ barter_offer_id: acceptCounterId, sender_id: userId, message_type: "accept" })
 
-        if (otherParty) await notifyUser(otherParty, "offer_accepted", "Barter Complete!", "Your barter negotiation concluded. Cards swapped!", {
+        if (otherParty) await notifyUser(otherParty, "offer_accepted", "Barter settled", "Your barter is done — cards swapped", {
           playerId: barter.wanted_player_id,
         }).catch((e) => logger.warn("Barter side-effect failed", { error: String(e) }))
 
@@ -585,7 +585,7 @@ export async function POST(req: NextRequest) {
             offeredCardIds.map((cardId: string) => ({ barter_offer_id: offer.id, card_id: cardId }))
           )
           const player = getPlayerById(target.player_id)
-          await notifyUser(target.owner_id, "offer_received", "Barter Offer", `Someone wants to trade for your ${player?.shortName || "card"}`, {
+          await notifyUser(target.owner_id, "offer_received", "Barter offer", `Someone wants to trade for your ${player?.shortName || "card"}`, {
             cardId: targetCardId, playerId: target.player_id, playerName: player?.shortName,
           }).catch((e) => logger.warn("Barter side-effect failed", { error: String(e) }))
         }

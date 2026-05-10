@@ -1,5 +1,5 @@
 // Terms of Service — starting draft. Tracks the actual game model:
-// Season Zero is non-cash (mock USDC, exclusive packs/cards as
+// Season Zero is non-cash (test-USDC, exclusive packs/cards as
 // rewards), Season 26/27+ may include real cash payouts. Marketplace
 // fees, on-chain ownership, and acceptable-use rules.
 //
@@ -107,7 +107,7 @@ export default function TermsPage() {
               in-app marketplace.
             </li>
             <li>
-              Cash trades (buy/sell with mock USDC during Season Zero, real USDC
+              Cash trades (buy/sell with test-USDC during Season Zero, real USDC
               from Season 26/27 onward) carry a <strong>6% fee</strong> on the sale
               price, paid by the seller.
             </li>
@@ -125,7 +125,7 @@ export default function TermsPage() {
         <Section id="payouts" title="Payouts and rewards">
           <p>
             <strong>Season Zero (World Cup 2026) is a non-cash season.</strong> The
-            balance you see in-app is mock USDC. No cash, USDC, or other currency
+            balance you see in-app is test-USDC. No cash, USDC, or other currency
             leaves the platform during Season Zero. The dollar figure beside listings,
             offers, and the prize pool is a <em>preview</em> of how the same mechanic
             will work in Season 26/27 onward — it accumulates but pays out in cards
@@ -148,7 +148,7 @@ export default function TermsPage() {
               in advance).
             </li>
             <li>
-              <strong>In-game balance (mock USDC)</strong> usable on the marketplace
+              <strong>In-game balance (test-USDC)</strong> usable on the marketplace
               for buying, selling, and offering on cards. Marketplace fees feed the
               prize pool counter for transparency.
             </li>

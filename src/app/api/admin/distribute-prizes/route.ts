@@ -223,7 +223,7 @@ export async function POST(req: NextRequest) {
           p.userId,
           "reward_queued",
           `Season Zero reward unlocked`,
-          `You finished ${phase === "group" ? "the group stage" : "the tournament"} ranked #${p.rank}. You've earned ${rewardLabel(p.rewardType)}.`,
+          `You finished ${phase === "group" ? "the group stage" : "the tournament"} ranked #${p.rank} — you've earned ${rewardLabel(p.rewardType)}`,
           { phase, rank: p.rank, rewardType: p.rewardType, tier: p.tierLabel },
         )
       ))

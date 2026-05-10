@@ -51,7 +51,7 @@ export function formatRelativeExpiry(iso: string | null | undefined): string | n
 export const WORLD_CUP_START = new Date("2026-06-11T00:00:00Z")
 
 // Game balance constants
-export const FAUCET_AMOUNT = 100 // $100 mock USDC — one-time per user for Season Zero
+export const FAUCET_AMOUNT = 100 // $100 test-USDC — one-time per user for Season Zero
 export const MAX_CARDS_PER_USER = 30
 
 // Marketplace fee — 6% per cash trade. The 6% splits 1% (platform

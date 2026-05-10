@@ -90,7 +90,7 @@ export default function RulesPage() {
           </p>
           <Subhead>Season Zero · World Cup 2026</Subhead>
           <p className="text-sm text-text-secondary leading-relaxed">
-            Prize pool payouts for Season Zero are in <strong>mock USDC</strong>.
+            Prize pool payouts for Season Zero are in <strong>test-USDC</strong>.
             The system shows exactly how it will work when the app goes live
             with real cash in the 26/27 season. However, leaders in the Season
             Zero competitions will win <strong>guaranteed packs and cards</strong>{" "}
@@ -266,7 +266,7 @@ export default function RulesPage() {
           <p className="text-sm text-text-secondary leading-relaxed">
             Prize pool payouts happen at the <strong>end of the tournament</strong>.
             Performance is weighted: <strong>40% group stage, 60% knockouts</strong>.
-            Currency is <strong>mock USDC</strong> for Season Zero — real cash
+            Currency is <strong>test-USDC</strong> for Season Zero — real cash
             arrives in Season 26/27 with the same mechanic. Leaders in each
             Season Zero competition also win <strong>guaranteed packs and
             cards</strong> ahead of the 26/27 season.

@@ -108,21 +108,24 @@ export async function notifyUser(
  */
 type CardContext = { cardId?: string; playerId?: string; playerName?: string }
 
-// Pre-built notification creators
+// Pre-built notification creators.
+// Convention: titles are sentence case, no exclamation marks.
+// Bodies don't end with punctuation (push notifications truncate
+// in OS chrome; trailing periods are visual debt).
 export async function notifyCardSold(sellerId: string, playerName: string, price: number, ctx: CardContext = {}) {
-  await notifyUser(sellerId, "trade_sold", "Card Sold!", `Your ${playerName} card sold for $${price.toFixed(2)}`, { price, playerName, ...ctx })
+  await notifyUser(sellerId, "trade_sold", "Card sold", `Your ${playerName} card sold for $${price.toFixed(2)}`, { price, playerName, ...ctx })
 }
 
 export async function notifyCardBought(buyerId: string, playerName: string, price: number, ctx: CardContext = {}) {
-  await notifyUser(buyerId, "trade_bought", "Card Purchased", `You bought ${playerName} for $${price.toFixed(2)}`, { price, playerName, ...ctx })
+  await notifyUser(buyerId, "trade_bought", "Card bought", `You bought ${playerName} for $${price.toFixed(2)}`, { price, playerName, ...ctx })
 }
 
 export async function notifyOfferReceived(ownerId: string, playerName: string, amount: number, ctx: CardContext = {}) {
-  await notifyUser(ownerId, "offer_received", "New Offer", `Someone offered $${amount.toFixed(2)} for your ${playerName}`, { amount, playerName, ...ctx })
+  await notifyUser(ownerId, "offer_received", "New offer", `Someone offered $${amount.toFixed(2)} for your ${playerName}`, { amount, playerName, ...ctx })
 }
 
 export async function notifyOfferAccepted(buyerId: string, playerName: string, amount: number, ctx: CardContext = {}) {
-  await notifyUser(buyerId, "offer_accepted", "Offer Accepted!", `Your offer of $${amount.toFixed(2)} for ${playerName} was accepted`, { amount, playerName, ...ctx })
+  await notifyUser(buyerId, "offer_accepted", "Offer accepted", `Your offer of $${amount.toFixed(2)} for ${playerName} was accepted`, { amount, playerName, ...ctx })
 }
 
 /** Settlement complete — payout worker fires this after a successful
@@ -143,7 +146,7 @@ export async function notifySettlementDelivered(opts: {
     userId,
     "settlement_paid",
     `${stageLabel} settled · ${compName}`,
-    `You placed #${rank.toLocaleString()} of ${totalEntries.toLocaleString()} · earned $${amountUsdc.toFixed(2)} test USDC`,
+    `You placed #${rank.toLocaleString()} of ${totalEntries.toLocaleString()} · earned $${amountUsdc.toFixed(2)} test-USDC`,
     { compId, compName, stage, rank, totalEntries, amountUsdc, txHash },
   )
 }
@@ -190,7 +193,7 @@ export async function notifyRoundLockApproaching(opts: {
     userId,
     "round_lock_approaching",
     `${roundLabel} locks in ${urgency}`,
-    `${compName} picks freeze when the round locks. Customize now to lock in your lineup.`,
+    `${compName} picks freeze when the round locks — customize now to lock in your lineup`,
     { compId, compName, roundLabel, threshold },
   )
 }

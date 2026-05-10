@@ -216,7 +216,9 @@ export function BarterTab({
               <Button size="sm" variant="outline" onClick={() => loadBarterOffers(offerPlayer || undefined)}>Refresh</Button>
             </div>
             {barterLoadError && (
-              <p className="text-state-danger text-sm mb-3">{barterLoadError}</p>
+              <div className="bg-state-danger/10 border border-state-danger/20 rounded-md px-3 py-2 text-state-danger text-sm mb-3">
+                {barterLoadError}
+              </div>
             )}
             {barterOffers.length === 0 && !barterLoadError ? (
               <EmptyState

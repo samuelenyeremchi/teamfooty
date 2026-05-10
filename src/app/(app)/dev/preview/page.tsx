@@ -883,7 +883,7 @@ function SettlementModalScreen() {
             <p className="text-[12px] text-text-secondary mt-1">
               #{c.detail.rank.toLocaleString()} of {c.detail.totalEntries.toLocaleString()} ·{" "}
               {c.detail.amountUsdc > 0
-                ? `$${c.detail.amountUsdc.toFixed(2)} test USDC`
+                ? `$${c.detail.amountUsdc.toFixed(2)} test-USDC`
                 : "Outside top 10%"}
             </p>
             <p className="mono uppercase text-[9px] tracking-[0.14em] text-primary mt-3">

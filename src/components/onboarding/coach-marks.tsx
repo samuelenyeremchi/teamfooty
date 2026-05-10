@@ -67,8 +67,8 @@ const STEPS: Step[] = [
   {
     Icon: Trophy,
     tint: "var(--rank-worldclass)",
-    title: "Mock-USDC payouts during WC",
-    body: "Prize pools pay out in mock USDC at the end of the tournament — 40% weighted to group stage, 60% to knockouts. Real cash arrives Season 26/27 with the same mechanic. Top performers also win guaranteed packs and Elite cards for next season.",
+    title: "Test-USDC payouts during WC",
+    body: "Prize pools pay out in test-USDC at the end of the tournament — 40% weighted to group stage, 60% to knockouts. Real cash arrives Season 26/27 with the same mechanic. Top performers also win guaranteed packs and Elite cards for next season.",
     cta: { label: "See the rules", href: "/rules" },
   },
 ]

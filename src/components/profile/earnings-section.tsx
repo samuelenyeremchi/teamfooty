@@ -4,7 +4,7 @@
 // received this season, grouped by stage. Per design spec round 4:
 //
 // EARNINGS THIS SEASON
-// $14.20 test USDC across 6 settlements
+// $14.20 test-USDC across 6 settlements
 //
 // Group stage payouts:
 //   Vicente's Patience      Top 3% · #84      $4.50
@@ -32,6 +32,12 @@ export function EarningsSection() {
   const { userId } = useAppStore()
   const [data, setData] = useState<EarningsResponse | null>(null)
   const [loading, setLoading] = useState(true)
+  // Track fetch failure separately from null data so the UI can
+  // distinguish "no settlements yet" (data exists, items empty) from
+  // "couldn't load" (data null + error true). Without this the
+  // component used to render the same eyebrow+zero state in both
+  // cases, hiding network failures from the user.
+  const [error, setError] = useState(false)
   const [selected, setSelected] = useState<SettlementDetail | null>(null)
 
   useEffect(() => {
@@ -42,8 +48,9 @@ export function EarningsSection() {
       .then((d: EarningsResponse) => {
         if (cancelled) return
         setData(d)
+        setError(false)
       })
-      .catch(() => { if (!cancelled) setData(null) })
+      .catch(() => { if (!cancelled) { setData(null); setError(true) } })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
   }, [userId])
@@ -64,7 +71,18 @@ export function EarningsSection() {
         </div>
 
         {loading ? (
-          <div className="text-muted text-sm py-2">Loading…</div>
+          <div className="text-muted text-sm py-2">Loading earnings…</div>
+        ) : error ? (
+          <div className="bg-state-danger/10 border border-state-danger/20 rounded-md px-3 py-2 text-state-danger text-sm">
+            Couldn&apos;t load earnings.{" "}
+            <button
+              type="button"
+              className="underline underline-offset-2 hover:opacity-80"
+              onClick={() => window.location.reload()}
+            >
+              Retry
+            </button>
+          </div>
         ) : data && data.items.length > 0 && (
           <>
             <StageBlock

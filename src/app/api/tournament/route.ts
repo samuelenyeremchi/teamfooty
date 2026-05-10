@@ -1,5 +1,6 @@
-import { NextResponse } from "next/server"
+import { NextRequest, NextResponse } from "next/server"
 import { getActiveTournament, getStandings } from "@/lib/tournament-data"
+import { enforceRateLimit } from "@/lib/rate-limit"
 
 // GET /api/tournament
 //
@@ -14,7 +15,10 @@ import { getActiveTournament, getStandings } from "@/lib/tournament-data"
 // the mock-tourney cycle starts, tournament-data.ts will swap source
 // without changing this route's contract.
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const rl = await enforceRateLimit(req, "read")
+  if (rl) return rl
+
   const bundle = getActiveTournament()
   const standings = getStandings()
 

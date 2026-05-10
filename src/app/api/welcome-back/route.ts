@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { verifyAuth } from "@/lib/api-auth"
 import { logger } from "@/lib/logger"
+import { enforceRateLimit } from "@/lib/rate-limit"
 
 // /api/welcome-back
 //
@@ -43,6 +44,9 @@ function glyphForType(type: string): WelcomeBackItem["glyph"] {
 }
 
 export async function GET(req: NextRequest) {
+  const rl = await enforceRateLimit(req, "read")
+  if (rl) return rl
+
   const db = getServiceClient()
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
 
@@ -114,6 +118,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const rl = await enforceRateLimit(req, "mutation")
+  if (rl) return rl
+
   const db = getServiceClient()
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
 

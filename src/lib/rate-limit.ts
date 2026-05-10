@@ -51,6 +51,11 @@ const RATE_LIMITS = {
   admin: { limit: 30, window: "1 m" as const },
   /** Generic mutating user endpoints (squad save, user update, notifications). */
   mutation: { limit: 60, window: "1 m" as const },
+  /** Read-heavy public endpoints (leaderboard, tournament, dashboard).
+   *  More permissive than mutation since a typical page-load can chain
+   *  several reads + a refresh doubles that. Caps abusive scrapers
+   *  without locking out a user who reloads the page repeatedly. */
+  read: { limit: 120, window: "1 m" as const },
   /** Trade-flow endpoints (list / buy / offer / barter / burn) — expensive RPCs behind them. */
   trade: { limit: 20, window: "1 m" as const },
   /** Mint / on-chain flows — gas-bound on our side. */

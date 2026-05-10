@@ -44,6 +44,7 @@ import { LockBanner, type LockBannerRound } from "@/components/ui/lock-banner"
 import { PackOpening } from "@/components/pack/pack-opening"
 import { generatePack } from "@/lib/pack-generator"
 import { CompositeCardModal } from "@/components/ui/composite-card-modal"
+import { SettlementDetailModal, type SettlementDetail } from "@/components/profile/settlement-detail-modal"
 import { PlayerDetail } from "@/components/players/player-detail"
 import { LogsSection } from "@/components/team/logs-section"
 import { AnalyzeSection } from "@/components/team/analyze-section"
@@ -69,19 +70,20 @@ const PREVIEW_PLAYER_IDS: { id: string; positionLabel: string }[] = [
   { id: "e-gk-1",   positionLabel: "GK · Courtois" },
 ]
 
-type ScreenId = "wallet" | "leaderboard" | "claim-hero" | "player-detail" | "team-logs" | "team-analyze" | "lock-countdown" | "lock-banner" | "pack-opening" | "card-modal"
+type ScreenId = "wallet" | "leaderboard" | "claim-hero" | "player-detail" | "team-logs" | "team-analyze" | "lock-countdown" | "lock-banner" | "pack-opening" | "card-modal" | "settlement-modal"
 
 const SCREENS: { id: ScreenId; label: string; description: string }[] = [
-  { id: "wallet",          label: "Wallet · sealed packs",   description: "Where claimed reward packs live until S26/27 unlocks them." },
-  { id: "leaderboard",     label: "Leaderboard + distro",    description: "Top of the leaderboard with the prize map underneath." },
-  { id: "claim-hero",      label: "Claim hero (single)",     description: "One reward in hero mode — the post-WC celebration moment." },
-  { id: "player-detail",   label: "Player detail",           description: "The 'see more' page from the composite-card-modal — bio, hexagon, tournament stats, performance log." },
-  { id: "team-logs",       label: "Team · logs",             description: "Team page Logs section — points per round bar chart for the selected comp." },
-  { id: "team-analyze",    label: "Team · analyze",          description: "Team page Analyze section — pick a player to drill into their match log + comp-aware summary line." },
-  { id: "lock-countdown",  label: "Lock countdown",          description: "The 'Locks in Xh Ym' chip that surfaces on /team chrome — every urgency state side-by-side, full + compact variants." },
-  { id: "lock-banner",     label: "Lock banner",             description: "Persistent strip under the navbar — every lifecycle state stacked: pre-tournament gate, urgency tones, mid-round hidden, between-rounds." },
-  { id: "pack-opening",    label: "Pack opening",            description: "New-user starter pack flow — sealed → reveal → complete → comps handoff. Click to launch the fullscreen experience against a mock pack." },
-  { id: "card-modal",      label: "Composite card modal",    description: "4-slide read-only card detail — face → bio → positions → key stats. Pick a player to inspect; modal opens on the chosen slide." },
+  { id: "wallet",            label: "Wallet · sealed packs",   description: "Where claimed reward packs live until S26/27 unlocks them." },
+  { id: "leaderboard",       label: "Leaderboard + distro",    description: "Top of the leaderboard with the prize map underneath." },
+  { id: "claim-hero",        label: "Claim hero (single)",     description: "One reward in hero mode — the post-WC celebration moment." },
+  { id: "player-detail",     label: "Player detail",           description: "The 'see more' page from the composite-card-modal — bio, hexagon, tournament stats, performance log." },
+  { id: "team-logs",         label: "Team · logs",             description: "Team page Logs section — points per round bar chart for the selected comp." },
+  { id: "team-analyze",      label: "Team · analyze",          description: "Team page Analyze section — pick a player to drill into their match log + comp-aware summary line." },
+  { id: "lock-countdown",    label: "Lock countdown",          description: "The 'Locks in Xh Ym' chip that surfaces on /team chrome — every urgency state side-by-side, full + compact variants." },
+  { id: "lock-banner",       label: "Lock banner",             description: "Persistent strip under the navbar — every lifecycle state stacked: pre-tournament gate, urgency tones, mid-round hidden, between-rounds." },
+  { id: "pack-opening",      label: "Pack opening",            description: "New-user starter pack flow — sealed → reveal → complete → comps handoff. Click to launch the fullscreen experience against a mock pack." },
+  { id: "card-modal",        label: "Composite card modal",    description: "4-slide read-only card detail — face → bio → positions → key stats. Pick a player to inspect; modal opens on the chosen slide." },
+  { id: "settlement-modal",  label: "Settlement modal",        description: "Post-WC payout breakdown — winner / mid-tier paid / outside paying ranks, group vs final phase. Each archetype side-by-side." },
 ]
 
 const TOURNAMENT_SHORT = "WC '26"
@@ -236,6 +238,10 @@ export default function PreviewPage() {
 
         {screen === "card-modal" && (
           <CardModalScreen />
+        )}
+
+        {screen === "settlement-modal" && (
+          <SettlementModalScreen />
         )}
       </main>
     </div>
@@ -411,6 +417,131 @@ function buildAnalyzeCards(comp: CompMeta) {
   const def = ALL_PLAYERS.find((p) => p.position === "DEF")
   const gk  = ALL_PLAYERS.find((p) => p.position === "GK")
   return generateMockOwnedCards([fwd, mid, def, gk].filter((p): p is Player => Boolean(p)))
+}
+
+function SettlementModalScreen() {
+  // Four archetypal settlements covering the cells of the 2x2:
+  //   (group / final) × (paid / outside-paying-ranks).
+  // Each variant is the shape returned by /api/user-earnings →
+  // /api/settlement-detail; we stub them statically here so the
+  // copy + chrome can be reviewed without a backend round-trip.
+  // Lazy useState init — runs once at mount and is treated as pure
+  // by the React 19 lint (impure reads inside render bodies / hook
+  // factories are flagged otherwise). All deliveredAt offsets are
+  // relative to this snapshot.
+  const [mountNow] = useState(() => Date.now())
+  const cases = useMemo<{ label: string; detail: SettlementDetail }[]>(() => {
+    const now = mountNow
+    return [
+    {
+      label: "Final · winner",
+      detail: {
+        id: "settle_winner",
+        compId: "wc2026-vicentes",
+        compName: "Vicente's Patience",
+        phase: "final",
+        rank: 1,
+        amountUsdc: 4250.00,
+        status: "delivered",
+        deliveredAt: new Date(now -6 * 60 * 60_000).toISOString(),
+        txHash: "0x7c3a5b9d4e21a6b8c5f0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2",
+        walletAddress: "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045",
+        totalEntries: 8420,
+        placesPaid: 842,
+      },
+    },
+    {
+      label: "Final · paid (mid)",
+      detail: {
+        id: "settle_mid",
+        compId: "wc2026-cristianos",
+        compName: "Cristiano's Verdict",
+        phase: "final",
+        rank: 247,
+        amountUsdc: 12.40,
+        status: "delivered",
+        deliveredAt: new Date(now -3 * 60 * 60_000).toISOString(),
+        txHash: "0x4a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b",
+        walletAddress: "0xa929b8c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1",
+        totalEntries: 8420,
+        placesPaid: 842,
+      },
+    },
+    {
+      label: "Group stage · paid",
+      detail: {
+        id: "settle_group_paid",
+        compId: "wc2026-lukas",
+        compName: "Luka's Vision",
+        phase: "group",
+        rank: 18,
+        amountUsdc: 4.80,
+        status: "delivered",
+        deliveredAt: new Date(now -24 * 60 * 60_000).toISOString(),
+        txHash: "0x9f8e7d6c5b4a3210fedcba9876543210abcdef0123456789fedcba9876543210",
+        walletAddress: "0x3f5cc8c7c1b3a4d5e6f7a8b9c0d1e2f3a4b5c6d7",
+        totalEntries: 5103,
+        placesPaid: 510,
+      },
+    },
+    {
+      label: "Outside paying ranks",
+      detail: {
+        id: "settle_outside",
+        compId: "wc2026-lionels",
+        compName: "Lionel's Needle",
+        phase: "final",
+        rank: 1842,
+        amountUsdc: 0,
+        status: "delivered",
+        deliveredAt: new Date(now -12 * 60 * 60_000).toISOString(),
+        txHash: null,
+        walletAddress: null,
+        totalEntries: 6200,
+        placesPaid: 620,
+      },
+    },
+    ]
+  }, [mountNow])
+
+  const [open, setOpen] = useState<SettlementDetail | null>(null)
+
+  return (
+    <div className="space-y-5">
+      <p className="mono uppercase text-[10px] tracking-[0.18em] text-text-quaternary">
+        SettlementDetailModal · post-WC payout breakdown
+      </p>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {cases.map((c) => (
+          <button
+            key={c.detail.id}
+            type="button"
+            onClick={() => setOpen(c.detail)}
+            className="text-left rounded-lg border border-border-subtle bg-surface-base p-5 hover:bg-surface-elevated transition-colors"
+          >
+            <p className="mono uppercase text-[10px] tracking-[0.14em] text-text-quaternary font-semibold">
+              {c.label}
+            </p>
+            <p className="font-display tracking-tight text-lg text-text-primary mt-2">
+              {c.detail.compName}
+            </p>
+            <p className="text-[12px] text-text-secondary mt-1">
+              #{c.detail.rank.toLocaleString()} of {c.detail.totalEntries.toLocaleString()} ·{" "}
+              {c.detail.amountUsdc > 0
+                ? `$${c.detail.amountUsdc.toFixed(2)} test USDC`
+                : "Outside top 10%"}
+            </p>
+            <p className="mono uppercase text-[9px] tracking-[0.14em] text-primary mt-3">
+              Tap to inspect →
+            </p>
+          </button>
+        ))}
+      </div>
+
+      <SettlementDetailModal detail={open} onClose={() => setOpen(null)} />
+    </div>
+  )
 }
 
 function CardModalScreen() {

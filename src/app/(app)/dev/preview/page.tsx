@@ -51,6 +51,7 @@ import { GeoBanner, type GeoBannerPreview } from "@/components/onboarding/geo-ba
 import { CoachMarks } from "@/components/onboarding/coach-marks"
 import { Marketplace } from "@/components/marketplace/marketplace"
 import { OfferDetailModal } from "@/components/marketplace/offer-detail-modal"
+import { BarterNegotiate } from "@/components/marketplace/barter-negotiate"
 import type { OpenOffer } from "@/lib/marketplace"
 import { useAppStore } from "@/lib/store"
 import { PlayerDetail } from "@/components/players/player-detail"
@@ -78,7 +79,7 @@ const PREVIEW_PLAYER_IDS: { id: string; positionLabel: string }[] = [
   { id: "e-gk-1",   positionLabel: "GK · Courtois" },
 ]
 
-type ScreenId = "wallet" | "leaderboard" | "claim-hero" | "player-detail" | "team-logs" | "team-analyze" | "lock-countdown" | "lock-banner" | "pack-opening" | "card-modal" | "settlement-modal" | "onboarding-gates" | "marketplace" | "offer-modal"
+type ScreenId = "wallet" | "leaderboard" | "claim-hero" | "player-detail" | "team-logs" | "team-analyze" | "lock-countdown" | "lock-banner" | "pack-opening" | "card-modal" | "settlement-modal" | "onboarding-gates" | "marketplace" | "offer-modal" | "barter-negotiate"
 
 const SCREENS: { id: ScreenId; label: string; description: string }[] = [
   { id: "wallet",            label: "Wallet · sealed packs",   description: "Where claimed reward packs live until S26/27 unlocks them." },
@@ -92,9 +93,10 @@ const SCREENS: { id: ScreenId; label: string; description: string }[] = [
   { id: "pack-opening",      label: "Pack opening",            description: "New-user starter pack flow — sealed → reveal → complete → comps handoff. Click to launch the fullscreen experience against a mock pack." },
   { id: "card-modal",        label: "Composite card modal",    description: "4-slide read-only card detail — face → bio → positions → key stats. Pick a player to inspect; modal opens on the chosen slide." },
   { id: "settlement-modal",  label: "Settlement modal",        description: "Post-WC payout breakdown — winner / mid-tier paid / outside paying ranks, group vs final phase. Each archetype side-by-side." },
-  { id: "onboarding-gates",  label: "Onboarding gates",        description: "AgeGate · GeoBanner · WelcomeBack · OnboardingGate. Each launcher mocks the store state needed to surface that gate; close to return." },
+  { id: "onboarding-gates",  label: "Onboarding gates",        description: "AgeGate · GeoBanner · WelcomeBack · CoachMarks. Each launcher mocks the store state needed to surface that gate; close to return." },
   { id: "marketplace",       label: "Marketplace shell",       description: "The full /marketplace page mounted inline. Browse / My Cards / Open Offers / Barter / Activity tabs. Empty states + chrome render against the live API; full interactivity needs a backend session." },
   { id: "offer-modal",       label: "Offer detail modal",      description: "Marketplace sub-surface — paged ladder of open offers for one player + inline create/edit. Renders against mock offers; accept/cancel actions are stubbed." },
+  { id: "barter-negotiate",  label: "Barter negotiate",        description: "Marketplace sub-surface — barter thread + counter-offer composer. Mounts against a mock offer; thread + other-party collection fetch fail without backend (chrome only)." },
 ]
 
 const TOURNAMENT_SHORT = "WC '26"
@@ -265,6 +267,10 @@ export default function PreviewPage() {
 
         {screen === "offer-modal" && (
           <OfferModalScreen />
+        )}
+
+        {screen === "barter-negotiate" && (
+          <BarterNegotiateScreen />
         )}
       </main>
     </div>
@@ -440,6 +446,63 @@ function buildAnalyzeCards(comp: CompMeta) {
   const def = ALL_PLAYERS.find((p) => p.position === "DEF")
   const gk  = ALL_PLAYERS.find((p) => p.position === "GK")
   return generateMockOwnedCards([fwd, mid, def, gk].filter((p): p is Player => Boolean(p)))
+}
+
+function BarterNegotiateScreen() {
+  const [open, setOpen] = useState(false)
+  // Mock barter offer — proposer wants Mbappé, offering 2 of their
+  // own cards. Modal will fetch its thread + other-party collection
+  // from /api/barter + /api/collection on mount; both fail without a
+  // backend session, leaving the modal in its empty/error state.
+  // Designers can review the modal chrome (header, wanted-card panel,
+  // accept/decline buttons, counter-offer composer) but the message
+  // history + counter-offer card picker won't populate.
+  const offer = {
+    id: "barter_preview_1",
+    proposer_id: "buyer_a",
+    proposerName: "Niklas Quartz",
+    wanted_player_id: "e-fwd-1",  // Mbappé
+    offered_card_ids: ["mock-card-1", "mock-card-2"],
+    counter_status: null,
+  }
+
+  return (
+    <div className="space-y-5">
+      <p className="mono uppercase text-[10px] tracking-[0.18em] text-text-quaternary">
+        BarterNegotiate · marketplace sub-surface
+      </p>
+
+      <div className="rounded-lg border border-border-subtle bg-surface-base p-8 text-center">
+        <p className="font-display uppercase tracking-tight text-xl text-text-primary">
+          Barter offer · Niklas wants Mbappé
+        </p>
+        <p className="text-[13px] text-text-secondary mt-2 max-w-md mx-auto leading-relaxed">
+          Mounts the negotiate sheet against a mock offer.
+          Thread + other-party collection fetch will fail without a
+          session — the chrome (wanted-card header, action buttons,
+          counter-offer composer) renders, but the message history +
+          counter-card picker stay empty. Visual review only.
+        </p>
+        <div className="mt-6">
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="bg-primary text-background font-display tracking-tight uppercase text-sm px-6 py-3 rounded-md hover:opacity-90 transition-opacity"
+          >
+            Open barter negotiate
+          </button>
+        </div>
+      </div>
+
+      {open && (
+        <BarterNegotiate
+          offer={offer}
+          onClose={() => setOpen(false)}
+          onAction={() => { /* no-op: nothing to refresh in preview */ }}
+        />
+      )}
+    </div>
+  )
 }
 
 function OfferModalScreen() {

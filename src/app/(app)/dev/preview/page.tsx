@@ -45,6 +45,9 @@ import { PackOpening } from "@/components/pack/pack-opening"
 import { generatePack } from "@/lib/pack-generator"
 import { CompositeCardModal } from "@/components/ui/composite-card-modal"
 import { SettlementDetailModal, type SettlementDetail } from "@/components/profile/settlement-detail-modal"
+import { AgeGate } from "@/components/onboarding/age-gate"
+import { WelcomeBack } from "@/components/onboarding/welcome-back"
+import { useAppStore } from "@/lib/store"
 import { PlayerDetail } from "@/components/players/player-detail"
 import { LogsSection } from "@/components/team/logs-section"
 import { AnalyzeSection } from "@/components/team/analyze-section"
@@ -70,7 +73,7 @@ const PREVIEW_PLAYER_IDS: { id: string; positionLabel: string }[] = [
   { id: "e-gk-1",   positionLabel: "GK · Courtois" },
 ]
 
-type ScreenId = "wallet" | "leaderboard" | "claim-hero" | "player-detail" | "team-logs" | "team-analyze" | "lock-countdown" | "lock-banner" | "pack-opening" | "card-modal" | "settlement-modal"
+type ScreenId = "wallet" | "leaderboard" | "claim-hero" | "player-detail" | "team-logs" | "team-analyze" | "lock-countdown" | "lock-banner" | "pack-opening" | "card-modal" | "settlement-modal" | "onboarding-gates"
 
 const SCREENS: { id: ScreenId; label: string; description: string }[] = [
   { id: "wallet",            label: "Wallet · sealed packs",   description: "Where claimed reward packs live until S26/27 unlocks them." },
@@ -84,6 +87,7 @@ const SCREENS: { id: ScreenId; label: string; description: string }[] = [
   { id: "pack-opening",      label: "Pack opening",            description: "New-user starter pack flow — sealed → reveal → complete → comps handoff. Click to launch the fullscreen experience against a mock pack." },
   { id: "card-modal",        label: "Composite card modal",    description: "4-slide read-only card detail — face → bio → positions → key stats. Pick a player to inspect; modal opens on the chosen slide." },
   { id: "settlement-modal",  label: "Settlement modal",        description: "Post-WC payout breakdown — winner / mid-tier paid / outside paying ranks, group vs final phase. Each archetype side-by-side." },
+  { id: "onboarding-gates",  label: "Onboarding gates",        description: "AgeGate · GeoBanner · WelcomeBack · OnboardingGate. Each launcher mocks the store state needed to surface that gate; close to return." },
 ]
 
 const TOURNAMENT_SHORT = "WC '26"
@@ -242,6 +246,10 @@ export default function PreviewPage() {
 
         {screen === "settlement-modal" && (
           <SettlementModalScreen />
+        )}
+
+        {screen === "onboarding-gates" && (
+          <OnboardingGatesScreen />
         )}
       </main>
     </div>
@@ -417,6 +425,144 @@ function buildAnalyzeCards(comp: CompMeta) {
   const def = ALL_PLAYERS.find((p) => p.position === "DEF")
   const gk  = ALL_PLAYERS.find((p) => p.position === "GK")
   return generateMockOwnedCards([fwd, mid, def, gk].filter((p): p is Player => Boolean(p)))
+}
+
+function OnboardingGatesScreen() {
+  // Each launcher mocks the necessary slice of useAppStore so the
+  // gate's visibility check passes. Components mount and run their
+  // real flows — actions that hit /api/* will fail in preview
+  // (no backend session), which is fine for a visual review pass.
+  // 'Reset' restores a logged-out store so the next launcher boots
+  // from a clean slate.
+  const [showAge, setShowAge] = useState(false)
+  const [showWelcome, setShowWelcome] = useState(false)
+
+  const launchAge = () => {
+    useAppStore.setState({
+      isAuthenticated: true,
+      userId: "preview-user",
+      termsAcceptedAt: null,
+    })
+    setShowAge(true)
+  }
+
+  const launchWelcome = () => {
+    useAppStore.setState({
+      isAuthenticated: true,
+      userId: "preview-user",
+      // Bypass session-dismiss flag so it can re-fire across reviews.
+      // Reading sessionStorage is browser-only; guard for SSR.
+      ...{},
+    })
+    if (typeof window !== "undefined") {
+      window.sessionStorage.removeItem("tf-welcome-back-dismissed-this-session")
+    }
+    setShowWelcome(true)
+  }
+
+  const resetStore = () => {
+    useAppStore.setState({
+      isAuthenticated: false,
+      userId: null,
+      termsAcceptedAt: undefined,
+    })
+    setShowAge(false)
+    setShowWelcome(false)
+  }
+
+  const gates: { name: string; what: string; trigger: string; launch?: () => void; note?: string }[] = [
+    {
+      name: "AgeGate",
+      what: "First-login modal — confirms 18+ + Season Zero is free-to-play. Blocks accept until both checkboxes ticked.",
+      trigger: "Logged in user with users.terms_accepted_at = null. Production check: useAppStore termsAcceptedAt === null.",
+      launch: launchAge,
+      note: "Accept button POSTs /api/user — will fail in preview (no session). Close the modal manually after visual review; click 'Reset' below.",
+    },
+    {
+      name: "WelcomeBack",
+      what: "Returning-user popup — shows up to 5 'what changed while you were away' line items. Fires once per session for users >7 days idle.",
+      trigger: "Userid present + /api/welcome-back returns shouldShow=true. Production data: notifications since last_seen_at.",
+      launch: launchWelcome,
+      note: "Live fetch will fail in preview; the popup won't appear unless the API returns mock data. To see the JSX, point /api/welcome-back at a stub return.",
+    },
+    {
+      name: "GeoBanner",
+      what: "Regional notice — informational, sticky on first dismiss. Targets DE / UK / GA / AZ / NY users.",
+      trigger: "/api/geo returns a flagged country/region AND localStorage 'teamfooty.geoBannerDismissed.v1' is unset.",
+      note: "Couples to /api/geo + a localStorage flag — needs a previewMode prop to surface here. Skipped from this round; flagged as followup.",
+    },
+    {
+      name: "OnboardingGate",
+      what: "First-run coach marks tour. Wraps CoachMarks; dismisses by setting onboardingCompleted in store.",
+      trigger: "Logged in + onboardingCompleted=false. CoachMarks owns the tour UI.",
+      note: "CoachMarks has a heavier internal flow (multi-step tour with anchors). Best previewed against a real mounted page; skipped from this round.",
+    },
+  ]
+
+  return (
+    <div className="space-y-5">
+      <p className="mono uppercase text-[10px] tracking-[0.18em] text-text-quaternary">
+        Onboarding gates · launchers + caveats
+      </p>
+
+      <div className="space-y-4">
+        {gates.map((g) => (
+          <div key={g.name} className="rounded-lg border border-border-subtle bg-surface-base p-5">
+            <div className="flex items-baseline justify-between gap-4 mb-2">
+              <p className="font-display tracking-tight text-lg text-text-primary">
+                {g.name}
+              </p>
+              {g.launch ? (
+                <button
+                  type="button"
+                  onClick={g.launch}
+                  className="bg-primary text-background mono uppercase text-[10px] tracking-[0.14em] font-bold px-3 py-1.5 rounded-md hover:opacity-90 transition-opacity"
+                >
+                  Launch
+                </button>
+              ) : (
+                <span className="mono uppercase text-[9px] tracking-[0.14em] text-text-quaternary">
+                  Followup
+                </span>
+              )}
+            </div>
+            <p className="text-[12px] text-text-secondary leading-relaxed">
+              {g.what}
+            </p>
+            <p className="mono uppercase text-[9px] tracking-[0.14em] text-text-quaternary mt-3">
+              Trigger
+            </p>
+            <p className="text-[11px] text-muted leading-snug mt-1">
+              {g.trigger}
+            </p>
+            {g.note && (
+              <p className="text-[11px] text-text-secondary leading-snug mt-3 italic">
+                {g.note}
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <div className="rounded-lg border border-dashed border-border-subtle p-4 flex items-center justify-between gap-4">
+        <p className="text-[12px] text-muted leading-snug">
+          Launchers mutate the global useAppStore so the gates&apos; visibility
+          checks pass. Click <strong>Reset</strong> to restore a logged-out
+          store before navigating away.
+        </p>
+        <button
+          type="button"
+          onClick={resetStore}
+          className="bg-surface-elevated text-text-primary border border-border-subtle mono uppercase text-[10px] tracking-[0.14em] font-bold px-3 py-1.5 rounded-md hover:bg-surface-raised transition-colors"
+        >
+          Reset
+        </button>
+      </div>
+
+      {showAge && <AgeGate />}
+      {showWelcome && <WelcomeBack />}
+    </div>
+  )
 }
 
 function SettlementModalScreen() {

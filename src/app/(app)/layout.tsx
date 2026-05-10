@@ -9,7 +9,7 @@ import { OnboardingGate } from "@/components/onboarding/onboarding-gate"
 import { AgeGate } from "@/components/onboarding/age-gate"
 import { GeoBanner } from "@/components/onboarding/geo-banner"
 import { WelcomeBack } from "@/components/onboarding/welcome-back"
-import { RoundLockBanner } from "@/components/onboarding/round-lock-banner"
+import { LockBannerLive } from "@/components/ui/lock-banner"
 import { ToastContainer } from "@/components/ui/toast-container"
 import { AuthSyncProvider } from "@/lib/auth-sync"
 import { isPrivyConfigured } from "@/lib/env"
@@ -49,7 +49,14 @@ export default function AppLayout({
         id="main-content"
         className="flex-1 min-w-0 pt-[52px] md:pt-0 pb-[90px] md:pb-0"
       >
-        <RoundLockBanner />
+        {/* Sticky persistent lock countdown — renders only when within
+            the visibility window (T-48h before MD1 + between rounds).
+            Sticks to the top of main so it stays visible as users
+            scroll. Mobile: this means it sits flush under the fixed
+            navbar; desktop: at the top of the content column. */}
+        <div className="sticky top-0 z-30">
+          <LockBannerLive />
+        </div>
         <ErrorBoundary>
           {children}
         </ErrorBoundary>

@@ -53,6 +53,7 @@ import { CoachMarks } from "@/components/onboarding/coach-marks"
 import { Marketplace } from "@/components/marketplace/marketplace"
 import { OfferDetailModal } from "@/components/marketplace/offer-detail-modal"
 import { BarterNegotiate } from "@/components/marketplace/barter-negotiate"
+import { NewsTab } from "@/components/fixtures/news-tab"
 import type { OpenOffer } from "@/lib/marketplace"
 import { useAppStore } from "@/lib/store"
 import { PlayerDetail } from "@/components/players/player-detail"
@@ -80,7 +81,7 @@ const PREVIEW_PLAYER_IDS: { id: string; positionLabel: string }[] = [
   { id: "e-gk-1",   positionLabel: "GK · Courtois" },
 ]
 
-type ScreenId = "wallet" | "leaderboard" | "claim-hero" | "player-detail" | "team-logs" | "team-analyze" | "lock-countdown" | "lock-banner" | "pack-opening" | "card-modal" | "settlement-modal" | "onboarding-gates" | "marketplace" | "offer-modal" | "barter-negotiate"
+type ScreenId = "wallet" | "leaderboard" | "claim-hero" | "player-detail" | "team-logs" | "team-analyze" | "lock-countdown" | "lock-banner" | "pack-opening" | "card-modal" | "settlement-modal" | "onboarding-gates" | "marketplace" | "offer-modal" | "barter-negotiate" | "news-feed"
 
 const SCREENS: { id: ScreenId; label: string; description: string }[] = [
   { id: "wallet",            label: "Wallet · sealed packs",   description: "Where claimed reward packs live until S26/27 unlocks them." },
@@ -98,6 +99,7 @@ const SCREENS: { id: ScreenId; label: string; description: string }[] = [
   { id: "marketplace",       label: "Marketplace shell",       description: "The full /marketplace page mounted inline. Browse / My Cards / Open Offers / Barter / Activity tabs. Empty states + chrome render against the live API; full interactivity needs a backend session." },
   { id: "offer-modal",       label: "Offer detail modal",      description: "Marketplace sub-surface — paged ladder of open offers for one player + inline create/edit. Renders against mock offers; accept/cancel actions are stubbed." },
   { id: "barter-negotiate",  label: "Barter negotiate",        description: "Marketplace sub-surface — barter thread + counter-offer composer. Mounts against a mock offer; thread + other-party collection fetch fail without backend (chrome only)." },
+  { id: "news-feed",         label: "News feed",               description: "/fixtures News tab — injuries, suspensions, hat-tricks, MOTM. Renders against a curated mock list so the design is reviewable before /api/news has data." },
 ]
 
 const TOURNAMENT_SHORT = "WC '26"
@@ -273,6 +275,10 @@ export default function PreviewPage() {
         {screen === "barter-negotiate" && (
           <BarterNegotiateScreen />
         )}
+
+        {screen === "news-feed" && (
+          <NewsFeedScreen />
+        )}
       </main>
     </div>
   )
@@ -447,6 +453,117 @@ function buildAnalyzeCards(comp: CompMeta) {
   const def = ALL_PLAYERS.find((p) => p.position === "DEF")
   const gk  = ALL_PLAYERS.find((p) => p.position === "GK")
   return generateMockOwnedCards([fwd, mid, def, gk].filter((p): p is Player => Boolean(p)))
+}
+
+function NewsFeedScreen() {
+  // Curated mock news items so the design surfaces all 6 type
+  // tints (injury, suspension, hat-trick, motm, personal-best,
+  // seasonal) before /api/news has any data. Pulls realistic
+  // player names from the seed roster so headlines read
+  // recognisably.
+  // mountNow captured via lazy useState — Date.now() inside a
+  // useMemo factory is impure under React 19's purity lint; lazy
+  // init runs once outside render and stays linter-clean.
+  const [now] = useState(() => Date.now())
+  const items = useMemo(() => [
+    {
+      id: "mock-injury-1",
+      type: "injury" as const,
+      player: shapeNewsPlayer("e-fwd-1"),
+      verb: "ruled out",
+      context: "out 14d · Knee surgery",
+      weight: 4,
+      publishedAt: new Date(now -2 * 60 * 60_000).toISOString(),
+    },
+    {
+      id: "mock-injury-2",
+      type: "injury" as const,
+      player: shapeNewsPlayer("e-mid-2"),
+      verb: "is doubtful",
+      context: "Late fitness test · Hamstring",
+      weight: 7,
+      publishedAt: new Date(now -5 * 60 * 60_000).toISOString(),
+    },
+    {
+      id: "mock-suspension-1",
+      type: "suspension" as const,
+      player: shapeNewsPlayer("e-mid-9"),
+      verb: "suspended",
+      context: "out 1 match · Yellow card accumulation",
+      weight: 5,
+      publishedAt: new Date(now -8 * 60 * 60_000).toISOString(),
+    },
+    {
+      id: "mock-suspension-2",
+      type: "suspension" as const,
+      player: shapeNewsPlayer("e-def-1"),
+      verb: "suspended",
+      context: "out 2 matches · Red card vs Brazil",
+      weight: 5,
+      publishedAt: new Date(now -24 * 60 * 60_000).toISOString(),
+    },
+    {
+      id: "mock-hattrick-1",
+      type: "hat-trick" as const,
+      player: shapeNewsPlayer("e-fwd-3"),
+      verb: "scored a hat-trick",
+      context: "vs ARG · MD3",
+      weight: 10,
+      publishedAt: new Date(now -30 * 60 * 60_000).toISOString(),
+    },
+    {
+      id: "mock-motm-1",
+      type: "motm" as const,
+      player: shapeNewsPlayer("e-mid-3"),
+      verb: "won MOTM",
+      context: "vs ESP · QF",
+      weight: 20,
+      publishedAt: new Date(now -40 * 60 * 60_000).toISOString(),
+    },
+    {
+      id: "mock-pb-1",
+      type: "personal-best" as const,
+      player: shapeNewsPlayer("e-fwd-4"),
+      verb: "hit a season-best",
+      context: "+18.5 pts vs MEX",
+      weight: 0,
+      publishedAt: new Date(now -50 * 60 * 60_000).toISOString(),
+    },
+    {
+      id: "mock-seasonal-1",
+      type: "seasonal" as const,
+      player: null,
+      verb: "",
+      context: "",
+      seasonalHeadline: "Top 10% earn an Elite Bundle this Season Zero",
+      seasonalHref: "/rules",
+      weight: 30,
+    },
+  ], [now])
+
+  return (
+    <div className="space-y-5">
+      <p className="mono uppercase text-[10px] tracking-[0.18em] text-text-quaternary">
+        News feed · /fixtures News tab
+      </p>
+      <div className="rounded-lg border border-border-subtle bg-surface-base p-4">
+        <NewsTab initialItems={items} />
+      </div>
+    </div>
+  )
+}
+
+function shapeNewsPlayer(id: string) {
+  const p = getPlayerById(id)
+  if (!p) return null
+  return {
+    id: p.id,
+    shortName: p.shortName,
+    nationality: p.nationality,
+    nationalityCode: p.nationalityCode,
+    position: p.position,
+    rank: p.rank,
+  }
 }
 
 function BarterNegotiateScreen() {

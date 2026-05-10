@@ -25,13 +25,14 @@ interface NewsPlayer {
 
 interface NewsItem {
   id: string
-  type: "hat-trick" | "motm" | "personal-best" | "seasonal"
+  type: "hat-trick" | "motm" | "personal-best" | "injury" | "suspension" | "seasonal"
   player: NewsPlayer | null
   verb: string
   context: string
   seasonalHeadline?: string
   seasonalHref?: string
   weight: number
+  publishedAt?: string
 }
 
 export function HotNewsCarousel() {

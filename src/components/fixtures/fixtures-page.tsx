@@ -4,21 +4,23 @@
 //
 // Layout (top to bottom):
 //   1. Tournament header strip — name + dates + phase chip
-//   2. Tab toggle: Matches | Standings | Bracket
-//   3. Tab body — MatchesTab, StandingsTab, or KnockoutBracket
+//   2. Tab toggle: Matches | Standings | Bracket | News
+//   3. Tab body — MatchesTab, StandingsTab, KnockoutBracket, or NewsTab
 //
 // All data comes from /api/tournament in a single fetch (small payload).
 // Live polling lives inside MatchesTab so the rest of the page doesn't
-// re-render on score ticks.
+// re-render on score ticks. NewsTab pulls /api/news?all=1 on its own
+// (independent of the tournament bundle).
 
 import { useState } from "react"
 import { useTournament } from "./use-tournament"
 import { MatchesTab } from "./matches-tab"
 import { StandingsTab } from "./standings-tab"
 import { KnockoutBracket } from "./knockout-bracket"
+import { NewsTab } from "./news-tab"
 import { cn } from "@/lib/utils"
 
-type Tab = "matches" | "standings" | "bracket"
+type Tab = "matches" | "standings" | "bracket" | "news"
 
 export function FixturesPage() {
   const { data, loading, error } = useTournament()
@@ -72,10 +74,11 @@ export function FixturesPage() {
 
         {/* Tabs — thick acid underline on active, matches the rest of
             the app's tab vocabulary. */}
-        <div className="px-4 flex gap-6 border-t border-border-subtle/40">
+        <div className="px-4 flex gap-6 border-t border-border-subtle/40 overflow-x-auto">
           <TabButton label="Matches"   active={tab === "matches"}   onClick={() => setTab("matches")} />
           <TabButton label="Standings" active={tab === "standings"} onClick={() => setTab("standings")} />
           <TabButton label="Bracket"   active={tab === "bracket"}   onClick={() => setTab("bracket")} />
+          <TabButton label="News"      active={tab === "news"}      onClick={() => setTab("news")} />
         </div>
       </header>
 
@@ -83,6 +86,7 @@ export function FixturesPage() {
         {tab === "matches" && <MatchesTab data={data} />}
         {tab === "standings" && <StandingsTab data={data} />}
         {tab === "bracket" && <KnockoutBracket data={data} />}
+        {tab === "news" && <NewsTab />}
       </div>
     </div>
   )

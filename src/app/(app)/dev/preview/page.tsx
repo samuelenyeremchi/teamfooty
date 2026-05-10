@@ -40,6 +40,7 @@ import { WalletRewards } from "@/components/rewards/wallet-rewards"
 import { LeaderboardDistroLegend } from "@/components/leaderboard/leaderboard-distro-legend"
 import { Leaderboard } from "@/components/leaderboard/leaderboard"
 import { LockCountdown } from "@/components/team/lock-countdown"
+import { LockBanner, type LockBannerRound } from "@/components/ui/lock-banner"
 import { PlayerDetail } from "@/components/players/player-detail"
 import { LogsSection } from "@/components/team/logs-section"
 import { AnalyzeSection } from "@/components/team/analyze-section"
@@ -65,7 +66,7 @@ const PREVIEW_PLAYER_IDS: { id: string; positionLabel: string }[] = [
   { id: "e-gk-1",   positionLabel: "GK · Courtois" },
 ]
 
-type ScreenId = "wallet" | "leaderboard" | "claim-hero" | "player-detail" | "team-logs" | "team-analyze" | "lock-countdown"
+type ScreenId = "wallet" | "leaderboard" | "claim-hero" | "player-detail" | "team-logs" | "team-analyze" | "lock-countdown" | "lock-banner"
 
 const SCREENS: { id: ScreenId; label: string; description: string }[] = [
   { id: "wallet",          label: "Wallet · sealed packs",   description: "Where claimed reward packs live until S26/27 unlocks them." },
@@ -75,6 +76,7 @@ const SCREENS: { id: ScreenId; label: string; description: string }[] = [
   { id: "team-logs",       label: "Team · logs",             description: "Team page Logs section — points per round bar chart for the selected comp." },
   { id: "team-analyze",    label: "Team · analyze",          description: "Team page Analyze section — pick a player to drill into their match log + comp-aware summary line." },
   { id: "lock-countdown",  label: "Lock countdown",          description: "The 'Locks in Xh Ym' chip that surfaces on /team chrome — every urgency state side-by-side, full + compact variants." },
+  { id: "lock-banner",     label: "Lock banner",             description: "Persistent strip under the navbar — every lifecycle state stacked: pre-tournament gate, urgency tones, mid-round hidden, between-rounds." },
 ]
 
 const TOURNAMENT_SHORT = "WC '26"
@@ -217,6 +219,10 @@ export default function PreviewPage() {
 
         {screen === "lock-countdown" && (
           <LockCountdownScreen />
+        )}
+
+        {screen === "lock-banner" && (
+          <LockBannerScreen />
         )}
       </main>
     </div>
@@ -392,6 +398,105 @@ function buildAnalyzeCards(comp: CompMeta) {
   const def = ALL_PLAYERS.find((p) => p.position === "DEF")
   const gk  = ALL_PLAYERS.find((p) => p.position === "GK")
   return generateMockOwnedCards([fwd, mid, def, gk].filter((p): p is Player => Boolean(p)))
+}
+
+function LockBannerScreen() {
+  // Fixed bracket schedule — anchor everything off MD1's lock so the
+  // visualised states (T-3d, T-1h, mid-MD1, ...) line up with the
+  // tournament lifecycle the user described. lockAt and endAt for
+  // each round are fictional but proportional to a real WC schedule:
+  // 4 days between matchday locks, ~24h match window per round.
+  const md1Lock = new Date("2026-06-11T16:00:00Z").getTime()
+  const dayMs = 24 * 60 * 60_000
+  const hourMs = 60 * 60_000
+  const minMs = 60_000
+
+  const rounds: LockBannerRound[] = [
+    { id: "md1", roundLabel: "MD1", lockAt: iso(md1Lock + 0 * 4 * dayMs),       endAt: iso(md1Lock + 0 * 4 * dayMs + 28 * hourMs) },
+    { id: "md2", roundLabel: "MD2", lockAt: iso(md1Lock + 1 * 4 * dayMs),       endAt: iso(md1Lock + 1 * 4 * dayMs + 28 * hourMs) },
+    { id: "md3", roundLabel: "MD3", lockAt: iso(md1Lock + 2 * 4 * dayMs),       endAt: iso(md1Lock + 2 * 4 * dayMs + 28 * hourMs) },
+    { id: "qf",  roundLabel: "QF",  lockAt: iso(md1Lock + 4 * 4 * dayMs),       endAt: iso(md1Lock + 4 * 4 * dayMs + 28 * hourMs) },
+  ]
+
+  // Each row sets a different fake "now" relative to MD1Lock so the
+  // banner's visibility logic gets exercised across the full
+  // lifecycle. The label + caption explain what state we're seeing.
+  const cases: { label: string; caption: string; nowOffsetMs: number }[] = [
+    { label: "T-7 days · pre-tournament gate",         caption: "Hidden — outside the T-48h pre-MD1 window.",                                  nowOffsetMs: -7 * dayMs },
+    { label: "T-1d 12h · brand tone (default)",         caption: "Banner appears once we cross T-48h. Muted + brand text.",                     nowOffsetMs: -36 * hourMs },
+    { label: "T-1h 30m · close (<2h, brand)",           caption: "Brand tint deepens; clock glyph.",                                            nowOffsetMs: -90 * minMs },
+    { label: "T-45m · urgent (<1h, warning)",           caption: "Amber tone, alert glyph. Notif fires at T-30m / T-1h.",                       nowOffsetMs: -45 * minMs },
+    { label: "T-15m · critical (<30m, danger + pulse)", caption: "Red bg, animated pulse to break the chrome's stillness.",                     nowOffsetMs: -15 * minMs },
+    { label: "Mid-MD1 (in flight)",                     caption: "Hidden — round is in flight (lockAt < now < endAt). Squad is locked.",        nowOffsetMs: 4 * hourMs },
+    { label: "After MD1 ends · ticking to MD2",         caption: "Reappears immediately when previous round ends. Pre-tournament gate is off.", nowOffsetMs: 30 * hourMs },
+    { label: "Tournament over",                         caption: "Hidden — no future-locking round left.",                                      nowOffsetMs: 5 * 4 * dayMs + 5 * dayMs },
+  ]
+
+  return (
+    <div className="space-y-6">
+      <p className="mono uppercase text-[10px] tracking-[0.18em] text-text-quaternary">
+        LockBanner · sticky strip under the navbar (always-on chrome)
+      </p>
+      <div className="space-y-5">
+        {cases.map((c) => {
+          const fakeNow = new Date(md1Lock + c.nowOffsetMs)
+          return (
+            <div key={c.label} className="rounded-lg border border-border-subtle overflow-hidden">
+              <div className="px-4 py-2.5 bg-surface-elevated/40 flex items-baseline justify-between gap-4">
+                <p className="mono uppercase text-[10px] tracking-[0.14em] text-text-secondary font-semibold">
+                  {c.label}
+                </p>
+                <p className="mono uppercase text-[9px] tracking-[0.14em] text-text-quaternary">
+                  now = {fakeNow.toISOString().slice(0, 16).replace("T", " ")}
+                </p>
+              </div>
+              {/* Fake "navbar" so the banner reads in context. Just a
+                  thin dark strip with the wordmark. */}
+              <div className="bg-background border-b border-border-subtle px-4 py-2.5 flex items-center">
+                <span className="font-display tracking-tight text-base">
+                  team<span className="text-primary">footy</span>
+                </span>
+              </div>
+              {/* The real banner — keyed by the offset so React
+                  remounts when the row's fake "now" changes. */}
+              <LockBanner key={c.nowOffsetMs} rounds={rounds} nowOverride={fakeNow} />
+              {/* Body of the row — caption + a "(hidden)" pill when
+                  the banner returns null. */}
+              <div className="px-4 py-3 flex items-center gap-3">
+                <p className="text-[12px] text-muted leading-snug flex-1">
+                  {c.caption}
+                </p>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+      <div className="rounded-lg border border-dashed border-border-subtle p-4">
+        <p className="mono uppercase text-[10px] tracking-[0.18em] text-text-quaternary">
+          Visibility rules
+        </p>
+        <ol className="text-[12px] text-text-secondary mt-2 space-y-1 leading-relaxed list-decimal pl-5">
+          <li>Hidden whenever any round is in flight (lockAt &lt; now &lt; endAt).</li>
+          <li>Pre-tournament: only appears within T-48h of MD1&apos;s lock.</li>
+          <li>After at least one round has ended: reappears immediately when matches finish, no T-48h gate.</li>
+          <li>Hidden once the final round&apos;s last match has played (no future lock left).</li>
+        </ol>
+        <p className="mono uppercase text-[10px] tracking-[0.18em] text-text-quaternary mt-4">
+          Tone tiers
+        </p>
+        <ul className="text-[12px] text-text-secondary mt-2 space-y-1 leading-relaxed list-disc pl-5">
+          <li><strong>&gt;2h</strong> · muted bg, secondary text, clock glyph.</li>
+          <li><strong>&lt;2h</strong> · brand tint.</li>
+          <li><strong>&lt;1h</strong> · state-warning amber, alert glyph.</li>
+          <li><strong>&lt;30m</strong> · state-danger red, animated pulse.</li>
+        </ul>
+      </div>
+    </div>
+  )
+}
+
+function iso(ms: number): string {
+  return new Date(ms).toISOString()
 }
 
 function LockCountdownScreen() {

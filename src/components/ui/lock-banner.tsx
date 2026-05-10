@@ -172,3 +172,64 @@ function pickRemainingMs(rounds: LockBannerRound[], nowMs: number): number | nul
   if (!active) return null
   return new Date(active.lockAt).getTime() - nowMs
 }
+
+// ---------------------------------------------------------------------
+// LockBannerLive — production wrapper.
+//
+// Fetches the active competition's round metadata and pipes it into
+// LockBanner. Lives in the same file as the presentational component
+// so the data + view contract stays in one place.
+//
+// Rounds are fetched once on mount. lockAt is shared across all
+// active comps (per design spec, every comp's leaderboard locks on
+// the same WC fixture window), so fetching one comp's rounds is
+// sufficient — every comp would produce the same timeline.
+//
+// endAt approximation
+// -------------------
+// /api/competition-rounds returns lockAt + firstKickoffAt but no
+// "round ended" timestamp. We approximate endAt = firstKickoffAt +
+// 28h, which comfortably covers a WC group day's spread (matches
+// across ~10h + 90min play time + buffer). Knockout days have fewer
+// matches but we keep the same window — too-long is safer than
+// too-short here, since under-shooting would resurface the banner
+// while matches were still in progress.
+// ---------------------------------------------------------------------
+
+interface ApiRoundInfo {
+  id: string
+  roundLabel: string
+  lockAt: string
+  firstKickoffAt: string
+}
+
+const ROUND_END_BUFFER_MS = 28 * 60 * 60_000
+
+export function LockBannerLive({ className }: { className?: string }) {
+  const [rounds, setRounds] = useState<LockBannerRound[]>([])
+
+  useEffect(() => {
+    let cancelled = false
+    // DEFAULT_COMP_ID inlined here to avoid pulling competitions-meta
+    // into this file's import graph; the value is stable.
+    fetch(`/api/competition-rounds?compId=wc2026-vicentes`)
+      .then((r) => r.json())
+      .then((d: { rounds?: ApiRoundInfo[] }) => {
+        if (cancelled) return
+        const mapped = (d.rounds ?? []).map((r) => ({
+          id: r.id,
+          roundLabel: r.roundLabel,
+          lockAt: r.lockAt,
+          endAt: new Date(new Date(r.firstKickoffAt).getTime() + ROUND_END_BUFFER_MS).toISOString(),
+        }))
+        setRounds(mapped)
+      })
+      .catch(() => {
+        // Silent fail — banner just stays hidden until next mount.
+        // Not critical chrome; better to render nothing than throw.
+      })
+    return () => { cancelled = true }
+  }, [])
+
+  return <LockBanner rounds={rounds} className={className} />
+}

@@ -73,10 +73,12 @@ export function RoundTabButton({
 }
 
 export function YourPosition({
-  entry, totalUsers, poolShareEst,
+  entry, poolShareEst,
 }: {
   entry: LeaderboardEntry
-  totalUsers: number
+  /** Estimated pool share for this user. Drives the right-hand
+   *  payout block — pass 0 to hide it (e.g. on the Last Round tab,
+   *  where per-round payouts don't apply). */
   poolShareEst: number
 }) {
   return (
@@ -97,11 +99,6 @@ export function YourPosition({
           </div>
           <div className="min-w-0">
             <div className="eyebrow" style={{ color: "var(--brand)" }}>Your position</div>
-            <div className="text-[14px] text-muted mt-1 mono">
-              {totalUsers > 0 && `Top ${Math.round((entry.rank / Math.max(1, totalUsers)) * 100)}%`}
-              {totalUsers > 0 && " · "}
-              {totalUsers.toLocaleString()} active
-            </div>
           </div>
         </div>
         <div className="flex items-center gap-4 flex-shrink-0">

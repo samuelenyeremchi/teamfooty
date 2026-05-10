@@ -5,6 +5,11 @@ import { after } from "next/server"
 import { getServiceClient } from "./supabase-server"
 import { logger } from "./logger"
 import { dispatchPushToUser } from "./push-server"
+import {
+  categoryForType,
+  getNotificationPrefs,
+  isCategoryEnabled,
+} from "./notification-prefs"
 
 // Route types to the in-app deep-link that makes sense for that notification.
 // Navbar's click handler also peels off cardId/playerId to open the composite
@@ -81,8 +86,16 @@ export async function notifyUser(
   //
   // dispatchPushToUser swallows its own errors; the .catch is belt-and-
   // braces for any pathological case.
+  //
+  // The category gate (notification_prefs) is checked inside after()
+  // so the in-app row above always writes regardless of push prefs —
+  // the user can revisit their notifications inbox to see everything,
+  // even categories they've muted from push.
   after(async () => {
     try {
+      const prefs = await getNotificationPrefs(userId)
+      if (!isCategoryEnabled(prefs, categoryForType(type))) return
+
       await dispatchPushToUser(userId, {
         title,
         body: message,

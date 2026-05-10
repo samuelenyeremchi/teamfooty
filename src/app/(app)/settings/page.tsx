@@ -17,6 +17,13 @@ import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { cn } from "@/lib/utils"
+import {
+  NOTIFICATION_CATEGORIES,
+  NOTIFICATION_CATEGORY_LABEL,
+  isCategoryEnabled,
+  type NotificationCategory,
+  type NotificationPrefs,
+} from "@/lib/notification-prefs"
 
 const LOCK_REMINDER_KEY = "tf-round-lock-reminder"
 
@@ -184,6 +191,13 @@ export default function SettingsPage() {
               />
             </button>
           </div>
+
+          {/* Per-category notification toggles. The Push notifications
+              row above is a hard kill switch (browser permission); the
+              rows below are app-side filters that gate which categories
+              fan out a push when permission is granted. In-app
+              notification rows always write regardless. */}
+          {userId && <NotificationCategoryToggles userId={userId} />}
         </Section>
       )}
 
@@ -212,5 +226,93 @@ function Section({ label, children }: { label: string; children: React.ReactNode
         {children}
       </div>
     </section>
+  )
+}
+
+/**
+ * Per-category notification toggles. Renders one row per category
+ * defined in `lib/notification-prefs.ts`. State seeds from
+ * /api/notification-prefs on mount; flicking a toggle PUTs the
+ * single key + optimistically applies the new value so the row is
+ * responsive even on a slow round-trip.
+ */
+function NotificationCategoryToggles({ userId }: { userId: string }) {
+  const authFetch = useAuthFetch()
+  const [prefs, setPrefs] = useState<NotificationPrefs>({})
+  const [loaded, setLoaded] = useState(false)
+  const [pending, setPending] = useState<NotificationCategory | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    authFetch("/api/notification-prefs")
+      .then((r) => r.json())
+      .then((d: { prefs?: NotificationPrefs }) => {
+        if (cancelled) return
+        setPrefs(d?.prefs ?? {})
+        setLoaded(true)
+      })
+      .catch(() => { if (!cancelled) setLoaded(true) })
+    return () => { cancelled = true }
+  }, [authFetch, userId])
+
+  const toggle = async (category: NotificationCategory) => {
+    if (pending) return
+    const next = !isCategoryEnabled(prefs, category)
+    setPrefs((prev) => ({ ...prev, [category]: next }))
+    setPending(category)
+    try {
+      const res = await authFetch("/api/notification-prefs", {
+        method: "PUT",
+        body: JSON.stringify({ [category]: next }),
+      })
+      if (!res.ok) {
+        // Revert optimistic update on failure.
+        setPrefs((prev) => ({ ...prev, [category]: !next }))
+      }
+    } catch {
+      setPrefs((prev) => ({ ...prev, [category]: !next }))
+    } finally {
+      setPending(null)
+    }
+  }
+
+  return (
+    <>
+      {NOTIFICATION_CATEGORIES.map((category) => {
+        const meta = NOTIFICATION_CATEGORY_LABEL[category]
+        const on = isCategoryEnabled(prefs, category)
+        const disabled = !loaded || pending !== null
+        return (
+          <div
+            key={category}
+            className="px-5 py-4 flex items-center justify-between gap-4"
+          >
+            <div className="min-w-0">
+              <p className="text-text-primary text-sm">{meta.title}</p>
+              <p className="text-muted text-xs mt-0.5">{meta.sub}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => toggle(category)}
+              disabled={disabled}
+              role="switch"
+              aria-checked={on}
+              aria-label={meta.title}
+              className={cn(
+                "relative w-11 h-6 rounded-full transition-colors shrink-0 disabled:opacity-50",
+                on ? "bg-primary" : "bg-muted/30",
+              )}
+            >
+              <span
+                className={cn(
+                  "absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform",
+                  on && "translate-x-5",
+                )}
+              />
+            </button>
+          </div>
+        )
+      })}
+    </>
   )
 }

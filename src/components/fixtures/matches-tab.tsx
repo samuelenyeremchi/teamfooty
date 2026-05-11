@@ -180,15 +180,10 @@ function MatchRow({ match, teamMap }: { match: MatchFixture; teamMap: Map<string
     >
       {/* Home */}
       <div className="flex items-center gap-2 min-w-0">
-        <span className="text-xl leading-none shrink-0" aria-hidden>{flagFromFifa(match.homeCode)}</span>
-        <div className="flex flex-col min-w-0">
-          <span className="font-semibold text-sm text-text-primary truncate">
-            {home?.name ?? match.homeCode}
-          </span>
-          <span className="mono text-[9px] uppercase tracking-[0.12em] text-text-quaternary">
-            {match.homeCode}
-          </span>
-        </div>
+        <span className="text-2xl leading-none shrink-0" aria-hidden>{flagFromFifa(match.homeCode)}</span>
+        <span className="font-semibold text-sm text-text-primary truncate">
+          {home?.name ?? match.homeCode}
+        </span>
       </div>
 
       {/* Centre — score / kickoff / live minute */}
@@ -237,15 +232,10 @@ function MatchRow({ match, teamMap }: { match: MatchFixture; teamMap: Map<string
 
       {/* Away */}
       <div className="flex items-center gap-2 min-w-0 justify-end">
-        <div className="flex flex-col min-w-0 items-end">
-          <span className="font-semibold text-sm text-text-primary truncate">
-            {away?.name ?? match.awayCode}
-          </span>
-          <span className="mono text-[9px] uppercase tracking-[0.12em] text-text-quaternary">
-            {match.awayCode}
-          </span>
-        </div>
-        <span className="text-xl leading-none shrink-0" aria-hidden>{flagFromFifa(match.awayCode)}</span>
+        <span className="font-semibold text-sm text-text-primary truncate">
+          {away?.name ?? match.awayCode}
+        </span>
+        <span className="text-2xl leading-none shrink-0" aria-hidden>{flagFromFifa(match.awayCode)}</span>
       </div>
     </div>
   )

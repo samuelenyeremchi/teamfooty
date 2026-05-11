@@ -111,26 +111,16 @@ export interface NationMeta {
   apiFootballTeamId?: number
 }
 
-// Subset stub — populate the full 48 by running the scraper or hand-
-// completing this list against the WC 2026 confirmed-nations roster.
-// Brazil/Argentina/France/Spain/England/Germany included as anchors so
-// the pipeline runs end-to-end on at least 6 nations during dev.
-//
-// TODO operator: verify this list against FIFA's confirmed 48-nation
-// roster before scraping — the 40 non-anchor entries below are best-
-// effort guesses (most-likely qualifiers per confederation format)
-// and inter-confederation playoff winners at the bottom (IRQ + HON)
-// are pure guesses.
-//
-// CRITICAL: transfermarktId, sofifaId are placeholders (0) on the 40
-// best-effort rows. Look them up before running `scrape:wc-squads` or
-// the scrape will 404 on those nations:
+// Full WC 2026 confirmed roster (48 nations) — operator-supplied list
+// of qualifiers as of May 2026. transfermarktId, sofifaId, and
+// apiFootballTeamId need population on the non-anchor rows before
+// running `scrape:wc-squads` and `map:api-football-ids`:
 //   - transfermarkt: search nation → /verein/<id>/ in the URL
-//   - sofifa: sofifa.com/teams?type=national → click nation → URL id
-// apiFootballTeamId values are best-known forms — verify via
-// GET /teams?search=<nation> on api-sports.io before a run. The
-// build-api-football-id-map script warns + skips any nation missing
-// the id, so partial population works for that script.
+//   - sofifa:        sofifa.com/teams?type=national → click → URL id
+//   - api-football:  GET /teams?search=<nation> with your key
+// 0 sentinels mean "not yet populated" — the scrape will 404 on those
+// nations, and the build-api-football-id-map script will warn + skip
+// any nation missing apiFootballTeamId.
 export const WC_2026_NATIONS: NationMeta[] = [
   // ===== Anchors (verified) =====
   { code: "BR", fifaTLA: "BRA", name: "Brazil",      wikipediaSection: "Brazil",      transfermarktId: 415,   sofifaId: 110137, apiFootballTeamId: 6    },
@@ -141,54 +131,53 @@ export const WC_2026_NATIONS: NationMeta[] = [
   { code: "DE", fifaTLA: "GER", name: "Germany",     wikipediaSection: "Germany",     transfermarktId: 3262,  sofifaId: 1336,   apiFootballTeamId: 25   },
   { code: "PT", fifaTLA: "POR", name: "Portugal",    wikipediaSection: "Portugal",    transfermarktId: 3300,  sofifaId: 1351,   apiFootballTeamId: 27   },
   { code: "NL", fifaTLA: "NED", name: "Netherlands", wikipediaSection: "Netherlands", transfermarktId: 3382,  sofifaId: 1352,   apiFootballTeamId: 1118 },
-  // ===== CONCACAF hosts (3) — IDs need verification =====
-  { code: "US", fifaTLA: "USA", name: "United States",  wikipediaSection: "United States",  transfermarktId: 0, sofifaId: 0 },
-  { code: "MX", fifaTLA: "MEX", name: "Mexico",         wikipediaSection: "Mexico",         transfermarktId: 0, sofifaId: 0 },
-  { code: "CA", fifaTLA: "CAN", name: "Canada",         wikipediaSection: "Canada",         transfermarktId: 0, sofifaId: 0 },
-  // ===== CONMEBOL beyond BRA/ARG (4) — IDs need verification =====
-  { code: "UY", fifaTLA: "URU", name: "Uruguay",        wikipediaSection: "Uruguay",        transfermarktId: 0, sofifaId: 0 },
-  { code: "CO", fifaTLA: "COL", name: "Colombia",       wikipediaSection: "Colombia",       transfermarktId: 0, sofifaId: 0 },
-  { code: "EC", fifaTLA: "ECU", name: "Ecuador",        wikipediaSection: "Ecuador",        transfermarktId: 0, sofifaId: 0 },
-  { code: "PY", fifaTLA: "PAR", name: "Paraguay",       wikipediaSection: "Paraguay",       transfermarktId: 0, sofifaId: 0 },
-  // ===== UEFA beyond existing 6 (10 of 16 spots) — IDs need verification =====
-  { code: "IT", fifaTLA: "ITA", name: "Italy",          wikipediaSection: "Italy",          transfermarktId: 0, sofifaId: 0 },
-  { code: "BE", fifaTLA: "BEL", name: "Belgium",        wikipediaSection: "Belgium",        transfermarktId: 0, sofifaId: 0 },
-  { code: "HR", fifaTLA: "CRO", name: "Croatia",        wikipediaSection: "Croatia",        transfermarktId: 0, sofifaId: 0 },
-  { code: "DK", fifaTLA: "DEN", name: "Denmark",        wikipediaSection: "Denmark",        transfermarktId: 0, sofifaId: 0 },
-  { code: "CH", fifaTLA: "SUI", name: "Switzerland",    wikipediaSection: "Switzerland",    transfermarktId: 0, sofifaId: 0 },
-  { code: "PL", fifaTLA: "POL", name: "Poland",         wikipediaSection: "Poland",         transfermarktId: 0, sofifaId: 0 },
-  { code: "AT", fifaTLA: "AUT", name: "Austria",        wikipediaSection: "Austria",        transfermarktId: 0, sofifaId: 0 },
-  { code: "SE", fifaTLA: "SWE", name: "Sweden",         wikipediaSection: "Sweden",         transfermarktId: 0, sofifaId: 0 },
-  { code: "RS", fifaTLA: "SRB", name: "Serbia",         wikipediaSection: "Serbia",         transfermarktId: 0, sofifaId: 0 },
-  { code: "TR", fifaTLA: "TUR", name: "Turkey",         wikipediaSection: "Turkey",         transfermarktId: 0, sofifaId: 0 },
-  // ===== CAF direct (9) — IDs need verification =====
-  { code: "MA", fifaTLA: "MAR", name: "Morocco",        wikipediaSection: "Morocco",        transfermarktId: 0, sofifaId: 0 },
-  { code: "SN", fifaTLA: "SEN", name: "Senegal",        wikipediaSection: "Senegal",        transfermarktId: 0, sofifaId: 0 },
-  { code: "EG", fifaTLA: "EGY", name: "Egypt",          wikipediaSection: "Egypt",          transfermarktId: 0, sofifaId: 0 },
-  { code: "DZ", fifaTLA: "ALG", name: "Algeria",        wikipediaSection: "Algeria",        transfermarktId: 0, sofifaId: 0 },
-  { code: "TN", fifaTLA: "TUN", name: "Tunisia",        wikipediaSection: "Tunisia",        transfermarktId: 0, sofifaId: 0 },
-  { code: "NG", fifaTLA: "NGA", name: "Nigeria",        wikipediaSection: "Nigeria",        transfermarktId: 0, sofifaId: 0 },
-  { code: "GH", fifaTLA: "GHA", name: "Ghana",          wikipediaSection: "Ghana",          transfermarktId: 0, sofifaId: 0 },
-  { code: "CM", fifaTLA: "CMR", name: "Cameroon",       wikipediaSection: "Cameroon",       transfermarktId: 0, sofifaId: 0 },
-  { code: "CI", fifaTLA: "CIV", name: "Ivory Coast",    wikipediaSection: "Ivory Coast",    transfermarktId: 0, sofifaId: 0 },
-  // ===== AFC direct (8) — IDs need verification =====
-  { code: "JP", fifaTLA: "JPN", name: "Japan",          wikipediaSection: "Japan",          transfermarktId: 0, sofifaId: 0 },
-  { code: "KR", fifaTLA: "KOR", name: "South Korea",    wikipediaSection: "South Korea",    transfermarktId: 0, sofifaId: 0 },
-  { code: "IR", fifaTLA: "IRN", name: "Iran",           wikipediaSection: "Iran",           transfermarktId: 0, sofifaId: 0 },
-  { code: "AU", fifaTLA: "AUS", name: "Australia",      wikipediaSection: "Australia",      transfermarktId: 0, sofifaId: 0 },
-  { code: "SA", fifaTLA: "KSA", name: "Saudi Arabia",   wikipediaSection: "Saudi Arabia",   transfermarktId: 0, sofifaId: 0 },
-  { code: "QA", fifaTLA: "QAT", name: "Qatar",          wikipediaSection: "Qatar",          transfermarktId: 0, sofifaId: 0 },
-  { code: "UZ", fifaTLA: "UZB", name: "Uzbekistan",     wikipediaSection: "Uzbekistan",     transfermarktId: 0, sofifaId: 0 },
-  { code: "JO", fifaTLA: "JOR", name: "Jordan",         wikipediaSection: "Jordan",         transfermarktId: 0, sofifaId: 0 },
-  // ===== CONCACAF direct beyond hosts (3) — IDs need verification =====
-  { code: "CR", fifaTLA: "CRC", name: "Costa Rica",     wikipediaSection: "Costa Rica",     transfermarktId: 0, sofifaId: 0 },
-  { code: "PA", fifaTLA: "PAN", name: "Panama",         wikipediaSection: "Panama",         transfermarktId: 0, sofifaId: 0 },
-  { code: "JM", fifaTLA: "JAM", name: "Jamaica",        wikipediaSection: "Jamaica",        transfermarktId: 0, sofifaId: 0 },
-  // ===== OFC direct (1) — IDs need verification =====
-  { code: "NZ", fifaTLA: "NZL", name: "New Zealand",    wikipediaSection: "New Zealand",    transfermarktId: 0, sofifaId: 0 },
-  // ===== Inter-confederation playoff winners (2) — pure guesses, swap as needed =====
-  { code: "IQ", fifaTLA: "IRQ", name: "Iraq",           wikipediaSection: "Iraq",           transfermarktId: 0, sofifaId: 0 },
-  { code: "HN", fifaTLA: "HON", name: "Honduras",       wikipediaSection: "Honduras",       transfermarktId: 0, sofifaId: 0 },
+  // ===== CONCACAF hosts (3) =====
+  { code: "US", fifaTLA: "USA", name: "United States", wikipediaSection: "United States", transfermarktId: 3505,  sofifaId: 0 },
+  { code: "MX", fifaTLA: "MEX", name: "Mexico",        wikipediaSection: "Mexico",        transfermarktId: 6303,  sofifaId: 0 },
+  { code: "CA", fifaTLA: "CAN", name: "Canada",        wikipediaSection: "Canada",        transfermarktId: 3510,  sofifaId: 0 },
+  // ===== AFC (9: 8 direct + IRQ via inter-confed playoff) =====
+  { code: "AU", fifaTLA: "AUS", name: "Australia",     wikipediaSection: "Australia",     transfermarktId: 3433,  sofifaId: 0 },
+  { code: "IQ", fifaTLA: "IRQ", name: "Iraq",          wikipediaSection: "Iraq",          transfermarktId: 3560,  sofifaId: 0 },
+  { code: "IR", fifaTLA: "IRN", name: "Iran",          wikipediaSection: "Iran",          transfermarktId: 3582,  sofifaId: 0 },
+  { code: "JP", fifaTLA: "JPN", name: "Japan",         wikipediaSection: "Japan",         transfermarktId: 3435,  sofifaId: 0 },
+  { code: "JO", fifaTLA: "JOR", name: "Jordan",        wikipediaSection: "Jordan",        transfermarktId: 15737, sofifaId: 0 },
+  { code: "QA", fifaTLA: "QAT", name: "Qatar",         wikipediaSection: "Qatar",         transfermarktId: 14162, sofifaId: 0 },
+  { code: "SA", fifaTLA: "KSA", name: "Saudi Arabia",  wikipediaSection: "Saudi Arabia",  transfermarktId: 3807,  sofifaId: 0 },
+  { code: "KR", fifaTLA: "KOR", name: "South Korea",   wikipediaSection: "South Korea",   transfermarktId: 3589,  sofifaId: 0 },
+  { code: "UZ", fifaTLA: "UZB", name: "Uzbekistan",    wikipediaSection: "Uzbekistan",    transfermarktId: 3563,  sofifaId: 0 },
+  // ===== CAF (10: 9 direct + 1 via inter-confed playoff) =====
+  { code: "DZ", fifaTLA: "ALG", name: "Algeria",       wikipediaSection: "Algeria",       transfermarktId: 3614,  sofifaId: 0 },
+  { code: "CV", fifaTLA: "CPV", name: "Cape Verde",    wikipediaSection: "Cape Verde",    transfermarktId: 4311,  sofifaId: 0 },
+  { code: "CD", fifaTLA: "COD", name: "DR Congo",      wikipediaSection: "DR Congo",      transfermarktId: 3854,  sofifaId: 0 },
+  { code: "CI", fifaTLA: "CIV", name: "Ivory Coast",   wikipediaSection: "Ivory Coast",   transfermarktId: 3591,  sofifaId: 0 },
+  { code: "EG", fifaTLA: "EGY", name: "Egypt",         wikipediaSection: "Egypt",         transfermarktId: 3672,  sofifaId: 0 },
+  { code: "GH", fifaTLA: "GHA", name: "Ghana",         wikipediaSection: "Ghana",         transfermarktId: 3441,  sofifaId: 0 },
+  { code: "MA", fifaTLA: "MAR", name: "Morocco",       wikipediaSection: "Morocco",       transfermarktId: 3575,  sofifaId: 0 },
+  { code: "SN", fifaTLA: "SEN", name: "Senegal",       wikipediaSection: "Senegal",       transfermarktId: 3499,  sofifaId: 0 },
+  { code: "ZA", fifaTLA: "RSA", name: "South Africa",  wikipediaSection: "South Africa",  transfermarktId: 3806,  sofifaId: 0 },
+  { code: "TN", fifaTLA: "TUN", name: "Tunisia",       wikipediaSection: "Tunisia",       transfermarktId: 3670,  sofifaId: 0 },
+  // ===== CONCACAF direct beyond hosts (3) =====
+  { code: "CW", fifaTLA: "CUW", name: "Curaçao",       wikipediaSection: "Curaçao",       transfermarktId: 32364, sofifaId: 0 },
+  { code: "HT", fifaTLA: "HAI", name: "Haiti",         wikipediaSection: "Haiti",         transfermarktId: 14161, sofifaId: 0 },
+  { code: "PA", fifaTLA: "PAN", name: "Panama",        wikipediaSection: "Panama",        transfermarktId: 3577,  sofifaId: 0 },
+  // ===== CONMEBOL beyond BRA/ARG (4) =====
+  { code: "CO", fifaTLA: "COL", name: "Colombia",      wikipediaSection: "Colombia",      transfermarktId: 3816,  sofifaId: 0 },
+  { code: "EC", fifaTLA: "ECU", name: "Ecuador",       wikipediaSection: "Ecuador",       transfermarktId: 5750,  sofifaId: 0 },
+  { code: "PY", fifaTLA: "PAR", name: "Paraguay",      wikipediaSection: "Paraguay",      transfermarktId: 3581,  sofifaId: 0 },
+  { code: "UY", fifaTLA: "URU", name: "Uruguay",       wikipediaSection: "Uruguay",       transfermarktId: 3449,  sofifaId: 0 },
+  // ===== OFC (1) =====
+  { code: "NZ", fifaTLA: "NZL", name: "New Zealand",   wikipediaSection: "New Zealand",   transfermarktId: 9171,  sofifaId: 0 },
+  // ===== UEFA beyond existing 6 (10 of 16) =====
+  { code: "AT", fifaTLA: "AUT", name: "Austria",       wikipediaSection: "Austria",       transfermarktId: 3383,  sofifaId: 0 },
+  { code: "BE", fifaTLA: "BEL", name: "Belgium",       wikipediaSection: "Belgium",       transfermarktId: 3382,  sofifaId: 0 },
+  { code: "BA", fifaTLA: "BIH", name: "Bosnia and Herzegovina", wikipediaSection: "Bosnia and Herzegovina", transfermarktId: 3446, sofifaId: 0 },
+  { code: "HR", fifaTLA: "CRO", name: "Croatia",       wikipediaSection: "Croatia",       transfermarktId: 3556,  sofifaId: 0 },
+  { code: "CZ", fifaTLA: "CZE", name: "Czechia",       wikipediaSection: "Czechia",       transfermarktId: 3445,  sofifaId: 0 },
+  { code: "NO", fifaTLA: "NOR", name: "Norway",        wikipediaSection: "Norway",        transfermarktId: 3440,  sofifaId: 0 },
+  { code: "GB-SCT", fifaTLA: "SCO", name: "Scotland",  wikipediaSection: "Scotland",      transfermarktId: 3380,  sofifaId: 0 },
+  { code: "SE", fifaTLA: "SWE", name: "Sweden",        wikipediaSection: "Sweden",        transfermarktId: 3557,  sofifaId: 0 },
+  { code: "CH", fifaTLA: "SUI", name: "Switzerland",   wikipediaSection: "Switzerland",   transfermarktId: 3384,  sofifaId: 0 },
+  { code: "TR", fifaTLA: "TUR", name: "Türkiye",       wikipediaSection: "Türkiye",       transfermarktId: 3381,  sofifaId: 0 },
 ]
 
 export type Position = "GK" | "DEF" | "MID" | "FWD"

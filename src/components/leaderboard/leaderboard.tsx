@@ -28,9 +28,9 @@ import {
   YourPosition,
   RankingsList,
   PreTournamentState,
-  PrizeDistribution,
   type LeaderboardEntry,
 } from "./leaderboard-pieces"
+import { LeaderboardDistroLegend } from "./leaderboard-distro-legend"
 
 interface RoundInfo {
   id: string
@@ -353,12 +353,16 @@ export function Leaderboard({
           />
         )}
 
-        {/* Reward Distribution — card-based ladder under the rankings.
-            Renders on Overall tab whenever there's at least one paid
-            place. Season Zero rewards are cards + packs, NOT cash —
-            the ladder doesn't take a dollar pool. */}
-        {tab === TOTAL_TAB && placesPaid > 0 && (
-          <PrizeDistribution placesPaid={placesPaid} />
+        {/* Prize-distribution legend — canonical 5-tier card split from
+            rewards-tiers.ts (Winner · Podium · Top 10 · Top 1% · Top
+            10%). Highlights the user's projected tier when their rank
+            + the comp's active-user count are both known. Overall tab
+            only — per-round tabs aren't settlement targets. */}
+        {tab === TOTAL_TAB && effTotalActive > 0 && (
+          <LeaderboardDistroLegend
+            currentUserRank={effUserEntry?.rank ?? null}
+            totalManagers={effTotalActive}
+          />
         )}
       </div>
     </>

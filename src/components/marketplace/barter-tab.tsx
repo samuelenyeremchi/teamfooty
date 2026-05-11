@@ -61,14 +61,17 @@ export function BarterTab({
 
   return (
     <div>
-      {/* Sub-tabs — default "On My Cards" (actionable incoming
-          barters for players the user owns) so barters land in a
-          high-signal list on first view, mirroring the Offers tab's
-          default. "All Barters" is the full browse experience;
-          "My Barters" is outgoing. */}
+      {/* Sub-tabs in browse → personal order:
+          1. All Barters   — the full market, leftmost as the
+                              broadest view.
+          2. On My Cards   — actionable incoming barters wanting
+                              players the user owns. Default
+                              remains here so the high-signal list
+                              is what shows on first land.
+          3. My Barters    — outgoing barters the user posted. */}
       <div className="flex gap-1 bg-background rounded-lg p-1 mb-4">
-        <button onClick={() => setSubTab("on-mine")} className={cn("flex-1 py-1.5 rounded-md text-xs font-semibold", subTab === "on-mine" ? "bg-card text-foreground" : "text-muted")}>On My Cards</button>
         <button onClick={() => setSubTab("all")} className={cn("flex-1 py-1.5 rounded-md text-xs font-semibold", subTab === "all" ? "bg-card text-foreground" : "text-muted")}>All Barters</button>
+        <button onClick={() => setSubTab("on-mine")} className={cn("flex-1 py-1.5 rounded-md text-xs font-semibold", subTab === "on-mine" ? "bg-card text-foreground" : "text-muted")}>On My Cards</button>
         <button onClick={() => setSubTab("mine")} className={cn("flex-1 py-1.5 rounded-md text-xs font-semibold", subTab === "mine" ? "bg-card text-foreground" : "text-muted")}>My Barters</button>
       </div>
 

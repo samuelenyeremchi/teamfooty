@@ -9,7 +9,7 @@
 //      → desktop only. Mobile bottom-tab bar already covers these,
 //        so the drawer hides them after Appearance.
 //   4. YOU — Profile / Ranks / Forge
-//   5. MORE — Rules / Support (placeholder, Phone icon) / Settings
+//   5. MORE — Rules / Support (mailto) / Feedback (mailto) / Settings
 //   6. Sign out — surfaced at the end of MORE so it's not buried in
 //      the viewport bottom.
 //
@@ -27,7 +27,8 @@ import {
   Trophy,
   Flame,
   BookOpen,
-  Phone,
+  LifeBuoy,
+  MessageSquare,
   Settings as SettingsIcon,
   X as XIcon,
   LogOut,
@@ -54,18 +55,43 @@ const youNav: { href: string; label: string; Icon: React.ComponentType<{ classNa
   { href: "/profile?tab=forge", label: "Forge",   Icon: Flame },
 ]
 
-// Support is a placeholder — the page isn't built yet, so the row
-// renders as non-interactive with a "Soon" tag rather than routing.
+// Support + Feedback open a pre-filled mailto with the user's id +
+// display name in the body, so the recipient inbox can tie a thread
+// to an account without a round-trip. Full in-app ticketing UX
+// (server-stored tickets + inbound email parsing + threaded view in
+// /settings) is a Phase 2 once the email pipeline ships — until
+// then mailto is the smallest honest version that closes the loop.
 const moreNav: {
   href?: string
   label: string
   Icon: React.ComponentType<{ className?: string }>
-  placeholder?: boolean
+  mailto?: { to: string; subject: string }
 }[] = [
   { href: "/rules",    label: "Rules",    Icon: BookOpen },
-  { label: "Support",  Icon: Phone, placeholder: true },
+  { label: "Support",  Icon: LifeBuoy,      mailto: { to: "support@teamfooty.app",  subject: "Support" } },
+  { label: "Feedback", Icon: MessageSquare, mailto: { to: "feedback@teamfooty.app", subject: "Feedback" } },
   { href: "/settings", label: "Settings", Icon: SettingsIcon },
 ]
+
+/** Build a mailto: URL with a body templated to include the user's
+ *  id + display name. Both fields are tolerant of nulls — pre-auth
+ *  visitors get a placeholder string instead of a broken template. */
+function buildMailtoHref(
+  to: string,
+  subject: string,
+  ctx: { userId: string | null; displayName: string | null },
+): string {
+  const body = [
+    "Hi TeamFooty,",
+    "",
+    "",                                 // user types here
+    "",
+    "---",
+    `User id: ${ctx.userId ?? "(not signed in)"}`,
+    ctx.displayName ? `Display name: ${ctx.displayName}` : null,
+  ].filter(Boolean).join("\n")
+  return `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+}
 
 interface SidebarBodyProps {
   surface: "desktop" | "mobile"
@@ -75,6 +101,7 @@ function SidebarBody({ surface }: SidebarBodyProps) {
   const pathname = usePathname()
   const { isAuthenticated, displayName, login, logout } = useAuth()
   const avatarUrl = useAppStore((s) => s.avatarUrl)
+  const userId = useAppStore((s) => s.userId)
   const portfolio = useDrawerPortfolio()
 
   return (
@@ -143,17 +170,19 @@ function SidebarBody({ surface }: SidebarBodyProps) {
             <nav className="flex flex-col gap-0.5">
               {moreNav.map((item) => {
                 const Icon = item.Icon
-                if (item.placeholder) {
+                if (item.mailto) {
+                  // Plain <a> — no GuardedLink, no Next prefetch. The
+                  // mailto schema fires the OS mail client; nothing to
+                  // route in-app.
                   return (
-                    <div
+                    <a
                       key={item.label}
-                      className="flex items-center gap-3 px-3 py-2 rounded-md text-[13px] font-medium text-muted/50 cursor-default"
-                      aria-disabled="true"
+                      href={buildMailtoHref(item.mailto.to, item.mailto.subject, { userId, displayName })}
+                      className="flex items-center gap-3 px-3 py-2 rounded-md text-[13px] font-medium text-muted hover:text-text-primary hover:bg-foreground/5 transition-colors"
                     >
                       <Icon className="w-4 h-4" />
                       <span>{item.label}</span>
-                      <span className="ml-auto mono uppercase text-[9px] tracking-[0.12em] text-muted/60">Soon</span>
-                    </div>
+                    </a>
                   )
                 }
                 return (

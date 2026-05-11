@@ -2,6 +2,7 @@ import Link from "next/link"
 import { Brandmark } from "@/components/ui/brandmark"
 
 const SUPPORT_EMAIL = "support@teamfooty.app"
+const FEEDBACK_EMAIL = "feedback@teamfooty.app"
 
 export function Footer() {
   return (
@@ -23,7 +24,8 @@ export function Footer() {
             <Link href="/leaderboard" className="hover:text-foreground transition-colors">Leaderboard</Link>
             <Link href="/privacy" className="hover:text-foreground transition-colors">Privacy</Link>
             <Link href="/terms" className="hover:text-foreground transition-colors">Terms</Link>
-            <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-foreground transition-colors">Contact</a>
+            <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-foreground transition-colors">Support</a>
+            <a href={`mailto:${FEEDBACK_EMAIL}`} className="hover:text-foreground transition-colors">Feedback</a>
           </nav>
         </div>
       </div>

@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils"
 // on /rules to show GK / DEF / MID / FWD bonuses without flattening every
 // position-specific rule into one wall of rows.
 //
-// Universal rules (60+ min, assist, MOTM, cards, own goal) stay in the
+// Universal rules (60+ min, assist, cards, own goal) stay in the
 // CompCard's main table. Goals + per-position bonuses live here, gated
 // by the active tab.
 

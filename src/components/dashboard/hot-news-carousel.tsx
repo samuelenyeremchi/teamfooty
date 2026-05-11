@@ -25,7 +25,7 @@ interface NewsPlayer {
 
 interface NewsItem {
   id: string
-  type: "hat-trick" | "motm" | "personal-best" | "injury" | "suspension" | "seasonal"
+  type: "hat-trick" | "personal-best" | "injury" | "suspension" | "seasonal"
   player: NewsPlayer | null
   verb: string
   context: string

@@ -18,7 +18,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { AlertTriangle, ShieldAlert, Trophy, Star, Sparkles, Calendar } from "lucide-react"
+import { AlertTriangle, ShieldAlert, Trophy, Sparkles, Calendar } from "lucide-react"
 import { useAppStore } from "@/lib/store"
 import type { PlayerCard, PlayerRank } from "@/types"
 import { RANK_COLORS } from "@/types"
@@ -35,7 +35,7 @@ interface NewsPlayer {
 
 interface NewsItem {
   id: string
-  type: "hat-trick" | "motm" | "personal-best" | "injury" | "suspension" | "seasonal"
+  type: "hat-trick" | "personal-best" | "injury" | "suspension" | "seasonal"
   player: NewsPlayer | null
   verb: string
   context: string
@@ -49,7 +49,6 @@ const TYPE_TINT: Record<NewsItem["type"], { bg: string; text: string; border: st
   injury:        { bg: "bg-orange-500/10",   text: "text-orange-400",    border: "border-orange-500/30" },
   suspension:    { bg: "bg-red-500/10",      text: "text-red-400",       border: "border-red-500/30" },
   "hat-trick":   { bg: "bg-yellow-500/10",   text: "text-yellow-400",    border: "border-yellow-500/30" },
-  motm:          { bg: "bg-amber-400/10",    text: "text-amber-300",     border: "border-amber-400/30" },
   "personal-best":{ bg: "bg-emerald-500/10", text: "text-emerald-400",   border: "border-emerald-500/30" },
   seasonal:      { bg: "bg-surface-elevated",text: "text-text-secondary",border: "border-border-subtle" },
 }
@@ -60,7 +59,6 @@ function IconForType({ type }: { type: NewsItem["type"] }) {
     case "injury":        return <AlertTriangle className={cls} strokeWidth={2.4} />
     case "suspension":    return <ShieldAlert className={cls} strokeWidth={2.4} />
     case "hat-trick":     return <Trophy className={cls} strokeWidth={2.4} />
-    case "motm":          return <Star className={cls} strokeWidth={2.4} fill="currentColor" />
     case "personal-best": return <Sparkles className={cls} strokeWidth={2.4} />
     case "seasonal":      return <Calendar className={cls} strokeWidth={2.4} />
   }
@@ -70,7 +68,6 @@ const TYPE_LABEL: Record<NewsItem["type"], string> = {
   injury:        "Injury",
   suspension:    "Suspension",
   "hat-trick":   "Hat-trick",
-  motm:          "MOTM",
   "personal-best":"Personal best",
   seasonal:      "Tournament",
 }

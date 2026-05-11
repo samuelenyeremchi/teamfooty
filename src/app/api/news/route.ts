@@ -15,7 +15,8 @@ import { logger } from "@/lib/logger"
 //
 // Categories:
 //   - hat-trick:     goals >= 3 in a single fixture
-//   - motm:          man_of_the_match = true
+//   - (MOTM dropped — FIFA-awarded MOTM not sourceable from
+//     API-Football paid tier; scoring side also dropped the bonus.)
 //   - personal-best: top best_round_points on cards the user OWNS
 //   - injury:        player_status row with status = 'out' (or 'doubtful')
 //   - suspension:    player_status row with status = 'suspended'
@@ -41,7 +42,7 @@ interface NewsPlayer {
 
 interface NewsItem {
   id: string
-  type: "hat-trick" | "motm" | "personal-best" | "injury" | "suspension" | "seasonal"
+  type: "hat-trick" | "personal-best" | "injury" | "suspension" | "seasonal"
   /** Player driving the story. Null for seasonal placeholders. */
   player: NewsPlayer | null
   /** Verb phrase appended after the player name. Empty for seasonal. */
@@ -83,7 +84,7 @@ export async function GET(req: NextRequest) {
     const [scoresRes, statusRes] = await Promise.all([
       db
         .from("match_scores")
-        .select("player_id, match_id, matchday, goals, total_points, man_of_the_match, opponent_tla, opponent_name, created_at")
+        .select("player_id, match_id, matchday, goals, total_points, opponent_tla, opponent_name, created_at")
         .gte("created_at", since)
         .order("created_at", { ascending: false })
         .limit(60),
@@ -190,27 +191,9 @@ export async function GET(req: NextRequest) {
       })
     }
 
-    // MOTM — capped at 3.
-    let motmCount = 0
-    for (const r of rows) {
-      if (!r.man_of_the_match) continue
-      if (seenPlayers.has(r.player_id)) continue
-      if (motmCount >= 3) break
-      const player = getPlayerById(r.player_id)
-      if (!player) continue
-      seenPlayers.add(r.player_id)
-      motmCount++
-      items.push({
-        id: `motm-${r.match_id}-${r.player_id}`,
-        type: "motm",
-        player: shapePlayer(player),
-        verb: "won MOTM",
-        context: r.opponent_tla
-          ? `vs ${r.opponent_tla} · ${matchdayLabel(Number(r.matchday))}`
-          : matchdayLabel(Number(r.matchday)),
-        weight: 20,
-      })
-    }
+    // (MOTM news items dropped — FIFA-awarded MOTM isn't sourceable
+    // from API-Football paid tier, and the dropped scoring side meant
+    // these items had no game-design weight either.)
 
     if (items.length === 0) {
       items.push(...seasonalPlaceholders())

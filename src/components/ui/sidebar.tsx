@@ -27,7 +27,7 @@ import {
   Trophy,
   Flame,
   BookOpen,
-  LifeBuoy,
+  Phone,
   MessageSquare,
   Settings as SettingsIcon,
   X as XIcon,
@@ -68,7 +68,7 @@ const moreNav: {
   mailto?: { to: string; subject: string }
 }[] = [
   { href: "/rules",    label: "Rules",    Icon: BookOpen },
-  { label: "Support",  Icon: LifeBuoy,      mailto: { to: "support@teamfooty.app",  subject: "Support" } },
+  { label: "Support",  Icon: Phone,         mailto: { to: "support@teamfooty.app",  subject: "Support" } },
   { label: "Feedback", Icon: MessageSquare, mailto: { to: "feedback@teamfooty.app", subject: "Feedback" } },
   { href: "/settings", label: "Settings", Icon: SettingsIcon },
 ]

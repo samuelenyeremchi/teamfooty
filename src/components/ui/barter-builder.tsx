@@ -44,8 +44,9 @@ function rankVarName(rank: PlayerRank): string {
 interface BarterBuilderProps {
   /** Player the user wants in the trade. */
   targetPlayer: Player
-  /** User's own cards they can offer. Cards with isListed=true are
-   *  filtered out — can't barter a listed card. */
+  /** User's own cards they can offer. Listed cards are eligible
+   *  too — listing for sale and offering in a barter are independent
+   *  stances; settlement re-checks ownership at acceptance time. */
   userCards: PlayerCard[]
   processing?: boolean
   submitLabel?: string
@@ -66,10 +67,11 @@ export function BarterBuilder({
   hideTarget = false,
 }: BarterBuilderProps) {
   const [selected, setSelected] = useState<Set<string>>(new Set())
-  const eligibleCards = useMemo(
-    () => userCards.filter((c) => !c.isListed),
-    [userCards],
-  )
+  // Listed cards stay eligible for barter — listing for cash sale and
+  // offering in a barter are independent stances. The settlement
+  // layer handles the race (e.g. listing gets bought while a barter
+  // is pending) at acceptance time; selection is permissive.
+  const eligibleCards = useMemo(() => userCards, [userCards])
   const targetWeight = cardWeight(targetPlayer.rating, targetPlayer.rank)
 
   const offered = useMemo(
@@ -157,7 +159,7 @@ export function BarterBuilder({
         {eligibleCards.length === 0 ? (
           <div className="bg-background rounded-xl p-5 text-center">
             <p className="text-muted text-sm">
-              No eligible cards — cards currently listed for sale can&apos;t be bartered.
+              No cards in your collection yet to offer in a barter.
             </p>
           </div>
         ) : (

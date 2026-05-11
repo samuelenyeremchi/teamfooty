@@ -309,22 +309,31 @@ export function Dashboard() {
               linkHref="/marketplace?sort=last-round"
               linkText="View all"
             >
-              <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">
-                {FEATURED_PLAYERS.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => openPlayerFloor(p.id, p.shortName)}
-                    disabled={openingCard === p.id}
-                    className="flex flex-col items-center gap-2 flex-shrink-0 disabled:opacity-50"
-                  >
-                    <PlayerCardComponent player={p} size="sm" />
-                    <span className="mono tab text-[11px] text-primary font-bold">
-                      +{Math.round(p.rating / 9)} pts
-                    </span>
-                  </button>
-                ))}
-              </div>
+              {FEATURED_PLAYERS.length > 0 ? (
+                <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">
+                  {FEATURED_PLAYERS.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => openPlayerFloor(p.id, p.shortName)}
+                      disabled={openingCard === p.id}
+                      className="flex flex-col items-center gap-2 flex-shrink-0 disabled:opacity-50"
+                    >
+                      <PlayerCardComponent player={p} size="sm" />
+                      <span className="mono tab text-[11px] text-primary font-bold">
+                        +{Math.round(p.rating / 9)} pts
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <EmptyState
+                  icon={<Trophy />}
+                  title="Awaiting first matchday"
+                  description="Top performers appear here once practice matches start scoring."
+                  size="sm"
+                />
+              )}
             </Section>
 
             {/* ---- Wunderkinds — top managers as a horizontal-swipe rail.
@@ -417,18 +426,27 @@ export function Dashboard() {
                   cells the marketplace browse row shows + a "Points"
                   cell with the comp points the player has earned).
                   Sorting still happens server-side via topByAxis. */}
-              <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">
-                {currentTopRatedPlayers.map((p) => (
-                  <TopRatedPiece
-                    key={p.id}
-                    player={p}
-                    sortBy={TOP_RATED_TO_SORT[topRatedAxis] as SortKey}
-                    stats={playerStats[p.id]}
-                    onClick={() => openPlayerFloor(p.id, p.shortName)}
-                    disabled={openingCard === p.id}
-                  />
-                ))}
-              </div>
+              {currentTopRatedPlayers.length > 0 ? (
+                <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">
+                  {currentTopRatedPlayers.map((p) => (
+                    <TopRatedPiece
+                      key={p.id}
+                      player={p}
+                      sortBy={TOP_RATED_TO_SORT[topRatedAxis] as SortKey}
+                      stats={playerStats[p.id]}
+                      onClick={() => openPlayerFloor(p.id, p.shortName)}
+                      disabled={openingCard === p.id}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <EmptyState
+                  icon={<Trophy />}
+                  title="Awaiting first matchday"
+                  description="Top stat earners appear here once practice matches start scoring."
+                  size="sm"
+                />
+              )}
             </section>
 
             {/* ---- Your collection strip --------------------------------- */}

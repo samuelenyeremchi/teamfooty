@@ -112,28 +112,49 @@ export function ForgeTab({ cards, userId }: ForgeTabProps) {
           move below the bar so all three buttons stay the same
           compact height regardless of which is active. Underline
           tints: green = Combine (constructive), red = Burn
-          (destructive), slate = Retire (neutral swap). */}
+          (destructive), slate = Retire (neutral swap).
+
+          Retire is locked pre-WC: it swaps an unsupported / retired
+          player for a same-tier active card, which only makes sense
+          once the tournament starts and cards can go inactive (a
+          player gets dropped from a 26-man squad after MD3, etc.).
+          Combine + Burn work normally — they're craft mechanics
+          independent of tournament state. */}
       {(() => {
+        const RETIRE_LOCKED = true   // flip to false at WC kickoff
         const modes = [
-          { key: "upward" as const,    label: "Combine", desc: "Merge 2-10 cards — more cards + higher rank = better odds.",   underline: "bg-green-500" },
-          { key: "downward" as const,  label: "Burn",    desc: "Sacrifice a card for 2-4 lower cards (guaranteed minimums).",  underline: "bg-red-500" },
-          { key: "retirement" as const, label: "Retire", desc: "Swap a retiring or unsupported player for a same-tier card.", underline: "bg-slate-400" },
+          { key: "upward" as const,    label: "Combine", desc: "Merge 2-10 cards — more cards + higher rank = better odds.",   underline: "bg-green-500", locked: false },
+          { key: "downward" as const,  label: "Burn",    desc: "Sacrifice a card for 2-4 lower cards (guaranteed minimums).",  underline: "bg-red-500",   locked: false },
+          { key: "retirement" as const, label: "Retire", desc: "Swap a retiring or unsupported player for a same-tier card.", underline: "bg-slate-400", locked: RETIRE_LOCKED },
         ]
         const active = modes.find((m) => m.key === burnMode)
         return (
           <>
             <div className="flex border-b border-card-border mb-3">
-              {modes.map(({ key, label, underline }) => (
+              {modes.map(({ key, label, underline, locked }) => (
                 <button
                   key={key}
-                  onClick={() => { setBurnMode(key); setBurnSelected(new Set()); setBurnResult(null); setBurnError(null) }}
+                  onClick={() => {
+                    if (locked) return
+                    setBurnMode(key); setBurnSelected(new Set()); setBurnResult(null); setBurnError(null)
+                  }}
+                  disabled={locked}
+                  aria-disabled={locked}
+                  title={locked ? "Available once the World Cup starts" : undefined}
                   className={cn(
                     "flex-1 px-3 py-2.5 text-center text-sm font-semibold transition-colors relative",
-                    burnMode === key ? "text-foreground" : "text-muted hover:text-foreground",
+                    locked
+                      ? "text-muted/40 cursor-not-allowed"
+                      : burnMode === key ? "text-foreground" : "text-muted hover:text-foreground",
                   )}
                 >
                   {label}
-                  {burnMode === key && (
+                  {locked && (
+                    <span className="ml-1.5 mono uppercase text-[8px] tracking-[0.14em] text-muted/60 align-middle">
+                      WC ONLY
+                    </span>
+                  )}
+                  {burnMode === key && !locked && (
                     <span
                       className={cn("absolute left-0 right-0 -bottom-px h-0.5 rounded-t", underline)}
                       aria-hidden
@@ -142,7 +163,13 @@ export function ForgeTab({ cards, userId }: ForgeTabProps) {
                 </button>
               ))}
             </div>
-            {active && <p className="text-muted text-xs mb-4">{active.desc}</p>}
+            {active?.locked ? (
+              <p className="text-muted text-xs mb-4">
+                Retire unlocks once the World Cup starts on June 11. Until then, use Combine or Burn.
+              </p>
+            ) : (
+              active && <p className="text-muted text-xs mb-4">{active.desc}</p>
+            )}
           </>
         )
       })()}

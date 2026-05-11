@@ -81,7 +81,7 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
                 whileTap={{ scale: 0.97 }}
                 onClick={handleOpen}
               >
-                <PackMockup variant="newsprint" className="w-[min(86vw,28rem)]" />
+                <PackMockup className="w-[min(86vw,28rem)]" />
               </motion.div>
               <h2 className="font-display text-2xl text-white mb-2">Your starter pack</h2>
               <p className="text-white/70 mb-6 text-sm">Tap to open.</p>

@@ -65,6 +65,25 @@ export interface FixtureSummary {
   completedAt: string
 }
 
+/** Live-fixture delta — minimal shape that the /api/tournament/live
+ *  client polls and merges into its base fixture bundle by `id`. The
+ *  id matches FixtureSummary.id so the client can join 1:1. */
+export interface LiveFixtureUpdate {
+  id: string
+  /** Normalised against the page domain's MatchStatus: "live" | "ht" | "ft".
+   *  Providers should NOT return scheduled / postponed / cancelled here —
+   *  those belong in the base bundle, not the live delta. */
+  status: "live" | "ht" | "ft"
+  /** Match minute. 0..120 for live, null for HT / FT. */
+  minute: number | null
+  homeScore: number
+  awayScore: number
+  /** FIFA TLAs so the client can match a row even if the id doesn't
+   *  resolve (defensive fallback — rare, but ids drift across sources). */
+  homeTeamCode: string
+  awayTeamCode: string
+}
+
 export interface PlayerLookup {
   playerId: string
   position: Position
@@ -106,4 +125,10 @@ export interface MatchDataProvider {
     fixture: FixtureSummary,
     players: PlayerLookup[],
   ): Promise<PlayerMatchStatsResult[]>
+
+  /** Currently-live fixtures (score + minute). Optional — only paid-tier
+   *  providers (api-football) expose this. The free football-data tier
+   *  doesn't, so it leaves this undefined and the /api/tournament/live
+   *  route falls back to an empty payload. */
+  getLiveFixtures?(): Promise<LiveFixtureUpdate[]>
 }

@@ -8,12 +8,21 @@
 // ClaimPack card; queued rewards still show the claim CTA, sealed
 // rewards show the locked-state banner.
 //
+// Claim flow: ClaimPack's hold-to-claim CTA owns its own optimistic
+// `claimed` state, so we just need to fire-and-forget the POST to
+// /api/rewards/claim. Server flips prize_distributions.status from
+// queued → delivered; on any future refetch the parent picks up
+// the new status. Keyed on `${id}-${status}` so a stale local
+// `claimed` flag re-syncs from props if the server view ever drifts
+// (e.g. claim raced on another tab).
+//
 // Empty state nudges users back to the leaderboard distro so they
 // see what they'd need to finish to earn one.
 
 import { ClaimPack } from "@/components/rewards/claim-pack"
 import type { UiReward } from "@/types/rewards"
 import { cn } from "@/lib/utils"
+import { logger } from "@/lib/logger"
 
 interface WalletRewardsProps {
   rewards: UiReward[]
@@ -21,6 +30,21 @@ interface WalletRewardsProps {
   /** ISO datetime of the next-season unlock; rendered as a countdown chip. */
   unlocksAt?: string
   className?: string
+}
+
+async function postClaim(rewardId: string) {
+  try {
+    const res = await fetch("/api/rewards/claim", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rewardId }),
+    })
+    if (!res.ok) {
+      logger.error("claim failed", { status: res.status, rewardId })
+    }
+  } catch (err) {
+    logger.error("claim error", { error: err instanceof Error ? err.message : String(err) })
+  }
 }
 
 export function WalletRewards({
@@ -56,10 +80,11 @@ export function WalletRewards({
         <div className="grid gap-4 sm:grid-cols-2">
           {rewards.map((r) => (
             <ClaimPack
-              key={r.id}
+              key={`${r.id}-${r.status}`}
               reward={r}
               tournamentShortName={tournamentShortName}
               unlockLabel={unlocksAt ? formatUnlockLabel(unlocksAt) : "Unlocks at 26/27 kickoff"}
+              onClaim={() => postClaim(r.id)}
             />
           ))}
         </div>

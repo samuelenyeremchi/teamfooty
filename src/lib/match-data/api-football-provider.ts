@@ -4,10 +4,12 @@
 // Endpoints used:
 //   GET /fixtures?league=1&season=2026&status=FT
 //     → finished WC fixtures + score + matchday round string
-//   GET /fixtures/players?fixture={id}
-//     → per-player stats grouped by team
-//   GET /fixtures/events?fixture={id}
-//     → goal types (penalty / own goal) — fold into per-player stats
+//   GET /fixtures?league=1&season=2026&live=all
+//     → currently-live WC fixtures for the /api/tournament/live route
+//   GET /fixtures?id={id}
+//     → single fixture detail with events + players + lineups +
+//       statistics ALL embedded inline. One quota hit per fixture
+//       during scoring instead of two parallel calls.
 //
 // Auth: API_FOOTBALL_KEY env var → x-apisports-key header.
 //
@@ -64,7 +66,6 @@ interface ApiFixture {
   score: { fulltime: { home: number | null; away: number | null } }
 }
 
-interface FixturePlayersResponse { response: ApiFixturePlayersTeam[] }
 interface ApiFixturePlayersTeam {
   team: { id: number }
   players: ApiFixturePlayer[]
@@ -86,12 +87,27 @@ interface ApiPlayerStatistics {
   penalty: { won: number | null; committed: number | null; scored: number | null; missed: number | null; saved: number | null }
 }
 
-interface FixtureEventsResponse { response: ApiFixtureEvent[] }
 interface ApiFixtureEvent {
   type: string                          // "Goal" | "Card" | "subst"
   detail: string                        // "Normal Goal" | "Penalty" | "Own Goal" | …
   player: { id: number | null; name: string | null }
   team: { id: number }
+}
+
+// Detail response shape for `/fixtures?id={id}` — same outer fixture
+// shape as the list endpoint, but with events + players (and lineups +
+// statistics, which we don't consume) embedded inline. The response
+// array has exactly one entry per id passed.
+interface FixtureDetailResponse {
+  response: Array<{
+    fixture: ApiFixture["fixture"]
+    league: ApiFixture["league"]
+    teams: ApiFixture["teams"]
+    goals: ApiFixture["goals"]
+    score: ApiFixture["score"]
+    events: ApiFixtureEvent[]
+    players: ApiFixturePlayersTeam[]
+  }>
 }
 
 // ============================================================
@@ -245,17 +261,23 @@ export class ApiFootballProvider implements MatchDataProvider {
     fixture: FixtureSummary,
     players: PlayerLookup[],
   ): Promise<PlayerMatchStatsResult[]> {
-    const [statsRes, eventsRes] = await Promise.all([
-      this.fetchPath<FixturePlayersResponse>(`/fixtures/players?fixture=${fixture.id}`),
-      this.fetchPath<FixtureEventsResponse>(`/fixtures/events?fixture=${fixture.id}`),
-    ])
+    // Single `/fixtures?id=X` call returns events + players embedded
+    // inline. Halves the per-fixture quota vs the prior two-call form
+    // (`/fixtures/players` + `/fixtures/events`) and keeps the data
+    // self-consistent — both arrays come from the same response cycle.
+    const detail = await this.fetchPath<FixtureDetailResponse>(`/fixtures?id=${fixture.id}`)
+    const block = detail.response[0]
+    if (!block) {
+      logger.warn("[api-football] fixture detail empty", { fixtureId: fixture.id })
+      return []
+    }
 
     // Tally penalty goals + own goals per API-Football player id from
     // the events feed. Per-player stats only give a single `goals.total`
     // — we need the breakdown for Cristiano's scoring.
     type EventAcc = { penaltyGoals: number; ownGoals: number }
     const eventsByApiId = new Map<number, EventAcc>()
-    for (const e of eventsRes.response) {
+    for (const e of block.events) {
       const apiId = e.player?.id
       if (!apiId || e.type !== "Goal") continue
       const acc = eventsByApiId.get(apiId) ?? { penaltyGoals: 0, ownGoals: 0 }
@@ -267,7 +289,7 @@ export class ApiFootballProvider implements MatchDataProvider {
     const results: PlayerMatchStatsResult[] = []
     const ratingByPlayerId = new Map<string, number>()
 
-    for (const teamBlock of statsRes.response) {
+    for (const teamBlock of block.players) {
       for (const apiPlayer of teamBlock.players) {
         const matched = resolveApiPlayer(apiPlayer.player.id, apiPlayer.player.name, players)
         if (!matched) continue

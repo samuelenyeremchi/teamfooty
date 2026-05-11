@@ -39,18 +39,30 @@ export async function POST(req: NextRequest) {
     const body = await req.json()
     const { action, userId } = body
 
+    // Resolve auth before applying the rate-limit cap so the bucket
+    // is per-user (privyId) instead of per-IP. The previous ordering
+    // applied the limit IP-only, which lumped every signed-in user
+    // behind the same NAT / CGNAT into one global bucket.
+    //
     // Read-only actions (get-open-barters) are fired on every card
-    // modal open — putting them in the "trade" bucket (20/min) drags
-    // normal browsing into rate-limit jail. Apply the more generous
-    // "mutation" bucket (60/min) for public reads; the heavier write
-    // actions keep the strict trade limit below.
-    const rl = await enforceRateLimit(req, PUBLIC_ACTIONS.has(action) ? "mutation" : "trade")
+    // modal open — putting them in the "trade" bucket (60/min) is
+    // unnecessarily tight. Apply "mutation" (also 60/min today, but
+    // separately tuneable) so heavier write actions keep the trade
+    // preset below.
+    let rateLimitIdentity: string | null = null
+    let auth: Awaited<ReturnType<typeof verifyAuth>> | null = null
+    if (!PUBLIC_ACTIONS.has(action)) {
+      auth = await verifyAuth(req)
+      if (!auth.authenticated) return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: 401 })
+      rateLimitIdentity = auth.privyId ?? null
+    }
+    const rl = await enforceRateLimit(req, PUBLIC_ACTIONS.has(action) ? "mutation" : "trade", rateLimitIdentity)
     if (rl) return rl
 
     // Only require auth for non-public actions
     if (!PUBLIC_ACTIONS.has(action)) {
-      const auth = await verifyAuth(req)
-      if (!auth.authenticated) return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: 401 })
+      // auth resolved above; narrow non-null for the rest of this block.
+      if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
       if (!userId) return NextResponse.json({ error: "userId required" }, { status: 400 })
 
       // Every auth-required action MUST have a schema in barterSchemas.

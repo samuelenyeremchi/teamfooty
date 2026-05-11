@@ -56,8 +56,12 @@ const RATE_LIMITS = {
    *  several reads + a refresh doubles that. Caps abusive scrapers
    *  without locking out a user who reloads the page repeatedly. */
   read: { limit: 120, window: "1 m" as const },
-  /** Trade-flow endpoints (list / buy / offer / barter / burn) — expensive RPCs behind them. */
-  trade: { limit: 20, window: "1 m" as const },
+  /** Trade-flow endpoints (list / buy / offer / barter / burn) —
+   *  expensive RPCs behind them, but active marketplace use can
+   *  legitimately chain 5-10 quick actions (offer-then-revise, browse
+   *  with refresh, etc.). Per-user identity is passed from the route
+   *  so CGNAT / shared-IP crowds don't share one bucket. */
+  trade: { limit: 60, window: "1 m" as const },
   /** Mint / on-chain flows — gas-bound on our side. */
   mint: { limit: 10, window: "1 m" as const },
 } as const

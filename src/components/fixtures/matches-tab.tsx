@@ -14,7 +14,8 @@
 
 import { useMemo, useRef, useState, useEffect } from "react"
 import { cn } from "@/lib/utils"
-import { flagFromFifa } from "@/lib/fifa-codes"
+import { Flag } from "@/components/ui/flag"
+import { fifaToIso } from "@/lib/fifa-codes"
 import { useLiveFixtures, type LiveFixtureDelta } from "./use-live-fixtures"
 import type {
   KnockoutNode,
@@ -160,8 +161,8 @@ function MatchdayChip({
 // ---- row ----
 
 function MatchRow({ match, teamMap }: { match: MatchFixture; teamMap: Map<string, TeamRef> }) {
-  const home = teamMap.get(match.homeCode)
-  const away = teamMap.get(match.awayCode)
+  const home = teamMap.get(match.homeCode.toUpperCase())
+  const away = teamMap.get(match.awayCode.toUpperCase())
   const isLive = match.status === "live" || match.status === "ht"
   const isFinal = match.status === "ft"
   const hasShootout =
@@ -180,15 +181,10 @@ function MatchRow({ match, teamMap }: { match: MatchFixture; teamMap: Map<string
     >
       {/* Home */}
       <div className="flex items-center gap-2 min-w-0">
-        <span className="text-xl leading-none shrink-0" aria-hidden>{flagFromFifa(match.homeCode)}</span>
-        <div className="flex flex-col min-w-0">
-          <span className="font-semibold text-sm text-text-primary truncate">
-            {home?.name ?? match.homeCode}
-          </span>
-          <span className="mono text-[9px] uppercase tracking-[0.12em] text-text-quaternary">
-            {match.homeCode}
-          </span>
-        </div>
+        <Flag fifaCode={match.homeCode} alt={home?.name ?? match.homeCode} width={28} />
+        <span className="font-semibold text-sm text-text-primary truncate">
+          {home?.name ?? match.homeCode}
+        </span>
       </div>
 
       {/* Centre — score / kickoff / live minute */}
@@ -237,15 +233,10 @@ function MatchRow({ match, teamMap }: { match: MatchFixture; teamMap: Map<string
 
       {/* Away */}
       <div className="flex items-center gap-2 min-w-0 justify-end">
-        <div className="flex flex-col min-w-0 items-end">
-          <span className="font-semibold text-sm text-text-primary truncate">
-            {away?.name ?? match.awayCode}
-          </span>
-          <span className="mono text-[9px] uppercase tracking-[0.12em] text-text-quaternary">
-            {match.awayCode}
-          </span>
-        </div>
-        <span className="text-xl leading-none shrink-0" aria-hidden>{flagFromFifa(match.awayCode)}</span>
+        <span className="font-semibold text-sm text-text-primary truncate">
+          {away?.name ?? match.awayCode}
+        </span>
+        <Flag fifaCode={match.awayCode} alt={away?.name ?? match.awayCode} width={28} />
       </div>
     </div>
   )
@@ -254,7 +245,20 @@ function MatchRow({ match, teamMap }: { match: MatchFixture; teamMap: Map<string
 // ---- helpers ----
 
 function buildTeamMap(teams: TeamRef[]): Map<string, TeamRef> {
-  return new Map(teams.map((t) => [t.code, t]))
+  // Index every team by its FIFA TLA AND its ISO 3166-1 alpha-2
+  // counterpart so consumers can resolve either format. Necessary
+  // because some data rows (notably older practice_matches inserts)
+  // carry 2-letter codes while wc26-practice-reference.ts keys teams
+  // by 3-letter FIFA TLA. Without the ISO alias, lookups for "BE"
+  // fail and the UI falls back to rendering the raw code.
+  const map = new Map<string, TeamRef>()
+  for (const t of teams) {
+    const upper = t.code.toUpperCase()
+    map.set(upper, t)
+    const iso = fifaToIso(upper)
+    if (iso) map.set(iso.toUpperCase(), t)
+  }
+  return map
 }
 
 // Overlay live deltas onto the base fixture list. Returns a new
@@ -312,8 +316,17 @@ function stageLabel(stage: MatchStage): string {
 
 function pickDefaultMatchday(matches: MatchFixture[], tournament: Tournament): number {
   const today = new Date().toISOString().slice(0, 10)
-  if (today < tournament.startDate) return 1
   const last = matches.reduce((acc, m) => Math.max(acc, m.matchday), 1)
+
+  // Pre-WC: the bundle's matches[] is hydrated from practice_matches by
+  // /api/tournament, all of which are status="ft". Default to the most
+  // recent completed matchday so the slider lands where the user is
+  // most likely to look (latest results), with the next-round chip
+  // visible to the right.
+  if (today < tournament.startDate) {
+    return matches.length > 0 ? last : 1
+  }
+
   if (today > tournament.endDate) return last
   const onToday = matches.find((m) => m.date === today)
   if (onToday) return onToday.matchday

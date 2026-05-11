@@ -10,6 +10,7 @@
 
 import type { Player, PlayerRank } from "@/types"
 import { RANK_COLORS } from "@/types"
+import { rankColor as rankCssVar } from "@/components/ui/player-card"
 import { cn } from "@/lib/utils"
 
 export function AttributeHexagon({ player, rank }: { player: Player; rank: PlayerRank }) {
@@ -97,8 +98,8 @@ export function AttributeHexagon({ player, rank }: { player: Player; rank: Playe
         {/* Player polygon */}
         <path
           d={playerPath}
-          fill={`color-mix(in srgb, var(--rank-${rank.replace(/-/g, "")}) 22%, transparent)`}
-          stroke={`var(--rank-${rank.replace(/-/g, "")})`}
+          fill={`color-mix(in srgb, ${rankCssVar(rank)} 22%, transparent)`}
+          stroke={rankCssVar(rank)}
           strokeWidth="1.6"
         />
       </svg>
@@ -123,7 +124,7 @@ export function AttributeHexagon({ player, rank }: { player: Player; rank: Playe
               <span
                 className={cn("mono tab text-[10px] font-bold px-1.5 py-0.5 rounded", rankColor.text)}
                 style={{
-                  background: `color-mix(in srgb, var(--rank-${rank.replace(/-/g, "")}) 18%, transparent)`,
+                  background: `color-mix(in srgb, ${rankCssVar(rank)} 18%, transparent)`,
                 }}
               >
                 {s.value}

@@ -79,34 +79,45 @@ export async function GET(req: NextRequest) {
   const wantAll = req.nextUrl.searchParams.get("all") === "1"
   const cap = wantAll ? 50 : 8
 
-  // Pre-WC: short-circuit straight to seasonal placeholders so the
-  // practice tournament's match_scores rows (hat-tricks, MOTM) don't
-  // bleed into the news strip. The strip should be marketing the
-  // real WC '26 launch in this window, not surfacing sim results.
-  // Once Date.now() crosses WORLD_CUP_START, the player-driven feed
-  // (hat-tricks / MOTM / injuries / personal bests) takes over.
-  if (Date.now() < WORLD_CUP_START.getTime()) {
-    return NextResponse.json({ items: seasonalPlaceholders().slice(0, cap) })
-  }
+  // Pre-WC vs post-WC behaviour:
+  //   * Injuries + suspensions: ALWAYS surfaced. These are sourced from
+  //     API-Football's /injuries feed (league=1, season=2026) via the
+  //     player-status cron — real WC-relevant news, not practice. A
+  //     "Mbappe ruled out of the World Cup" headline should hit the
+  //     strip the moment api-football emits it, regardless of date.
+  //   * Match-derived items (MOTM, hat-trick, personal-best): only
+  //     post-kickoff. These read from match_scores which carries
+  //     practice slot stats pre-WC; surfacing them would leak sim
+  //     results into a strip the user wants kept WC-focused.
+  //   * Seasonal placeholders: always pushed pre-WC (mixed with real
+  //     injuries by weight ordering); post-WC only as a fallback when
+  //     no real items materialised.
+  const wcLive = Date.now() >= WORLD_CUP_START.getTime()
 
   try {
     const since = new Date(Date.now() - RECENT_WINDOW_HOURS * 60 * 60 * 1000).toISOString()
-    const [scoresRes, statusRes] = await Promise.all([
-      db
-        .from("match_scores")
-        .select("player_id, match_id, matchday, goals, total_points, man_of_the_match, opponent_tla, opponent_name, created_at")
-        .gte("created_at", since)
-        .order("created_at", { ascending: false })
-        .limit(60),
-      db
-        .from("player_status")
-        .select("player_id, status, reason, returns_at, matches_out, updated_at")
-        .neq("status", "available")
-        .order("updated_at", { ascending: false })
-        .limit(40),
-    ])
 
-    const rows = scoresRes.data ?? []
+    // Match-stats fetch only fires post-kickoff. Pre-WC we want the
+    // injury/suspension feed but nothing match-derived.
+    const scoresPromise = wcLive
+      ? db
+          .from("match_scores")
+          .select("player_id, match_id, matchday, goals, total_points, man_of_the_match, opponent_tla, opponent_name, created_at")
+          .gte("created_at", since)
+          .order("created_at", { ascending: false })
+          .limit(60)
+      : null
+
+    const statusPromise = db
+      .from("player_status")
+      .select("player_id, status, reason, returns_at, matches_out, updated_at")
+      .neq("status", "available")
+      .order("updated_at", { ascending: false })
+      .limit(40)
+
+    const [scoresRes, statusRes] = await Promise.all([scoresPromise, statusPromise])
+
+    const rows = scoresRes?.data ?? []
     const statusRows = (statusRes.data ?? []) as PlayerStatusRow[]
     const items: NewsItem[] = []
     const seenPlayers = new Set<string>()
@@ -153,7 +164,9 @@ export async function GET(req: NextRequest) {
     }
 
     // Personal best — top-3 best_round_points on cards the viewer owns.
-    if (userId) {
+    // Gated on wcLive: pre-WC the best_round_points column is populated
+    // by practice scoring, which we don't want bleeding into the strip.
+    if (userId && wcLive) {
       const { data: ownedCards } = await db
         .from("player_cards")
         .select("player_id, best_round_points, best_round_opponent")
@@ -223,7 +236,15 @@ export async function GET(req: NextRequest) {
       })
     }
 
-    if (items.length === 0) {
+    // Seasonal placeholders:
+    //   * Pre-WC — always append. They mix in below real injuries
+    //     (weight 4–7) thanks to their higher weight values (28–33),
+    //     so injuries surface first and seasonal copy fills the rest
+    //     of the cap. Keeps the strip alive even when api-football
+    //     hasn't reported any active injuries yet.
+    //   * Post-WC — fallback only, used when nothing real materialised
+    //     (e.g. between matchdays).
+    if (!wcLive || items.length === 0) {
       items.push(...seasonalPlaceholders())
     }
 

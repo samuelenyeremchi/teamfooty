@@ -12,7 +12,16 @@ import { usePlayerOverlay } from "@/lib/player-overlay-context"
 // tier-tinted bottom stat band (ink-on-acid). Shape preserved (63:88)
 // and props unchanged so every caller in the app keeps working.
 
-function rankColor(rank: PlayerRank): string {
+// Canonical PlayerRank → CSS-var-string lookup. Returns the full
+// `var(--rank-X)` token so callers can drop it directly into style
+// values, color-mix() expressions, SVG fill/stroke, etc. Exported so
+// every rank-tinted surface in the app uses the same mapping —
+// historically the home rail + player-detail charts duplicated the
+// logic with a naïve `rank.replace(/-/g, "")` that emitted
+// `--rank-squadplayer` for "squad-player" instead of the canonical
+// `--rank-squad`, silently breaking Squad Player styling. Reuse this
+// to avoid that class of bug.
+export function rankColor(rank: PlayerRank): string {
   switch (rank) {
     case "world-class":  return "var(--rank-worldclass)"
     case "elite":        return "var(--rank-elite)"

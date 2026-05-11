@@ -170,7 +170,6 @@ export function Leaderboard({
   const lastRoundId = visibleRounds.length > 0
     ? visibleRounds[visibleRounds.length - 1].id
     : null
-  const lastRound = visibleRounds[visibleRounds.length - 1] ?? null
   const showLastRoundTab = lastRoundId !== null
 
   // ---- Fetch leaderboard for (comp, tab) ----
@@ -303,7 +302,7 @@ export function Leaderboard({
           {showLastRoundTab && (
             <RoundTabButton
               label="Last Round"
-              hint={lastRound?.roundLabel ?? ""}
+              hint=""
               active={tab === LAST_ROUND_TAB}
               onClick={() => setTab(LAST_ROUND_TAB)}
             />

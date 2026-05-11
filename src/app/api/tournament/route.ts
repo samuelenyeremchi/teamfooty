@@ -48,7 +48,11 @@ async function loadPracticeMatches(): Promise<MatchFixture[]> {
   return ((data ?? []) as PracticeMatchRow[]).map((row) => ({
     id: row.id,
     stage: "group",
-    matchday: row.slot + 1,           // 1-based so the slider's MD1..MDn shape holds
+    // Group two 12-match slots per day (slot 0+1 = matchday 1, slot
+    // 2+3 = matchday 2, ...) so the Matches tab's matchday slider
+    // tops out at ~47 chips instead of 94. Each chip still shows
+    // 24 matches grouped by date underneath.
+    matchday: Math.floor(row.slot / 2) + 1,
     date: row.match_date,
     kickoffUtc: row.kickoff_utc,
     homeCode: row.home_code,

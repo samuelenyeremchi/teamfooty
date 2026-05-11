@@ -62,12 +62,14 @@ export async function GET(req: NextRequest) {
     const fromMatchday = Math.max(0, maxMatchday - windowSlots + 1)
 
     // Pull all rows in the window. ~250 players × 10 slots ≈ 2.5k rows
-    // — JS aggregation is fine at this scale.
+    // — JS aggregation is fine at this scale. Explicit upper bound
+    // belt-and-braces against PostgREST's default 1000 row cap.
     const { data: rows, error } = await db
       .from("match_scores")
       .select("player_id, matchday, total_points")
       .gte("matchday", fromMatchday)
       .lte("matchday", maxMatchday)
+      .range(0, 49_999)
     if (error) {
       logger.error("[in-form] match_scores fetch failed", { error: error.message })
       return NextResponse.json({ players: [], windowSlots, fromMatchday, toMatchday: maxMatchday })

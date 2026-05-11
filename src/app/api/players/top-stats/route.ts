@@ -99,6 +99,10 @@ export async function GET(req: NextRequest) {
   if (!db) return NextResponse.json({ players: [], axis, period })
 
   try {
+    // Explicit upper bound on rows pulled — defaults to 1000 in
+    // PostgREST otherwise, which would silently truncate once
+    // practice accumulates many slots × players. 50k is comfortably
+    // above worst-case (250 players × 94 practice slots ≈ 23.5k).
     const { data: rows, error } = await db
       .from("match_scores")
       .select(
@@ -107,6 +111,7 @@ export async function GET(req: NextRequest) {
           "freekick_goals, penalty_goals",
       )
       .gt("minutes_played", 0)
+      .range(0, 49_999)
     if (error) {
       logger.error("[top-stats] match_scores fetch failed", { error: error.message })
       return NextResponse.json({ players: [], axis, period })

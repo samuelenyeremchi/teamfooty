@@ -54,3 +54,4 @@ next-env.d.ts
 
 # jscpd duplication-scan output
 /.jscpd-out
+data-raw/

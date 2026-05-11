@@ -197,7 +197,7 @@ export function PlayerDetail({
       {selectedMatch && (
         <MatchPeek
           event={selectedMatch}
-          isGK={isGK}
+          position={player.position}
           onClose={() => setSelectedMatch(null)}
         />
       )}

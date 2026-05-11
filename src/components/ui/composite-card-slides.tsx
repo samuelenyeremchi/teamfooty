@@ -119,22 +119,22 @@ function getKeyStats(player: Player, events: MatchLogEvent[]): { label: string; 
   switch (player.position) {
     case "FWD":
       return [
-        { label: "Goals",           value: hasData ? sum((e) => e.goals)           : dash },
-        { label: "Assists",         value: hasData ? sum((e) => e.assists)         : dash },
-        { label: "Chances created", value: hasData ? sum((e) => e.chancesCreated)  : dash },
+        { label: "Goals",       value: hasData ? sum((e) => e.goals)      : dash },
+        { label: "Assists",     value: hasData ? sum((e) => e.assists)    : dash },
+        { label: "Key passes",  value: hasData ? sum((e) => e.keyPasses)  : dash },
       ]
     case "MID": {
       const passPct = avg((e) => e.passCompletionPct)
       return [
-        { label: "Assists",         value: hasData ? sum((e) => e.assists)         : dash },
-        { label: "Chances created", value: hasData ? sum((e) => e.chancesCreated)  : dash },
+        { label: "Assists",         value: hasData ? sum((e) => e.assists)    : dash },
+        { label: "Key passes",      value: hasData ? sum((e) => e.keyPasses)  : dash },
         { label: "Pass completion", value: passPct == null ? dash : `${Math.round(passPct)}%` },
       ]
     }
     case "DEF":
       return [
         { label: "Clean sheets",      value: hasData ? played.filter((e) => e.cleanSheet).length : dash },
-        { label: "Defensive actions", value: hasData ? sum((e) => e.tacklesWon + e.interceptions + e.blocks + e.clearances) : dash },
+        { label: "Defensive actions", value: hasData ? sum((e) => e.tacklesWon + e.interceptions + e.blocks) : dash },
         { label: "Goals + Assists",   value: hasData ? sum((e) => e.goals + e.assists) : dash },
       ]
     case "GK":
@@ -152,7 +152,6 @@ function getKeyStats(player: Player, events: MatchLogEvent[]): { label: string; 
 interface CardStamps {
   captained: number
   captainBonus: number
-  motm: number
   bestRound: number | null
   bestRoundOpponent: string | null
   qualifiedToKnockouts: boolean
@@ -162,7 +161,6 @@ function getCardStamps(card: PlayerCard): CardStamps {
   return {
     captained: card.captainedCount ?? 0,
     captainBonus: card.captainBonusPoints == null ? 0 : Number(card.captainBonusPoints),
-    motm: card.motmCount ?? 0,
     bestRound: card.bestRoundPoints == null ? null : Number(card.bestRoundPoints),
     bestRoundOpponent: card.bestRoundOpponent ?? null,
     qualifiedToKnockouts: !!card.qualifiedToKnockoutsAt,
@@ -481,10 +479,11 @@ export function StatsSlide({
       </div>
 
       {/* This card — per-instance ledger (TeamFooty signature).
-          Captain picks, MOTM awards, best single-round earned while
-          this owner held the card. Empty pre-tournament; the scoring
-          pipeline writes these columns starting Matchday 1 (see
-          migration 038). */}
+          Captain picks + best single-round earned while this owner
+          held the card. Empty pre-tournament; the scoring pipeline
+          writes these columns starting Matchday 1 (see migration 038).
+          MOTM count was dropped from this ledger when FIFA-awarded
+          MOTM data became unsourceable from the live feed. */}
       <div className="bg-background rounded-md p-3.5 space-y-2">
         <div className="flex items-center justify-between">
           <p className={cn("mono text-[10px] tracking-widest uppercase font-semibold opacity-80", rank.text)}>
@@ -514,12 +513,6 @@ export function StatsSlide({
             </span>
           </div>
         )}
-        <div className="flex items-baseline justify-between">
-          <span className="text-foreground/85 text-sm">Man of the Match</span>
-          <span className={cn("serif tab text-xl leading-none", stamps.motm > 0 ? rank.text : "text-muted/50")}>
-            × {stamps.motm}
-          </span>
-        </div>
         <div className="flex items-baseline justify-between">
           <span className="text-foreground/85 text-sm">Best round</span>
           {stamps.bestRound != null ? (

@@ -102,7 +102,7 @@ const SCREENS: { id: ScreenId; label: string; description: string }[] = [
   { id: "marketplace",       label: "Marketplace shell",       description: "The full /marketplace page mounted inline. Browse / My Cards / Open Offers / Barter / Activity tabs. Empty states + chrome render against the live API; full interactivity needs a backend session." },
   { id: "offer-modal",       label: "Offer detail modal",      description: "Marketplace sub-surface — paged ladder of open offers for one player + inline create/edit. Renders against mock offers; accept/cancel actions are stubbed." },
   { id: "barter-negotiate",  label: "Barter negotiate",        description: "Marketplace sub-surface — barter thread + counter-offer composer. Mounts against a mock offer; thread + other-party collection fetch fail without backend (chrome only)." },
-  { id: "news-feed",         label: "News feed",               description: "/fixtures News tab — injuries, suspensions, hat-tricks, MOTM. Renders against a curated mock list so the design is reviewable before /api/news has data." },
+  { id: "news-feed",         label: "News feed",               description: "/fixtures News tab — injuries, suspensions, hat-tricks. Renders against a curated mock list so the design is reviewable before /api/news has data." },
   { id: "card-overlay",      label: "Card overlay states",     description: "Player-card status overlays — clean / injured (out N days) / doubtful / suspended (N matches). Same chrome the team page + collection will render once player_status sync lands." },
   { id: "not-found-page",    label: "404 page",                description: "Branded 404 fired by notFound() calls + bad URLs. Mounts the real /not-found.tsx in an iframe so the chrome reads exactly as it'll surface in production." },
   { id: "error-page",        label: "Error page",              description: "Branded route-level error boundary. Mounts /error.tsx with a synthetic Error so the recovery chrome (Try again, Back to home, digest reference) is reviewable without crashing the app." },
@@ -487,7 +487,7 @@ function buildAnalyzeCards(comp: CompMeta) {
 
 function NewsFeedScreen() {
   // Curated mock news items so the design surfaces all 6 type
-  // tints (injury, suspension, hat-trick, motm, personal-best,
+  // tints (injury, suspension, hat-trick, personal-best,
   // seasonal) before /api/news has any data. Pulls realistic
   // player names from the seed roster so headlines read
   // recognisably.
@@ -540,15 +540,6 @@ function NewsFeedScreen() {
       context: "vs ARG · MD3",
       weight: 10,
       publishedAt: new Date(now -30 * 60 * 60_000).toISOString(),
-    },
-    {
-      id: "mock-motm-1",
-      type: "motm" as const,
-      player: shapeNewsPlayer("e-mid-3"),
-      verb: "won MOTM",
-      context: "vs ESP · QF",
-      weight: 20,
-      publishedAt: new Date(now -40 * 60 * 60_000).toISOString(),
     },
     {
       id: "mock-pb-1",

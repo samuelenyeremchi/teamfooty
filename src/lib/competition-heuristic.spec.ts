@@ -154,12 +154,12 @@ describe("pickBestForComp — Thibaut's Wall", () => {
 
 describe("pickBestForComp — stats history weighting", () => {
   it("real-world performance overrides position affinity", () => {
-    // History: a defender has scored 5 in-box goals and a forward
-    // has scored 1. Cristiano's-relevant scoring: DEF = 5×3 = 15,
-    // FWD = 1×3 = 3. Even at lower rating, the defender ranks higher.
+    // History: a defender has scored 5 goals and a forward
+    // has scored 1. Cristiano's-relevant scoring: DEF = 5×4 = 20,
+    // FWD = 1×4 = 4. Even at lower rating, the defender ranks higher.
     const history: StatsHistory = {
-      "def-92": { goalsInBox: 5 },
-      "fwd-99": { goalsInBox: 1 },
+      "def-92": { goals: 5 },
+      "fwd-99": { goals: 1 },
     }
     const result = pickBestForComp(inv, "wc2026-cristianos", history)
     const top = result!.starters[0]

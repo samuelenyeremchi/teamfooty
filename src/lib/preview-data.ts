@@ -342,18 +342,27 @@ export function generateMockMatchLog(
     const goals     = fullMatch ? pickInRange(rng, profile.goalsRange, skill) : 0
     const assists   = fullMatch ? pickInRange(rng, profile.assistsRange, skill) : 0
     const saves     = pickInRange(rng, profile.savesRange, skill)
-    const chCreated = pickInRange(rng, profile.chancesCreatedRange, skill)
     const keyPasses = pickInRange(rng, profile.keyPassesRange, skill)
     const tackles   = pickInRange(rng, profile.tacklesRange, skill)
     const intercepts = pickInRange(rng, profile.interceptionsRange, skill)
     const blocks    = Math.round(rng() * 2)
-    const clearances = Math.round(rng() * 4)
     const cleanSheet = rng() < profile.cleanSheetOdds
     const goalsConceded = cleanSheet ? 0 : Math.round(rng() * 2)
-    const motm     = rng() < profile.motmOdds
     const yellow   = rng() < profile.yellowOdds ? 1 : 0
     const red      = 0
     const passCompletionPct = Math.round(70 + rng() * 25)
+    // Shots on target loosely correlated with goals + position.
+    const shotsOnTarget = player.position === "FWD"
+      ? Math.max(goals, Math.round(rng() * 4))
+      : player.position === "MID"
+        ? Math.round(rng() * 2)
+        : 0
+    // Dribbles: FWD/MID active stat, DEF/GK rare.
+    const dribblesCompleted = player.position === "FWD"
+      ? Math.round(rng() * 4)
+      : player.position === "MID"
+        ? Math.round(rng() * 3)
+        : 0
 
     // Approximate fantasy points — close enough that the bar graph
     // visualises sensibly. Real scoring happens server-side.
@@ -362,10 +371,9 @@ export function generateMockMatchLog(
       goals * (player.position === "GK" ? 10 : player.position === "DEF" ? 6 : player.position === "MID" ? 5 : 4) +
       assists * 3 +
       (cleanSheet && (player.position === "DEF" || player.position === "GK") ? 4 : 0) +
-      (motm ? 3 : 0) +
       (yellow ? -1 : 0) +
       saves * 0.33 +
-      chCreated * 1 +
+      keyPasses * 1 +
       tackles * 0.5
 
     events.push({
@@ -377,11 +385,9 @@ export function generateMockMatchLog(
       assists,
       minutesPlayed: minutes,
       cleanSheet,
-      manOfTheMatch: motm,
       yellowCards: yellow,
       redCards: red,
       totalPoints: Math.round(totalPoints * 10) / 10,
-      chancesCreated: chCreated,
       keyPasses,
       passCompletionPct,
       saves,
@@ -389,8 +395,8 @@ export function generateMockMatchLog(
       tacklesWon: tackles,
       interceptions: intercepts,
       blocks,
-      clearances,
-      rating: Math.round((6.5 + skill * 1.5 + rng() * 0.7 + (motm ? 1.0 : 0)) * 10) / 10,
+      shotsOnTarget,
+      dribblesCompleted,
     })
   }
 
@@ -478,24 +484,19 @@ export interface MockAnalyzeMatchRow {
   opponentTla: string | null
   goals: number
   assists: number
-  manOfTheMatch: boolean
   yellowCards: number
   redCards: number
   totalPoints: number
-  rating: number
-  goalsInBox?: number
-  goalsOutsideBox?: number
-  freekickGoals?: number
   penaltyGoals?: number
-  bigChancesCreated?: number
-  goalLineClearances?: number
   saves?: number
   goalsConceded?: number
   cleanSheet?: boolean
   tacklesWon?: number
   interceptions?: number
-  clearances?: number
-  chancesCreated?: number
+  blocks?: number
+  keyPasses?: number
+  shotsOnTarget?: number
+  dribblesCompleted?: number
   passCompletionPct?: number | null
 }
 
@@ -514,24 +515,20 @@ export function generateMockAnalyzeLog(
     opponentTla: b.opponentTla,
     goals: b.goals,
     assists: b.assists,
-    manOfTheMatch: b.manOfTheMatch,
     yellowCards: b.yellowCards,
     redCards: b.redCards,
     totalPoints: b.totalPoints,
-    rating: b.rating ?? 6.5,
-    goalsInBox: Math.round(b.goals * 0.85),
-    goalsOutsideBox: Math.max(0, b.goals - Math.round(b.goals * 0.85)),
-    freekickGoals: 0,
-    penaltyGoals: 0,
-    bigChancesCreated: Math.round(b.chancesCreated * 0.4),
-    goalLineClearances: 0,
+    // ~15% of goals modelled as penalties — matches typical WC ratio.
+    penaltyGoals: Math.round(b.goals * 0.15),
     saves: b.saves,
     goalsConceded: b.goalsConceded,
     cleanSheet: b.cleanSheet,
     tacklesWon: b.tacklesWon,
     interceptions: b.interceptions,
-    clearances: b.clearances,
-    chancesCreated: b.chancesCreated,
+    blocks: b.blocks,
+    keyPasses: b.keyPasses,
+    shotsOnTarget: b.shotsOnTarget,
+    dribblesCompleted: b.dribblesCompleted,
     passCompletionPct: b.passCompletionPct,
   }))
 }

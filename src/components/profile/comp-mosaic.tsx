@@ -226,16 +226,14 @@ function Cell({
 }) {
   return (
     <div className="bg-surface-raised px-4 py-3 md:py-4">
-      <div className="flex items-center gap-1.5">
-        <div className="eyebrow text-[9px]">{label}</div>
-        {badge}
-      </div>
+      <div className="eyebrow text-[9px]">{label}</div>
       <div
         className="serif tab text-[20px] md:text-2xl leading-none mt-1.5"
         style={{ color: tone === "brand" ? "var(--brand)" : "var(--text-primary)" }}
       >
         {value}
       </div>
+      {badge && <div className="mt-1.5">{badge}</div>}
       {sub && (
         <div className="mono text-[9px] text-muted/80 tracking-[0.06em] mt-1.5 truncate">
           {sub}

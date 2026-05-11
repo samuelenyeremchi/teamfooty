@@ -217,12 +217,12 @@ function CompSlide({
 
         <div className="border-t border-border-subtle pt-3 md:pt-4 grid grid-cols-2 gap-3">
           <div>
-            <div className="flex items-center gap-1.5">
-              <div className="eyebrow text-[9px]">Prize Pool</div>
-              <SeasonZeroBadge size="xs" />
-            </div>
+            <div className="eyebrow text-[9px]">Prize Pool</div>
             <div className="serif tab leading-none mt-1.5 text-[28px] md:text-[32px]">
               {data ? formatCurrency(data.prizePool) : "—"}
+            </div>
+            <div className="mt-1.5">
+              <SeasonZeroBadge size="xs" />
             </div>
           </div>
           <SlideStat label="Active Mgrs" value={data && data.activeManagers > 0 ? data.activeManagers.toLocaleString() : "—"} large />

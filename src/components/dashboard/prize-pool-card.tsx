@@ -18,12 +18,12 @@ export function PrizePoolCard({ prizePool }: { prizePool: number | string }) {
       className="rounded-lg border border-border-subtle p-5 flex flex-col"
       style={{ background: "linear-gradient(180deg, var(--surface-raised) 0%, var(--surface-elevated) 100%)" }}
     >
-      <div className="flex items-center gap-2">
-        <div className="eyebrow eyebrow-acid">Prize Pool</div>
-        <SeasonZeroBadge size="xs" />
-      </div>
+      <div className="eyebrow eyebrow-acid">Prize Pool</div>
       <div className="serif tab text-[44px] leading-none mt-2 text-text-primary">
         {formatCurrency(Number(prizePool) || 0)}
+      </div>
+      <div className="mt-2">
+        <SeasonZeroBadge size="xs" />
       </div>
       <p className="text-[14px] text-muted mt-2.5 leading-snug">
         5% of every trade feeds the pool. S0 pays out in packs + Elite

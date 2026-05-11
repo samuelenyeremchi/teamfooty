@@ -151,12 +151,12 @@ export function PrizePoolWidget({ compId, size = "full", initialData, className 
     >
       <div className="flex items-start justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <div className="eyebrow eyebrow-acid">Prize Pool</div>
-            <SeasonZeroBadge size="xs" />
-          </div>
+          <div className="eyebrow eyebrow-acid">Prize Pool</div>
           <div className="serif tab text-3xl md:text-4xl leading-none mt-1.5 text-text-primary">
             {accrued}
+          </div>
+          <div className="mt-2">
+            <SeasonZeroBadge size="xs" />
           </div>
           <p className="text-[11px] text-muted mt-2 leading-snug max-w-[42ch]">
             Season Zero pays out in exclusive packs + Elite cards. Cash payouts begin in S26/27.

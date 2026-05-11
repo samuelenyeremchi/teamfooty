@@ -48,6 +48,14 @@ export function normalizeForOverride(s: string): string {
     .toLowerCase()
 }
 
+// Several entries appear twice — once under the full normalized name
+// ("kylian mbappe") and once under the iconic single-token form
+// ("mbappe"). api-football sometimes ships players as just their
+// surname (especially globally-known stars), so both keys are
+// needed to catch every variant. Ambiguous surnames (silva, dias,
+// martinez, fernandes…) are NOT given single-token aliases — those
+// stay full-name-only so we don't mis-rank a different player who
+// happens to share the surname.
 export const STAR_OVERRIDES: Record<string, StarOverride> = {
   // ===== Forwards =====
   "kylian mbappe":     { rating: 91, stats: { pace: 97, shooting: 90, passing: 80, dribbling: 92, defending: 36, physical: 78 } },
@@ -117,6 +125,47 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "manuel neuer":      { rating: 86, stats: { pace: 86, shooting: 82, passing: 91, dribbling: 88, defending: 60, physical: 86 } },
   "diogo costa":       { rating: 85, stats: { pace: 84, shooting: 82, passing: 79, dribbling: 88, defending: 50, physical: 84 } },
 }
+
+// Surnames that appear on multiple players across the WC 26 roster —
+// never auto-alias these as single-token keys, since the wrong player
+// would pick up an iconic star's rating (e.g. "fernandes" could land
+// on Bruno Fernandes OR Mateus Fernandes OR Tomás Fernandes).
+const AMBIGUOUS_SURNAMES = new Set([
+  "silva", "santos", "costa", "alves", "souza", "lima", "pereira",
+  "oliveira", "rocha", "carvalho", "ribeiro", "mendes", "fernandes",
+  "dias", "ferreira", "rodrigues", "martins", "gomes", "lopes",
+  "garcia", "rodriguez", "martinez", "lopez", "gonzalez", "perez",
+  "sanchez", "ramirez", "torres", "diaz", "hernandez", "ruiz",
+  "morales", "ortiz", "alvarez", "romero", "kim", "lee", "park",
+  "choi", "yamamoto", "tanaka", "suzuki", "smith", "jones",
+  "williams", "brown", "johnson",
+])
+
+// Auto-generate single-token aliases for every multi-word entry whose
+// last token isn't on the AMBIGUOUS_SURNAMES list. Lets api-football
+// short forms ("Haaland", "Bellingham", "Mbappé") hit the same
+// override without needing each entry duplicated by hand. Particle
+// surnames (Van Dijk, De Bruyne) skip auto-aliasing because their
+// "last token" is just the second word and would mis-key — those
+// stay full-name-only and the seed's shortName logic keeps them
+// intact ("Van Dijk", "De Bruyne") anyway.
+;(function autoAliasSingles() {
+  const PARTICLES = new Set([
+    "van", "von", "de", "der", "den", "do", "da", "dos", "des",
+    "le", "la", "el", "al", "bin", "ibn", "ten", "ter", "di",
+  ])
+  for (const key of Object.keys(STAR_OVERRIDES)) {
+    const tokens = key.split(/\s+/).filter(Boolean)
+    if (tokens.length < 2) continue
+    // Skip compound-particle surnames — their first surname token IS
+    // a particle, so the compound stays the iconic form.
+    if (PARTICLES.has(tokens[tokens.length - 2])) continue
+    const last = tokens[tokens.length - 1]
+    if (AMBIGUOUS_SURNAMES.has(last)) continue
+    if (STAR_OVERRIDES[last]) continue   // already explicitly defined
+    STAR_OVERRIDES[last] = STAR_OVERRIDES[key]
+  }
+})()
 
 /** Rank for a given rating — kept in sync with the merge.ts heuristic. */
 export function rankForRating(r: number): "world-class" | "elite" | "first-team" | "squad-player" {

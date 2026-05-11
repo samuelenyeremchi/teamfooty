@@ -358,7 +358,7 @@ export function Dashboard() {
                 <EmptyState
                   icon={<Trophy />}
                   title="Awaiting first matchday"
-                  description="Top performers appear here once practice matches start scoring."
+                  description="Top performers appear here once World Cup '26 matches kick off."
                   size="sm"
                 />
               )}
@@ -471,7 +471,7 @@ export function Dashboard() {
                 <EmptyState
                   icon={<Trophy />}
                   title="Awaiting first matchday"
-                  description="Top stat earners appear here once practice matches start scoring."
+                  description="Top stat earners appear here once World Cup '26 matches kick off."
                   size="sm"
                 />
               )}

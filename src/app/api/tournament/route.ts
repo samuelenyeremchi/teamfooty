@@ -3,6 +3,7 @@ import { getActiveTournament, getStandings } from "@/lib/tournament-data"
 import { enforceRateLimit } from "@/lib/rate-limit"
 import { getServiceClient } from "@/lib/supabase-server"
 import { logger } from "@/lib/logger"
+import { WORLD_CUP_START } from "@/lib/utils"
 import type { MatchFixture } from "@/types/fixtures"
 
 // GET /api/tournament
@@ -74,8 +75,15 @@ export async function GET(req: NextRequest) {
   // still empty. Standings are computed from the bundle's matches
   // (not from practice rows), since practice matches don't slot into
   // the FIFA group structure.
+  //
+  // Two gates: bundle.matches must be empty (data-driven swap on June
+  // 11 when real WC fixtures load) AND we must still be pre-kickoff
+  // (defence in depth in case the operator forgets to populate the
+  // real fixture list — better to show empty than to keep surfacing
+  // stale practice matches post-launch).
+  const preWc = Date.now() < WORLD_CUP_START.getTime()
   const practiceMatches =
-    bundle.matches.length === 0 ? await loadPracticeMatches() : []
+    preWc && bundle.matches.length === 0 ? await loadPracticeMatches() : []
 
   return NextResponse.json(
     {

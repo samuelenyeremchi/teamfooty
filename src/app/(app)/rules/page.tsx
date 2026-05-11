@@ -130,14 +130,14 @@ export default function RulesPage() {
                   ["Goal", "+6"],
                   ["Clean sheet", "+4"],
                   ["Tackle / interception / block", "+0.5"],
-                  ["Clearance", "+0.3"],
+                  ["Clearance", "+0.3", "gap"],
                   ["Dribbled past", "−0.5"],
                 ],
                 MID: [
                   ["Goal", "+5"],
                   ["Chance created", "+1"],
                   ["Key pass", "+0.5"],
-                  ["Through ball", "+1"],
+                  ["Through ball", "+1", "gap"],
                   ["Successful dribble", "+0.5"],
                   ["90%+ pass completion", "+1"],
                 ],
@@ -146,7 +146,7 @@ export default function RulesPage() {
                   ["Shot on target", "+0.5"],
                   ["Successful dribble", "+0.5"],
                   ["Chance created", "+1"],
-                  ["Big chance missed", "−1"],
+                  ["Big chance missed", "−1", "gap"],
                 ],
               }}
             />
@@ -159,8 +159,8 @@ export default function RulesPage() {
             position="Open · all positions"
             slots="3 starters + 2 bench"
             rows={[
-              ["Goal in box", "+3"],
-              ["Goal outside box", "+4"],
+              ["Goal in box", "+3", "gap"],
+              ["Goal outside box", "+4", "gap"],
               ["Free-kick goal", "+5"],
               ["Penalty goal", "+2"],
             ]}
@@ -183,7 +183,7 @@ export default function RulesPage() {
             slots="3 starters + 2 bench"
             rows={[
               ["Chance created", "+2"],
-              ["Big chance created", "+5"],
+              ["Big chance created", "+5", "gap"],
             ]}
           />
 
@@ -196,8 +196,8 @@ export default function RulesPage() {
             rows={[
               ["Tackle won", "+2"],
               ["Interception", "+2"],
-              ["Clearance", "+0.5"],
-              ["Goal-line clearance", "+3"],
+              ["Clearance", "+0.5", "gap"],
+              ["Goal-line clearance", "+3", "gap"],
             ]}
           />
 
@@ -408,6 +408,12 @@ function Rank({ tone, name, rate }: { tone: string; name: string; rate: string }
 
 // ---- CompCard ---------------------------------------------------------
 
+// Scoring row tuple. Third optional field is a data-source flag —
+// when "gap", the row is rendered greyed-out + struck-through and a
+// footnote links the user to the explanation. Used for stats we can't
+// source from API-Football paid tier (Opta proprietary fields).
+type ScoringRow = [string, string] | [string, string, "gap"]
+
 function CompCard({
   name, kind, blurb, position, slots, captain, rows, children,
 }: {
@@ -417,12 +423,13 @@ function CompCard({
   position: string
   slots: string
   captain?: boolean
-  rows: [string, string][]
+  rows: ScoringRow[]
   /** Optional content rendered below the universal scoring table — used
    *  by Vicente's Patience to add the position-tabbed scoring without
    *  bloating every other comp card. */
   children?: React.ReactNode
 }) {
+  const hasGaps = rows.some((r) => r[2] === "gap")
   return (
     <div className="rounded-md border border-border-subtle bg-surface-elevated overflow-hidden">
       <div className="px-4 py-3 border-b border-border-subtle">
@@ -450,14 +457,42 @@ function CompCard({
         </p>
         <table className="w-full text-sm">
           <tbody>
-            {rows.map(([action, pts], i) => (
-              <tr key={i} className={i > 0 ? "border-t border-border-subtle/40" : ""}>
-                <td className="py-1.5 text-text-secondary">{action}</td>
-                <td className="py-1.5 text-right mono tab text-text-primary">{pts}</td>
-              </tr>
-            ))}
+            {rows.map(([action, pts, flag], i) => {
+              const isGap = flag === "gap"
+              return (
+                <tr key={i} className={i > 0 ? "border-t border-border-subtle/40" : ""}>
+                  <td className={cn(
+                    "py-1.5",
+                    isGap ? "text-text-quaternary line-through decoration-text-quaternary/60" : "text-text-secondary",
+                  )}>
+                    <span className="inline-flex items-center gap-1.5">
+                      {action}
+                      {isGap && (
+                        <span
+                          title="Provider gap: not in API-Football paid tier. Will be 0 until a secondary data source is integrated."
+                          className="mono uppercase text-[8px] tracking-[0.1em] px-1 py-[1px] rounded-sm border border-state-warning/30 text-state-warning/80 no-underline"
+                        >
+                          NO DATA
+                        </span>
+                      )}
+                    </span>
+                  </td>
+                  <td className={cn(
+                    "py-1.5 text-right mono tab",
+                    isGap ? "text-text-quaternary line-through" : "text-text-primary",
+                  )}>{pts}</td>
+                </tr>
+              )
+            })}
           </tbody>
         </table>
+        {hasGaps && (
+          <p className="mt-3 text-[11px] text-muted leading-snug">
+            Struck rows score zero until a secondary stats provider is wired —
+            API-Football paid tier doesn&apos;t expose these Opta-proprietary
+            fields. Doesn&apos;t affect the rest of the scoring.
+          </p>
+        )}
       </div>
       {children && (
         <div className="border-t border-border-subtle">{children}</div>

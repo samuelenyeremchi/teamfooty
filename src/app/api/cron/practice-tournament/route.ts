@@ -27,6 +27,7 @@ import {
   type PracticeMatch,
 } from "@/lib/practice-engine"
 import { logger } from "@/lib/logger"
+import { WORLD_CUP_START } from "@/lib/utils"
 
 export const maxDuration = 60
 
@@ -62,6 +63,23 @@ interface PracticeRunRow {
 
 export async function GET(req: NextRequest) {
   if (!authorize(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 })
+
+  // Hard date-gate: once WC '26 kicks off, the practice cron stops
+  // advancing slots. Real WC fixtures will write match_scores rows
+  // under matchday 1..8, and the dashboards switch to those (see the
+  // in-form / top-stats endpoints). Without this gate the cron would
+  // keep writing slot-94+ rows that mix with real matchday data.
+  //
+  // The practice_runs row remains is_active=true; we just refuse to
+  // advance. This is safer than auto-flipping is_active because an
+  // operator can still inspect the run for forensic purposes.
+  if (Date.now() >= WORLD_CUP_START.getTime()) {
+    return NextResponse.json({
+      status: "halted",
+      reason: "WC '26 has started — practice cron is date-gated",
+      wcStartIso: WORLD_CUP_START.toISOString(),
+    })
+  }
 
   const db = getServiceClient()
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })

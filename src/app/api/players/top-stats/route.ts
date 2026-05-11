@@ -4,6 +4,11 @@ import { ALL_PLAYERS } from "@/data/players"
 import type { Player, Position } from "@/types"
 import { logger } from "@/lib/logger"
 import { enforceRateLimit } from "@/lib/rate-limit"
+import { WORLD_CUP_START } from "@/lib/utils"
+
+// Real WC matchdays live in [1, 8]. Practice slots use [0, 93]. Post-
+// kickoff we filter so practice rows don't bleed into Top Rated.
+const WC_MATCHDAY_MAX = 8
 
 // GET /api/players/top-stats?axis=goals|assists|saves|cards|setpiece|defense|passing
 //                            &period=all|last-round&limit=12
@@ -103,7 +108,8 @@ export async function GET(req: NextRequest) {
     // PostgREST otherwise, which would silently truncate once
     // practice accumulates many slots × players. 50k is comfortably
     // above worst-case (250 players × 94 practice slots ≈ 23.5k).
-    const { data: rows, error } = await db
+    const wcLive = Date.now() >= WORLD_CUP_START.getTime()
+    let query = db
       .from("match_scores")
       .select(
         "player_id, matchday, goals, assists, saves, yellow_cards, red_cards, " +
@@ -111,7 +117,10 @@ export async function GET(req: NextRequest) {
           "freekick_goals, penalty_goals",
       )
       .gt("minutes_played", 0)
-      .range(0, 49_999)
+    if (wcLive) {
+      query = query.gte("matchday", 1).lte("matchday", WC_MATCHDAY_MAX)
+    }
+    const { data: rows, error } = await query.range(0, 49_999)
     if (error) {
       logger.error("[top-stats] match_scores fetch failed", { error: error.message })
       return NextResponse.json({ players: [], axis, period })

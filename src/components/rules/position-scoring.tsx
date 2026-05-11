@@ -28,13 +28,19 @@ const POSITION_TONE: Record<Position, string> = {
   FWD: "text-position-fwd",
 }
 
+// Third tuple element marks a row as a provider gap — same semantics
+// as the parent rules-page ScoringRow. Greys + strikes, with a small
+// NO DATA pip and a tooltip explaining why.
+export type PositionScoringRow = [string, string] | [string, string, "gap"]
+
 interface PositionScoringProps {
-  positions: Record<Position, [string, string][]>
+  positions: Record<Position, PositionScoringRow[]>
 }
 
 export function PositionScoring({ positions }: PositionScoringProps) {
   const [active, setActive] = useState<Position>("GK")
   const rows = positions[active]
+  const hasGaps = rows.some((r) => r[2] === "gap")
 
   return (
     <div className="px-4 py-3">
@@ -69,14 +75,40 @@ export function PositionScoring({ positions }: PositionScoringProps) {
 
       <table className="w-full text-sm">
         <tbody>
-          {rows.map(([action, pts], i) => (
-            <tr key={i} className={i > 0 ? "border-t border-border-subtle/40" : ""}>
-              <td className="py-1.5 text-text-secondary">{action}</td>
-              <td className="py-1.5 text-right mono tab text-text-primary">{pts}</td>
-            </tr>
-          ))}
+          {rows.map(([action, pts, flag], i) => {
+            const isGap = flag === "gap"
+            return (
+              <tr key={i} className={i > 0 ? "border-t border-border-subtle/40" : ""}>
+                <td className={cn(
+                  "py-1.5",
+                  isGap ? "text-text-quaternary line-through decoration-text-quaternary/60" : "text-text-secondary",
+                )}>
+                  <span className="inline-flex items-center gap-1.5">
+                    {action}
+                    {isGap && (
+                      <span
+                        title="Provider gap: not in API-Football paid tier. Will be 0 until a secondary data source is integrated."
+                        className="mono uppercase text-[8px] tracking-[0.1em] px-1 py-[1px] rounded-sm border border-state-warning/30 text-state-warning/80 no-underline"
+                      >
+                        NO DATA
+                      </span>
+                    )}
+                  </span>
+                </td>
+                <td className={cn(
+                  "py-1.5 text-right mono tab",
+                  isGap ? "text-text-quaternary line-through" : "text-text-primary",
+                )}>{pts}</td>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
+      {hasGaps && (
+        <p className="mt-3 text-[11px] text-muted leading-snug">
+          Struck rows score zero pending a secondary data provider.
+        </p>
+      )}
     </div>
   )
 }

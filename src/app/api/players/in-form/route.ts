@@ -4,6 +4,12 @@ import { ALL_PLAYERS } from "@/data/players"
 import type { Player } from "@/types"
 import { logger } from "@/lib/logger"
 import { enforceRateLimit } from "@/lib/rate-limit"
+import { WORLD_CUP_START } from "@/lib/utils"
+
+// Real WC '26 matchdays land in [1, 8] (MD1..F). Practice slots used
+// matchday=0..93 before that. Once the WC is live we filter at this
+// boundary so practice scores don't bleed into the rail.
+const WC_MATCHDAY_MAX = 8
 
 // GET /api/players/in-form?slots=10&limit=12
 //
@@ -47,19 +53,30 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    // Find the most recent matchday with rows. Cheap — single-row read.
-    const { data: maxRow } = await db
+    // Post-kickoff: only consider real WC matchdays (1..8). Pre-kickoff:
+    // consider every matchday in match_scores (which means the practice
+    // slots 0..93). Keeps the rail honest before and after the swap.
+    const wcLive = Date.now() >= WORLD_CUP_START.getTime()
+    let maxMatchdayQuery = db
       .from("match_scores")
       .select("matchday")
       .order("matchday", { ascending: false })
       .limit(1)
-      .maybeSingle()
+    if (wcLive) {
+      maxMatchdayQuery = maxMatchdayQuery.gte("matchday", 1).lte("matchday", WC_MATCHDAY_MAX)
+    }
+    const { data: maxRow } = await maxMatchdayQuery.maybeSingle()
     const maxMatchday = (maxRow?.matchday as number | undefined) ?? null
     if (maxMatchday === null) {
       return NextResponse.json({ players: [], windowSlots, fromMatchday: null, toMatchday: null })
     }
 
-    const fromMatchday = Math.max(0, maxMatchday - windowSlots + 1)
+    // Pre-WC the floor can drop to 0 (practice slot index). Post-WC
+    // it floors to 1 so the window never reaches back into the
+    // practice slot range (which used the same matchday column).
+    const fromMatchday = wcLive
+      ? Math.max(1, maxMatchday - windowSlots + 1)
+      : Math.max(0, maxMatchday - windowSlots + 1)
 
     // Pull all rows in the window. ~250 players × 10 slots ≈ 2.5k rows
     // — JS aggregation is fine at this scale. Explicit upper bound

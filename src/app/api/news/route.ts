@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient, getAnonClient } from "@/lib/supabase-server"
 import { getPlayerById } from "@/data/players"
 import { logger } from "@/lib/logger"
+import { WORLD_CUP_START, getCountdown } from "@/lib/utils"
 
 // GET /api/news?userId=<id?>&all=<1?>
 //
@@ -77,6 +78,16 @@ export async function GET(req: NextRequest) {
   // Default to the 8-item home-strip cap.
   const wantAll = req.nextUrl.searchParams.get("all") === "1"
   const cap = wantAll ? 50 : 8
+
+  // Pre-WC: short-circuit straight to seasonal placeholders so the
+  // practice tournament's match_scores rows (hat-tricks, MOTM) don't
+  // bleed into the news strip. The strip should be marketing the
+  // real WC '26 launch in this window, not surfacing sim results.
+  // Once Date.now() crosses WORLD_CUP_START, the player-driven feed
+  // (hat-tricks / MOTM / injuries / personal bests) takes over.
+  if (Date.now() < WORLD_CUP_START.getTime()) {
+    return NextResponse.json({ items: seasonalPlaceholders().slice(0, cap) })
+  }
 
   try {
     const since = new Date(Date.now() - RECENT_WINDOW_HOURS * 60 * 60 * 1000).toISOString()
@@ -255,25 +266,53 @@ function shapePlayer(p: {
 }
 
 function seasonalPlaceholders(): NewsItem[] {
+  // Build a dynamic countdown headline so the strip feels alive as
+  // June 11 approaches. Once the WC starts this branch isn't reached.
+  const cd = getCountdown(WORLD_CUP_START)
+  let countdownHeadline = "World Cup 2026 kicks off June 11 — claim your squad now"
+  if (cd.days > 1) countdownHeadline = `${cd.days} days until World Cup 2026 kicks off — lock your squad`
+  else if (cd.days === 1) countdownHeadline = "1 day until kickoff — last call to lock your squad"
+  else if (cd.hours > 0) countdownHeadline = `${cd.hours} hours to kickoff — squad lock imminent`
+
   return [
+    {
+      id: "seasonal-countdown",
+      type: "seasonal",
+      player: null,
+      verb: "",
+      context: "",
+      seasonalHeadline: countdownHeadline,
+      seasonalHref: "/team",
+      weight: 28,
+    },
+    {
+      id: "seasonal-six-comps",
+      type: "seasonal",
+      player: null,
+      verb: "",
+      context: "",
+      seasonalHeadline: "One squad. Six competitions. Pick once — score across all.",
+      seasonalHref: "/rules",
+      weight: 29,
+    },
+    {
+      id: "seasonal-rewards-tier",
+      type: "seasonal",
+      player: null,
+      verb: "",
+      context: "",
+      seasonalHeadline: "Top 10 in every comp win exclusive packs + guaranteed Elite cards",
+      seasonalHref: "/rules",
+      weight: 30,
+    },
     {
       id: "seasonal-kickoff",
       type: "seasonal",
       player: null,
       verb: "",
       context: "",
-      seasonalHeadline: "World Cup 2026 kicks off June 11 — squad lock comes earlier",
-      seasonalHref: "/team",
-      weight: 30,
-    },
-    {
-      id: "seasonal-rewards",
-      type: "seasonal",
-      player: null,
-      verb: "",
-      context: "",
-      seasonalHeadline: "Top 10% earn an Elite Bundle this Season Zero",
-      seasonalHref: "/rules",
+      seasonalHeadline: "WC '26 — 48 nations · 104 matches · 39 days of football",
+      seasonalHref: "/fixtures",
       weight: 31,
     },
     {
@@ -285,6 +324,16 @@ function seasonalPlaceholders(): NewsItem[] {
       seasonalHeadline: "Barter is free — trade card-for-card with no fee",
       seasonalHref: "/marketplace",
       weight: 32,
+    },
+    {
+      id: "seasonal-season-zero",
+      type: "seasonal",
+      player: null,
+      verb: "",
+      context: "",
+      seasonalHeadline: "Season Zero pays in packs + Elite cards. Cash pool starts S26/27.",
+      seasonalHref: "/rules",
+      weight: 33,
     },
   ]
 }

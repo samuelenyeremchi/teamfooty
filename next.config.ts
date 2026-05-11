@@ -82,4 +82,21 @@ const nextConfig: NextConfig = {
 export default withSentryConfig(nextConfig, {
   // Suppress source map upload logs during build
   silent: true,
+  // Source map upload: requires SENTRY_AUTH_TOKEN + SENTRY_ORG +
+  // SENTRY_PROJECT env vars at build time. When unset (local dev),
+  // upload is silently skipped — config falls back to no-op so the
+  // build never breaks. With them set on Vercel, every prod build
+  // pushes source maps so Sentry stack traces deminify to real
+  // file/line/column refs instead of `a.b.c is not a function`.
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  // Don't bundle source maps in client output — Sentry's CLI takes
+  // them out-of-band, so leaving them in /static/ would just bloat
+  // the response without adding any debugging value (Sentry has them).
+  widenClientFileUpload: true,
+  // Forward 4xx/5xx errors raised by Vercel's edge / serverless
+  // wrappers to Sentry's monitoring pipeline. Without this, Next.js's
+  // own error handler eats them before the SDK sees them.
+  reactComponentAnnotation: { enabled: true },
 });

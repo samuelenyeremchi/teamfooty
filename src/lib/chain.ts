@@ -102,7 +102,7 @@ export function getAdminWalletClient() {
   return createWalletClient({
     account,
     chain: BASE_SEPOLIA,
-    transport: http(),
+    transport: http(process.env.BASE_SEPOLIA_RPC_URL),
   })
 }
 
@@ -115,7 +115,7 @@ export function getAdminAddress(): string | null {
 export function getPublicClient() {
   return createPublicClient({
     chain: BASE_SEPOLIA,
-    transport: http(),
+    transport: http(process.env.BASE_SEPOLIA_RPC_URL),
   })
 }
 

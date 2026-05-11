@@ -66,10 +66,11 @@ export function BarterBuilder({
   hideTarget = false,
 }: BarterBuilderProps) {
   const [selected, setSelected] = useState<Set<string>>(new Set())
-  const eligibleCards = useMemo(
-    () => userCards.filter((c) => !c.isListed),
-    [userCards],
-  )
+  // Listed cards stay eligible for barter — listing for cash sale and
+  // offering in a barter are independent stances. The settlement
+  // layer handles the race (e.g. listing gets bought while a barter
+  // is pending) at acceptance time; selection is permissive.
+  const eligibleCards = useMemo(() => userCards, [userCards])
   const targetWeight = cardWeight(targetPlayer.rating, targetPlayer.rank)
 
   const offered = useMemo(

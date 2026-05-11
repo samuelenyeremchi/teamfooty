@@ -74,12 +74,24 @@ function mapPosition(raw: string | null): Position {
   return "MID" // fallback for unknowns — practice-mode tolerant
 }
 
+// Common name suffixes that should be stripped before picking the
+// shortName — otherwise "Vinicius Junior" → "Junior" which is wrong.
+const NAME_SUFFIXES = new Set([
+  "jr", "jr.", "junior",
+  "sr", "sr.", "senior",
+  "ii", "iii", "iv",
+])
+
 function deriveShortName(name: string): string {
-  const parts = name.trim().split(/\s+/)
-  if (parts.length <= 1) return name
-  // Last token is usually the family name — works for "L. Messi",
-  // "Vinícius Jr" (returns "Jr"... acceptable), "Kylian Mbappé Lottin".
-  // Hand-edit edge cases in the JSON post-write if needed.
+  const trimmed = name.trim()
+  const parts = trimmed.split(/\s+/).filter((p) => !NAME_SUFFIXES.has(p.toLowerCase()))
+  if (parts.length === 0) return trimmed
+  if (parts.length === 1) return parts[0]
+  // Last token after suffix-strip — works for "Lionel Messi" → "Messi",
+  // "Vinicius Junior" → "Vinicius" (after Junior strip).
+  // Star overrides can supply a `shortName` field for edge cases where
+  // the FIRST name is the recognised handle (Neymar, Pedri, etc.) —
+  // those tend to be single-token at the api source anyway.
   return parts[parts.length - 1]
 }
 

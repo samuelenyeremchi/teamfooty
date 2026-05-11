@@ -101,6 +101,14 @@ export interface NationMeta {
   transfermarktId: number
   /** Sofifa team-id integer for the national team. */
   sofifaId: number
+  /** API-Football team-id integer for the national team. Used by
+   *  scripts/build-api-football-id-map.ts to enumerate that team's
+   *  squad + write apiFootballId back onto each seed player. Optional
+   *  per nation — missing rows are skipped (script warns + continues),
+   *  so partial population is fine while the WC roster is still
+   *  being scraped. Look up by hitting GET /teams?league=1&season=2026
+   *  on api-sports.io with your key. */
+  apiFootballTeamId?: number
 }
 
 // Subset stub — populate the full 48 by running the scraper or hand-
@@ -110,15 +118,18 @@ export interface NationMeta {
 //
 // TODO operator: complete the remaining 42 nations before launch.
 // Wikipedia + Sofifa + Transfermarkt IDs can be looked up by name.
+// apiFootballTeamId values below are best-known forms — verify against
+// GET /teams?search=<nation> on api-sports.io before a run. The script
+// warns + skips any nation missing the id, so partial population works.
 export const WC_2026_NATIONS: NationMeta[] = [
-  { code: "BR", fifaTLA: "BRA", name: "Brazil",      wikipediaSection: "Brazil",      transfermarktId: 415,   sofifaId: 110137 },
-  { code: "AR", fifaTLA: "ARG", name: "Argentina",   wikipediaSection: "Argentina",   transfermarktId: 3437,  sofifaId: 1369   },
-  { code: "FR", fifaTLA: "FRA", name: "France",      wikipediaSection: "France",      transfermarktId: 3377,  sofifaId: 1370   },
-  { code: "ES", fifaTLA: "ESP", name: "Spain",       wikipediaSection: "Spain",       transfermarktId: 3375,  sofifaId: 1372   },
-  { code: "GB", fifaTLA: "ENG", name: "England",     wikipediaSection: "England",     transfermarktId: 3299,  sofifaId: 1373   },
-  { code: "DE", fifaTLA: "GER", name: "Germany",     wikipediaSection: "Germany",     transfermarktId: 3262,  sofifaId: 1336   },
-  { code: "PT", fifaTLA: "POR", name: "Portugal",    wikipediaSection: "Portugal",    transfermarktId: 3300,  sofifaId: 1351   },
-  { code: "NL", fifaTLA: "NED", name: "Netherlands", wikipediaSection: "Netherlands", transfermarktId: 3382,  sofifaId: 1352   },
+  { code: "BR", fifaTLA: "BRA", name: "Brazil",      wikipediaSection: "Brazil",      transfermarktId: 415,   sofifaId: 110137, apiFootballTeamId: 6    },
+  { code: "AR", fifaTLA: "ARG", name: "Argentina",   wikipediaSection: "Argentina",   transfermarktId: 3437,  sofifaId: 1369,   apiFootballTeamId: 26   },
+  { code: "FR", fifaTLA: "FRA", name: "France",      wikipediaSection: "France",      transfermarktId: 3377,  sofifaId: 1370,   apiFootballTeamId: 2    },
+  { code: "ES", fifaTLA: "ESP", name: "Spain",       wikipediaSection: "Spain",       transfermarktId: 3375,  sofifaId: 1372,   apiFootballTeamId: 9    },
+  { code: "GB", fifaTLA: "ENG", name: "England",     wikipediaSection: "England",     transfermarktId: 3299,  sofifaId: 1373,   apiFootballTeamId: 10   },
+  { code: "DE", fifaTLA: "GER", name: "Germany",     wikipediaSection: "Germany",     transfermarktId: 3262,  sofifaId: 1336,   apiFootballTeamId: 25   },
+  { code: "PT", fifaTLA: "POR", name: "Portugal",    wikipediaSection: "Portugal",    transfermarktId: 3300,  sofifaId: 1351,   apiFootballTeamId: 27   },
+  { code: "NL", fifaTLA: "NED", name: "Netherlands", wikipediaSection: "Netherlands", transfermarktId: 3382,  sofifaId: 1352,   apiFootballTeamId: 1118 },
   // — Remaining 40 nations TBD —
 ]
 

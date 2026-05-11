@@ -4,6 +4,7 @@ import { useRef, useState, useSyncExternalStore } from "react"
 import { Player, PlayerCard as PlayerCardType, PlayerRank, RANK_LABELS, RANK_TIER, getStatDisplay } from "@/types"
 import { cn } from "@/lib/utils"
 import { getNationGradient } from "@/lib/nation-colors"
+import { usePlayerOverlay } from "@/lib/player-overlay-context"
 
 // v3 STADIUM card chrome — brutalist sportswear × broadcast scoreboard.
 // Square corners, thick tier-color frame with corner registration marks,
@@ -233,6 +234,17 @@ export function PlayerCardComponent({
   displayValue,
   state,
 }: PlayerCardProps) {
+  // Auto-overlay fallback — when the caller doesn't pass an
+  // explicit `state` prop, read from PlayerOverlayProvider (mounted
+  // at the (app) layout level). That means every card render across
+  // the app — team page, marketplace browse, collection grid,
+  // composite modal — gets the INJURED / SUSPENDED stamp for free
+  // when the player has an active player_status row. Surfaces that
+  // want to override (or render in catalogue mode) keep passing
+  // `state` explicitly; the prop always wins.
+  const autoOverlay = usePlayerOverlay(player.id)
+  const effectiveState = state ?? autoOverlay ?? undefined
+
   const nation = getNationGradient(player.nationalityCode)
   const rank = player.rank
   const finish = rankFinishClass(rank)
@@ -283,10 +295,10 @@ export function PlayerCardComponent({
   // realistic context ('14D OUT', 'DOUBTFUL', '2 MATCHES'). The
   // overlay also dims the card body (handled in the JSX below).
   // LISTED is handled by showPrice (corner ribbon, no dim).
-  const stamp = state && (
-    state.kind === "locked"    ? { label: "LOCKED",    sub: state.detail ?? "PRE-LOCK", color: "#7ec8ff" } :
-    state.kind === "injured"   ? { label: "INJURED",   sub: state.detail ?? "OUT",      color: "#ff8c42" } :
-    state.kind === "suspended" ? { label: "SUSPENDED", sub: state.detail ?? "OUT",      color: "var(--state-danger)" } :
+  const stamp = effectiveState && (
+    effectiveState.kind === "locked"    ? { label: "LOCKED",    sub: effectiveState.detail ?? "PRE-LOCK", color: "#7ec8ff" } :
+    effectiveState.kind === "injured"   ? { label: "INJURED",   sub: effectiveState.detail ?? "OUT",      color: "#ff8c42" } :
+    effectiveState.kind === "suspended" ? { label: "SUSPENDED", sub: effectiveState.detail ?? "OUT",      color: "var(--state-danger)" } :
     null
   )
 

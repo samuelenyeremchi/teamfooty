@@ -4,8 +4,13 @@
 //
 // Layout (top to bottom):
 //   1. Tournament header strip — name + dates + phase chip
-//   2. Tab toggle: Matches | Standings | Bracket | News
-//   3. Tab body — MatchesTab, StandingsTab, KnockoutBracket, or NewsTab
+//   2. Tab toggle: Matches | Standings | News
+//   3. Tab body — MatchesTab, StandingsTab, or NewsTab
+//
+// Bracket lives inside StandingsTab (knockout panel) — it would be
+// redundant as its own top-level tab. KnockoutBracket the component
+// is still used inside StandingsTab; this file just doesn't surface
+// it as a sibling tab.
 //
 // All data comes from /api/tournament in a single fetch (small payload).
 // Live polling lives inside MatchesTab so the rest of the page doesn't
@@ -16,11 +21,10 @@ import { useState } from "react"
 import { useTournament } from "./use-tournament"
 import { MatchesTab } from "./matches-tab"
 import { StandingsTab } from "./standings-tab"
-import { KnockoutBracket } from "./knockout-bracket"
 import { NewsTab } from "./news-tab"
 import { cn } from "@/lib/utils"
 
-type Tab = "matches" | "standings" | "bracket" | "news"
+type Tab = "matches" | "standings" | "news"
 
 export function FixturesPage() {
   const { data, loading, error } = useTournament()
@@ -74,10 +78,9 @@ export function FixturesPage() {
 
         {/* Tabs — thick acid underline on active, matches the rest of
             the app's tab vocabulary. */}
-        <div className="px-4 flex gap-6 border-t border-border-subtle/40 overflow-x-auto">
+        <div className="px-4 flex gap-6 border-t border-border-subtle/40">
           <TabButton label="Matches"   active={tab === "matches"}   onClick={() => setTab("matches")} />
           <TabButton label="Standings" active={tab === "standings"} onClick={() => setTab("standings")} />
-          <TabButton label="Bracket"   active={tab === "bracket"}   onClick={() => setTab("bracket")} />
           <TabButton label="News"      active={tab === "news"}      onClick={() => setTab("news")} />
         </div>
       </header>
@@ -85,7 +88,6 @@ export function FixturesPage() {
       <div className="px-4 pt-4">
         {tab === "matches" && <MatchesTab data={data} />}
         {tab === "standings" && <StandingsTab data={data} />}
-        {tab === "bracket" && <KnockoutBracket data={data} />}
         {tab === "news" && <NewsTab />}
       </div>
     </div>

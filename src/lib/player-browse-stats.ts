@@ -11,10 +11,9 @@ export interface PlayerBrowseStats {
   assists: number | null
   points: number | null
   keyPasses: number | null
-  chancesCreated: number | null
   tackles: number | null
   interceptions: number | null
-  clearances: number | null
+  blocks: number | null
   saves: number | null
   cleanSheets: number | null
   goalsConceded: number | null
@@ -22,13 +21,11 @@ export interface PlayerBrowseStats {
   redCards: number | null
   passCompletionPct: number | null
   shotsOnTarget: number | null
+  dribblesCompleted: number | null
   // Scaffold — no data source yet. Light up once the upstream feed
   // tracks them.
   shotAttempts: number | null
   foulsMade: number | null
-  recoveries: number | null
-  spGoals: number | null         // set-piece goals (free-kicks + corners)
-  spAssists: number | null       // assists from set-pieces
 }
 
 export const EMPTY_BROWSE_STATS: PlayerBrowseStats = {
@@ -36,10 +33,9 @@ export const EMPTY_BROWSE_STATS: PlayerBrowseStats = {
   assists: null,
   points: null,
   keyPasses: null,
-  chancesCreated: null,
   tackles: null,
   interceptions: null,
-  clearances: null,
+  blocks: null,
   saves: null,
   cleanSheets: null,
   goalsConceded: null,
@@ -47,9 +43,7 @@ export const EMPTY_BROWSE_STATS: PlayerBrowseStats = {
   redCards: null,
   passCompletionPct: null,
   shotsOnTarget: null,
+  dribblesCompleted: null,
   shotAttempts: null,
   foulsMade: null,
-  recoveries: null,
-  spGoals: null,
-  spAssists: null,
 }

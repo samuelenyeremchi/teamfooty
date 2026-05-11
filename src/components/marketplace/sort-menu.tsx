@@ -24,14 +24,13 @@ export type SortKey =
   | "rating-low" | "rating-high"
   // Performance — period toggle
   | "points-all" | "points-last-round"
-  // Stats — period toggle
+  // Stats — period toggle. Passing + setpieces dropped (former Lukas
+  // and Juninho's axes; both comps deferred to S26/27).
   | "goals-all" | "goals-last-round"
   | "assists-all" | "assists-last-round"
-  | "passing-all" | "passing-last-round"
   | "saves-all" | "saves-last-round"
   | "cards-all" | "cards-last-round"
   | "defense-all" | "defense-last-round"
-  | "setpieces-all" | "setpieces-last-round"
 
 // One axis per row.
 type Mode = "direction" | "period"
@@ -61,11 +60,9 @@ const SECTIONS: { label: string; rows: AxisRow[] }[] = [
     rows: [
       { axis: "goals",     label: "Goals",     mode: "period" },
       { axis: "assists",   label: "Assists",   mode: "period" },
-      { axis: "passing",   label: "Passing",   mode: "period" },
       { axis: "saves",     label: "Saves",     mode: "period" },
       { axis: "cards",     label: "Cards",     mode: "period" },
       { axis: "defense",   label: "Defense",   mode: "period" },
-      { axis: "setpieces", label: "Setpieces", mode: "period" },
     ],
   },
 ]
@@ -87,16 +84,22 @@ export function normalizeSort(raw: string | null | undefined): SortKey | null {
     case "last-round":     return "points-last-round"
     case "goals":          return "goals-all"
     case "assists":        return "assists-all"
-    case "passing":        return "passing-all"
     case "saves":          return "saves-all"
     case "defense":        return "defense-all"
-    case "setpieces":      return "setpieces-all"
     case "cards":          return "cards-all"
-    // chances-created sort was renamed to passing — preserve old
-    // deep links by routing to the new axis.
-    case "chances-created":           return "passing-all"
-    case "chances-created-all":       return "passing-all"
-    case "chances-created-last-round": return "passing-last-round"
+    // Old "passing" + "setpieces" axes pointed at Lukas and Juninho's;
+    // both comps deferred to S26/27. Old deep links land on the
+    // closest live alternative — passing → assists (also rewards
+    // creators), setpieces → goals (closest scoring proxy).
+    case "passing":           return "assists-all"
+    case "passing-all":       return "assists-all"
+    case "passing-last-round": return "assists-last-round"
+    case "setpieces":           return "goals-all"
+    case "setpieces-all":       return "goals-all"
+    case "setpieces-last-round": return "goals-last-round"
+    case "chances-created":           return "assists-all"
+    case "chances-created-all":       return "assists-all"
+    case "chances-created-last-round": return "assists-last-round"
     case "price-high":     return "floor-high"
     case "price-low":      return "floor-low"
     default:               return null

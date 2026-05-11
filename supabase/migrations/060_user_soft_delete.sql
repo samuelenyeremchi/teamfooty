@@ -28,28 +28,25 @@
 -- account. Old rows + cards stay isolated under the deleted user
 -- id with deleted_at set.
 --
--- Apply manually in the Supabase SQL editor.
+-- Apply manually in the Supabase SQL editor. All statements are
+-- idempotent + schema-scoped to public.users so re-running is safe
+-- even after a partial prior application. The earlier DO-block form
+-- of this migration tripped on Supabase's dual users tables
+-- (public.users + auth.users) — information_schema.columns matched
+-- auth.users, skipped the ADD COLUMN, then COMMENT on public.users
+-- exploded. Native ALTER TABLE IF NOT EXISTS sidesteps that.
 
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.columns
-     WHERE table_name = 'users'
-       AND column_name = 'deleted_at'
-  ) THEN
-    ALTER TABLE users
-      ADD COLUMN deleted_at TIMESTAMPTZ,
-      ADD COLUMN deleted_privy_id TEXT;
-  END IF;
-END $$;
+ALTER TABLE public.users
+  ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS deleted_privy_id TEXT;
 
-COMMENT ON COLUMN users.deleted_at IS
+COMMENT ON COLUMN public.users.deleted_at IS
   'Timestamp set when a user requested account deletion via /api/user/account. NULL = active account. Combined with rotated privy_id sentinel, signals soft-delete state.';
-COMMENT ON COLUMN users.deleted_privy_id IS
+COMMENT ON COLUMN public.users.deleted_privy_id IS
   'Original Privy id preserved for audit when privy_id rotates to a deleted:<uuid> sentinel. NULL on active accounts.';
 
 -- Partial index so admin queries / clean-up jobs that filter on
 -- deleted_at IS NULL stay fast as the deleted-row tail grows.
 CREATE INDEX IF NOT EXISTS idx_users_active
-  ON users (id)
+  ON public.users (id)
   WHERE deleted_at IS NULL;

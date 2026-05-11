@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { ALL_PLAYERS } from "@/data/players"
+import type { Player } from "@/types"
 import { logger } from "@/lib/logger"
 import { errorResponse } from "@/lib/api-errors"
 import { requireAdmin } from "@/lib/admin-auth"
@@ -9,44 +10,99 @@ import { enforceRateLimit } from "@/lib/rate-limit"
 // POST /api/admin/seed-bot-marketplace
 //
 // Populates DB-only mock activity so the marketplace + recent-trades
-// rails aren't barren when real users first land on the app:
+// rails aren't barren when real users first land on the app, AND
+// makes bots active participants in the practice tournament so the
+// manager leaderboard moves organically as the practice cron fires:
 //
-//   1. For each bot (users.is_bot = true), inserts ~11 player_cards
-//      rows with random player_ids from ALL_PLAYERS. token_id stays
+//   1. For each bot (users.is_bot = true), inserts ~22 player_cards
+//      rows with random player_ids from ALL_PLAYERS. Need enough for
+//      a valid 1-3-3-1 squad (1 GK + 3 DEF + 3 MID + 1 FWD + 3 bench
+//      = 11) plus inventory for marketplace listings. token_id stays
 //      NULL because we're not minting on-chain — these cards exist
-//      only for display + as trade history fodder. Bots never claim
-//      or transfer on-chain so the missing on-chain state never bites.
+//      only for display + as squad + trade history fodder.
 //
-//   2. Marks ~30% of bot cards as listed with random prices ($1-$25)
-//      so the marketplace browse tab shows real activity from launch.
+//   2. Assigns each bot a 1-3-3-1 squad from their cards. Captain is
+//      highest-rated starter. This makes the bot a participant in
+//      the practice tournament — every cron tick that writes
+//      match_scores triggers competition_scoring recompute, which
+//      picks up the bot's squad and accumulates real points.
 //
-//   3. Inserts ~30 historical trade rows between bots so the
+//   3. Marks ~30% of NON-squad bot cards as listed with skewed-low
+//      prices so the marketplace browse tab shows real activity.
+//
+//   4. Inserts ~30 historical trade rows between bots so the
 //      "Recent sales" UI has data.
 //
-// Idempotent: skips bots that already have cards (i.e. re-running
-// after a first successful run is safe — won't duplicate). Skip the
-// trade insert if the trades table already has bot-trade history.
-//
-// Auth: ADMIN_API_SECRET via `secret` in body. Rate-limited via the
-// admin bucket.
+// Idempotent — per-bot card creation skips bots that already have
+// cards, squad creation upserts on (user_id, competition_id), trade
+// insertion skips if trades already exist.
 
 export const maxDuration = 120
 
-const CARDS_PER_BOT = 11
 const LIST_PROBABILITY = 0.3
 const TARGET_TRADES = 30
+const TARGET_COMPETITION_ID = "wc2026"
 
 function pick<T>(arr: readonly T[]): T {
   return arr[Math.floor(Math.random() * arr.length)]
 }
 
 function randomPrice(): number {
-  // Skewed toward lower prices — most listings are cheap rotation
-  // cards, with the occasional star card going for more.
   const r = Math.random()
   if (r < 0.6) return Math.round((1 + Math.random() * 4) * 100) / 100
   if (r < 0.9) return Math.round((5 + Math.random() * 10) * 100) / 100
   return Math.round((15 + Math.random() * 35) * 100) / 100
+}
+
+interface BotCard {
+  id: string
+  owner_id: string
+  player_id: string
+  is_listed?: boolean
+}
+
+/** Pick a valid 1-3-3-1 squad from a bot's cards. Returns slot
+ *  assignments + captain. Returns null if the card pool doesn't
+ *  contain enough positions to fill the formation. */
+function buildBotSquad(cards: BotCard[]): {
+  gk: string; def: string[]; mid: string[]; fwd: string[]; bench: string[]; captain: string
+} | null {
+  const byPos = { GK: [] as BotCard[], DEF: [] as BotCard[], MID: [] as BotCard[], FWD: [] as BotCard[] }
+  for (const c of cards) {
+    const player = ALL_PLAYERS.find((p) => p.id === c.player_id)
+    if (!player) continue
+    byPos[player.position].push(c)
+  }
+  // Sort each position pool by rating desc so the bot picks its best.
+  const ratingOf = (c: BotCard): number => ALL_PLAYERS.find((p) => p.id === c.player_id)?.rating ?? 0
+  for (const k of Object.keys(byPos) as (keyof typeof byPos)[]) {
+    byPos[k].sort((a, b) => ratingOf(b) - ratingOf(a))
+  }
+  if (byPos.GK.length < 1 || byPos.DEF.length < 3 || byPos.MID.length < 3 || byPos.FWD.length < 1) {
+    return null
+  }
+  const gk = byPos.GK[0]
+  const def = byPos.DEF.slice(0, 3)
+  const mid = byPos.MID.slice(0, 3)
+  const fwd = byPos.FWD.slice(0, 1)
+  const usedIds = new Set([gk.id, ...def.map((c) => c.id), ...mid.map((c) => c.id), ...fwd.map((c) => c.id)])
+  // Bench: 3 next-best of any position not already used
+  const remaining = cards
+    .filter((c) => !usedIds.has(c.id))
+    .sort((a, b) => ratingOf(b) - ratingOf(a))
+    .slice(0, 3)
+  if (remaining.length < 3) return null
+  // Captain = highest-rated starter
+  const starters = [gk, ...def, ...mid, ...fwd]
+  const captain = starters.reduce((a, b) => (ratingOf(a) >= ratingOf(b) ? a : b))
+  return {
+    gk: gk.id,
+    def: def.map((c) => c.id),
+    mid: mid.map((c) => c.id),
+    fwd: fwd.map((c) => c.id),
+    bench: remaining.map((c) => c.id),
+    captain: captain.id,
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -63,6 +119,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "ALL_PLAYERS empty — re-run seed:api-football" }, { status: 500 })
     }
 
+    // Per-position helper — pick a random player of a specific position.
+    // Used so each bot's card pool is GUARANTEED to fill a 1-3-3-1 formation
+    // rather than getting unlucky with all-MID cards.
+    const playersByPos = {
+      GK: ALL_PLAYERS.filter((p) => p.position === "GK"),
+      DEF: ALL_PLAYERS.filter((p) => p.position === "DEF"),
+      MID: ALL_PLAYERS.filter((p) => p.position === "MID"),
+      FWD: ALL_PLAYERS.filter((p) => p.position === "FWD"),
+    }
+
     // 1. Fetch all bots
     const { data: bots, error: botsErr } = await db
       .from("users")
@@ -76,11 +142,12 @@ export async function POST(req: NextRequest) {
       })
     }
 
-    // 2. Per-bot: skip if it already has cards, otherwise insert N random cards
+    // 2. Per-bot: skip if it already has cards, otherwise insert N
+    //    cards balanced across positions so the 1-3-3-1 squad always fills.
     let botsWithCards = 0
     let cardsCreated = 0
     let listingsCreated = 0
-    const allBotCards: { id: string; owner_id: string; player_id: string }[] = []
+    const allBotCards: BotCard[] = []
 
     for (const bot of bots) {
       const { count: existing } = await db
@@ -88,33 +155,34 @@ export async function POST(req: NextRequest) {
         .select("id", { count: "exact", head: true })
         .eq("owner_id", bot.id)
       if ((existing ?? 0) > 0) {
-        // Bot already has cards — pull them so we can use for trade insertion
         const { data: existingCards } = await db
           .from("player_cards")
-          .select("id, owner_id, player_id")
+          .select("id, owner_id, player_id, is_listed")
           .eq("owner_id", bot.id)
         if (existingCards) allBotCards.push(...existingCards)
         continue
       }
 
-      // Insert N random cards for this bot
-      const cardRows = Array.from({ length: CARDS_PER_BOT }, (_, idx) => {
-        const player = pick(ALL_PLAYERS)
+      // Build a positional draft: 2 GK, 6 DEF, 8 MID, 4 FWD, 2 extras
+      // = 22 total. Squad picks 1+3+3+1=8 starters + 3 bench from this.
+      const positions: Array<keyof typeof playersByPos> = [
+        ...Array(2).fill("GK") as "GK"[],
+        ...Array(6).fill("DEF") as "DEF"[],
+        ...Array(8).fill("MID") as "MID"[],
+        ...Array(4).fill("FWD") as "FWD"[],
+        ...Array(2).fill("MID") as "MID"[], // flexible extras
+      ]
+      const cardRows = positions.map((pos, idx) => {
+        const player = pick(playersByPos[pos] as Player[])
         return {
           player_id: player.id,
           owner_id: bot.id,
           mint_number: idx + 1,
-          // token_id intentionally NULL — these aren't on-chain
-          is_listed: Math.random() < LIST_PROBABILITY,
-          list_price: Math.random() < LIST_PROBABILITY ? randomPrice() : null,
+          is_listed: false,   // listed flag applied to non-squad cards below
+          list_price: null,
           acquired_at: new Date(Date.now() - Math.random() * 7 * 86400 * 1000).toISOString(),
         }
       })
-      // Resolve is_listed + list_price symmetry: if listed, must have price; if not, no price
-      for (const row of cardRows) {
-        if (row.is_listed && row.list_price === null) row.list_price = randomPrice()
-        if (!row.is_listed) row.list_price = null
-      }
 
       const { data: inserted, error: insErr } = await db
         .from("player_cards")
@@ -127,24 +195,77 @@ export async function POST(req: NextRequest) {
       if (inserted) {
         botsWithCards++
         cardsCreated += inserted.length
-        listingsCreated += inserted.filter((c) => c.is_listed).length
-        allBotCards.push(...inserted.map((c) => ({ id: c.id, owner_id: c.owner_id, player_id: c.player_id })))
+        allBotCards.push(...inserted)
       }
     }
 
-    // 3. Insert ~30 historical trades between bots if none exist yet.
-    // Use deterministic-ish past timestamps so the "recent sales" feed
-    // looks naturally spread over the last 3 days.
+    // 3. Build squads. For each bot, pick a 1-3-3-1 from their cards.
+    let squadsBuilt = 0
+    const squadCardIds = new Set<string>()    // track which cards are squad members
+    for (const bot of bots) {
+      const botCards = allBotCards.filter((c) => c.owner_id === bot.id)
+      if (botCards.length < 11) continue
+      const squad = buildBotSquad(botCards)
+      if (!squad) {
+        logger.warn("[seed-bot-marketplace] squad build failed (insufficient positions)", { botId: bot.id })
+        continue
+      }
+      // Track squad card ids so we don't list them on the marketplace
+      ;[squad.gk, ...squad.def, ...squad.mid, ...squad.fwd, ...squad.bench].forEach((id) => squadCardIds.add(id))
+
+      const squadRow = {
+        user_id: bot.id,
+        competition_id: TARGET_COMPETITION_ID,
+        formation_id: "1-3-3-1",
+        gk_card_id: squad.gk,
+        def1_card_id: squad.def[0],
+        def2_card_id: squad.def[1],
+        def3_card_id: squad.def[2],
+        def4_card_id: null,
+        mid1_card_id: squad.mid[0],
+        mid2_card_id: squad.mid[1],
+        mid3_card_id: squad.mid[2],
+        mid4_card_id: null,
+        fwd1_card_id: squad.fwd[0],
+        fwd2_card_id: null,
+        fwd3_card_id: null,
+        bench1_card_id: squad.bench[0],
+        bench2_card_id: squad.bench[1],
+        bench3_card_id: squad.bench[2],
+        captain_card_id: squad.captain,
+      }
+      const { error: squadErr } = await db.from("squads").upsert(squadRow, {
+        onConflict: "user_id,competition_id",
+      })
+      if (squadErr) {
+        logger.warn("[seed-bot-marketplace] squad upsert failed", { botId: bot.id, error: squadErr.message })
+        continue
+      }
+      squadsBuilt++
+    }
+
+    // 4. List ~30% of NON-squad cards (bench overflow / extras only).
+    //    Squad cards stay un-listed so the bot can keep "playing" them.
+    const nonSquadCards = allBotCards.filter((c) => !squadCardIds.has(c.id) && !c.is_listed)
+    const toList = nonSquadCards.filter(() => Math.random() < LIST_PROBABILITY)
+    for (const card of toList) {
+      const { error: listErr } = await db
+        .from("player_cards")
+        .update({ is_listed: true, list_price: randomPrice() })
+        .eq("id", card.id)
+      if (!listErr) listingsCreated++
+    }
+
+    // 5. Insert ~30 historical trade rows between bots if none exist yet.
     const { count: existingTrades } = await db
       .from("trades")
       .select("id", { count: "exact", head: true })
     let tradesCreated = 0
-    if ((existingTrades ?? 0) < TARGET_TRADES && allBotCards.length >= 2) {
+    if ((existingTrades ?? 0) < TARGET_TRADES && nonSquadCards.length >= 2) {
       const tradesToCreate = TARGET_TRADES - (existingTrades ?? 0)
       const tradeRows: Record<string, unknown>[] = []
       for (let i = 0; i < tradesToCreate; i++) {
-        const card = pick(allBotCards)
-        // Buyer must differ from seller. Pick a different bot from bots[].
+        const card = pick(nonSquadCards)
         const otherBots = bots.filter((b) => b.id !== card.owner_id)
         if (otherBots.length === 0) continue
         const buyer = pick(otherBots)
@@ -174,9 +295,11 @@ export async function POST(req: NextRequest) {
       botsFound: bots.length,
       botsGivenCards: botsWithCards,
       cardsCreated,
+      squadsBuilt,
       listingsCreated,
       tradesCreated,
-      note: "Bot cards have token_id=NULL — display-only, not on-chain. Bots never trade after this seed.",
+      note: "Bots now have squads + cards + listings + trade history. Practice cron will accumulate points for them on every tick. token_id NULL = display-only, not on-chain.",
     })
   })
 }
+

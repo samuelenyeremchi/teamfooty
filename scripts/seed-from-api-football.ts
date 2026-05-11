@@ -127,7 +127,7 @@ const COMMON_SURNAMES = new Set([
 ])
 
 function deriveShortName(name: string): string {
-  const trimmed = name.trim()
+  const trimmed = decodeHtmlEntities(name).trim()
   const parts = trimmed.split(/\s+/).filter((p) => !NAME_SUFFIXES.has(p.toLowerCase()))
   if (parts.length === 0) return trimmed
   if (parts.length === 1) return parts[0]
@@ -176,6 +176,24 @@ function hashSeed(s: string): number {
 
 function clamp(n: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, n))
+}
+
+/** Decode the handful of HTML entities api-football's player feed
+ *  occasionally ships with. Most names come through clean Unicode,
+ *  but apostrophe-bearing names (O'Reilly, D'Ambrosio, M'Bappé) sometimes
+ *  arrive as `&apos;` / `&#39;` instead of a real "'". Without decoding,
+ *  the name renders as "N. O&apos;Reilly" on cards and breaks every
+ *  downstream name-match. */
+function decodeHtmlEntities(s: string): string {
+  return s
+    .replace(/&apos;/g, "'")
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#34;/g, '"')
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&nbsp;/g, " ")
 }
 
 function defaultStats(position: Position, seed: number): PlayerStats {
@@ -246,7 +264,7 @@ async function main() {
         const rating = deriveRating(p.number, seed)
         allPlayers.push({
           id: `af-${p.id}`,
-          name: p.name,
+          name: decodeHtmlEntities(p.name),
           shortName: deriveShortName(p.name),
           nationality: nation.name,
           nationalityCode: nation.code,

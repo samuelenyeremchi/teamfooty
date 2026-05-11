@@ -64,7 +64,17 @@ function ratingToRank(r: number): PlayerRank {
 }
 
 function normalize(s: string): string {
-  return s
+  // Defensive HTML entity decode — api-football's seed occasionally
+  // ships names with literal `&apos;` for the apostrophe in
+  // O'Reilly / D'Ambrosio etc. Decode before normalising so the
+  // tokens read clean.
+  const decoded = s
+    .replace(/&apos;/g, "'")
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#34;/g, '"')
+  return decoded
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .replace(/[.\-']/g, " ")
@@ -242,9 +252,12 @@ async function main() {
     return true
   }
 
-  const SUFFIXES = new Set(["jr", "junior", "sr", "senior", "ii", "iii", "iv"])
+  // Tokenise keeping all tokens — DON'T strip jr/junior/sr/etc. Those
+  // suffixes are part of the name in EA's database too ("Vinícius
+  // Junior", "Neymar Jr"), and stripping them dropped 2-token seeds
+  // to 1 token which the subset matcher then rejected as too generic.
   function tokensOf(s: string): string[] {
-    return normalize(s).split(/\s+/).filter(Boolean).filter((t) => !SUFFIXES.has(t))
+    return normalize(s).split(/\s+/).filter(Boolean)
   }
 
   let enriched = 0

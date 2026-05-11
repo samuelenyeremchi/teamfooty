@@ -22,13 +22,19 @@ import {
 // at 'mutation' on PUT (a flick of a settings toggle should rate
 // well below 60/min for a normal user).
 
-/** Resolve users.id from the verified Privy id. Returns null if the
- *  caller is unauthenticated or has no row in users. */
-async function resolveUserId(req: NextRequest) {
+/**
+ * Resolve users.id from the verified Privy id AND apply a per-user
+ * rate limit (bucket keyed on privyId, not IP — otherwise two
+ * signed-in users behind the same NAT share a bucket). Returns the
+ * resolved userId or a Response to short-circuit the caller.
+ */
+async function authenticateAndRateLimit(req: NextRequest, preset: "read" | "mutation") {
   const auth = await verifyAuth(req)
   if (!auth.authenticated || !auth.privyId || auth.privyId === "unverified") {
     return { userId: null as string | null, errorResp: NextResponse.json({ error: auth.error || "Unauthorized" }, { status: 401 }) }
   }
+  const rl = await enforceRateLimit(req, preset, auth.privyId)
+  if (rl) return { userId: null, errorResp: rl }
   const db = getServiceClient()
   if (!db) return { userId: null, errorResp: NextResponse.json({ error: "DB not configured" }, { status: 500 }) }
   const { data } = await db.from("users").select("id").eq("privy_id", auth.privyId).single()
@@ -37,10 +43,7 @@ async function resolveUserId(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
-  const rl = await enforceRateLimit(req, "read")
-  if (rl) return rl
-
-  const { userId, errorResp } = await resolveUserId(req)
+  const { userId, errorResp } = await authenticateAndRateLimit(req, "read")
   if (errorResp) return errorResp
 
   const db = getServiceClient()
@@ -61,10 +64,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  const rl = await enforceRateLimit(req, "mutation")
-  if (rl) return rl
-
-  const { userId, errorResp } = await resolveUserId(req)
+  const { userId, errorResp } = await authenticateAndRateLimit(req, "mutation")
   if (errorResp) return errorResp
 
   const db = getServiceClient()

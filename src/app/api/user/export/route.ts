@@ -46,13 +46,16 @@ interface ExportPayload {
 }
 
 export async function GET(req: NextRequest) {
-  const rl = await enforceRateLimit(req, "mutation")
-  if (rl) return rl
-
+  // Resolve auth first so the rate-limit bucket is per-user
+  // (privyId) instead of falling back to per-IP. Otherwise two
+  // signed-in users behind the same NAT would share one bucket.
   const auth = await verifyAuth(req)
   if (!auth.authenticated || !auth.privyId || auth.privyId === "unverified") {
     return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: 401 })
   }
+
+  const rl = await enforceRateLimit(req, "mutation", auth.privyId)
+  if (rl) return rl
 
   const db = getServiceClient()
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })

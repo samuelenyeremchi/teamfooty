@@ -34,14 +34,7 @@ export async function GET(req: NextRequest) {
     const anyRealLocked = rounds.some((r) => r.lockAt.getTime() <= now)
     if (!anyRealLocked) {
       const latestPractice = await getLatestLockedPracticeRound(compId)
-      if (latestPractice) {
-        // Rename the practice round label before exposing to the UI so
-        // the leaderboard's Last Round tab doesn't surface internal
-        // jargon like "Practice 93" — users don't think of practice
-        // matches in terms of slot indices. Keep the id intact so
-        // /api/leaderboard?roundId=... still resolves the right rows.
-        rounds.push({ ...latestPractice, roundLabel: "Latest practice" })
-      }
+      if (latestPractice) rounds.push(latestPractice)
     }
     return NextResponse.json({
       compId,

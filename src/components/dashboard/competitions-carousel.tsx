@@ -216,16 +216,11 @@ function CompSlide({
         </div>
 
         <div className="border-t border-border-subtle pt-3 md:pt-4 grid grid-cols-2 gap-3">
-          <div>
-            <div className="eyebrow text-[9px]">Prize Pool</div>
-            <div className="serif tab leading-none mt-1.5 text-[28px] md:text-[32px]">
-              {data ? formatCurrency(data.prizePool) : "—"}
-            </div>
-            <div className="mt-1.5">
-              <SeasonZeroBadge size="xs" />
-            </div>
-          </div>
+          <SlideStat label="Prize Pool" value={data ? formatCurrency(data.prizePool) : "—"} large />
           <SlideStat label="Active Mgrs" value={data && data.activeManagers > 0 ? data.activeManagers.toLocaleString() : "—"} large />
+        </div>
+        <div className="mt-2">
+          <SeasonZeroBadge size="xs" />
         </div>
 
         <div className="border-t border-border-subtle/40 mt-3 md:mt-4 pt-3" />

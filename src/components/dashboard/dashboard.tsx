@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Trophy, ChevronRight } from "lucide-react"
 import { useAppStore } from "@/lib/store"
 import { useAuth } from "@/lib/auth"
@@ -246,6 +246,22 @@ export function Dashboard() {
     return () => { cancelled = true }
   }, [currentTopRatedPlayers, topRatedAxis])
 
+  // Visible order of the Top Rated rail. The API ranks by the per-axis
+  // raw aggregate (axisScore), but the card's leading cell displays the
+  // player's competition points (stats.points). When those two diverge
+  // — different weights inside Cristiano's vs raw goals × position
+  // weight — the rail looks out of order to a user scanning the
+  // leading number. Re-sort client-side by the displayed metric so the
+  // visual order always matches what the user reads top-to-bottom.
+  const sortedTopRatedPlayers = useMemo(() => {
+    if (currentTopRatedPlayers.length === 0) return currentTopRatedPlayers
+    return [...currentTopRatedPlayers].sort((a, b) => {
+      const ap = playerStats[a.id]?.points ?? 0
+      const bp = playerStats[b.id]?.points ?? 0
+      return bp - ap
+    })
+  }, [currentTopRatedPlayers, playerStats])
+
   return (
     <>
       {/* ---- Compact countdown header (replaces welcome-back band) -------
@@ -454,9 +470,9 @@ export function Dashboard() {
                   cells the marketplace browse row shows + a "Points"
                   cell with the comp points the player has earned).
                   Sorting still happens server-side via topByAxis. */}
-              {currentTopRatedPlayers.length > 0 ? (
+              {sortedTopRatedPlayers.length > 0 ? (
                 <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">
-                  {currentTopRatedPlayers.map((p) => (
+                  {sortedTopRatedPlayers.map((p) => (
                     <TopRatedPiece
                       key={p.id}
                       player={p}

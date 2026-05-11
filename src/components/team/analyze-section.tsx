@@ -329,7 +329,7 @@ export function AnalyzeSection({ comp, cards: cardsProp, mockMatchLogProvider, c
         // rather than fight to re-resolve cross-player state.
         <MatchPeek
           event={toMatchLogEvent(peekRow)}
-          isGK={selectedCard.player.position === "GK"}
+          position={selectedCard.player.position}
           onClose={() => setPeekRow(null)}
         />
       )}

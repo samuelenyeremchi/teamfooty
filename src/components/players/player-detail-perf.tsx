@@ -6,16 +6,18 @@
 //                        points per fixture (rank-tinted; negatives
 //                        in danger red below the zero line). Each bar
 //                        is tappable.
-//   MatchPeek          — popup that surfaces the relevant events for
-//                        one fixture: capped at ~6 rows of counted
-//                        events (goal × N, assist × N, yellow card,
-//                        MOTM, clean sheet, etc.). Rows skip when
-//                        the count is zero, and the GK / outfield
-//                        split decides which optional rows show up
-//                        (clean sheet for GKs/DEFs, etc.).
+//   MatchPeek          — popup that surfaces the position-relevant
+//                        events for one fixture. The template is
+//                        FIXED per position (a MID always sees Goals
+//                        / Assists / Chances / Key Passes / Tackles
+//                        rows, never Clean Sheet) and the counts
+//                        render even when zero, so a quiet match
+//                        reads "Goal · 0" rather than "no standout
+//                        events". MOTM + card events overlay when
+//                        present.
 
 import { X as XIcon } from "lucide-react"
-import type { PlayerRank } from "@/types"
+import type { PlayerRank, Position } from "@/types"
 import { rankColor } from "@/components/ui/player-card"
 import { cn } from "@/lib/utils"
 import type { MatchLogEvent } from "@/types"
@@ -93,39 +95,76 @@ export function PerformanceLogBars({
   )
 }
 
+interface PeekRow {
+  label: string
+  count?: number
+  tone?: "good" | "bad"
+}
+
+// Position-relevant key-stat template. Each position has a FIXED set of
+// rows that always render (counts included, even when zero) so a quiet
+// match still reads as "Goal · 0 / Assist · 0 / Tackle · 1" rather
+// than the previous "No standout events" placeholder.
+//
+// A MID never sees Clean Sheet; a FWD never sees Tackle. Cards (yellow/
+// red), own goals, MOTM, and goals-conceded overlay on top when
+// present — same across all positions.
+function buildPeekRows(event: MatchLogEvent, position: Position): PeekRow[] {
+  if (event.minutesPlayed === 0) {
+    return [{ label: "Did not play", tone: "bad" }]
+  }
+
+  const rows: PeekRow[] = []
+  switch (position) {
+    case "GK":
+      rows.push({ label: "Save",          count: event.saves,          tone: event.saves > 0 ? "good" : undefined })
+      rows.push({ label: "Clean sheet",   count: event.cleanSheet ? 1 : 0, tone: event.cleanSheet ? "good" : undefined })
+      rows.push({ label: "Goal conceded", count: event.goalsConceded,  tone: event.goalsConceded > 0 ? "bad" : undefined })
+      rows.push({ label: "Goal",          count: event.goals,          tone: event.goals > 0 ? "good" : undefined })
+      rows.push({ label: "Assist",        count: event.assists,        tone: event.assists > 0 ? "good" : undefined })
+      break
+    case "DEF":
+      rows.push({ label: "Tackle",        count: event.tacklesWon,     tone: event.tacklesWon > 0 ? "good" : undefined })
+      rows.push({ label: "Interception",  count: event.interceptions,  tone: event.interceptions > 0 ? "good" : undefined })
+      rows.push({ label: "Clearance",     count: event.clearances,     tone: event.clearances > 0 ? "good" : undefined })
+      rows.push({ label: "Clean sheet",   count: event.cleanSheet ? 1 : 0, tone: event.cleanSheet ? "good" : undefined })
+      rows.push({ label: "Goal",          count: event.goals,          tone: event.goals > 0 ? "good" : undefined })
+      rows.push({ label: "Assist",        count: event.assists,        tone: event.assists > 0 ? "good" : undefined })
+      break
+    case "MID":
+      rows.push({ label: "Goal",          count: event.goals,          tone: event.goals > 0 ? "good" : undefined })
+      rows.push({ label: "Assist",        count: event.assists,        tone: event.assists > 0 ? "good" : undefined })
+      rows.push({ label: "Chance created", count: event.chancesCreated, tone: event.chancesCreated > 0 ? "good" : undefined })
+      rows.push({ label: "Key pass",      count: event.keyPasses,      tone: event.keyPasses > 0 ? "good" : undefined })
+      rows.push({ label: "Tackle",        count: event.tacklesWon,     tone: event.tacklesWon > 0 ? "good" : undefined })
+      break
+    case "FWD":
+      rows.push({ label: "Goal",          count: event.goals,          tone: event.goals > 0 ? "good" : undefined })
+      rows.push({ label: "Assist",        count: event.assists,        tone: event.assists > 0 ? "good" : undefined })
+      rows.push({ label: "Chance created", count: event.chancesCreated, tone: event.chancesCreated > 0 ? "good" : undefined })
+      rows.push({ label: "Key pass",      count: event.keyPasses,      tone: event.keyPasses > 0 ? "good" : undefined })
+      break
+  }
+
+  // Overlays — always render when present, on top of the position
+  // template. Tone shifts so the disciplinary / negative events read
+  // visually distinct from the key stats. (Own goals + shots-on-
+  // target aren't on MatchLogEvent today; light them up once the
+  // upstream feed adds them.)
+  if (event.manOfTheMatch)             rows.push({ label: "Man of the Match", tone: "good" })
+  if (event.yellowCards > 0)           rows.push({ label: "Yellow card",   count: event.yellowCards, tone: "bad" })
+  if (event.redCards > 0)              rows.push({ label: "Red card",      count: event.redCards,    tone: "bad" })
+  return rows
+}
+
 export function MatchPeek({
-  event, isGK, onClose,
+  event, position, onClose,
 }: {
   event: MatchLogEvent
-  isGK: boolean
+  position: Position
   onClose: () => void
 }) {
-  const rows: { label: string; count?: number; suffix?: string; tone?: "good" | "bad" }[] = []
-  if (event.minutesPlayed === 0) {
-    rows.push({ label: "Did not play", tone: "bad" })
-  } else {
-    if (event.goals > 0)             rows.push({ label: "Goal",          count: event.goals, tone: "good" })
-    if (event.assists > 0)           rows.push({ label: "Assist",        count: event.assists, tone: "good" })
-    if (event.manOfTheMatch)         rows.push({ label: "Man of the Match", tone: "good" })
-    if (isGK || event.cleanSheet) {
-      if (event.cleanSheet)          rows.push({ label: "Clean sheet",   tone: "good" })
-    }
-    if (isGK && event.saves > 0)     rows.push({ label: "Save",          count: event.saves, tone: "good" })
-    if (event.chancesCreated > 0 && rows.length < 5) {
-      rows.push({ label: "Chance created", count: event.chancesCreated })
-    }
-    if (event.keyPasses > 0 && rows.length < 5) {
-      rows.push({ label: "Key pass", count: event.keyPasses })
-    }
-    if (event.tacklesWon > 0 && rows.length < 5 && !isGK) {
-      rows.push({ label: "Tackle", count: event.tacklesWon })
-    }
-    if (event.yellowCards > 0)       rows.push({ label: "Yellow card",   count: event.yellowCards, tone: "bad" })
-    if (event.redCards > 0)          rows.push({ label: "Red card",      count: event.redCards, tone: "bad" })
-    if (event.goalsConceded > 0 && isGK) {
-      rows.push({ label: "Goal conceded", count: event.goalsConceded, tone: "bad" })
-    }
-  }
+  const rows = buildPeekRows(event, position)
 
   return (
     <div
@@ -158,32 +197,26 @@ export function MatchPeek({
           </button>
         </div>
         <div className="px-4 py-3">
-          {rows.length === 0 ? (
-            <p className="text-muted text-sm py-2 text-center">
-              Played {event.minutesPlayed}&apos;. No standout events.
-            </p>
-          ) : (
-            <ul className="space-y-2">
-              {rows.slice(0, 6).map((r, i) => (
-                <li key={i} className="flex items-center justify-between gap-3">
+          <ul className="space-y-2">
+            {rows.map((r, i) => (
+              <li key={i} className="flex items-center justify-between gap-3">
+                <span className={cn(
+                  "text-sm",
+                  r.tone === "good" ? "text-foreground" : r.tone === "bad" ? "text-state-danger" : "text-foreground/85",
+                )}>
+                  {r.label}
+                </span>
+                {r.count != null && (
                   <span className={cn(
-                    "text-sm",
-                    r.tone === "good" ? "text-foreground" : r.tone === "bad" ? "text-state-danger" : "text-foreground/85",
+                    "serif tab text-base",
+                    r.tone === "good" ? "text-primary" : r.tone === "bad" ? "text-state-danger" : "text-foreground/60",
                   )}>
-                    {r.label}
+                    × {r.count}
                   </span>
-                  {r.count != null && (
-                    <span className={cn(
-                      "serif tab text-base",
-                      r.tone === "good" ? "text-primary" : r.tone === "bad" ? "text-state-danger" : "text-foreground",
-                    )}>
-                      × {r.count}{r.suffix ? r.suffix : ""}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
+                )}
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     </div>

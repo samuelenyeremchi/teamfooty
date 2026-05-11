@@ -150,12 +150,14 @@ export function ProfileCompMosaic({ cards }: ProfileCompMosaicProps) {
           label="Season Pool"
           value={loading ? "…" : formatCurrency(snap?.poolUsdc ?? 0)}
           sub={snap?.activeUsers ? `${snap.activeUsers.toLocaleString()} active` : "—"}
-          badge={<SeasonZeroBadge size="xs" />}
         />
         <Cell
           label="Rank"
           value={loading ? "…" : snap?.rank ? `#${snap.rank.toLocaleString()}` : "—"}
         />
+      </div>
+      <div className="mt-2 flex justify-end">
+        <SeasonZeroBadge size="xs" />
       </div>
 
       {/* Reward tier — current tier + progress to the next, brought
@@ -216,13 +218,12 @@ export function ProfileCompMosaic({ cards }: ProfileCompMosaicProps) {
 }
 
 function Cell({
-  label, value, sub, tone, badge,
+  label, value, sub, tone,
 }: {
   label: string
   value: string
   sub?: string
   tone?: "brand"
-  badge?: React.ReactNode
 }) {
   return (
     <div className="bg-surface-raised px-4 py-3 md:py-4">
@@ -233,7 +234,6 @@ function Cell({
       >
         {value}
       </div>
-      {badge && <div className="mt-1.5">{badge}</div>}
       {sub && (
         <div className="mono text-[9px] text-muted/80 tracking-[0.06em] mt-1.5 truncate">
           {sub}

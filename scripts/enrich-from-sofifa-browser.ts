@@ -82,11 +82,18 @@ interface ScrapedPlayer {
  *  DOM has shifted across versions; we try a sequence of selectors. */
 function parseStatBlock($: cheerio.CheerioAPI): PlayerStats | null {
   const candidates = [
+    // Modern (2024+ redesign): each stat in a labeled card with the
+    // numeric value in <em> or <span> inside a known wrapper.
     ".grid em",
     ".grid .col em",
     ".col-6 em, .col-12 em",
     "section em",
     "[data-stat] em",
+    // 2025+ layout — stats inside .bp3-progress-bar siblings
+    "[role='progressbar'] em",
+    ".progress em",
+    // Generic fallback — any em with a 1-99 number, take first 6
+    "em",
   ]
   for (const sel of candidates) {
     const ems = $(sel).toArray()
@@ -105,6 +112,48 @@ function parseStatBlock($: cheerio.CheerioAPI): PlayerStats | null {
     }
   }
   return null
+}
+
+/** Try multiple selector paths for the overall rating. Modern sofifa
+ *  often renders it as a big numeric badge near the player name. */
+function parseRating($: cheerio.CheerioAPI): number {
+  const candidates = [
+    ".profile-stats em",
+    ".grid em",
+    "header em",
+    "[data-rating]",
+    "[data-overall]",
+    // 2025 redesign — "OVA" label appears next to a big number
+    "em.bp3-tag",
+    "span.bp3-tag",
+    // First number 60-99 in body text — last-resort regex on body
+  ]
+  for (const sel of candidates) {
+    const t = Number($(sel).first().text().trim())
+    if (Number.isFinite(t) && t >= 30 && t <= 99) return t
+  }
+  // Regex fallback — find first standalone 60-99 near "OVA"
+  const text = $("body").text()
+  const m = text.match(/(\d{2})\s*OVA/) || text.match(/OVA\s*(\d{2})/)
+  if (m) {
+    const n = Number(m[1])
+    if (n >= 30 && n <= 99) return n
+  }
+  return 0
+}
+
+async function dumpDebugHtml(page: Page, html: string, slug: string): Promise<void> {
+  const debugDir = path.resolve(process.cwd(), "data-raw")
+  fs.mkdirSync(debugDir, { recursive: true })
+  const filename = `sofifa-debug-${slug.replace(/\//g, "_")}.html`
+  fs.writeFileSync(path.join(debugDir, filename), html)
+  console.log(`    [debug] saved page HTML → data-raw/${filename}`)
+  const $ = cheerio.load(html)
+  console.log(`    [debug] title: "${$("title").text().trim()}"`)
+  console.log(`    [debug] h1: "${$("h1").first().text().trim()}"`)
+  console.log(`    [debug] em count: ${$("em").length}`)
+  console.log(`    [debug] em texts: ${$("em").map((_, el) => $(el).text().trim()).get().slice(0, 12).join(" | ")}`)
+  console.log(`    [debug] page URL: ${page.url()}`)
 }
 
 async function fetchHtml(page: Page, url: string, attempts = 3): Promise<string | null> {
@@ -127,7 +176,7 @@ async function fetchHtml(page: Page, url: string, attempts = 3): Promise<string 
   return null
 }
 
-async function scrapePlayerDetail(page: Page, slug: string): Promise<ScrapedPlayer | null> {
+async function scrapePlayerDetail(page: Page, slug: string, debug = false): Promise<ScrapedPlayer | null> {
   const url = `${SOFIFA_BASE}${slug}`
   const html = await fetchHtml(page, url)
   if (!html) return null
@@ -136,15 +185,16 @@ async function scrapePlayerDetail(page: Page, slug: string): Promise<ScrapedPlay
   const name = $("h1").first().text().trim()
   if (!name) return null
 
-  let rating = 0
-  for (const sel of [".profile-stats em", ".grid em", "header em", "[data-rating]"]) {
-    const t = Number($(sel).first().text().trim())
-    if (Number.isFinite(t) && t >= 1 && t <= 99) { rating = t; break }
+  const rating = parseRating($)
+  const stats = parseStatBlock($)
+
+  // Debug-dump on the first failure per run so we can update selectors
+  // without playing a guessing game with sofifa's redesigns.
+  if (debug && (rating === 0 || !stats)) {
+    await dumpDebugHtml(page, html, slug)
   }
 
-  const stats = parseStatBlock($)
   if (!stats) return null
-
   return { name, rating, stats }
 }
 
@@ -206,6 +256,7 @@ async function main() {
 
   let enriched = 0
   let unmatched = 0
+  let debugDumped = false  // dump only the FIRST failure so we don't spam disk
   const unmatchedRows: { nation: string; sofifaName: string; reason: string }[] = []
   const sofifaSkipped: string[] = []
 
@@ -221,9 +272,11 @@ async function main() {
     if (slugs.length === 0) continue
 
     for (const slug of slugs) {
-      const detail = await scrapePlayerDetail(page, slug)
+      const detail = await scrapePlayerDetail(page, slug, !debugDumped)
+      if (!debugDumped && detail && detail.rating === 0) debugDumped = true
       if (!detail) {
         console.log(`    detail miss ${slug}`)
+        if (!debugDumped) debugDumped = true   // mark so we don't keep dumping
         continue
       }
 

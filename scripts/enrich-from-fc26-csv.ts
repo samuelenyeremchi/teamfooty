@@ -216,14 +216,22 @@ async function main() {
   const csvPlayers = await downloadAndParseCSV()
 
   // Build lookups by (nation, key) + a per-nation pool for subset matching.
+  // On key collision (Bellingham brothers Jude+Jobe share short_name
+  // "J. Bellingham"; many Brazilians share "L. Henrique"; etc.) we keep
+  // the highest-overall entry. Without this, last-iterated wins and a
+  // top star can lose to their lower-rated namesake.
   const byLong = new Map<string, CsvPlayer>()
   const byShort = new Map<string, CsvPlayer>()
   const byLast = new Map<string, CsvPlayer[]>()
   const byNation = new Map<string, CsvPlayer[]>()
+  const keepIfHigher = (m: Map<string, CsvPlayer>, key: string, p: CsvPlayer) => {
+    const cur = m.get(key)
+    if (!cur || p.overall > cur.overall) m.set(key, p)
+  }
   for (const p of csvPlayers) {
     const nat = normalizeNation(p.nationality)
-    byLong.set(`${nat}|${normalize(p.longName)}`, p)
-    byShort.set(`${nat}|${normalize(p.shortName)}`, p)
+    keepIfHigher(byLong, `${nat}|${normalize(p.longName)}`, p)
+    keepIfHigher(byShort, `${nat}|${normalize(p.shortName)}`, p)
     const lastKey = `${nat}|${lastToken(p.longName)}`
     const list = byLast.get(lastKey) ?? []
     list.push(p)

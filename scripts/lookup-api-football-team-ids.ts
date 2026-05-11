@@ -51,12 +51,17 @@ function normalizeForMatch(s: string): string {
     .replace(/[^a-z0-9]/g, "")
 }
 
-/** Lookup table for api-football → our-name normalisation. Add here when
- *  api-football's `name`/`country` doesn't match our `name` after the
- *  diacritic-strip + alphanumeric squeeze. */
+/** Lookup table — both api-football and our names normalise through
+ *  this so the two sides land on the same key. Keys are post-normalise
+ *  (lowercase + diacritic-stripped + alphanumeric-only). Add a row
+ *  when one side spells a nation differently from the other. */
 const NAME_ALIASES: Record<string, string> = {
-  "korearepublic": "southkorea",
-  "drcongo": "drcongo",
+  "korearepublic": "southkorea",            // api: "Korea Republic"
+  "usa": "unitedstates",                    // api: "USA"
+  "czechrepublic": "czechia",               // api: "Czech Republic"
+  "bosniaherzegovina": "bosniaandherzegovina", // api: "Bosnia & Herzegovina"
+  "congodr": "drcongo",                     // api: "Congo DR"
+  "capeverdeislands": "capeverde",          // api: "Cape Verde Islands"
   "republicofireland": "ireland",
 }
 

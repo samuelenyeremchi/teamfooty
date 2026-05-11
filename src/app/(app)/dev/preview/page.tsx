@@ -1078,8 +1078,8 @@ function SettlementModalScreen() {
       label: "Group stage · paid",
       detail: {
         id: "settle_group_paid",
-        compId: "wc2026-lukas",
-        compName: "Luka's Vision",
+        compId: "wc2026-sergios",
+        compName: "Sergio's Gamble",
         phase: "group",
         rank: 18,
         amountUsdc: 4.80,

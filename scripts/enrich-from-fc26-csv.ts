@@ -151,12 +151,23 @@ interface CsvPlayer {
   physic: number
 }
 
-async function downloadAndParseCSV(): Promise<CsvPlayer[]> {
-  console.log("Downloading FC 26 CSV (~30 MB)…")
+async function loadCSV(localPath: string | null): Promise<string> {
+  if (localPath) {
+    if (!fs.existsSync(localPath)) {
+      throw new Error(`--csv path not found: ${localPath}`)
+    }
+    console.log(`Reading local CSV ${localPath}…`)
+    return fs.readFileSync(localPath, "utf-8")
+  }
+  console.log(`Downloading FC 26 CSV from ${CSV_URL} (~30 MB)…`)
   const res = await fetch(CSV_URL)
   if (!res.ok) throw new Error(`CSV fetch failed: ${res.status} ${res.statusText}`)
-  const text = await res.text()
-  console.log(`Downloaded ${(text.length / 1_000_000).toFixed(1)} MB. Parsing…`)
+  return await res.text()
+}
+
+async function downloadAndParseCSV(localPath: string | null): Promise<CsvPlayer[]> {
+  const text = await loadCSV(localPath)
+  console.log(`Loaded ${(text.length / 1_000_000).toFixed(1)} MB. Parsing…`)
 
   const lines = text.split("\n")
   const header = parseCSVRow(lines[0])
@@ -202,6 +213,11 @@ async function downloadAndParseCSV(): Promise<CsvPlayer[]> {
 
 async function main() {
   const dryRun = process.argv.includes("--dry-run")
+  // Optional --csv <path> to use a local CSV instead of the GitHub URL.
+  // Lets operator swap to flynn28's April 2026 snapshot etc. without
+  // committing the 6 MB file to the repo.
+  const csvArgIdx = process.argv.indexOf("--csv")
+  const localCsvPath = csvArgIdx > 0 ? process.argv[csvArgIdx + 1] : null
 
   if (!fs.existsSync(SEED_PATH)) {
     console.error(`seed missing: ${SEED_PATH} — run \`npm run seed:api-football\` first.`)
@@ -213,7 +229,7 @@ async function main() {
     process.exit(1)
   }
 
-  const csvPlayers = await downloadAndParseCSV()
+  const csvPlayers = await downloadAndParseCSV(localCsvPath)
 
   // Build lookups by (nation, key) + a per-nation pool for subset matching.
   // On key collision (Bellingham brothers Jude+Jobe share short_name

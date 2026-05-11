@@ -39,7 +39,6 @@ import { enforceRateLimit } from "@/lib/rate-limit"
 
 export const maxDuration = 120
 
-const LIST_PROBABILITY = 0.3
 const TARGET_TRADES = 30
 const TARGET_COMPETITION_ID = "wc2026"
 
@@ -184,7 +183,6 @@ export async function POST(req: NextRequest) {
     //    cards balanced across positions so the 1-3-3-1 squad always fills.
     let botsWithCards = 0
     let cardsCreated = 0
-    let listingsCreated = 0
     const allBotCards: BotCard[] = []
 
     for (const bot of bots) {
@@ -353,17 +351,17 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 5. List ~30% of NON-squad cards (bench overflow / extras only).
-    //    Squad cards stay un-listed so the bot can keep "playing" them.
+    // 5. Bot LISTINGS are intentionally disabled. Previously this block
+    //    listed ~30% of each bot's bench cards on the marketplace —
+    //    purely visual filler so the browse grid wasn't empty pre-WC.
+    //    The problem: those listings can't actually be purchased (bots
+    //    have no real wallets, so the on-chain settlement would fail
+    //    mid-trade), so they read as ghost rows that frustrate users.
+    //    Bots keep their squad/bench cards in player_cards so scoring
+    //    still works; they just don't appear in /marketplace browse.
+    //    Defense-in-depth: /api/marketplace also filters bot-owned
+    //    rows server-side.
     const nonSquadCards = allBotCards.filter((c) => !squadCardIds.has(c.id) && !c.is_listed)
-    const toList = nonSquadCards.filter(() => Math.random() < LIST_PROBABILITY)
-    for (const card of toList) {
-      const { error: listErr } = await db
-        .from("player_cards")
-        .update({ is_listed: true, list_price: randomPrice() })
-        .eq("id", card.id)
-      if (!listErr) listingsCreated++
-    }
 
     // 6. Insert ~30 historical trade rows between bots if none exist yet.
     const { count: existingTrades } = await db
@@ -406,9 +404,8 @@ export async function POST(req: NextRequest) {
       cardsCreated,
       squadsBuilt,
       picksCreated,
-      listingsCreated,
       tradesCreated,
-      note: "Bots now have squads + stat-comp picks + cards + listings + trade history. Practice cron will accumulate points for them on every tick across all 6 comps. token_id NULL = display-only, not on-chain.",
+      note: "Bots now have squads + stat-comp picks + cards + trade history. Practice cron will accumulate points for them on every tick across all 6 comps. Bot cards are NOT listed on the marketplace — they're squad-only so users don't see un-buyable ghost rows. token_id NULL = display-only, not on-chain.",
     })
   })
 }

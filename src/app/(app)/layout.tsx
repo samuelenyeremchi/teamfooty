@@ -12,6 +12,7 @@ import { WelcomeBack } from "@/components/onboarding/welcome-back"
 import { LockBannerLive } from "@/components/ui/lock-banner"
 import { ToastContainer } from "@/components/ui/toast-container"
 import { AuthSyncProvider } from "@/lib/auth-sync"
+import { PlayerOverlayProvider } from "@/lib/player-overlay-context"
 import { isPrivyConfigured } from "@/lib/env"
 
 export default function AppLayout({
@@ -19,9 +20,16 @@ export default function AppLayout({
 }: {
   children: React.ReactNode
 }) {
+  // PlayerOverlayProvider wraps the authenticated tree so every
+  // PlayerCardComponent render — team page, marketplace browse
+  // rows, composite modal, collection grid, anywhere — can
+  // auto-resolve INJURED / SUSPENDED overlays from
+  // /api/player-status without each surface plumbing it manually.
+  // Mounting at the layout means a single fetch per session.
   return (
-    // Flex row on desktop (sticky left rail + main), column on mobile
-    // (Navbar renders its own fixed top/bottom chrome).
+    <PlayerOverlayProvider>
+    {/* Flex row on desktop (sticky left rail + main), column on mobile
+        (Navbar renders its own fixed top/bottom chrome). */}
     <div className="min-h-screen flex flex-col md:flex-row">
       <a href="#main-content" className="skip-link">Skip to content</a>
 
@@ -62,5 +70,6 @@ export default function AppLayout({
         </ErrorBoundary>
       </main>
     </div>
+    </PlayerOverlayProvider>
   )
 }

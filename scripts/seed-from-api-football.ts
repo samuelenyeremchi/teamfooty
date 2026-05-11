@@ -74,16 +74,21 @@ function mapPosition(raw: string | null): Position {
   return "MID" // fallback for unknowns — practice-mode tolerant
 }
 
-// Common name suffixes that should be stripped before picking the
-// shortName — otherwise "Vinicius Junior" → "Junior" which is wrong.
-// Includes Portuguese "Filho" (son) + "Neto" (grandson) which are the
-// Brazilian-Portuguese equivalents of Jr / III used for same-name
-// descendants.
+// Suffixes that are virtually always rank markers (English / Spanish /
+// Portuguese), not part of the actual surname. "Vinicius Junior" → strip
+// "junior" → "Vinicius" reads correctly.
+//
+// Deliberately NOT in this set: "filho", "neto". Those are technically
+// rank suffixes in Brazilian Portuguese (son / grandson) but are way more
+// often the actual surname — Pedro Neto plays for Portugal, plenty of
+// "Filho" players have it as their family name. Auto-stripping them
+// produced wrong results like "Pedro" with no last name. Use a
+// STAR_OVERRIDES entry for the rare cases where Filho/Neto really is a
+// rank marker on a particular player.
 const NAME_SUFFIXES = new Set([
-  "jr", "jr.", "junior",
+  "jr", "jr.", "junior", "júnior",
   "sr", "sr.", "senior",
   "ii", "iii", "iv",
-  "filho", "neto",
 ])
 
 // Surname particles that should stay attached to the last token —

@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient, getAnonClient } from "@/lib/supabase-server"
 import { logger } from "@/lib/logger"
+import { WORLD_CUP_START } from "@/lib/utils"
+
+// Real WC matchdays live in [1, 8]. Once the WC kicks off, the match
+// log shows only real matches; pre-WC it shows the practice slot rows.
+const WC_MATCHDAY_MAX = 8
 
 // GET /api/match-log?playerId=<player_id>
 //
@@ -21,11 +26,13 @@ export async function GET(req: NextRequest) {
   if (!playerId) return NextResponse.json({ matches: [] })
 
   try {
-    const { data: rows } = await db
+    const wcLive = Date.now() >= WORLD_CUP_START.getTime()
+    let q = db
       .from("match_scores")
       .select("match_id, matchday, opponent_tla, opponent_name, goals, assists, minutes_played, clean_sheet, yellow_cards, red_cards, man_of_the_match, total_points, chances_created, key_passes, pass_completion_pct, saves, goals_conceded, tackles_won, interceptions, blocks, clearances")
       .eq("player_id", playerId)
-      .order("matchday", { ascending: false })
+    if (wcLive) q = q.gte("matchday", 1).lte("matchday", WC_MATCHDAY_MAX)
+    const { data: rows } = await q.order("matchday", { ascending: false })
 
     const matches = (rows ?? []).map((r) => {
       const goals = Number(r.goals ?? 0)

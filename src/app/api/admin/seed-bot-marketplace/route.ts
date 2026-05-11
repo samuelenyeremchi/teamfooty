@@ -131,11 +131,23 @@ function buildBotSquad(cards: BotCard[]): {
   }
 }
 
+// Pick-target mode for the stat-comp seed. "practice" (default) writes
+// to "<comp>-practice-default" — the bucket the practice cron resolves
+// picks from. "wc" writes to "<comp>-md1" — the first real WC round,
+// so the operator can re-seed bots after /api/admin/reset-for-wc wipes
+// the practice picks. The squad seed (Vicente's) is mode-agnostic;
+// squads survive the WC reset.
+type PickMode = "practice" | "wc"
+
 export async function POST(req: NextRequest) {
   const rl = await enforceRateLimit(req, "admin")
   if (rl) return rl
 
-  const body = await req.json().catch(() => ({ secret: "" }))
+  const body = await req.json().catch(() => ({ secret: "" })) as {
+    secret?: string
+    mode?: PickMode
+  }
+  const mode: PickMode = body.mode === "wc" ? "wc" : "practice"
 
   return requireAdmin({ req, endpoint: "/api/admin/seed-bot-marketplace", body }, async () => {
     const db = getServiceClient()
@@ -296,12 +308,18 @@ export async function POST(req: NextRequest) {
         if (pool.length < totalSlots) continue
         const chosen = pool.slice(0, totalSlots)
 
+        // Target round id depends on mode: practice writes to the
+        // single per-comp "practice-default" bucket; wc writes to MD1.
+        const targetRoundId = mode === "wc"
+          ? `${spec.compId}-md1`
+          : `${spec.compId}-practice-default`
+
         const pickRows: Array<Record<string, unknown>> = []
         for (let i = 0; i < spec.starterSlots; i++) {
           pickRows.push({
             user_id: bot.id,
             competition_id: spec.compId,
-            round_id: `${spec.compId}-practice-default`,
+            round_id: targetRoundId,
             position_slot: `pick_${i + 1}`,
             card_id: chosen[i].id,
             is_bench: false,
@@ -314,7 +332,7 @@ export async function POST(req: NextRequest) {
           pickRows.push({
             user_id: bot.id,
             competition_id: spec.compId,
-            round_id: `${spec.compId}-practice-default`,
+            round_id: targetRoundId,
             position_slot: `bench_${i + 1}`,
             card_id: chosen[spec.starterSlots + i].id,
             is_bench: true,

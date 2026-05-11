@@ -3,6 +3,13 @@ import { getServiceClient, getAnonClient } from "@/lib/supabase-server"
 import { getPlayerById } from "@/data/players"
 import { calculateSquadStrength } from "@/lib/scoring"
 import { logger } from "@/lib/logger"
+import { WORLD_CUP_START } from "@/lib/utils"
+
+// Real WC matchdays live in [1, 8]. The "most-recent matchday played"
+// derivation must clamp here post-kickoff so practice slot 93 (highest
+// matchday number in match_scores pre-WC) doesn't masquerade as a real
+// matchday post-launch.
+const WC_MATCHDAY_MAX = 8
 
 // GET /api/managers/top?limit=10
 //
@@ -171,10 +178,13 @@ async function getLastRoundPoints(
 
   if (allPlayerIds.size === 0) return result
 
-  const { data: scores } = await db
+  const wcLive = Date.now() >= WORLD_CUP_START.getTime()
+  let scoreQuery = db
     .from("match_scores")
     .select("player_id, matchday, total_points")
     .in("player_id", Array.from(allPlayerIds))
+  if (wcLive) scoreQuery = scoreQuery.gte("matchday", 1).lte("matchday", WC_MATCHDAY_MAX)
+  const { data: scores } = await scoreQuery
 
   type ScoreRow = { player_id: string; matchday: number | string; total_points: number | string }
   const allScores: ScoreRow[] = scores ?? []

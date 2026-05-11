@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient, getAnonClient } from "@/lib/supabase-server"
 import { logger } from "@/lib/logger"
+import { WORLD_CUP_START } from "@/lib/utils"
+
+// Real WC matchdays live in [1, 8]. Practice slots use [0, 93]. Once
+// the WC kicks off, exclude practice rows so the avg-points metric
+// reflects real performance only.
+const WC_MATCHDAY_MAX = 8
 
 // GET /api/avg-points?ids=playerId1,playerId2,...
 //
@@ -30,11 +36,16 @@ export async function GET(req: NextRequest) {
   if (ids.length === 0) return NextResponse.json({ averages: {} })
 
   try {
-    const { data: rows } = await db
+    const wcLive = Date.now() >= WORLD_CUP_START.getTime()
+    let query = db
       .from("match_scores")
       .select("player_id, minutes_played, total_points")
       .in("player_id", ids)
       .gt("minutes_played", 0)
+    if (wcLive) {
+      query = query.gte("matchday", 1).lte("matchday", WC_MATCHDAY_MAX)
+    }
+    const { data: rows } = await query
 
     const sums = new Map<string, { total: number; count: number }>()
     for (const r of rows ?? []) {

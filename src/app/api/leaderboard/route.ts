@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { logger } from "@/lib/logger"
 import { enforceRateLimit } from "@/lib/rate-limit"
+import { WORLD_CUP_START } from "@/lib/utils"
 
 // GET /api/leaderboard?compId=X&roundId=Y&userId=Z&limit=N
 //
@@ -47,13 +48,27 @@ export async function GET(req: NextRequest) {
   // users that's ~400k rows max — well within memory and faster than
   // a round-trip per user.
   //
+  // Practice-round handling: pre-WC the practice scoring cron writes
+  // competition_scores rows under "<comp>-practice-<slot>". Pre-WC we
+  // INCLUDE them in the Overall sum so the leaderboard isn't all
+  // zeros before kickoff. Post-WC we EXCLUDE them via
+  // `not_ilike(%practice%)` so practice points don't inflate real
+  // tournament rank — the real WC starts everyone on a level field.
+  //
   // Once active-user counts approach hundreds of thousands, replace
   // with a Postgres view + materialized refresh on round close.
 
   const totalMode = !roundId || roundId === "total"
+  const wcLive = Date.now() >= WORLD_CUP_START.getTime()
 
   let query = db.from("competition_scores").select("user_id, points").eq("competition_id", compId)
-  if (!totalMode) query = query.eq("round_id", roundId)
+  if (!totalMode) {
+    query = query.eq("round_id", roundId)
+  } else if (wcLive) {
+    // Filter out practice rounds from the Overall total post-kickoff.
+    // PostgREST's `not.ilike` accepts a SQL LIKE pattern.
+    query = query.not("round_id", "ilike", "%-practice-%")
+  }
 
   const { data: scoreRows, error } = await query
   if (error) {

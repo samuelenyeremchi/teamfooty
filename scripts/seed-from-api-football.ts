@@ -76,10 +76,49 @@ function mapPosition(raw: string | null): Position {
 
 // Common name suffixes that should be stripped before picking the
 // shortName — otherwise "Vinicius Junior" → "Junior" which is wrong.
+// Includes Portuguese "Filho" (son) + "Neto" (grandson) which are the
+// Brazilian-Portuguese equivalents of Jr / III used for same-name
+// descendants.
 const NAME_SUFFIXES = new Set([
   "jr", "jr.", "junior",
   "sr", "sr.", "senior",
   "ii", "iii", "iv",
+  "filho", "neto",
+])
+
+// Surname particles that should stay attached to the last token —
+// "van Dijk" reads correctly as "Van Dijk", not "Dijk". When a
+// particle precedes the last token, the compound is kept intact.
+const SURNAME_PARTICLES = new Set([
+  "van", "von", "de", "der", "den", "do", "da", "dos", "des",
+  "le", "la", "el", "al", "bin", "ibn", "ten", "ter", "di",
+])
+
+// Surnames that are common across many WC qualifiers — get prefixed
+// with the first initial to disambiguate ("Bruno Fernandes" vs
+// "Manuel Fernandes" → "B. Fernandes" / "M. Fernandes"). Unique
+// surnames (Mbappe, Haaland, Bellingham) keep just the last name,
+// which matches FIFA card convention for iconic players.
+const COMMON_SURNAMES = new Set([
+  // Portuguese / Brazilian
+  "silva", "santos", "costa", "alves", "souza", "sousa", "lima",
+  "pereira", "oliveira", "rocha", "carvalho", "ribeiro", "mendes",
+  "barbosa", "fernandes", "dias", "ferreira", "almeida", "neves",
+  "rodrigues", "martins", "monteiro", "gomes", "lopes",
+  // Spanish
+  "garcia", "rodriguez", "martinez", "lopez", "gonzalez", "perez",
+  "sanchez", "ramirez", "torres", "flores", "rivera", "morales",
+  "ortiz", "vargas", "diaz", "hernandez", "ruiz", "navarro",
+  "romero", "alvarez", "gutierrez", "molina", "delgado", "soto",
+  // North African / Middle Eastern
+  "ahmed", "hassan", "ibrahim", "khan", "ali",
+  // East Asian
+  "kim", "lee", "park", "choi", "yamamoto", "tanaka", "suzuki",
+  "watanabe", "ito", "sato", "saito", "kato",
+  // Anglo
+  "smith", "jones", "williams", "brown", "johnson", "wilson",
+  // Germanic
+  "muller", "schmidt", "schneider", "fischer", "weber",
 ])
 
 function deriveShortName(name: string): string {
@@ -87,12 +126,31 @@ function deriveShortName(name: string): string {
   const parts = trimmed.split(/\s+/).filter((p) => !NAME_SUFFIXES.has(p.toLowerCase()))
   if (parts.length === 0) return trimmed
   if (parts.length === 1) return parts[0]
-  // Last token after suffix-strip — works for "Lionel Messi" → "Messi",
-  // "Vinicius Junior" → "Vinicius" (after Junior strip).
-  // Star overrides can supply a `shortName` field for edge cases where
-  // the FIRST name is the recognised handle (Neymar, Pedri, etc.) —
-  // those tend to be single-token at the api source anyway.
-  return parts[parts.length - 1]
+
+  // Walk back from the last token absorbing any particles, so
+  // "Virgil van Dijk" → surname = "van Dijk" (kept as a unit).
+  let surnameStart = parts.length - 1
+  while (surnameStart > 0 && SURNAME_PARTICLES.has(parts[surnameStart - 1].toLowerCase())) {
+    surnameStart--
+  }
+  // Capitalise the particle in the rendered surname so it reads
+  // naturally as "Van Dijk", "De Bruyne", "Di Maria".
+  const surname = parts.slice(surnameStart)
+    .map((p, i) => i === 0 && SURNAME_PARTICLES.has(p.toLowerCase()) ? p[0].toUpperCase() + p.slice(1).toLowerCase() : p)
+    .join(" ")
+
+  // No first name left after particle absorption (e.g., "Van Dijk")
+  // → return the surname unit as-is.
+  if (surnameStart === 0) return surname
+
+  // Disambiguate if the bare last token is a common surname.
+  // Otherwise iconic single surname reads cleanly on the card.
+  const lastLower = parts[parts.length - 1].toLowerCase()
+  if (COMMON_SURNAMES.has(lastLower)) {
+    const firstInitial = parts[0][0].toUpperCase()
+    return `${firstInitial}. ${surname}`
+  }
+  return surname
 }
 
 function hashSeed(s: string): number {

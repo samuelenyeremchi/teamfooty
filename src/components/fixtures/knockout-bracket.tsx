@@ -27,7 +27,7 @@
 // fed forward) so we render it as a standalone row below the canvas.
 
 import { cn } from "@/lib/utils"
-import { flagFromFifa } from "@/lib/fifa-codes"
+import { Flag } from "@/components/ui/flag"
 import type {
   KnockoutNode,
   MatchFixture,
@@ -274,7 +274,7 @@ export function KnockoutBracket({ data }: KnockoutBracketProps) {
 const TIER_STYLES: Record<SizeTier, {
   pad: string
   rowPad: string
-  flag: string
+  flagPx: number
   name: string
   score: string
   pen: string
@@ -283,7 +283,7 @@ const TIER_STYLES: Record<SizeTier, {
   sm: {
     pad: "px-2 py-1.5",
     rowPad: "py-0.5",
-    flag: "text-sm",
+    flagPx: 14,
     name: "text-[10px]",
     score: "text-[12px]",
     pen: "text-[9px]",
@@ -292,7 +292,7 @@ const TIER_STYLES: Record<SizeTier, {
   md: {
     pad: "px-2.5 py-2",
     rowPad: "py-0.5",
-    flag: "text-base",
+    flagPx: 16,
     name: "text-[11px]",
     score: "text-[13px]",
     pen: "text-[9.5px]",
@@ -301,7 +301,7 @@ const TIER_STYLES: Record<SizeTier, {
   lg: {
     pad: "px-3 py-2.5",
     rowPad: "py-1",
-    flag: "text-lg",
+    flagPx: 18,
     name: "text-[12px]",
     score: "text-[15px]",
     pen: "text-[10px]",
@@ -310,7 +310,7 @@ const TIER_STYLES: Record<SizeTier, {
   xl: {
     pad: "px-3.5 py-3",
     rowPad: "py-1",
-    flag: "text-xl",
+    flagPx: 22,
     name: "text-[13px]",
     score: "text-[17px]",
     pen: "text-[10.5px]",
@@ -401,7 +401,7 @@ function BracketRow({
         won ? "text-text-primary font-semibold" : "text-text-secondary",
       )}
     >
-      <span className={cn("leading-none shrink-0", styles.flag)} aria-hidden>{flagFromFifa(code)}</span>
+      <Flag fifaCode={code} alt={name ?? code} width={styles.flagPx} />
       <span className={cn("mono uppercase tracking-[0.06em] flex-1 truncate", styles.name)}>
         {name ?? code}
       </span>

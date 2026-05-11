@@ -10,7 +10,7 @@
 
 import { useMemo, useState } from "react"
 import { cn } from "@/lib/utils"
-import { flagFromFifa } from "@/lib/fifa-codes"
+import { Flag } from "@/components/ui/flag"
 import type {
   GroupStanding,
   Group,
@@ -144,7 +144,7 @@ function GroupTable({
                 {i + 1}
               </span>
               <span className="flex items-center gap-2 min-w-0">
-                <span className="text-base leading-none shrink-0" aria-hidden>{flagFromFifa(r.teamCode)}</span>
+                <Flag fifaCode={r.teamCode} alt={team?.name ?? r.teamCode} width={20} />
                 <span className="truncate text-sm">
                   <span className="font-semibold text-text-primary">{team?.name ?? r.teamCode}</span>
                 </span>

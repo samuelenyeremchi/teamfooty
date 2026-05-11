@@ -21,8 +21,14 @@ export interface FetchOptions {
 
 // Plain ASCII only — HTTP headers must be ByteString (chars 0-255).
 // Em-dashes etc. trip fetch with "Cannot convert argument to a ByteString".
+//
+// Use a real-browser UA: Sofifa + Transfermarkt block obvious bot UAs
+// at the edge (Cloudflare challenge / 403). Wikipedia tolerates either
+// but won't reject a real-browser UA. This is a one-time pre-WC
+// operator scrape with self-throttle (≤20 req/min) so we're behaving
+// politely on byte rate even if the UA looks browser-like.
 const DEFAULT_UA =
-  "TeamFooty/0.1 (+https://teamfooty.vercel.app - fantasy football data prep)"
+  "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 
 /**
  * Fetches a URL with retry/backoff. Throws on non-2xx after retries

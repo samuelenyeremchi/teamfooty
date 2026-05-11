@@ -77,16 +77,16 @@ export default function RulesPage() {
             free pack of 11 cards lets you compete in all of them. Each card
             works in every competition — Mbappé can play in Vicente&apos;s
             lineup, be used as a goalscorer for Cristiano&apos;s Verdict, an
-            assister for Lionel&apos;s Needle, or a chance creator for
-            Luka&apos;s Lenses.
+            assister for Lionel&apos;s Needle, or a card-magnet for
+            Sergio&apos;s Gamble.
           </p>
           <Subhead>Multi-use cards</Subhead>
           <p className="text-sm text-text-secondary leading-relaxed">
             One inventory, six competitions. A busy GK on a mid-tier team can
-            outscore a clean-sheet GK in Thibaut&apos;s Wall. A set-piece
-            taker who never wins you many points in Vicente&apos;s Patience
-            can be the difference in Juninho&apos;s Gambit. Trade for the
-            players who fit how you want to win.
+            outscore a clean-sheet GK in Thibaut&apos;s Wall. A defender who
+            barely registers in Vicente&apos;s Patience can lead the board
+            in Sergio&apos;s Gamble if he picks up enough cards. Trade for
+            the players who fit how you want to win.
           </p>
           <Subhead>Season Zero · World Cup 2026</Subhead>
           <p className="text-sm text-text-secondary leading-relaxed">
@@ -111,7 +111,6 @@ export default function RulesPage() {
               ["60+ minutes", "+2"],
               ["< 60 minutes (sub)", "+1"],
               ["Assist", "+3"],
-              ["MOTM", "+3"],
               ["Yellow card", "−1"],
               ["Red card", "−3"],
               ["Own goal", "−2"],
@@ -129,24 +128,23 @@ export default function RulesPage() {
                 DEF: [
                   ["Goal", "+6"],
                   ["Clean sheet", "+4"],
-                  ["Tackle / interception / block", "+0.5"],
-                  ["Clearance", "+0.3"],
-                  ["Dribbled past", "−0.5"],
+                  ["Tackle won", "+0.5"],
+                  ["Interception", "+0.5"],
+                  ["Block", "+0.5"],
                 ],
                 MID: [
                   ["Goal", "+5"],
-                  ["Chance created", "+1"],
-                  ["Key pass", "+0.5"],
-                  ["Through ball", "+1"],
+                  ["Key pass", "+1"],
+                  ["Tackle won", "+0.5"],
+                  ["Interception", "+0.5"],
                   ["Successful dribble", "+0.5"],
-                  ["90%+ pass completion", "+1"],
+                  ["85%+ pass completion", "+1"],
                 ],
                 FWD: [
                   ["Goal", "+4"],
-                  ["Shot on target", "+0.5"],
-                  ["Successful dribble", "+0.5"],
-                  ["Chance created", "+1"],
-                  ["Big chance missed", "−1"],
+                  ["Shot on target", "+1"],
+                  ["Successful dribble", "+1"],
+                  ["Key pass", "+1"],
                 ],
               }}
             />
@@ -155,13 +153,11 @@ export default function RulesPage() {
           <CompCard
             name="Cristiano's Verdict"
             kind="Stat competition"
-            blurb="Pick the most likely goalscorers. Different goal types pay different points."
+            blurb="Pick the goalscorers. Open-play goals score more than penalties."
             position="Open · all positions"
             slots="3 starters + 2 bench"
             rows={[
-              ["Goal in box", "+3"],
-              ["Goal outside box", "+4"],
-              ["Free-kick goal", "+5"],
+              ["Open-play goal", "+4"],
               ["Penalty goal", "+2"],
             ]}
           />
@@ -169,35 +165,37 @@ export default function RulesPage() {
           <CompCard
             name="Lionel's Needle"
             kind="Stat competition"
-            blurb="Pick the assisters. All assist types count."
-            position="Open · all positions"
-            slots="3 starters + 2 bench"
-            rows={[["Assist (any kind)", "+4"]]}
-          />
-
-          <CompCard
-            name="Luka's Lenses"
-            kind="Stat competition"
-            blurb="Pick the playmakers. The bigger the chance created, the better."
+            blurb="Pick the creators. Assists are the headline; key passes provide the floor."
             position="Open · all positions"
             slots="3 starters + 2 bench"
             rows={[
-              ["Chance created", "+2"],
-              ["Big chance created", "+5"],
+              ["Assist (any kind)", "+4"],
+              ["Key pass", "+1"],
+            ]}
+          />
+
+          <CompCard
+            name="Sergio's Gamble"
+            kind="Stat competition"
+            blurb="Pick the card-magnet defenders. The price of playing on the edge."
+            position="Open · all positions"
+            slots="3 starters + 2 bench"
+            rows={[
+              ["Yellow card earned", "+2"],
+              ["Red card earned", "+5"],
             ]}
           />
 
           <CompCard
             name="Ngolo's Shield"
             kind="Stat competition"
-            blurb="Pick the defensive juggernauts. The more tackles, the better."
+            blurb="Pick the defensive juggernauts. Tackles, interceptions, blocks — all score the same."
             position="Open · all positions"
             slots="3 starters + 2 bench"
             rows={[
-              ["Tackle won", "+2"],
-              ["Interception", "+2"],
-              ["Clearance", "+0.5"],
-              ["Goal-line clearance", "+3"],
+              ["Tackle won", "+1"],
+              ["Interception", "+1"],
+              ["Block", "+1"],
             ]}
           />
 
@@ -215,8 +213,10 @@ export default function RulesPage() {
           />
 
           <p className="text-muted text-xs italic">
-            Two more competitions — Juninho&apos;s Gambit (set-pieces) and
-            Sergio&apos;s Gamble (cards) — launch in Season 26/27.
+            Two more competitions launch in Season 26/27 once richer Opta-grade
+            data lands: Juninho&apos;s Gambit (set-pieces — direct free-kicks,
+            corner goals, set-piece assists) and Luka&apos;s Lenses (playmakers
+            — big chances created).
           </p>
         </Section>
 

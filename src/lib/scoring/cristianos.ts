@@ -7,9 +7,14 @@
 //   * 2 pts per penalty goal
 //
 // All goal types are mutually-exclusive subsets of `stats.goals` —
-// in-box + outside-box + freekick + penalty should equal goals (or
-// less, when the data feed misses a flag and we fall through to "in
-// box" as the implicit default).
+// in-box + outside-box + freekick + penalty should equal goals.
+//
+// Goal subtypes are derived from API-Football paid tier's /fixtures/
+// events feed (event.type=Goal, detail in {Normal Goal, Penalty,
+// Free Kick}) plus an optional in-box/outside-box inference from the
+// event's pitch coordinates. The /fixtures/players standard endpoint
+// only exposes aggregate goals + penalty.scored, so the events
+// parser is required to populate the subtype split.
 //
 // Position-agnostic: Bellingham, De Bruyne, Foden score plenty.
 // Captain bonus: not applicable (stat comps captain-free).

@@ -10,6 +10,7 @@
 
 import { useEffect, useState } from "react"
 import { CompDropdown } from "@/components/ui/comp-dropdown"
+import { SeasonZeroBadge } from "@/components/ui/season-zero-badge"
 import {
   ACTIVE_COMPETITIONS,
   DEFAULT_COMP_ID,
@@ -149,6 +150,7 @@ export function ProfileCompMosaic({ cards }: ProfileCompMosaicProps) {
           label="Season Pool"
           value={loading ? "…" : formatCurrency(snap?.poolUsdc ?? 0)}
           sub={snap?.activeUsers ? `${snap.activeUsers.toLocaleString()} active` : "—"}
+          badge={<SeasonZeroBadge size="xs" />}
         />
         <Cell
           label="Rank"
@@ -214,16 +216,20 @@ export function ProfileCompMosaic({ cards }: ProfileCompMosaicProps) {
 }
 
 function Cell({
-  label, value, sub, tone,
+  label, value, sub, tone, badge,
 }: {
   label: string
   value: string
   sub?: string
   tone?: "brand"
+  badge?: React.ReactNode
 }) {
   return (
     <div className="bg-surface-raised px-4 py-3 md:py-4">
-      <div className="eyebrow text-[9px]">{label}</div>
+      <div className="flex items-center gap-1.5">
+        <div className="eyebrow text-[9px]">{label}</div>
+        {badge}
+      </div>
       <div
         className="serif tab text-[20px] md:text-2xl leading-none mt-1.5"
         style={{ color: tone === "brand" ? "var(--brand)" : "var(--text-primary)" }}

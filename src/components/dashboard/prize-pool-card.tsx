@@ -10,6 +10,7 @@
 // (the parent passes `prizePool` from usePrizePool).
 
 import { formatCurrency } from "@/lib/utils"
+import { SeasonZeroBadge } from "@/components/ui/season-zero-badge"
 
 export function PrizePoolCard({ prizePool }: { prizePool: number | string }) {
   return (
@@ -17,7 +18,10 @@ export function PrizePoolCard({ prizePool }: { prizePool: number | string }) {
       className="rounded-lg border border-border-subtle p-5 flex flex-col"
       style={{ background: "linear-gradient(180deg, var(--surface-raised) 0%, var(--surface-elevated) 100%)" }}
     >
-      <div className="eyebrow eyebrow-acid">Prize Pool</div>
+      <div className="flex items-center gap-2">
+        <div className="eyebrow eyebrow-acid">Prize Pool</div>
+        <SeasonZeroBadge size="xs" />
+      </div>
       <div className="serif tab text-[44px] leading-none mt-2 text-text-primary">
         {formatCurrency(Number(prizePool) || 0)}
       </div>

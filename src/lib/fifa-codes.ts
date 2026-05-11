@@ -54,23 +54,59 @@ export function flagFromFifa(fifaCode: string): string {
   return String.fromCodePoint(base + iso.charCodeAt(0) - a, base + iso.charCodeAt(1) - a)
 }
 
-// SVG-asset path for a FIFA code. Flags are scraped from lipis/flag-
-// icons (MIT) and dropped into /public/flags/. Component layer prefers
-// these over the emoji helper above because Unicode flag rendering is
-// inconsistent across operating systems (Windows shows two-letter
-// boxes by default) and the regional-indicator tag sequences for ENG/
-// SCO/WAL only resolve on ~half of consumer devices.
+// SVG-asset path for a FIFA-style team code. Flags are scraped from
+// lipis/flag-icons (MIT) and dropped into /public/flags/.
 //
-// UK home nations get their own subdivision-flag SVGs (gb-eng / gb-sct
-// / gb-wls / gb-nir) — the lipis pack ships them alongside iso-3166-1.
-// Falls back to a generic flag asset if the FIFA code is unmapped.
-export function flagSvgUrl(fifaCode: string): string {
-  const code = fifaCode.toUpperCase()
-  if (code === "ENG") return "/flags/gb-eng.svg"
-  if (code === "SCO") return "/flags/gb-sct.svg"
-  if (code === "WAL") return "/flags/gb-wls.svg"
-  if (code === "NIR") return "/flags/gb-nir.svg"
-  const iso = fifaToIso(code)
-  if (!iso) return "/flags/gb.svg"        // generic placeholder — rarely hit
-  return `/flags/${iso.toLowerCase()}.svg`
+// Accepts both:
+//   * 3-letter FIFA TLAs ("BEL", "BRA", "ARG") — translated via
+//     FIFA_TO_ISO before lookup.
+//   * 2-letter ISO 3166-1 alpha-2 codes ("BE", "BR", "AR") — used
+//     directly. Some data sources (and some of our older practice
+//     matches) carry alpha-2 instead of TLAs.
+//
+// UK home nations get their own subdivision-flag SVGs (gb-eng / gb-
+// sct / gb-wls / gb-nir) — the lipis pack ships them alongside the
+// iso-3166-1 set.
+//
+// Unknown codes fall back to /flags/placeholder.svg — a neutral grey
+// flag with a "?" — NOT /flags/gb.svg, which previously caused every
+// unrecognised team to render as the UK flag.
+export function flagSvgUrl(code: string): string {
+  const upper = code.toUpperCase()
+  if (upper === "ENG") return "/flags/gb-eng.svg"
+  if (upper === "SCO") return "/flags/gb-sct.svg"
+  if (upper === "WAL") return "/flags/gb-wls.svg"
+  if (upper === "NIR") return "/flags/gb-nir.svg"
+  // 2-letter ISO codes — use directly when the file exists.
+  if (/^[A-Z]{2}$/.test(upper)) return `/flags/${upper.toLowerCase()}.svg`
+  // 3-letter FIFA codes — translate.
+  const iso = fifaToIso(upper)
+  if (iso) return `/flags/${iso.toLowerCase()}.svg`
+  return "/flags/placeholder.svg"
+}
+
+// Reverse lookup: ISO 3166-1 alpha-2 → FIFA TLA. Used by the team
+// name resolver in fixture/leaderboard surfaces to canonicalise a
+// data row's code before looking up its display name. Returns the
+// input unchanged when already a 3-letter code (or unknown).
+const ISO_TO_FIFA: Record<string, string> = (() => {
+  const acc: Record<string, string> = {}
+  // Iterate FIFA→ISO. Multiple TLAs may share an ISO (e.g. ENG/SCO/
+  // WAL/NIR all → GB) — last write wins, which is fine because the
+  // reverse-lookup callers handle UK subdivisions out-of-band.
+  Object.entries(FIFA_TO_ISO).forEach(([fifa, iso]) => {
+    acc[iso.toUpperCase()] = fifa
+  })
+  return acc
+})()
+
+/** Canonicalise any team code to the FIFA 3-letter TLA when possible.
+ *  Accepts FIFA TLAs (returns as-is), ISO 2-letter codes (translates),
+ *  or unknown codes (returns input upper-cased so consumers can still
+ *  use it as a key). */
+export function canonicaliseTeamCode(code: string): string {
+  const upper = code.toUpperCase()
+  if (upper.length === 3) return upper                // already FIFA TLA
+  if (/^[A-Z]{2}$/.test(upper)) return ISO_TO_FIFA[upper] ?? upper
+  return upper
 }

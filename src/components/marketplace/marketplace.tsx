@@ -23,6 +23,7 @@ import { BarterNegotiate } from "./barter-negotiate"
 import { ConfirmModal } from "@/components/ui/confirm-modal"
 import { ActivityFeed } from "./activity-feed"
 import { StatStripCell } from "./stat-strip-cell"
+import { SeasonZeroBadge } from "@/components/ui/season-zero-badge"
 import { OfferDetailModal } from "./offer-detail-modal"
 import { BarterCarousel, type BarterOffer } from "./barter-carousel"
 import { MyCardsTab } from "./my-cards-tab"
@@ -310,6 +311,7 @@ export function Marketplace({ previewMode }: { previewMode?: MarketplacePreviewM
             label="Season Pool"
             value={`$${stats.prizePool > 0 ? stats.prizePool.toFixed(0) : prizePoolBalance}`}
             tone="brand"
+            badge={<SeasonZeroBadge size="xs" />}
           />
           <StatStripCell label="24hr Vol" value={totalVolumeFormatted} />
           <StatStripCell label="24hr Sales" value={stats.totalTrades.toLocaleString()} />

@@ -191,12 +191,16 @@ function defaultStats(position: Position, seed: number): PlayerStats {
 }
 
 function deriveRating(jerseyNumber: number | null, seed: number): number {
-  // Base 72 ± 4 by seed for spread; +2 if jersey number ≤ 11 (typical
-  // starters). Range 60-85. Real ratings backfill from sofifa later.
-  const base = 72
-  const variation = (seed % 9) - 4
-  const starterBoost = jerseyNumber !== null && jerseyNumber <= 11 ? 2 : 0
-  return clamp(base + variation + starterBoost, 60, 85)
+  // Heuristic range deliberately CAPPED AT 75 — keeps non-curated
+  // players in first-team or below, so the Elite + World Class tiers
+  // are populated exclusively by the curated STAR_OVERRIDES list.
+  // Otherwise random bench / squad players (Anton, Woltemade,
+  // Hajisafi…) bleed into Elite via the ±4 spread on a 72 base.
+  // base 66 + variation ±3 + starter boost +3 → 63-72 / 66-75 range.
+  const base = 66
+  const variation = (seed % 7) - 3
+  const starterBoost = jerseyNumber !== null && jerseyNumber <= 11 ? 3 : 0
+  return clamp(base + variation + starterBoost, 60, 75)
 }
 
 function deriveRank(rating: number): PlayerRank {

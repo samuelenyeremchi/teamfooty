@@ -29,6 +29,8 @@ import type { Position } from "@/types"
 
 const STAT_COMP_IDS = ACTIVE_SCORER_COMP_IDS.filter((id) => id !== "wc2026-vicentes")
 
+export type ScoringMode = "real" | "practice"
+
 // Maps a matchday (real WC) or slot (practice) to the round label
 // suffix used in competition_rounds.id (`<compId>-<labelLower>`).
 //
@@ -56,8 +58,6 @@ function matchdayToRoundLabelLower(matchday: number, mode: ScoringMode = "real")
     default: return null
   }
 }
-
-export type ScoringMode = "real" | "practice"
 
 // For practice mode the picks the bot/user staked live under a fixed
 // "default" round per comp — re-staking every slot would mean 30 bots ×

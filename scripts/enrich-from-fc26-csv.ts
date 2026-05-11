@@ -101,6 +101,11 @@ const NATIONALITY_ALIASES: Record<string, string> = {
   "turkey": "turkiye",
   "türkiye": "turkiye",
   "bosnia and herzegovina": "bosnia and herzegovina",
+  // flynn28's dataset labels Netherlands as "Holland". Without this
+  // alias every Dutch player falls into the unmatched bucket.
+  "holland": "netherlands",
+  "nederland": "netherlands",
+  "nederlands": "netherlands",
 }
 
 function normalizeNation(s: string): string {
@@ -225,11 +230,18 @@ async function downloadAndParseCSV(localPath: string | null): Promise<CsvPlayer[
 
 async function main() {
   const dryRun = process.argv.includes("--dry-run")
-  // Optional --csv <path> to use a local CSV instead of the GitHub URL.
-  // Lets operator swap to flynn28's April 2026 snapshot etc. without
-  // committing the 6 MB file to the repo.
+  // --csv <path>  : use local CSV INSTEAD of the default GitHub URL
+  // --extra-csv <path>  : ADDITIVELY merge a local CSV alongside the
+  //                       default URL (use both rovnez + flynn28 as
+  //                       fallback sources). Repeatable.
   const csvArgIdx = process.argv.indexOf("--csv")
   const localCsvPath = csvArgIdx > 0 ? process.argv[csvArgIdx + 1] : null
+  const extraCsvPaths: string[] = []
+  for (let i = 0; i < process.argv.length; i++) {
+    if (process.argv[i] === "--extra-csv" && process.argv[i + 1]) {
+      extraCsvPaths.push(process.argv[i + 1])
+    }
+  }
 
   if (!fs.existsSync(SEED_PATH)) {
     console.error(`seed missing: ${SEED_PATH} — run \`npm run seed:api-football\` first.`)
@@ -241,130 +253,137 @@ async function main() {
     process.exit(1)
   }
 
-  const csvPlayers = await downloadAndParseCSV(localCsvPath)
+  // Sequential matching: rovnez (default) first, then each --extra-csv
+  // fills the remaining gaps. Each pass only sees players who didn't
+  // match earlier passes, so rovnez's higher-quality long_name data
+  // wins for any player it has and flynn28 only fills the leftovers.
+  type PhaseCounts = { exact: number; subset: number; lastToken: number }
+  const phaseResults: { label: string; counts: PhaseCounts; matched: number }[] = []
+  let unmatchedSeed = seed.slice()
 
-  // Build lookups by (nation, key) + a per-nation pool for subset matching.
-  // On key collision (Bellingham brothers Jude+Jobe share short_name
-  // "J. Bellingham"; many Brazilians share "L. Henrique"; etc.) we keep
-  // the highest-overall entry. Without this, last-iterated wins and a
-  // top star can lose to their lower-rated namesake.
-  const byLong = new Map<string, CsvPlayer>()
-  const byShort = new Map<string, CsvPlayer>()
-  const byLast = new Map<string, CsvPlayer[]>()
-  const byNation = new Map<string, CsvPlayer[]>()
-  const keepIfHigher = (m: Map<string, CsvPlayer>, key: string, p: CsvPlayer) => {
-    const cur = m.get(key)
-    if (!cur || p.overall > cur.overall) m.set(key, p)
-  }
-  for (const p of csvPlayers) {
-    const nat = normalizeNation(p.nationality)
-    keepIfHigher(byLong, `${nat}|${normalize(p.longName)}`, p)
-    keepIfHigher(byShort, `${nat}|${normalize(p.shortName)}`, p)
-    const lastKey = `${nat}|${lastToken(p.longName)}`
-    const list = byLast.get(lastKey) ?? []
-    list.push(p)
-    byLast.set(lastKey, list)
-    const pool = byNation.get(nat) ?? []
-    pool.push(p)
-    byNation.set(nat, pool)
+  /** Run one match phase against a single CSV source. Mutates matched
+   *  players in-place (overwrites rating/stats/rank/fullName). Returns
+   *  the players that didn't match. */
+  function runPhase(label: string, csvPlayers: CsvPlayer[], pool: Player[]): Player[] {
+    // Build lookups. keepIfHigher resolves collisions (Bellingham
+    // brothers, etc.) to the higher-rated version of the same key.
+    const byLong = new Map<string, CsvPlayer>()
+    const byShort = new Map<string, CsvPlayer>()
+    const byLast = new Map<string, CsvPlayer[]>()
+    const byNation = new Map<string, CsvPlayer[]>()
+    const keepIfHigher = (m: Map<string, CsvPlayer>, key: string, p: CsvPlayer) => {
+      const cur = m.get(key)
+      if (!cur || p.overall > cur.overall) m.set(key, p)
+    }
+    for (const p of csvPlayers) {
+      const nat = normalizeNation(p.nationality)
+      keepIfHigher(byLong, `${nat}|${normalize(p.longName)}`, p)
+      keepIfHigher(byShort, `${nat}|${normalize(p.shortName)}`, p)
+      const lastKey = `${nat}|${lastToken(p.longName)}`
+      const list = byLast.get(lastKey) ?? []
+      list.push(p)
+      byLast.set(lastKey, list)
+      const npool = byNation.get(nat) ?? []
+      npool.push(p)
+      byNation.set(nat, npool)
+    }
+
+    const counts: PhaseCounts = { exact: 0, subset: 0, lastToken: 0 }
+    const remaining: Player[] = []
+
+    for (const p of pool) {
+      const nat = normalizeNation(p.nationality)
+      const longKey = `${nat}|${normalize(p.name)}`
+      const shortKey = `${nat}|${normalize(p.shortName)}`
+      let match = byLong.get(longKey) ?? byShort.get(longKey) ?? byShort.get(shortKey)
+      let matchStage: "exact" | "subset" | "lastToken" | null = match ? "exact" : null
+
+      if (!match) {
+        const seedTokensLong = tokensOf(p.name)
+        const seedTokensShort = tokensOf(p.shortName)
+        const npool = byNation.get(nat) ?? []
+        const candidates: CsvPlayer[] = []
+        for (const c of npool) {
+          const longTok = tokensOf(c.longName)
+          const shortTok = tokensOf(c.shortName)
+          if (
+            tokensMatch(seedTokensLong, longTok) || tokensMatch(seedTokensLong, shortTok) ||
+            tokensMatch(seedTokensShort, longTok) || tokensMatch(seedTokensShort, shortTok)
+          ) {
+            candidates.push(c)
+          }
+        }
+        if (candidates.length > 0) {
+          match = candidates.reduce((a, b) => (a.overall >= b.overall ? a : b))
+          matchStage = "subset"
+        }
+      }
+
+      if (!match) {
+        const lastKey = `${nat}|${lastToken(p.name)}`
+        const candidates = byLast.get(lastKey) ?? []
+        if (candidates.length > 0) {
+          match = candidates.reduce((a, b) => (a.overall >= b.overall ? a : b))
+          matchStage = "lastToken"
+        }
+      }
+
+      if (!match || !matchStage) {
+        remaining.push(p)
+        continue
+      }
+
+      counts[matchStage]++
+      p.rating = match.overall
+      p.rank = ratingToRank(match.overall)
+      p.stats = {
+        pace: match.pace, shooting: match.shooting, passing: match.passing,
+        dribbling: match.dribbling, defending: match.defending, physical: match.physic,
+      }
+      p.fullName = match.longName
+      p.fc26Enriched = true
+      p.fc26Source = label
+    }
+
+    phaseResults.push({ label, counts, matched: pool.length - remaining.length })
+    return remaining
   }
 
-  /** Token-subset match: every seed token (post-suffix-strip) appears
-   *  in the csv name's tokens. Handles single-letter initial expansion
-   *  ("G." matches a csv token starting with "g") so "G. Ochoa" hits
-   *  the row whose long_name starts with "Francisco Guillermo Ochoa".
-   *
-   *  Requires seed to have ≥2 tokens — single-token seed names ("Vitinho",
-   *  "Casemiro") fall through to last-token lookup instead so we don't
-   *  promiscuously grab any same-surnamed player. */
+  /** Token-subset match: every seed token appears in csv tokens with
+   *  single-letter initial expansion. Requires seed to have ≥2 tokens
+   *  to avoid promiscuous single-name matches. */
   function tokensMatch(seedTokens: string[], csvTokens: string[]): boolean {
     if (seedTokens.length < 2) return false
     for (const t of seedTokens) {
       if (t.length === 1) {
-        // Initial — match any csv token that starts with this letter
         if (!csvTokens.some((c) => c[0] === t)) return false
       } else if (!csvTokens.includes(t)) return false
     }
     return true
   }
 
-  // Tokenise keeping all tokens — DON'T strip jr/junior/sr/etc. Those
-  // suffixes are part of the name in EA's database too ("Vinícius
-  // Junior", "Neymar Jr"), and stripping them dropped 2-token seeds
-  // to 1 token which the subset matcher then rejected as too generic.
   function tokensOf(s: string): string[] {
     return normalize(s).split(/\s+/).filter(Boolean)
   }
 
-  let enriched = 0
-  let unmatched = 0
-  let matchedByExact = 0
-  let matchedBySubset = 0
-  let matchedByLastToken = 0
-  const unmatchedSample: { name: string; nationality: string }[] = []
+  // Phase 1: rovnez (default GitHub URL or --csv override)
+  const rovnezPlayers = await downloadAndParseCSV(localCsvPath)
+  unmatchedSeed = runPhase(localCsvPath ?? "rovnez (default)", rovnezPlayers, unmatchedSeed)
 
-  for (const p of seed) {
-    const nat = normalizeNation(p.nationality)
-    const longKey = `${nat}|${normalize(p.name)}`
-    const shortKey = `${nat}|${normalize(p.shortName)}`
-    let match = byLong.get(longKey) ?? byShort.get(longKey) ?? byShort.get(shortKey)
-    if (match) matchedByExact++
-
-    if (!match) {
-      // Token-subset against the nation pool (long + short forms).
-      const seedTokensLong = tokensOf(p.name)
-      const seedTokensShort = tokensOf(p.shortName)
-      const pool = byNation.get(nat) ?? []
-      const candidates: CsvPlayer[] = []
-      for (const c of pool) {
-        const longTok = tokensOf(c.longName)
-        const shortTok = tokensOf(c.shortName)
-        if (
-          tokensMatch(seedTokensLong, longTok) || tokensMatch(seedTokensLong, shortTok) ||
-          tokensMatch(seedTokensShort, longTok) || tokensMatch(seedTokensShort, shortTok)
-        ) {
-          candidates.push(c)
-        }
-      }
-      if (candidates.length > 0) {
-        // Multiple matches → pick highest overall (most likely the
-        // iconic player; a 91-rated Mbappé wins over a 70-rated
-        // namesake youth player).
-        match = candidates.reduce((a, b) => (a.overall >= b.overall ? a : b))
-        matchedBySubset++
-      }
-    }
-
-    if (!match) {
-      // Last-resort: bare last-token match. Pick highest overall on
-      // multiple candidates rather than skipping.
-      const lastKey = `${nat}|${lastToken(p.name)}`
-      const candidates = byLast.get(lastKey) ?? []
-      if (candidates.length > 0) {
-        match = candidates.reduce((a, b) => (a.overall >= b.overall ? a : b))
-        matchedByLastToken++
-      }
-    }
-
-    if (!match) {
-      unmatched++
-      if (unmatchedSample.length < 40) unmatchedSample.push({ name: p.name, nationality: p.nationality })
-      continue
-    }
-    p.rating = match.overall
-    p.rank = ratingToRank(match.overall)
-    p.stats = {
-      pace: match.pace,
-      shooting: match.shooting,
-      passing: match.passing,
-      dribbling: match.dribbling,
-      defending: match.defending,
-      physical: match.physic,
-    }
-    p.fullName = match.longName    // EA's canonical full name — disambiguates brothers / namesakes ("Jude Victor William Bellingham" vs "Jobe Felix Edward Bellingham")
-    p.fc26Enriched = true
-    enriched++
+  // Phase 2..N: each --extra-csv, in order, against ONLY the players
+  // that didn't match in earlier phases
+  for (const extraPath of extraCsvPaths) {
+    const extraPlayers = await downloadAndParseCSV(extraPath)
+    unmatchedSeed = runPhase(extraPath, extraPlayers, unmatchedSeed)
   }
+
+  const enriched = seed.length - unmatchedSeed.length
+  const unmatched = unmatchedSeed.length
+  const unmatchedSample = unmatchedSeed.map((p) => ({ name: p.name, nationality: p.nationality }))
+  // Backwards-compat aggregate counts for the summary block
+  const matchedByExact = phaseResults.reduce((a, r) => a + r.counts.exact, 0)
+  const matchedBySubset = phaseResults.reduce((a, r) => a + r.counts.subset, 0)
+  const matchedByLastToken = phaseResults.reduce((a, r) => a + r.counts.lastToken, 0)
 
   console.log(`\n=== ENRICHMENT SUMMARY ===`)
   console.log(`Seed players:        ${seed.length}`)
@@ -373,9 +392,27 @@ async function main() {
   console.log(`  via token-subset:  ${matchedBySubset}`)
   console.log(`  via last-token:    ${matchedByLastToken}`)
   console.log(`Unmatched:           ${unmatched}`)
+  console.log(`\n=== PER-DATASET BREAKDOWN ===`)
+  for (const r of phaseResults) {
+    console.log(`  ${r.label}: ${r.matched} matched (exact ${r.counts.exact} / subset ${r.counts.subset} / last-token ${r.counts.lastToken})`)
+  }
   if (unmatchedSample.length > 0) {
-    console.log(`\nFirst ${unmatchedSample.length} unmatched (likely missing from FC 26 dataset — newly-called-up players, transliteration mismatches, lower-tier nations):`)
-    for (const u of unmatchedSample) console.log(`  ${u.nationality.padEnd(20)} ${u.name}`)
+    // Group by nationality so the output reads as a per-nation gap
+    // report instead of a flat dump. Easier to spot "all of Mexico
+    // is missing" patterns at a glance.
+    const byNat = new Map<string, string[]>()
+    for (const u of unmatchedSample) {
+      const list = byNat.get(u.nationality) ?? []
+      list.push(u.name)
+      byNat.set(u.nationality, list)
+    }
+    console.log(`\nAll ${unmatchedSample.length} unmatched, grouped by nation:`)
+    const nations = Array.from(byNat.keys()).sort()
+    for (const nat of nations) {
+      const names = byNat.get(nat)!
+      console.log(`\n  ${nat} (${names.length}):`)
+      for (const name of names) console.log(`    ${name}`)
+    }
   }
 
   fs.mkdirSync(path.dirname(REPORT_PATH), { recursive: true })

@@ -23,6 +23,7 @@ import { BarterNegotiate } from "./barter-negotiate"
 import { ConfirmModal } from "@/components/ui/confirm-modal"
 import { ActivityFeed } from "./activity-feed"
 import { StatStripCell } from "./stat-strip-cell"
+import { SeasonZeroBadge } from "@/components/ui/season-zero-badge"
 import { OfferDetailModal } from "./offer-detail-modal"
 import { BarterCarousel, type BarterOffer } from "./barter-carousel"
 import { MyCardsTab } from "./my-cards-tab"
@@ -134,10 +135,16 @@ export function Marketplace({ previewMode }: { previewMode?: MarketplacePreviewM
   // resets the filter to ALL. Tracked via a ref so the effect only
   // fires on transitions, not on every render — manual filter changes
   // while saves is active stay sticky.
-  const prevSortRef = useRef<SortBy>(sortBy)
+  //
+  // Ref is initialised to null (not to sortBy) so the FIRST run of
+  // this effect treats the initial mount as a transition. Without
+  // that, landing directly on `/marketplace?sort=saves-last-round`
+  // would skip the auto-filter (ref already === sortBy on mount).
+  const prevSortRef = useRef<SortBy | null>(null)
   useEffect(() => {
     const isSaves = sortBy === "saves-all" || sortBy === "saves-last-round"
-    const wasSaves = prevSortRef.current === "saves-all" || prevSortRef.current === "saves-last-round"
+    const wasSaves =
+      prevSortRef.current === "saves-all" || prevSortRef.current === "saves-last-round"
     if (isSaves && !wasSaves) {
       setPosFilter("GK")
     } else if (!isSaves && wasSaves) {
@@ -313,6 +320,9 @@ export function Marketplace({ previewMode }: { previewMode?: MarketplacePreviewM
           />
           <StatStripCell label="24hr Vol" value={totalVolumeFormatted} />
           <StatStripCell label="24hr Sales" value={stats.totalTrades.toLocaleString()} />
+        </div>
+        <div className="mt-2 flex justify-end">
+          <SeasonZeroBadge size="xs" />
         </div>
       </div>
 

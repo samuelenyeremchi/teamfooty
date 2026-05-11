@@ -10,6 +10,7 @@
 // (the parent passes `prizePool` from usePrizePool).
 
 import { formatCurrency } from "@/lib/utils"
+import { SeasonZeroBadge } from "@/components/ui/season-zero-badge"
 
 export function PrizePoolCard({ prizePool }: { prizePool: number | string }) {
   return (
@@ -20,6 +21,9 @@ export function PrizePoolCard({ prizePool }: { prizePool: number | string }) {
       <div className="eyebrow eyebrow-acid">Prize Pool</div>
       <div className="serif tab text-[44px] leading-none mt-2 text-text-primary">
         {formatCurrency(Number(prizePool) || 0)}
+      </div>
+      <div className="mt-2">
+        <SeasonZeroBadge size="xs" />
       </div>
       <p className="text-[14px] text-muted mt-2.5 leading-snug">
         5% of every trade feeds the pool. S0 pays out in packs + Elite

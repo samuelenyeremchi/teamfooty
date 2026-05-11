@@ -2,6 +2,13 @@ import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient, getAnonClient } from "@/lib/supabase-server"
 import { logger } from "@/lib/logger"
 import { type PlayerBrowseStats, EMPTY_BROWSE_STATS } from "@/lib/player-browse-stats"
+import { WORLD_CUP_START } from "@/lib/utils"
+
+// Real WC matchdays live in [1, 8]. Practice slots use [0, 93]. Once
+// the WC kicks off, post-WC reads must clamp matchday or the
+// period=last-round MAX(matchday) derivation would lock onto practice
+// slot 93 forever instead of the real Final.
+const WC_MATCHDAY_MAX = 8
 
 // GET /api/player-stats?ids=playerId1,playerId2,...&period=all|last-round
 //
@@ -66,7 +73,8 @@ export async function GET(req: NextRequest) {
   const period = req.nextUrl.searchParams.get("period") === "last-round" ? "last-round" : "all"
 
   try {
-    const { data: rows, error } = await db
+    const wcLive = Date.now() >= WORLD_CUP_START.getTime()
+    let query = db
       .from("match_scores")
       .select(
         "player_id, matchday, minutes_played, goals, assists, yellow_cards, red_cards, " +
@@ -75,6 +83,8 @@ export async function GET(req: NextRequest) {
       )
       .in("player_id", ids)
       .gt("minutes_played", 0)
+    if (wcLive) query = query.gte("matchday", 1).lte("matchday", WC_MATCHDAY_MAX)
+    const { data: rows, error } = await query
 
     if (error) {
       logger.error("player-stats fetch failed", { error: error.message })

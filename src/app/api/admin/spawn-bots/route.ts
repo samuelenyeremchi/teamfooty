@@ -255,7 +255,7 @@ export async function POST(req: NextRequest) {
       // 4. Pre-fill stat-comp picks via existing heuristic. Lookup
       // the first round per comp + insert starter picks. Bench picks
       // skipped for bots — kept simple.
-      const STAT_COMPS = ["wc2026-cristianos", "wc2026-lionels", "wc2026-lukas", "wc2026-ngolos", "wc2026-thibauts"]
+      const STAT_COMPS = ["wc2026-cristianos", "wc2026-lionels", "wc2026-sergios", "wc2026-ngolos", "wc2026-thibauts"]
       for (const compId of STAT_COMPS) {
         const result = pickBestForComp(cardsWithPlayer, compId)
         if (!result || result.starters.length === 0) continue

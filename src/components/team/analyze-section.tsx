@@ -27,25 +27,20 @@ interface MatchLogRow {
   opponentTla: string | null
   goals: number
   assists: number
-  manOfTheMatch: boolean
   yellowCards: number
   redCards: number
   totalPoints: number
-  rating: number
-  // Comp-stat fields (paid-API). Default 0 on free tier.
-  goalsInBox?: number
-  goalsOutsideBox?: number
-  freekickGoals?: number
+  // Comp-stat fields surfaced by /api/match-log.
   penaltyGoals?: number
-  bigChancesCreated?: number
-  goalLineClearances?: number
+  keyPasses?: number
+  blocks?: number
   saves?: number
   goalsConceded?: number
   cleanSheet?: boolean
   tacklesWon?: number
   interceptions?: number
-  clearances?: number
-  chancesCreated?: number
+  shotsOnTarget?: number
+  dribblesCompleted?: number
   passCompletionPct?: number | null
 }
 
@@ -172,25 +167,25 @@ export function AnalyzeSection({ comp, cards: cardsProp, mockMatchLogProvider, c
     switch (comp.id) {
       case "wc2026-cristianos": {
         const totalGoals = sum((r) => r.goals)
-        const inBox = sum((r) => r.goalsInBox ?? 0)
-        const outside = sum((r) => r.goalsOutsideBox ?? 0)
-        const fk = sum((r) => r.freekickGoals ?? 0)
         const pen = sum((r) => r.penaltyGoals ?? 0)
-        return `${totalGoals}G · ${inBox} in-box · ${outside} outside · ${fk} FK · ${pen} pen`
+        const openPlay = Math.max(0, totalGoals - pen)
+        return `${totalGoals}G · ${openPlay} open-play · ${pen} pen`
       }
-      case "wc2026-lionels":
-        return `${sum((r) => r.assists)}A · all kinds`
-      case "wc2026-lukas": {
-        const cc = sum((r) => r.chancesCreated ?? 0)
-        const bigCc = sum((r) => r.bigChancesCreated ?? 0)
-        return `${cc} chances · ${bigCc} big chances`
+      case "wc2026-lionels": {
+        const a = sum((r) => r.assists)
+        const kp = sum((r) => r.keyPasses ?? 0)
+        return `${a}A · ${kp} key passes`
+      }
+      case "wc2026-sergios": {
+        const y = sum((r) => r.yellowCards)
+        const rc = sum((r) => r.redCards)
+        return `${y} yellows · ${rc} reds`
       }
       case "wc2026-ngolos": {
         const t = sum((r) => r.tacklesWon ?? 0)
         const i = sum((r) => r.interceptions ?? 0)
-        const c = sum((r) => r.clearances ?? 0)
-        const glc = sum((r) => r.goalLineClearances ?? 0)
-        return `${t} tackles · ${i} ints · ${c} clearances · ${glc} GLC`
+        const b = sum((r) => r.blocks ?? 0)
+        return `${t} tackles · ${i} ints · ${b} blocks`
       }
       case "wc2026-thibauts": {
         const s = sum((r) => r.saves ?? 0)
@@ -202,8 +197,7 @@ export function AnalyzeSection({ comp, cards: cardsProp, mockMatchLogProvider, c
         const g = sum((r) => r.goals)
         const a = sum((r) => r.assists)
         const totalPts = sum((r) => r.totalPoints)
-        const avgRating = sum((r) => r.rating) / Math.max(1, played.length)
-        return `${g}G · ${a}A · ${Math.round(totalPts * 10) / 10} pts · ${avgRating.toFixed(1)} avg · ${played.length} matches`
+        return `${g}G · ${a}A · ${Math.round(totalPts * 10) / 10} pts · ${played.length} matches`
       }
     }
   })()
@@ -213,7 +207,6 @@ export function AnalyzeSection({ comp, cards: cardsProp, mockMatchLogProvider, c
     label: matchdayLabel(r.matchday),
     opponentTla: r.opponentTla,
     totalPoints: r.totalPoints,
-    rating: r.rating,
   }))
 
   const eligibilityHint = comp.positionLock
@@ -351,19 +344,17 @@ function toMatchLogEvent(row: MatchLogRow): MatchLogEvent {
     assists: row.assists,
     minutesPlayed: 90,  // MatchLogRow doesn't carry minutes; assume full match.
     cleanSheet: row.cleanSheet ?? false,
-    manOfTheMatch: row.manOfTheMatch,
     yellowCards: row.yellowCards,
     redCards: row.redCards,
     totalPoints: row.totalPoints,
-    chancesCreated: row.chancesCreated ?? 0,
-    keyPasses: 0,
+    keyPasses: row.keyPasses ?? 0,
     passCompletionPct: row.passCompletionPct ?? null,
     saves: row.saves ?? 0,
     goalsConceded: row.goalsConceded ?? 0,
     tacklesWon: row.tacklesWon ?? 0,
     interceptions: row.interceptions ?? 0,
-    blocks: 0,
-    clearances: row.clearances ?? 0,
-    rating: row.rating,
+    blocks: row.blocks ?? 0,
+    shotsOnTarget: row.shotsOnTarget ?? 0,
+    dribblesCompleted: row.dribblesCompleted ?? 0,
   }
 }

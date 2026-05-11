@@ -32,11 +32,9 @@ export interface MatchLogChartEvent {
   /** Opponent TLA shown as "vs ARG" — null if unknown. */
   opponentTla: string | null
   /** Total points earned in this fixture. Negative values flip below
-   *  the zero baseline and tint state-danger. */
+   *  the zero baseline and tint state-danger; values >= 8 highlight
+   *  the points label with the rank color so standout fixtures pop. */
   totalPoints: number
-  /** Opta-style 0-10 rating. When >= 8 the points label tints with
-   *  the rank color so standout fixtures pop in a long log. */
-  rating?: number
 }
 
 interface MatchLogChartProps {
@@ -116,7 +114,7 @@ export function MatchLogChart({
           {events.map((e) => {
             const pct = (Math.abs(e.totalPoints) / maxAbs) * 100
             const isNeg = e.totalPoints < 0
-            const isHighlight = (e.rating ?? 0) >= 8
+            const isHighlight = e.totalPoints >= 8
             const fill = isNeg
               ? "color-mix(in srgb, var(--state-danger) 75%, transparent)"
               : `color-mix(in srgb, var(${rankVar}) 65%, transparent)`

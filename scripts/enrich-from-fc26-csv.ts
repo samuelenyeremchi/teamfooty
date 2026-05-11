@@ -333,6 +333,7 @@ async function main() {
       defending: match.defending,
       physical: match.physic,
     }
+    p.fullName = match.longName    // EA's canonical full name — disambiguates brothers / namesakes ("Jude Victor William Bellingham" vs "Jobe Felix Edward Bellingham")
     p.fc26Enriched = true
     enriched++
   }

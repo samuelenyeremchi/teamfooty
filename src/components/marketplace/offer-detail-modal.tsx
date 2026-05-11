@@ -11,11 +11,12 @@
 //   <OfferRowsCarousel>    — paged list (5 per page) with inline
 //                            edit / create forms
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { getPlayerById } from "@/data/players"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Button } from "@/components/ui/button"
+import { BottomSheet } from "@/components/ui/bottom-sheet"
 import { cn } from "@/lib/utils"
 import {
   cancelOpenOffer,
@@ -46,26 +47,19 @@ export function OfferDetailModal({
   const iOwnThisCard = cards.some((c) => c.playerId === playerId)
   const myOffer = playerOffers.find((oo) => oo.buyer_id === userId)
 
-  // Escape closes the modal — matches the keyboard idiom every other
-  // dialog in this app uses.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose()
-    }
-    document.addEventListener("keydown", onKey)
-    return () => document.removeEventListener("keydown", onKey)
-  }, [onClose])
-
+  // BottomSheet handles backdrop click, Esc, body scroll lock, and
+  // the slide-up animation — same chrome the barter + listing
+  // sheets use. Previously this was a centred fixed-inset dialog;
+  // unifying on BottomSheet keeps the marketplace modal vocabulary
+  // consistent.
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label={detailPlayer ? `Open offers for ${detailPlayer.name}` : "Open offers"}
+    <BottomSheet
+      open
+      onClose={onClose}
+      ariaLabel={detailPlayer ? `Open offers for ${detailPlayer.name}` : "Open offers"}
     >
-      <div className="bg-card border border-card-border rounded-xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-        <div className="pt-6 text-center">
+      <div className="p-4 sm:p-6">
+        <div className="pt-2 text-center">
           <h3 className="text-lg font-bold text-foreground mb-3">{detailPlayer?.name}</h3>
           <div className="flex justify-center">
             {detailPlayer && <PlayerCardComponent player={detailPlayer} size="md" />}
@@ -96,9 +90,8 @@ export function OfferDetailModal({
           }}
           onRefresh={onRefresh}
         />
-        <button onClick={onClose} className="w-full py-3 text-muted text-sm hover:text-foreground transition-colors border-t border-card-border">Close</button>
       </div>
-    </div>
+    </BottomSheet>
   )
 }
 

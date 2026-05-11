@@ -156,20 +156,29 @@ async function dumpDebugHtml(page: Page, html: string, slug: string): Promise<vo
   console.log(`    [debug] page URL: ${page.url()}`)
 }
 
-async function fetchHtml(page: Page, url: string, attempts = 3): Promise<string | null> {
+async function fetchHtml(page: Page, url: string, attempts = 3, verbose = false): Promise<string | null> {
   for (let i = 0; i < attempts; i++) {
     try {
-      await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 })
+      const response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 })
       // Sofifa puts a Cloudflare challenge on first hit per session;
       // networkidle catches it settling. Bounded so we don't hang
       // forever on edge timeouts.
       await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {})
       const html = await page.content()
-      if (html.length > 5_000 && !html.includes("Just a moment")) return html
-      // Cloudflare interstitial — let the JS challenge finish then retry.
-      await page.waitForTimeout(3_000)
+      const status = response?.status() ?? 0
+      const finalUrl = page.url()
+      const title = await page.title()
+      const isChallenge = html.includes("Just a moment") || title.toLowerCase().includes("just a moment") || title.toLowerCase().includes("attention required")
+
+      if (verbose || i === attempts - 1) {
+        console.log(`    [fetch] try ${i + 1} status=${status} len=${html.length} title="${title.slice(0, 50)}" url=${finalUrl}`)
+        if (isChallenge) console.log(`    [fetch]   → Cloudflare challenge detected`)
+      }
+
+      if (html.length > 5_000 && !isChallenge && status !== 404) return html
+      await page.waitForTimeout(5_000) // Cloudflare JS challenge takes 2-5s
     } catch (err) {
-      console.log(`    goto attempt ${i + 1} failed: ${String(err).slice(0, 80)}`)
+      console.log(`    [fetch] try ${i + 1} threw: ${String(err).slice(0, 80)}`)
       await page.waitForTimeout(2_000)
     }
   }
@@ -199,10 +208,12 @@ async function scrapePlayerDetail(page: Page, slug: string, debug = false): Prom
 }
 
 async function scrapeTeamSlugs(page: Page, sofifaTeamId: number, debug = false): Promise<string[]> {
-  const url = `${SOFIFA_BASE}/team/${sofifaTeamId}`
-  const html = await fetchHtml(page, url)
+  // Try canonical URL with trailing slash first — sofifa serves a
+  // 404 or thin page on the bare /team/<id> form on some routes.
+  const url = `${SOFIFA_BASE}/team/${sofifaTeamId}/`
+  const html = await fetchHtml(page, url, 3, debug)
   if (!html) {
-    console.log(`    [team] fetchHtml returned null (challenge / timeout)`)
+    console.log(`    [team] fetchHtml returned null after retries`)
     return []
   }
   const $ = cheerio.load(html)

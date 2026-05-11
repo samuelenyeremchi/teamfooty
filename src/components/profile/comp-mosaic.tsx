@@ -10,6 +10,7 @@
 
 import { useEffect, useState } from "react"
 import { CompDropdown } from "@/components/ui/comp-dropdown"
+import { SeasonZeroBadge } from "@/components/ui/season-zero-badge"
 import {
   ACTIVE_COMPETITIONS,
   DEFAULT_COMP_ID,
@@ -154,6 +155,9 @@ export function ProfileCompMosaic({ cards }: ProfileCompMosaicProps) {
           label="Rank"
           value={loading ? "…" : snap?.rank ? `#${snap.rank.toLocaleString()}` : "—"}
         />
+      </div>
+      <div className="mt-2 flex justify-end">
+        <SeasonZeroBadge size="xs" />
       </div>
 
       {/* Reward tier — current tier + progress to the next, brought

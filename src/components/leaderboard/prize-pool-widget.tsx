@@ -13,6 +13,7 @@
 // if the polling cost becomes meaningful.
 
 import { useEffect, useState } from "react"
+import { SeasonZeroBadge } from "@/components/ui/season-zero-badge"
 import { cn, formatCurrency } from "@/lib/utils"
 
 interface PoolData {
@@ -154,6 +155,12 @@ export function PrizePoolWidget({ compId, size = "full", initialData, className 
           <div className="serif tab text-3xl md:text-4xl leading-none mt-1.5 text-text-primary">
             {accrued}
           </div>
+          <div className="mt-2">
+            <SeasonZeroBadge size="xs" />
+          </div>
+          <p className="text-[11px] text-muted mt-2 leading-snug max-w-[42ch]">
+            Season Zero pays out in exclusive packs + Elite cards. Cash payouts begin in S26/27.
+          </p>
         </div>
       </div>
     </div>

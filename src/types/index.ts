@@ -67,11 +67,9 @@ export interface MatchLogEvent {
   assists: number
   minutesPlayed: number
   cleanSheet: boolean
-  manOfTheMatch: boolean
   yellowCards: number
   redCards: number
   totalPoints: number
-  chancesCreated: number
   keyPasses: number
   passCompletionPct: number | null
   saves: number
@@ -79,8 +77,8 @@ export interface MatchLogEvent {
   tacklesWon: number
   interceptions: number
   blocks: number
-  clearances: number
-  rating?: number
+  shotsOnTarget: number
+  dribblesCompleted: number
 }
 
 export const RANK_COLORS: Record<PlayerRank, { text: string; bg: string; border: string; gradient: string }> = {

@@ -36,7 +36,7 @@ interface SlotConfig {
 const PICK_CONFIG: Record<string, SlotConfig> = {
   "wc2026-cristianos": { starters: ["pick_1", "pick_2", "pick_3"], bench: ["bench_1", "bench_2"] },
   "wc2026-lionels":    { starters: ["pick_1", "pick_2", "pick_3"], bench: ["bench_1", "bench_2"] },
-  "wc2026-lukas":      { starters: ["pick_1", "pick_2", "pick_3"], bench: ["bench_1", "bench_2"] },
+  "wc2026-sergios":    { starters: ["pick_1", "pick_2", "pick_3"], bench: ["bench_1", "bench_2"] },
   "wc2026-ngolos":     { starters: ["pick_1", "pick_2", "pick_3"], bench: ["bench_1", "bench_2"] },
   "wc2026-thibauts":   { starters: ["pick_1", "pick_2"],            bench: ["bench_1"] },
 }

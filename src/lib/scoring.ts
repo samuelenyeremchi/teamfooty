@@ -66,8 +66,10 @@ export function calculateMatchPoints(stats: RawMatchStats): number {
   // Own goals
   points += stats.ownGoals * -2
 
-  // Man of the Match bonus
-  if (stats.manOfTheMatch) points += 3
+  // MOTM bonus dropped — FIFA-awarded MOTM isn't sourceable from
+  // API-Football paid tier and the heuristics (highest-points-in-
+  // match, games.rating >= 8.5) all double-count or misrepresent.
+  // See docs / scoring-spec.md for the full reasoning.
 
   // Position-specific scoring
   switch (stats.position) {
@@ -83,27 +85,27 @@ export function calculateMatchPoints(stats: RawMatchStats): number {
       points += stats.tacklesWon * 0.5
       points += stats.interceptions * 0.5
       points += stats.blocks * 0.5
-      points += stats.clearances * 0.3
-      points += stats.dribbledPast * -0.5
-      points += stats.errorsLeadingToGoal * -3
+      // clearances + dribbledPast + errorsLeadingToGoal dropped —
+      // not in API-Football paid tier or Opta-proprietary.
       break
 
     case "MID":
-      points += stats.chancesCreated * 1
-      points += stats.keyPasses * 0.5
-      points += stats.throughBalls * 1
+      // keyPasses absorbs the old chancesCreated weight too — API-
+      // Football only exposes passes.key, the two fields are
+      // functionally identical for our scoring purposes.
+      points += stats.keyPasses * 1
+      points += stats.tacklesWon * 0.5
+      points += stats.interceptions * 0.5
       points += stats.dribblesCompleted * 0.5
-      if (stats.passCompletionPct >= 90) points += 1
-      points += stats.dribbledPast * -0.3
-      points += stats.errorsLeadingToGoal * -3
+      if (stats.passCompletionPct >= 85) points += 1
+      // throughBalls + dribbledPast + errorsLeadingToGoal dropped.
       break
 
     case "FWD":
-      points += stats.shotsOnTarget * 0.5
-      points += stats.dribblesCompleted * 0.5
-      points += stats.chancesCreated * 1
-      points += stats.bigChancesMissed * -1
-      points += stats.errorsLeadingToGoal * -3
+      points += stats.shotsOnTarget * 1
+      points += stats.dribblesCompleted * 1
+      points += stats.keyPasses * 1
+      // bigChancesMissed + errorsLeadingToGoal dropped (Opta-only).
       break
   }
 

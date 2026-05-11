@@ -1,31 +1,27 @@
 // Cristiano's Verdict scorer — pick 3+2 best goalscorers.
 //
-// Scoring (per match, per scoring rules locked in WC_BUILD_PLAN.md):
-//   * 3 pts per in-box goal
-//   * 4 pts per outside-box goal
-//   * 5 pts per free-kick goal
+// Scoring (per match):
+//   * 4 pts per open-play goal
 //   * 2 pts per penalty goal
 //
-// All goal types are mutually-exclusive subsets of `stats.goals` —
-// in-box + outside-box + freekick + penalty should equal goals (or
-// less, when the data feed misses a flag and we fall through to "in
-// box" as the implicit default).
+// The in-box / outside-box / free-kick split from the original spec
+// was dropped because API-Football paid tier doesn't reliably tag
+// goal location or distinguish direct free-kick goals from other
+// goal types in the /fixtures/players response. Penalty goals are
+// directly available via penalty.scored; everything else aggregates
+// into "open-play goal" at the same flat 4pt weight.
+//
+// Implementation: (total goals − penalty goals) × 4 + penalty goals × 2
 //
 // Position-agnostic: Bellingham, De Bruyne, Foden score plenty.
 // Captain bonus: not applicable (stat comps captain-free).
-// MOTM bonus: not applicable.
 // Appearance bonus: not applicable.
 
 import type { RawMatchStats } from "../scoring"
 
 export function scoreCristianos(stats: RawMatchStats): number {
-  const points =
-    stats.goalsInBox * 3 +
-    stats.goalsOutsideBox * 4 +
-    stats.freekickGoals * 5 +
-    stats.penaltyGoals * 2
-
-  // Round to 1 decimal — preserves whole-number scoring (3, 4, 5, 2)
-  // while keeping the pipeline's sum stable across comps.
+  const penalties = stats.penaltyGoals
+  const openPlay = Math.max(0, stats.goals - penalties)
+  const points = openPlay * 4 + penalties * 2
   return Math.round(points * 10) / 10
 }

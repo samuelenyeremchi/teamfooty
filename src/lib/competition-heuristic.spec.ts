@@ -62,7 +62,7 @@ describe("getPickConfig", () => {
   it("returns 3+2 for stat comps except Thibaut's", () => {
     expect(getPickConfig("wc2026-cristianos")).toEqual({ starters: 3, bench: 2 })
     expect(getPickConfig("wc2026-lionels")).toEqual({ starters: 3, bench: 2 })
-    expect(getPickConfig("wc2026-lukas")).toEqual({ starters: 3, bench: 2 })
+    expect(getPickConfig("wc2026-sergios")).toEqual({ starters: 3, bench: 2 })
     expect(getPickConfig("wc2026-ngolos")).toEqual({ starters: 3, bench: 2 })
   })
 
@@ -76,7 +76,7 @@ describe("getPickConfig", () => {
 
   it("returns null for placeholder comps", () => {
     expect(getPickConfig("wc2026-juninhos")).toBeNull()
-    expect(getPickConfig("wc2026-sergios")).toBeNull()
+    expect(getPickConfig("wc2026-lukas")).toBeNull()
   })
 
   it("returns null for unknown comp ids", () => {

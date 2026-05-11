@@ -28,6 +28,7 @@ import {
   YourPosition,
   RankingsList,
   PreTournamentState,
+  PrizeDistribution,
   type LeaderboardEntry,
 } from "./leaderboard-pieces"
 
@@ -350,6 +351,14 @@ export function Leaderboard({
             stagePool={stagePool}
             placesPaid={placesPaid}
           />
+        )}
+
+        {/* Prize Distribution — full payout curve under the rankings.
+            Renders on Overall tab only (per-round tabs don't have a
+            settlement pool yet) and only when there's an accrued pool
+            with at least one paid place. */}
+        {tab === TOTAL_TAB && effPool && effPool.accruedUsdc > 0 && placesPaid > 0 && (
+          <PrizeDistribution pool={effPool.accruedUsdc} placesPaid={placesPaid} />
         )}
       </div>
     </>

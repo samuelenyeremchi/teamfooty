@@ -28,11 +28,11 @@
 
 import Link from "next/link"
 import { Trophy } from "lucide-react"
-import { cn } from "@/lib/utils"
+import { cn, formatCurrency } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import { WORLD_CUP_START, getCountdown } from "@/lib/utils"
-import { estimateUserShare } from "@/lib/payout-curve"
+import { computePayouts, estimateUserShare } from "@/lib/payout-curve"
 
 export interface LeaderboardEntry {
   rank: number
@@ -302,5 +302,93 @@ export function PreTournamentState({ hasClaimed }: { hasClaimed: boolean }) {
         })}
       </div>
     </div>
+  )
+}
+
+// Prize Distribution table — collapses the per-rank payouts into the
+// natural SLAB ranges from payout-curve.ts so users see the curve
+// shape without scrolling through 500 individual rows. Rank "1" gets
+// its own row (highlight); the long tail collapses to ranges.
+//
+// Pool figure here is the eventual settlement pool — pre-WC the
+// accrued snapshot, scaled by stage% upstream if desired. We render
+// regardless of stage so users can preview "if the WC ended right
+// now…" payouts.
+export function PrizeDistribution({
+  pool,
+  placesPaid,
+}: {
+  pool: number
+  placesPaid: number
+}) {
+  if (pool <= 0 || placesPaid <= 0) return null
+  const payouts = computePayouts(pool, placesPaid)
+  if (payouts.length === 0) return null
+
+  // Bucket consecutive ranks sharing the same payout. The slab table
+  // already groups them by design — this collapses the result into
+  // ≤ 6 readable rows even at maximum tier sizes.
+  type Bucket = { fromRank: number; toRank: number; amount: number }
+  const buckets: Bucket[] = []
+  for (const p of payouts) {
+    const last = buckets[buckets.length - 1]
+    if (last && Math.abs(last.amount - p.amountUsdc) < 0.01) {
+      last.toRank = p.rank
+    } else {
+      buckets.push({ fromRank: p.rank, toRank: p.rank, amount: p.amountUsdc })
+    }
+  }
+
+  const totalPaid = payouts.reduce((s, p) => s + p.amountUsdc, 0)
+
+  return (
+    <section className="tf-card overflow-hidden">
+      <header className="px-4 py-3 border-b border-border-subtle flex items-baseline justify-between gap-3">
+        <div>
+          <div className="eyebrow text-[10px] tracking-[0.14em]">Prize Distribution</div>
+          <div className="font-display text-base mt-0.5">If settled today</div>
+        </div>
+        <div className="text-right">
+          <div className="mono text-[10px] uppercase tracking-[0.12em] text-text-quaternary">Pool</div>
+          <div className="serif tab text-base text-text-primary mt-0.5">{formatCurrency(totalPaid)}</div>
+        </div>
+      </header>
+      <div className="divide-y divide-border-subtle">
+        {buckets.map((b) => {
+          const rangeLabel = b.fromRank === b.toRank
+            ? `#${b.fromRank}`
+            : `#${b.fromRank}–${b.toRank.toLocaleString()}`
+          const places = b.toRank - b.fromRank + 1
+          return (
+            <div key={`${b.fromRank}-${b.toRank}`} className="flex items-center justify-between px-4 py-2.5">
+              <div className="flex items-baseline gap-2">
+                <span
+                  className={cn(
+                    "serif tab text-sm shrink-0",
+                    b.fromRank === 1 ? "text-[var(--rank-worldclass)]"
+                      : b.fromRank === 2 ? "text-[var(--rank-squad)]"
+                      : b.fromRank === 3 ? "text-[#c68456]"
+                      : "text-text-secondary",
+                  )}
+                >
+                  {rangeLabel}
+                </span>
+                {places > 1 && (
+                  <span className="mono text-[10px] uppercase tracking-[0.12em] text-text-quaternary">
+                    {places} places · each
+                  </span>
+                )}
+              </div>
+              <div className="serif tab text-sm text-text-primary">{formatCurrency(b.amount)}</div>
+            </div>
+          )
+        })}
+      </div>
+      <footer className="px-4 py-2.5 border-t border-border-subtle">
+        <p className="mono text-[10px] uppercase tracking-[0.12em] text-text-quaternary">
+          {payouts.length.toLocaleString()} paid places · $1 minimum payout
+        </p>
+      </footer>
+    </section>
   )
 }

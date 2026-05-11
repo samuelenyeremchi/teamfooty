@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server"
-import { listRounds, getCurrentRound } from "@/lib/competition-rounds"
+import {
+  listRounds,
+  getCurrentRound,
+  getLatestLockedPracticeRound,
+} from "@/lib/competition-rounds"
 import { logger } from "@/lib/logger"
 
 // GET /api/competition-rounds?compId=X
@@ -10,8 +14,11 @@ import { logger } from "@/lib/logger"
 //   - currentRoundId: the next-not-yet-locked round, or null when
 //                     every round is locked (post-tournament)
 //
-// The lock_at timestamps are placeholders until admin updates them
-// from the FIFA bracket — see /api/admin/rounds (TBD).
+// Pre-WC enhancement: when no real WC round has locked yet, append the
+// most-recently-locked practice round so the leaderboard's Last Round
+// tab has a target. The practice round appears at the end of the list
+// (round_number ≥ 1000) so it doesn't interfere with MD1..F ordering
+// for any consumer that still expects 8 real rounds first.
 
 export async function GET(req: NextRequest) {
   const url = new URL(req.url)
@@ -23,6 +30,12 @@ export async function GET(req: NextRequest) {
   try {
     const rounds = await listRounds(compId)
     const currentRound = await getCurrentRound(compId)
+    const now = Date.now()
+    const anyRealLocked = rounds.some((r) => r.lockAt.getTime() <= now)
+    if (!anyRealLocked) {
+      const latestPractice = await getLatestLockedPracticeRound(compId)
+      if (latestPractice) rounds.push(latestPractice)
+    }
     return NextResponse.json({
       compId,
       rounds: rounds.map((r) => ({

@@ -103,3 +103,32 @@ export async function listRounds(competitionId: string): Promise<CompetitionRoun
     .order("round_number", { ascending: true })
   return ((data ?? []) as RoundRow[]).map(rowToRound)
 }
+
+/** Find the most-recently-locked practice round for a competition.
+ *  Returns null if no practice round has locked yet, or if there are
+ *  no practice rounds at all.
+ *
+ *  Exposed so the rounds API can surface a "Last Round" target during
+ *  the pre-WC window — before any real matchday locks, the leaderboard
+ *  still has practice-cron data to show under that tab. Excludes the
+ *  pseudo "<compId>-practice-default" picks bucket; only the per-slot
+ *  rounds (round_number = 1000 + slot_index, label = "Practice N")
+ *  represent advanced gameplay. */
+export async function getLatestLockedPracticeRound(
+  competitionId: string,
+): Promise<CompetitionRound | null> {
+  const db = getServiceClient()
+  if (!db) return null
+  const nowIso = new Date().toISOString()
+  const { data } = await db
+    .from("competition_rounds")
+    .select("id, competition_id, round_label, round_number, stage, first_kickoff_at, lock_at")
+    .eq("competition_id", competitionId)
+    .eq("is_practice", true)
+    .neq("id", `${competitionId}-practice-default`)  // skip the picks bucket
+    .lte("lock_at", nowIso)
+    .order("round_number", { ascending: false })
+    .limit(1)
+    .maybeSingle<RoundRow>()
+  return data ? rowToRound(data) : null
+}

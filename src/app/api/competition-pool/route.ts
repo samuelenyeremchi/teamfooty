@@ -43,15 +43,26 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Failed to load pool" }, { status: 500 })
   }
 
-  // Active-user count for this comp — distinct users with at least
-  // one score row. Used to derive "Top N paid" via the stepped curve.
-  const { data: scoreRows } = await db
-    .from("competition_scores")
-    .select("user_id")
-    .eq("competition_id", compId)
-    .gt("points", 0)
-
-  const activeUsers = new Set((scoreRows ?? []).map((r) => r.user_id as string)).size
+  // Active-user count for this comp — distinct users who have picks
+  // (stat comps) or a saved squad (Vicente's). Using picks rather than
+  // points-bearing scores ensures a comp like Cristiano's, where points
+  // only land on goal events, still surfaces as populated when matches
+  // haven't produced scoring picks yet. Pre-WC this also keeps the
+  // carousel honest while practice fixtures are sparse.
+  let activeUsers = 0
+  if (compId === "wc2026-vicentes") {
+    const { data: squadUsers } = await db
+      .from("squads")
+      .select("user_id")
+      .eq("competition_id", "wc2026")  // legacy umbrella id (migration 027 seed)
+    activeUsers = new Set((squadUsers ?? []).map((r) => r.user_id as string)).size
+  } else {
+    const { data: pickUsers } = await db
+      .from("competition_picks")
+      .select("user_id")
+      .eq("competition_id", compId)
+    activeUsers = new Set((pickUsers ?? []).map((r) => r.user_id as string)).size
+  }
   const placesPaid = topNPaid(activeUsers)
 
   return NextResponse.json({

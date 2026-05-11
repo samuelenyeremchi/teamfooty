@@ -99,13 +99,22 @@ export async function GET(_req: NextRequest) {
       }
     }).filter(Boolean)
 
-    // Sum trade volume + the two halves of the 6% fee (prize-pool share +
-    // platform-revenue share = platform_fee). Computing both here keeps
-    // the GET handler self-contained even if the platform_revenue running-
-    // total table hasn't been migrated in yet.
-    const { data: tradeData } = await db.from("trades").select("price, platform_fee, prize_pool_contribution")
+    // Volume + platform-revenue share come from the trades table. The
+    // prize-pool total, however, is the SUM across competition_prize_pools
+    // — that table is the cached snapshot the migration-047 trigger
+    // writes to on every trade, AND it carries the migration-064 pre-WC
+    // seed baselines that the per-competition carousel reads. Reading
+    // trades.prize_pool_contribution alone would understate the pool
+    // pre-WC (no fees yet) and drift from what individual comp pages
+    // show. Single source = no drift.
+    const [tradesResp, poolsResp] = await Promise.all([
+      db.from("trades").select("price, platform_fee, prize_pool_contribution"),
+      db.from("competition_prize_pools").select("accrued_usdc"),
+    ])
+    const tradeData = tradesResp.data
+    const poolsData = poolsResp.data
     const totalVolume = tradeData?.reduce((s, t) => s + Number(t.price), 0) || 0
-    const prizePool = tradeData?.reduce((s, t) => s + Number(t.prize_pool_contribution), 0) || 0
+    const prizePool = poolsData?.reduce((s, p) => s + Number(p.accrued_usdc), 0) || 0
     const platformRevenue = tradeData?.reduce(
       (s, t) => s + (Number(t.platform_fee) - Number(t.prize_pool_contribution)),
       0,

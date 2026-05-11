@@ -14,7 +14,7 @@
 
 import { useMemo, useRef, useState, useEffect } from "react"
 import { cn } from "@/lib/utils"
-import { flagFromFifa } from "@/lib/fifa-codes"
+import { Flag } from "@/components/ui/flag"
 import { useLiveFixtures, type LiveFixtureDelta } from "./use-live-fixtures"
 import type {
   KnockoutNode,
@@ -180,7 +180,7 @@ function MatchRow({ match, teamMap }: { match: MatchFixture; teamMap: Map<string
     >
       {/* Home */}
       <div className="flex items-center gap-2 min-w-0">
-        <span className="text-2xl leading-none shrink-0" aria-hidden>{flagFromFifa(match.homeCode)}</span>
+        <Flag fifaCode={match.homeCode} alt={home?.name ?? match.homeCode} width={28} />
         <span className="font-semibold text-sm text-text-primary truncate">
           {home?.name ?? match.homeCode}
         </span>
@@ -235,7 +235,7 @@ function MatchRow({ match, teamMap }: { match: MatchFixture; teamMap: Map<string
         <span className="font-semibold text-sm text-text-primary truncate">
           {away?.name ?? match.awayCode}
         </span>
-        <span className="text-2xl leading-none shrink-0" aria-hidden>{flagFromFifa(match.awayCode)}</span>
+        <Flag fifaCode={match.awayCode} alt={away?.name ?? match.awayCode} width={28} />
       </div>
     </div>
   )
@@ -302,8 +302,17 @@ function stageLabel(stage: MatchStage): string {
 
 function pickDefaultMatchday(matches: MatchFixture[], tournament: Tournament): number {
   const today = new Date().toISOString().slice(0, 10)
-  if (today < tournament.startDate) return 1
   const last = matches.reduce((acc, m) => Math.max(acc, m.matchday), 1)
+
+  // Pre-WC: the bundle's matches[] is hydrated from practice_matches by
+  // /api/tournament, all of which are status="ft". Default to the most
+  // recent completed matchday so the slider lands where the user is
+  // most likely to look (latest results), with the next-round chip
+  // visible to the right.
+  if (today < tournament.startDate) {
+    return matches.length > 0 ? last : 1
+  }
+
   if (today > tournament.endDate) return last
   const onToday = matches.find((m) => m.date === today)
   if (onToday) return onToday.matchday

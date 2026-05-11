@@ -53,3 +53,24 @@ export function flagFromFifa(fifaCode: string): string {
   const a = "A".charCodeAt(0)
   return String.fromCodePoint(base + iso.charCodeAt(0) - a, base + iso.charCodeAt(1) - a)
 }
+
+// SVG-asset path for a FIFA code. Flags are scraped from lipis/flag-
+// icons (MIT) and dropped into /public/flags/. Component layer prefers
+// these over the emoji helper above because Unicode flag rendering is
+// inconsistent across operating systems (Windows shows two-letter
+// boxes by default) and the regional-indicator tag sequences for ENG/
+// SCO/WAL only resolve on ~half of consumer devices.
+//
+// UK home nations get their own subdivision-flag SVGs (gb-eng / gb-sct
+// / gb-wls / gb-nir) — the lipis pack ships them alongside iso-3166-1.
+// Falls back to a generic flag asset if the FIFA code is unmapped.
+export function flagSvgUrl(fifaCode: string): string {
+  const code = fifaCode.toUpperCase()
+  if (code === "ENG") return "/flags/gb-eng.svg"
+  if (code === "SCO") return "/flags/gb-sct.svg"
+  if (code === "WAL") return "/flags/gb-wls.svg"
+  if (code === "NIR") return "/flags/gb-nir.svg"
+  const iso = fifaToIso(code)
+  if (!iso) return "/flags/gb.svg"        // generic placeholder — rarely hit
+  return `/flags/${iso.toLowerCase()}.svg`
+}

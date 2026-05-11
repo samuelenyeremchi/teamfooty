@@ -143,6 +143,29 @@ function generatePlayerStats(
   for (let i = 0; i < teamGoals; i++) if (Math.random() < goalChance) goals++
   let assists = 0
   for (let i = 0; i < teamGoals; i++) if (Math.random() < assistChance) assists++
+
+  // Distribute each scored goal across the four subtype buckets so
+  // Cristiano's scorer (which ONLY reads these fields, not `goals`)
+  // has something to consume. Distribution roughly mirrors real top-
+  // flight data: ~75% in-box open play, ~12% outside-box, ~10% pens,
+  // ~3% direct free-kicks.
+  const goalSubtypes = splitGoals(goals)
+
+  // Free-tier-only stats. Derive from headline columns so the paid-API
+  // dependent scorers (Lukas / Ngolo's) still pick up signal in the
+  // pre-WC practice window.
+  const chancesCreated =
+    position === "MID" ? Math.floor(Math.random() * 4)
+    : position === "FWD" ? Math.floor(Math.random() * 2)
+    : 0
+  // ~25% of chances created are tagged "big" by Opta-style providers.
+  const bigChancesCreated =
+    chancesCreated > 0 ? Math.floor(chancesCreated * (0.15 + Math.random() * 0.25)) : 0
+  const clearances = position === "DEF" ? Math.floor(Math.random() * 6) : 0
+  // Goal-line clearances are rare event. Roughly 1 per 25 DEF matches.
+  const goalLineClearances =
+    position === "DEF" && clearances > 0 && Math.random() < 0.04 ? 1 : 0
+
   return {
     playerId, matchId, position,
     minutesPlayed: minutes,
@@ -157,8 +180,8 @@ function generatePlayerStats(
     tacklesWon: position === "DEF" ? Math.floor(Math.random() * 5) : position === "MID" ? Math.floor(Math.random() * 3) : 0,
     interceptions: position === "DEF" ? Math.floor(Math.random() * 4) : position === "MID" ? Math.floor(Math.random() * 2) : 0,
     blocks: position === "DEF" ? Math.floor(Math.random() * 3) : 0,
-    clearances: position === "DEF" ? Math.floor(Math.random() * 6) : 0,
-    chancesCreated: position === "MID" ? Math.floor(Math.random() * 4) : position === "FWD" ? Math.floor(Math.random() * 2) : 0,
+    clearances,
+    chancesCreated,
     keyPasses: position === "MID" ? Math.floor(Math.random() * 3) : 0,
     throughBalls: position === "MID" ? Math.floor(Math.random() * 2) : 0,
     dribblesCompleted: position === "FWD" ? Math.floor(Math.random() * 4) : position === "MID" ? Math.floor(Math.random() * 3) : 0,
@@ -168,13 +191,35 @@ function generatePlayerStats(
     dribbledPast: position === "DEF" ? Math.floor(Math.random() * 3) : 0,
     errorsLeadingToGoal: Math.random() < 0.03 ? 1 : 0,
     manOfTheMatch: false,
-    goalsInBox: 0,
-    goalsOutsideBox: 0,
-    freekickGoals: 0,
-    penaltyGoals: 0,
-    bigChancesCreated: 0,
-    goalLineClearances: 0,
+    goalsInBox: goalSubtypes.inBox,
+    goalsOutsideBox: goalSubtypes.outBox,
+    freekickGoals: goalSubtypes.fk,
+    penaltyGoals: goalSubtypes.pen,
+    bigChancesCreated,
+    goalLineClearances,
   }
+}
+
+// Distribute N scored goals across in-box / outside-box / freekick /
+// penalty buckets. Each goal is rolled independently against weights
+// calibrated to real top-flight data:
+//   in-box   ~75%  (open play, headers, tap-ins)
+//   outside  ~12%
+//   freekick ~ 3%  (direct only — knock-downs count as in-box)
+//   penalty  ~10%
+// Sum of returned values equals `total`.
+function splitGoals(total: number): {
+  inBox: number; outBox: number; fk: number; pen: number
+} {
+  let inBox = 0, outBox = 0, fk = 0, pen = 0
+  for (let i = 0; i < total; i++) {
+    const r = Math.random()
+    if (r < 0.75) inBox++
+    else if (r < 0.87) outBox++
+    else if (r < 0.90) fk++
+    else pen++
+  }
+  return { inBox, outBox, fk, pen }
 }
 
 function emptyStats(playerId: string, matchId: string, position: Position): RawMatchStats {

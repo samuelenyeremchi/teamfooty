@@ -307,9 +307,10 @@ async function main() {
       let match = byLong.get(longKey) ?? byShort.get(longKey) ?? byShort.get(shortKey)
       let matchStage: "exact" | "subset" | "lastToken" | "globalFallback" | null = match ? "exact" : null
 
+      const seedTokensLong = tokensOf(p.name)
+      const seedTokensShort = tokensOf(p.shortName)
+
       if (!match) {
-        const seedTokensLong = tokensOf(p.name)
-        const seedTokensShort = tokensOf(p.shortName)
         const npool = byNation.get(nat) ?? []
         const candidates: CsvPlayer[] = []
         for (const c of npool) {
@@ -325,6 +326,28 @@ async function main() {
         if (candidates.length > 0) {
           match = candidates.reduce((a, b) => (a.overall >= b.overall ? a : b))
           matchStage = "subset"
+        }
+      }
+
+      // Fuzzy-subset within the seed's nation, before lastToken fallback.
+      // Handles "Brahim Díaz" (2 tokens) → CSV "Brahim" (1 token) and
+      // "Vinícius Júnior" (2 tokens) → CSV "Vini Jr." (different abbrev).
+      if (!match) {
+        const npool = byNation.get(nat) ?? []
+        const candidates: CsvPlayer[] = []
+        for (const c of npool) {
+          const longTok = tokensOf(c.longName)
+          const shortTok = tokensOf(c.shortName)
+          if (
+            fuzzySubsetMatch(seedTokensLong, longTok) || fuzzySubsetMatch(seedTokensLong, shortTok) ||
+            fuzzySubsetMatch(seedTokensShort, longTok) || fuzzySubsetMatch(seedTokensShort, shortTok)
+          ) {
+            candidates.push(c)
+          }
+        }
+        if (candidates.length > 0) {
+          match = candidates.reduce((a, b) => (a.overall >= b.overall ? a : b))
+          matchStage = "subset"   // bucket with subset for the count breakdown
         }
       }
 
@@ -347,9 +370,7 @@ async function main() {
       // has identical normalised long_name (very high confidence) or
       // matches the seed token pattern uniquely.
       if (!match) {
-        const seedTokensLong = tokensOf(p.name)
-        const seedTokensShort = tokensOf(p.shortName)
-        // Build flat candidate list across every nation pool
+        // seedTokensLong / seedTokensShort already computed above
         const allCandidates: CsvPlayer[] = []
         for (const npool of byNation.values()) {
           for (const c of npool) {
@@ -357,14 +378,15 @@ async function main() {
             const shortTok = tokensOf(c.shortName)
             if (
               tokensMatch(seedTokensLong, longTok) || tokensMatch(seedTokensLong, shortTok) ||
-              tokensMatch(seedTokensShort, longTok) || tokensMatch(seedTokensShort, shortTok)
+              tokensMatch(seedTokensShort, longTok) || tokensMatch(seedTokensShort, shortTok) ||
+              fuzzySubsetMatch(seedTokensLong, longTok) || fuzzySubsetMatch(seedTokensLong, shortTok) ||
+              fuzzySubsetMatch(seedTokensShort, longTok) || fuzzySubsetMatch(seedTokensShort, shortTok)
             ) {
               allCandidates.push(c)
             }
           }
         }
         if (allCandidates.length > 0) {
-          // Multiple cross-nation candidates: pick highest overall.
           match = allCandidates.reduce((a, b) => (a.overall >= b.overall ? a : b))
           matchStage = "globalFallback"
         }
@@ -402,6 +424,42 @@ async function main() {
       } else if (!csvTokens.includes(t)) return false
     }
     return true
+  }
+
+  /** True if two tokens plausibly represent the same name fragment.
+   *  Exact match wins, then initial-expansion (single letter → token
+   *  starting with that letter), then prefix-of-each-other for tokens
+   *  ≥3 chars ("vinicius" / "vini", "junior" / "jr"). Substring (not
+   *  prefix) is deliberately NOT allowed — would match "brahim" to
+   *  "ibrahim" wrongly. */
+  function tokenLike(a: string, b: string): boolean {
+    if (a === b) return true
+    if (a.length === 1 && b[0] === a) return true
+    if (b.length === 1 && a[0] === b) return true
+    if (a.length >= 3 && b.length >= 3) {
+      if (a.startsWith(b) || b.startsWith(a)) return true
+    }
+    // Junior/Jr equivalence — common abbreviation cases that don't
+    // satisfy prefix because "junior" doesn't start with "jr".
+    if ((a === "jr" && b.startsWith("ju")) || (b === "jr" && a.startsWith("ju"))) return true
+    return false
+  }
+
+  /** Fuzzy-subset match: every CSV token has SOME seed token it
+   *  resembles via tokenLike. Used as the FINAL fallback. Catches:
+   *    - Brahim Díaz seed vs "Brahim" CSV (CSV has fewer tokens than seed)
+   *    - Vinícius Júnior seed vs "Vini Jr." CSV (different abbreviation styles)
+   *  Requires at least one substantive (non-initial) match to avoid
+   *  trivial initial-only collisions. */
+  function fuzzySubsetMatch(seedTokens: string[], csvTokens: string[]): boolean {
+    if (csvTokens.length === 0) return false
+    let substantiveMatches = 0
+    for (const cTok of csvTokens) {
+      const seedMatch = seedTokens.find((s) => tokenLike(s, cTok))
+      if (!seedMatch) return false
+      if (cTok.length > 1 && seedMatch.length > 1) substantiveMatches++
+    }
+    return substantiveMatches >= 1
   }
 
   function tokensOf(s: string): string[] {

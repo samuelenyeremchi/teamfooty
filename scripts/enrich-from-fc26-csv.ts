@@ -205,10 +205,11 @@ async function main() {
 
   const csvPlayers = await downloadAndParseCSV()
 
-  // Build lookups by (nation, key).
+  // Build lookups by (nation, key) + a per-nation pool for subset matching.
   const byLong = new Map<string, CsvPlayer>()
   const byShort = new Map<string, CsvPlayer>()
   const byLast = new Map<string, CsvPlayer[]>()
+  const byNation = new Map<string, CsvPlayer[]>()
   for (const p of csvPlayers) {
     const nat = normalizeNation(p.nationality)
     byLong.set(`${nat}|${normalize(p.longName)}`, p)
@@ -217,10 +218,40 @@ async function main() {
     const list = byLast.get(lastKey) ?? []
     list.push(p)
     byLast.set(lastKey, list)
+    const pool = byNation.get(nat) ?? []
+    pool.push(p)
+    byNation.set(nat, pool)
+  }
+
+  /** Token-subset match: every seed token (post-suffix-strip) appears
+   *  in the csv name's tokens. Handles single-letter initial expansion
+   *  ("G." matches a csv token starting with "g") so "G. Ochoa" hits
+   *  the row whose long_name starts with "Francisco Guillermo Ochoa".
+   *
+   *  Requires seed to have ≥2 tokens — single-token seed names ("Vitinho",
+   *  "Casemiro") fall through to last-token lookup instead so we don't
+   *  promiscuously grab any same-surnamed player. */
+  function tokensMatch(seedTokens: string[], csvTokens: string[]): boolean {
+    if (seedTokens.length < 2) return false
+    for (const t of seedTokens) {
+      if (t.length === 1) {
+        // Initial — match any csv token that starts with this letter
+        if (!csvTokens.some((c) => c[0] === t)) return false
+      } else if (!csvTokens.includes(t)) return false
+    }
+    return true
+  }
+
+  const SUFFIXES = new Set(["jr", "junior", "sr", "senior", "ii", "iii", "iv"])
+  function tokensOf(s: string): string[] {
+    return normalize(s).split(/\s+/).filter(Boolean).filter((t) => !SUFFIXES.has(t))
   }
 
   let enriched = 0
   let unmatched = 0
+  let matchedByExact = 0
+  let matchedBySubset = 0
+  let matchedByLastToken = 0
   const unmatchedSample: { name: string; nationality: string }[] = []
 
   for (const p of seed) {
@@ -228,15 +259,47 @@ async function main() {
     const longKey = `${nat}|${normalize(p.name)}`
     const shortKey = `${nat}|${normalize(p.shortName)}`
     let match = byLong.get(longKey) ?? byShort.get(longKey) ?? byShort.get(shortKey)
+    if (match) matchedByExact++
+
     if (!match) {
+      // Token-subset against the nation pool (long + short forms).
+      const seedTokensLong = tokensOf(p.name)
+      const seedTokensShort = tokensOf(p.shortName)
+      const pool = byNation.get(nat) ?? []
+      const candidates: CsvPlayer[] = []
+      for (const c of pool) {
+        const longTok = tokensOf(c.longName)
+        const shortTok = tokensOf(c.shortName)
+        if (
+          tokensMatch(seedTokensLong, longTok) || tokensMatch(seedTokensLong, shortTok) ||
+          tokensMatch(seedTokensShort, longTok) || tokensMatch(seedTokensShort, shortTok)
+        ) {
+          candidates.push(c)
+        }
+      }
+      if (candidates.length > 0) {
+        // Multiple matches → pick highest overall (most likely the
+        // iconic player; a 91-rated Mbappé wins over a 70-rated
+        // namesake youth player).
+        match = candidates.reduce((a, b) => (a.overall >= b.overall ? a : b))
+        matchedBySubset++
+      }
+    }
+
+    if (!match) {
+      // Last-resort: bare last-token match. Pick highest overall on
+      // multiple candidates rather than skipping.
       const lastKey = `${nat}|${lastToken(p.name)}`
       const candidates = byLast.get(lastKey) ?? []
-      if (candidates.length === 1) match = candidates[0]
-      // If multiple, leave unmatched — could be wrong player
+      if (candidates.length > 0) {
+        match = candidates.reduce((a, b) => (a.overall >= b.overall ? a : b))
+        matchedByLastToken++
+      }
     }
+
     if (!match) {
       unmatched++
-      if (unmatchedSample.length < 30) unmatchedSample.push({ name: p.name, nationality: p.nationality })
+      if (unmatchedSample.length < 40) unmatchedSample.push({ name: p.name, nationality: p.nationality })
       continue
     }
     p.rating = match.overall
@@ -254,11 +317,14 @@ async function main() {
   }
 
   console.log(`\n=== ENRICHMENT SUMMARY ===`)
-  console.log(`Seed players:     ${seed.length}`)
-  console.log(`Enriched:         ${enriched}`)
-  console.log(`Unmatched:        ${unmatched}`)
+  console.log(`Seed players:        ${seed.length}`)
+  console.log(`Enriched (total):    ${enriched}`)
+  console.log(`  via exact match:   ${matchedByExact}`)
+  console.log(`  via token-subset:  ${matchedBySubset}`)
+  console.log(`  via last-token:    ${matchedByLastToken}`)
+  console.log(`Unmatched:           ${unmatched}`)
   if (unmatchedSample.length > 0) {
-    console.log(`\nFirst 30 unmatched (typically transliteration / lower-tier players):`)
+    console.log(`\nFirst ${unmatchedSample.length} unmatched (likely missing from FC 26 dataset — newly-called-up players, transliteration mismatches, lower-tier nations):`)
     for (const u of unmatchedSample) console.log(`  ${u.nationality.padEnd(20)} ${u.name}`)
   }
 

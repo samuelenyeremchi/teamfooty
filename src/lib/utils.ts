@@ -92,7 +92,9 @@ export function formatRelativeExpiry(iso: string | null | undefined): string | n
   return `expires in ${mins}m`
 }
 
-export const WORLD_CUP_START = new Date("2026-06-11T00:00:00Z")
+// Opening match: Mexico v opponent at Estadio Azteca, Thursday June 11,
+// 2026 — 3:00pm ET (EDT, UTC-4) → 19:00 UTC.
+export const WORLD_CUP_START = new Date("2026-06-11T19:00:00Z")
 
 // Game balance constants
 export const FAUCET_AMOUNT = 100 // $100 test-USDC — one-time per user for Season Zero

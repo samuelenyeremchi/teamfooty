@@ -19,6 +19,10 @@
     {
       "path": "/api/cron/practice-tournament",
       "schedule": "*/30 * * * *"
+    },
+    {
+      "path": "/api/cron/player-status",
+      "schedule": "0 */6 * * *"
     }
   ]
 }

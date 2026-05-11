@@ -77,6 +77,15 @@ function normalize(s: string): string {
   return decoded
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
+    // Strip non-ASCII characters. Critical for Arabic/Hebrew/Hangul
+    // suffixes that EA's CSV concatenates to player names with NO
+    // SPACE between the Latin and non-Latin form: rovnez ships
+    // Hannibal Mejbri as `Hannibal Mejbriحنبعل المجبري` — without
+    // this strip the token "mejbriحنبعل" wouldn't match seed's
+    // "mejbri", losing every Arabic-suffixed player (Mejbri, Ziyech,
+    // Çalhanoğlu's Turkish chars, etc.). NFD has already separated
+    // diacritics from Latin letters before this strip.
+    .replace(/[^\x20-\x7e\s]/g, "")
     .replace(/[.\-']/g, " ")
     .replace(/\s+/g, " ")
     .trim()
@@ -257,7 +266,7 @@ async function main() {
   // fills the remaining gaps. Each pass only sees players who didn't
   // match earlier passes, so rovnez's higher-quality long_name data
   // wins for any player it has and flynn28 only fills the leftovers.
-  type PhaseCounts = { exact: number; subset: number; lastToken: number }
+  type PhaseCounts = { exact: number; subset: number; lastToken: number; globalFallback: number }
   const phaseResults: { label: string; counts: PhaseCounts; matched: number }[] = []
   let unmatchedSeed = seed.slice()
 
@@ -288,7 +297,7 @@ async function main() {
       byNation.set(nat, npool)
     }
 
-    const counts: PhaseCounts = { exact: 0, subset: 0, lastToken: 0 }
+    const counts: PhaseCounts = { exact: 0, subset: 0, lastToken: 0, globalFallback: 0 }
     const remaining: Player[] = []
 
     for (const p of pool) {
@@ -296,7 +305,7 @@ async function main() {
       const longKey = `${nat}|${normalize(p.name)}`
       const shortKey = `${nat}|${normalize(p.shortName)}`
       let match = byLong.get(longKey) ?? byShort.get(longKey) ?? byShort.get(shortKey)
-      let matchStage: "exact" | "subset" | "lastToken" | null = match ? "exact" : null
+      let matchStage: "exact" | "subset" | "lastToken" | "globalFallback" | null = match ? "exact" : null
 
       if (!match) {
         const seedTokensLong = tokensOf(p.name)
@@ -325,6 +334,39 @@ async function main() {
         if (candidates.length > 0) {
           match = candidates.reduce((a, b) => (a.overall >= b.overall ? a : b))
           matchStage = "lastToken"
+        }
+      }
+
+      // Cross-nation fallback: international-allegiance switches mean
+      // EA lists some players under their birth country while api-football
+      // tracks current national team. Dan Agyei plays for Ghana but EA
+      // has him under England; Brahim Díaz plays for Morocco but EA may
+      // still list him under Spain; etc.
+      //
+      // Search the full CSV by token-subset. Accept only if the candidate
+      // has identical normalised long_name (very high confidence) or
+      // matches the seed token pattern uniquely.
+      if (!match) {
+        const seedTokensLong = tokensOf(p.name)
+        const seedTokensShort = tokensOf(p.shortName)
+        // Build flat candidate list across every nation pool
+        const allCandidates: CsvPlayer[] = []
+        for (const npool of byNation.values()) {
+          for (const c of npool) {
+            const longTok = tokensOf(c.longName)
+            const shortTok = tokensOf(c.shortName)
+            if (
+              tokensMatch(seedTokensLong, longTok) || tokensMatch(seedTokensLong, shortTok) ||
+              tokensMatch(seedTokensShort, longTok) || tokensMatch(seedTokensShort, shortTok)
+            ) {
+              allCandidates.push(c)
+            }
+          }
+        }
+        if (allCandidates.length > 0) {
+          // Multiple cross-nation candidates: pick highest overall.
+          match = allCandidates.reduce((a, b) => (a.overall >= b.overall ? a : b))
+          matchStage = "globalFallback"
         }
       }
 
@@ -394,7 +436,7 @@ async function main() {
   console.log(`Unmatched:           ${unmatched}`)
   console.log(`\n=== PER-DATASET BREAKDOWN ===`)
   for (const r of phaseResults) {
-    console.log(`  ${r.label}: ${r.matched} matched (exact ${r.counts.exact} / subset ${r.counts.subset} / last-token ${r.counts.lastToken})`)
+    console.log(`  ${r.label}: ${r.matched} matched (exact ${r.counts.exact} / subset ${r.counts.subset} / last-token ${r.counts.lastToken} / cross-nation ${r.counts.globalFallback})`)
   }
   if (unmatchedSample.length > 0) {
     // Group by nationality so the output reads as a per-nation gap

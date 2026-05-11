@@ -133,6 +133,18 @@ export default function PreviewPage() {
   )
   const isComplete = scenario === "complete"
 
+  // /dev/preview renders against mock data — gate behind NODE_ENV so it
+  // never reaches a production user. Mirrors the gate on /dev/page.tsx;
+  // placed AFTER all hooks (rules-of-hooks compliant — hooks fire on
+  // every render, the early return just suppresses the heavy mock UI).
+  if (process.env.NODE_ENV === "production") {
+    return (
+      <div className="max-w-2xl mx-auto p-4 pt-20 text-center">
+        <p className="text-muted">Preview tools are only available in development mode.</p>
+      </div>
+    )
+  }
+
   return (
     <div className="max-w-5xl mx-auto px-4 py-8 space-y-6">
       <Header />

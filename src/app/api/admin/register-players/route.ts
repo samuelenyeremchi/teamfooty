@@ -57,9 +57,16 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: true, message: "All players already registered", totalPlayers: ALL_PLAYERS.length, registered: 0 })
       }
 
-      // Batch register only unregistered players
+      // Batch register only unregistered players. Throttle between
+      // batches to stay under RPC rate limits — Base Sepolia's public
+      // endpoint and most free tiers cap around 5-10 req/sec, and
+      // each batch fires multiple eth_* calls (nonce read, write,
+      // receipt). 500ms gap keeps us safe.
       const BATCH_SIZE = 50
+      const BATCH_DELAY_MS = 500
       const results: string[] = []
+      let succeeded = 0
+      let failed = 0
 
       for (let i = 0; i < unregistered.length; i += BATCH_SIZE) {
         const batch = unregistered.slice(i, i + BATCH_SIZE)
@@ -76,20 +83,31 @@ export async function POST(req: NextRequest) {
             })
           )
           results.push(txHash)
+          succeeded += batch.length
           logger.info(`Registered players batch ${i / BATCH_SIZE + 1}`, { txHash, count: batch.length })
         } catch (err) {
           logger.error(`Failed to register batch ${i / BATCH_SIZE + 1}`, { error: err instanceof Error ? err.message : String(err) })
           results.push(`FAILED: ${err instanceof Error ? err.message : String(err)}`)
+          failed += batch.length
+        }
+
+        if (i + BATCH_SIZE < unregistered.length) {
+          await new Promise((r) => setTimeout(r, BATCH_DELAY_MS))
         }
       }
 
       return NextResponse.json({
-        success: true,
+        success: failed === 0,
         totalPlayers: ALL_PLAYERS.length,
         alreadyRegistered: ALL_PLAYERS.length - unregistered.length,
-        newlyRegistered: unregistered.length,
+        attempted: unregistered.length,
+        succeeded,
+        failed,
         batches: results.length,
         txHashes: results,
+        note: failed > 0
+          ? "Some batches failed — typically RPC rate-limit. Set BASE_SEPOLIA_RPC_URL to a private endpoint (Alchemy / QuickNode) and re-run; idempotent."
+          : undefined,
       })
     } catch (err) {
       return errorResponse(err, "Register players error")

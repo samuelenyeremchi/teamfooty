@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/ui/empty-state"
 import { PlayerCardComponent } from "@/components/ui/player-card"
-import { cn } from "@/lib/utils"
+import { cn, matchesSearch } from "@/lib/utils"
 import { type PlayerBrowseStats, EMPTY_BROWSE_STATS } from "@/lib/player-browse-stats"
 import {
   type Position, type PlayerRank,
@@ -70,8 +70,9 @@ export function BrowseTab({
 }: BrowseTabProps) {
   // Apply client-side filters
   const filtered = listings.filter((l) => {
-    if (search && !l.card.player.name.toLowerCase().includes(search.toLowerCase()) &&
-        !l.card.player.nationality.toLowerCase().includes(search.toLowerCase())) return false
+    if (search && !matchesSearch(l.card.player.name, search) &&
+        !matchesSearch(l.card.player.shortName, search) &&
+        !matchesSearch(l.card.player.nationality, search)) return false
     if (posFilter !== "ALL" && !getPlayerPositions(l.card.player).includes(posFilter)) return false
     if (rarityFilter !== "ALL" && l.card.player.rank !== rarityFilter) return false
     return true
@@ -241,8 +242,7 @@ export function BrowseTab({
             // 0-listings rows when on.
             const candidatePlayers = ALL_PLAYERS.filter((p) => {
               if (search) {
-                const q = search.toLowerCase()
-                if (!p.shortName.toLowerCase().includes(q) && !p.name.toLowerCase().includes(q) && !p.nationality.toLowerCase().includes(q)) return false
+                if (!matchesSearch(p.shortName, search) && !matchesSearch(p.name, search) && !matchesSearch(p.nationality, search)) return false
               }
               if (posFilter !== "ALL" && !getPlayerPositions(p).includes(posFilter)) return false
               if (rarityFilter !== "ALL" && p.rank !== rarityFilter) return false

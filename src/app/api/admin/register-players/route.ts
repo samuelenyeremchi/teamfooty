@@ -7,6 +7,10 @@ import { errorResponse } from "@/lib/api-errors"
 import { requireAdmin } from "@/lib/admin-auth"
 import { enforceRateLimit } from "@/lib/rate-limit"
 
+// Up to ~5 min — 1616 player-existence reads + 33 batches of write
+// txs with throttle pushes well past the 60 sec Pro-tier default.
+export const maxDuration = 300
+
 // Deterministic token ID from player ID (must match mint API logic)
 function playerIdToTokenId(playerId: string): number {
   let hash = 0

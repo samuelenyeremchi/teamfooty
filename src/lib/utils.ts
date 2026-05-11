@@ -13,6 +13,50 @@ export function formatCurrency(amount: number): string {
   }).format(amount)
 }
 
+/** Diacritic-insensitive lowercase fold for search queries + targets.
+ *  Searching "Guler" should match "Güler", "Yildiz" should match
+ *  "Yıldız", "Turkey" should match "Türkiye", "Vinicius" should match
+ *  "Vinícius". Wraps NFD-decomposition + combining-mark strip into a
+ *  single helper used by all marketplace + picker search filters.
+ *
+ *  Also handles a few common name equivalences that don't reduce via
+ *  pure diacritic strip:
+ *    - "turkey"  ⇄  "turkiye"
+ *    - "holland" ⇄  "netherlands"
+ *  These are needed because the SOURCE strings (CSV / seed names)
+ *  may use either form, and the user could type either.
+ */
+const SEARCH_ALIASES: Record<string, string> = {
+  "turkey": "turkiye",
+  "holland": "netherlands",
+}
+
+export function foldForSearch(s: string): string {
+  const folded = s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")  // strip combining diacriticals
+    .toLowerCase()
+    .replace(/ı/g, "i")               // Turkish dotless ı not handled by NFD
+    .replace(/ø/g, "o")               // Norwegian ø (non-decomposable)
+    .replace(/ł/g, "l")               // Polish ł
+    .replace(/đ/g, "d")               // Croatian/Vietnamese đ
+    .replace(/ß/g, "ss")              // German ß
+    .replace(/æ/g, "ae")
+    .trim()
+  // Apply nation aliases — turn either side of the pair into the same
+  // canonical form before substring matching.
+  for (const [a, canon] of Object.entries(SEARCH_ALIASES)) {
+    if (folded === a) return canon
+  }
+  return folded
+}
+
+/** Substring-match a search query against a target, diacritic-insensitive. */
+export function matchesSearch(target: string, query: string): boolean {
+  if (!query) return true
+  return foldForSearch(target).includes(foldForSearch(query))
+}
+
 export function getCountdown(targetDate: Date): {
   days: number
   hours: number

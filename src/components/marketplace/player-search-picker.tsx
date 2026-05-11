@@ -18,7 +18,7 @@
 
 import { ALL_PLAYERS } from "@/data/players"
 import { RANK_LABELS } from "@/types"
-import { cn } from "@/lib/utils"
+import { cn, matchesSearch } from "@/lib/utils"
 
 interface PlayerSearchPickerProps {
   search: string
@@ -66,8 +66,9 @@ export function PlayerSearchPicker({
         <div className="mt-2 bg-background border border-card-border rounded-md max-h-48 overflow-y-auto">
           {ALL_PLAYERS
             .filter((p) =>
-              p.name.toLowerCase().includes(search.toLowerCase()) ||
-              p.shortName.toLowerCase().includes(search.toLowerCase()),
+              matchesSearch(p.name, search) ||
+              matchesSearch(p.shortName, search) ||
+              matchesSearch(p.nationality, search),
             )
             .slice(0, maxResults)
             .map((p) => (

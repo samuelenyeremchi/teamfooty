@@ -39,6 +39,7 @@ import { ALL_PLAYERS } from "@/data/players"
 import {
   type MatchDataProvider,
   type FixtureSummary,
+  type LiveFixtureUpdate,
   type PlayerLookup,
   type PlayerMatchStatsResult,
 } from "./provider"
@@ -53,7 +54,7 @@ const WC_SEASON = 2026
 
 interface FixturesResponse { response: ApiFixture[] }
 interface ApiFixture {
-  fixture: { id: number; date: string; status: { short: string } }
+  fixture: { id: number; date: string; status: { short: string; elapsed: number | null } }
   league: { round: string }
   teams: {
     home: { id: number; code?: string | null }
@@ -123,6 +124,26 @@ function roundToStage(round: string): string {
   return "GROUP_STAGE"
 }
 
+/** Map api-football's fixture.status.short → our 3 live-relevant
+ *  statuses. Returns null for statuses we don't surface in the live
+ *  feed (scheduled/postponed/cancelled — those belong in the base
+ *  tournament bundle, not a live delta). */
+function mapLiveStatus(short: string): "live" | "ht" | "ft" | null {
+  // In-play codes — all map to "live" in our domain.
+  // 1H = first half, 2H = second half, ET = extra time,
+  // BT = break time (between regulation + ET), P = penalty shootout,
+  // SUSP / INT = suspended / interrupted (still in-play from the
+  // client's POV — keep the row pulsing).
+  if (short === "1H" || short === "2H" || short === "ET" || short === "BT" ||
+      short === "P"  || short === "SUSP" || short === "INT") return "live"
+  if (short === "HT") return "ht"
+  // FT / AET / PEN — match just finished, last reading of live=all
+  // before it drops off. Let the UI flip to final state without a
+  // full bundle refetch.
+  if (short === "FT" || short === "AET" || short === "PEN") return "ft"
+  return null
+}
+
 // ============================================================
 // Stat fields the API leaves us with (when we DO have data) —
 // inverse of REAL_STAT_FIELDS for THIS provider only. Used by
@@ -187,6 +208,34 @@ export class ApiFootballProvider implements MatchDataProvider {
         homeScore: f.goals.home ?? f.score.fulltime.home ?? 0,
         awayScore: f.goals.away ?? f.score.fulltime.away ?? 0,
         completedAt: f.fixture.date,
+      })
+    }
+    return out
+  }
+
+  async getLiveFixtures(): Promise<LiveFixtureUpdate[]> {
+    // `live=all` is api-football's filter for currently in-play matches.
+    // Combining with league + season scopes it to WC '26. Returns 1H,
+    // 2H, HT, ET, BT, P statuses among others — we only surface live /
+    // ht to the client; anything else (incl. just-finished FT that
+    // hasn't dropped off the live feed yet) is mapped to "ft" so the
+    // UI can flip the row to the final-score template without waiting
+    // for the next base-bundle fetch.
+    const data = await this.fetchPath<FixturesResponse>(
+      `/fixtures?league=${WC_LEAGUE_ID}&season=${WC_SEASON}&live=all`,
+    )
+    const out: LiveFixtureUpdate[] = []
+    for (const f of data.response) {
+      const status = mapLiveStatus(f.fixture.status.short)
+      if (!status) continue
+      out.push({
+        id: String(f.fixture.id),
+        status,
+        minute: status === "live" ? f.fixture.status.elapsed ?? 0 : null,
+        homeScore: f.goals.home ?? 0,
+        awayScore: f.goals.away ?? 0,
+        homeTeamCode: f.teams.home.code || "",
+        awayTeamCode: f.teams.away.code || "",
       })
     }
     return out

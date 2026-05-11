@@ -9,12 +9,13 @@
 //
 // Match list: filtered by selected matchday, grouped by date, then
 // sorted by kickoff. Each match row carries a soft highlight when its
-// status is "live" or "ht" — those get re-fetched on a poll once the
-// live route ships (TODO).
+// status is "live" or "ht" — those statuses are re-fetched every 30s
+// via useLiveFixtures and merged onto the base bundle by fixture id.
 
 import { useMemo, useRef, useState, useEffect } from "react"
 import { cn } from "@/lib/utils"
 import { flagFromFifa } from "@/lib/fifa-codes"
+import { useLiveFixtures, type LiveFixtureDelta } from "./use-live-fixtures"
 import type {
   KnockoutNode,
   MatchFixture,
@@ -34,13 +35,23 @@ interface MatchesTabProps {
 
 export function MatchesTab({ data }: MatchesTabProps) {
   const teamMap = useMemo(() => buildTeamMap(data.teams), [data.teams])
-  const matchdays = useMemo(() => deriveMatchdayList(data.matches), [data.matches])
+
+  // Live deltas — empty Map until the first poll resolves, refreshes
+  // every 30s. Merge by fixture id; base bundle wins for anything
+  // the delta doesn't override (date/group/stage/etc.).
+  const liveById = useLiveFixtures()
+  const matches = useMemo(
+    () => mergeLiveDeltas(data.matches, liveById),
+    [data.matches, liveById],
+  )
+
+  const matchdays = useMemo(() => deriveMatchdayList(matches), [matches])
 
   // Pick the matchday that contains today, or the first/last one if
   // the tournament hasn't started / has ended.
   const initialMatchday = useMemo(
-    () => pickDefaultMatchday(data.matches, data.tournament),
-    [data.matches, data.tournament],
+    () => pickDefaultMatchday(matches, data.tournament),
+    [matches, data.tournament],
   )
   const [activeMd, setActiveMd] = useState<number>(initialMatchday)
 
@@ -61,8 +72,8 @@ export function MatchesTab({ data }: MatchesTabProps) {
   }, [])
 
   const matchesForMd = useMemo(
-    () => data.matches.filter((m) => m.matchday === activeMd),
-    [data.matches, activeMd],
+    () => matches.filter((m) => m.matchday === activeMd),
+    [matches, activeMd],
   )
   const groupedByDate = useMemo(() => groupByDate(matchesForMd), [matchesForMd])
 
@@ -244,6 +255,32 @@ function MatchRow({ match, teamMap }: { match: MatchFixture; teamMap: Map<string
 
 function buildTeamMap(teams: TeamRef[]): Map<string, TeamRef> {
   return new Map(teams.map((t) => [t.code, t]))
+}
+
+// Overlay live deltas onto the base fixture list. Returns a new
+// array — preserves base-bundle ordering + every non-live field.
+// Falls back to FIFA-TLA pair matching when the fixture id doesn't
+// resolve (different data sources occasionally drift on ids).
+function mergeLiveDeltas(
+  base: MatchFixture[],
+  liveById: Map<string, LiveFixtureDelta>,
+): MatchFixture[] {
+  if (liveById.size === 0) return base
+  const byPair = new Map<string, LiveFixtureDelta>()
+  for (const d of liveById.values()) {
+    byPair.set(`${d.homeTeamCode}|${d.awayTeamCode}`, d)
+  }
+  return base.map((m) => {
+    const delta = liveById.get(m.id) ?? byPair.get(`${m.homeCode}|${m.awayCode}`)
+    if (!delta) return m
+    return {
+      ...m,
+      status: delta.status,
+      minute: delta.minute ?? undefined,
+      homeScore: delta.homeScore,
+      awayScore: delta.awayScore,
+    }
+  })
 }
 
 function deriveMatchdayList(

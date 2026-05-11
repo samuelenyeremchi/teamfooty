@@ -1,26 +1,27 @@
 #!/usr/bin/env tsx
 // scripts/lookup-api-football-team-ids.ts
 //
-// One-shot operator script that hits api-football's /teams?search=
-// endpoint for every nation in WC_2026_NATIONS missing apiFootballTeamId,
-// then prints the resolved IDs as ready-to-paste edits for scripts/scrape/
-// common.ts. Doesn't mutate the file directly (the nation list is
-// hand-curated TypeScript; safer to paste than autogenerate).
+// One-shot operator script that pulls all 48 WC 2026 teams from
+// api-football in a single call (GET /teams?league=1&season=2026)
+// and cross-references against WC_2026_NATIONS. Prints:
+//   - apiFootballTeamId for each nation, ready to paste back into
+//     scripts/scrape/common.ts
+//   - Any nations in our list that DON'T show up on api-football's
+//     roster (likely typo / wrong qualifier)
+//   - Any teams api-football returns that DON'T appear in our list
+//     (likely operator missed a qualifier or naming mismatch)
+//
+// Doesn't mutate common.ts directly — hand-curated TypeScript is safer
+// to paste than autogenerate.
 //
 // Usage:
 //   API_FOOTBALL_KEY=... npx tsx scripts/lookup-api-football-team-ids.ts
-//
-// Output format (one per line for each missing nation):
-//   <ISO>  apiFootballTeamId: <id>   (matched: "<api name>", country: "<api country>")
-//
-// If multiple national-team results come back for a nation (e.g., W/U21
-// teams polluting the search), the script picks the row whose `country`
-// matches the nation name and `national=true`. False positives are
-// flagged so the operator can spot-check.
 
 import { WC_2026_NATIONS } from "./scrape/common"
 
 const API_BASE = "https://v3.football.api-sports.io"
+const WC_LEAGUE_ID = 1
+const WC_SEASON = 2026
 
 interface TeamsResponse {
   response: Array<{
@@ -34,11 +35,26 @@ interface TeamsResponse {
   }>
 }
 
-async function fetchTeams(apiKey: string, query: string): Promise<TeamsResponse> {
-  const url = `${API_BASE}/teams?search=${encodeURIComponent(query)}`
-  const res = await fetch(url, { headers: { "x-apisports-key": apiKey } })
-  if (!res.ok) throw new Error(`api-football ${res.status} ${res.statusText} (search ${query})`)
-  return (await res.json()) as TeamsResponse
+function normalizeForMatch(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "")
+}
+
+/** Lookup table for api-football → our-name normalisation. Add here when
+ *  api-football's `name`/`country` doesn't match our `name` after the
+ *  diacritic-strip + alphanumeric squeeze. */
+const NAME_ALIASES: Record<string, string> = {
+  "korearepublic": "southkorea",
+  "drcongo": "drcongo",
+  "republicofireland": "ireland",
+}
+
+function nationMatchKey(s: string): string {
+  const n = normalizeForMatch(s)
+  return NAME_ALIASES[n] ?? n
 }
 
 async function main() {
@@ -48,42 +64,60 @@ async function main() {
     process.exit(1)
   }
 
-  const missing = WC_2026_NATIONS.filter((n) => !n.apiFootballTeamId)
-  if (missing.length === 0) {
-    console.log("All nations already have apiFootballTeamId. Nothing to do.")
-    return
+  console.log(`Fetching all WC ${WC_SEASON} teams from api-football…\n`)
+  const res = await fetch(
+    `${API_BASE}/teams?league=${WC_LEAGUE_ID}&season=${WC_SEASON}`,
+    { headers: { "x-apisports-key": apiKey } },
+  )
+  if (!res.ok) {
+    console.error(`api-football ${res.status} ${res.statusText}`)
+    process.exit(1)
+  }
+  const data = (await res.json()) as TeamsResponse
+  const apiTeams = data.response
+  console.log(`api-football returned ${apiTeams.length} teams.\n`)
+
+  // Build lookup by normalised name.
+  const apiByKey = new Map<string, (typeof apiTeams)[number]["team"]>()
+  for (const r of apiTeams) {
+    apiByKey.set(nationMatchKey(r.team.name), r.team)
   }
 
-  console.log(`Looking up ${missing.length} nations…\n`)
+  const matched: { code: string; name: string; apiId: number; apiName: string }[] = []
+  const unmatchedFromSeed: { code: string; name: string }[] = []
 
-  for (const nation of missing) {
-    try {
-      const data = await fetchTeams(apiKey, nation.name)
-      const candidates = data.response.filter((r) => r.team.national)
-
-      // Prefer exact-country match; fall back to first national result.
-      const exact = candidates.find(
-        (r) => r.team.country.toLowerCase() === nation.name.toLowerCase(),
-      )
-      const pick = exact ?? candidates[0]
-
-      if (!pick) {
-        console.log(`${nation.code}  // NO RESULT — search "${nation.name}" returned no national teams`)
-      } else {
-        const flag = exact ? "" : "  ⚠ no exact country match"
-        console.log(
-          `${nation.code}  apiFootballTeamId: ${pick.team.id}` +
-          `   (matched: "${pick.team.name}", country: "${pick.team.country}")${flag}`,
-        )
-      }
-    } catch (err) {
-      console.log(`${nation.code}  // ERROR — ${String(err)}`)
+  for (const nation of WC_2026_NATIONS) {
+    const key = nationMatchKey(nation.name)
+    const apiTeam = apiByKey.get(key)
+    if (apiTeam) {
+      matched.push({ code: nation.code, name: nation.name, apiId: apiTeam.id, apiName: apiTeam.name })
+      apiByKey.delete(key) // remove so leftover = unmatched-from-api
+    } else {
+      unmatchedFromSeed.push({ code: nation.code, name: nation.name })
     }
-    // Courtesy throttle — paid tier is 7500/day but ≤20/min is safer
-    await new Promise((r) => setTimeout(r, 3_000))
   }
 
-  console.log(`\nDone. Paste these into scripts/scrape/common.ts as apiFootballTeamId on each row.`)
+  console.log("=== MATCHED ===  (paste each apiFootballTeamId into common.ts)\n")
+  for (const m of matched) {
+    const note = m.name === m.apiName ? "" : `   (api name: "${m.apiName}")`
+    console.log(`${m.code}  apiFootballTeamId: ${m.apiId}${note}`)
+  }
+
+  if (unmatchedFromSeed.length > 0) {
+    console.log("\n=== IN OUR LIST BUT NOT IN API-FOOTBALL ===  (likely wrong qualifier or naming mismatch)\n")
+    for (const u of unmatchedFromSeed) {
+      console.log(`${u.code}  ${u.name}`)
+    }
+  }
+
+  if (apiByKey.size > 0) {
+    console.log("\n=== IN API-FOOTBALL BUT NOT IN OUR LIST ===  (likely operator missed adding this nation)\n")
+    for (const [, team] of apiByKey) {
+      console.log(`(id ${team.id})  ${team.name} — country: ${team.country}`)
+    }
+  }
+
+  console.log(`\nSummary: ${matched.length} matched / ${unmatchedFromSeed.length} unmatched seed / ${apiByKey.size} unmatched api`)
 }
 
 if (require.main === module) {

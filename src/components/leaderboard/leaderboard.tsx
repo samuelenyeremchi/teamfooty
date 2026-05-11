@@ -353,12 +353,12 @@ export function Leaderboard({
           />
         )}
 
-        {/* Prize Distribution — full payout curve under the rankings.
-            Renders on Overall tab only (per-round tabs don't have a
-            settlement pool yet) and only when there's an accrued pool
-            with at least one paid place. */}
-        {tab === TOTAL_TAB && effPool && effPool.accruedUsdc > 0 && placesPaid > 0 && (
-          <PrizeDistribution pool={effPool.accruedUsdc} placesPaid={placesPaid} />
+        {/* Reward Distribution — card-based ladder under the rankings.
+            Renders on Overall tab whenever there's at least one paid
+            place. Season Zero rewards are cards + packs, NOT cash —
+            the ladder doesn't take a dollar pool. */}
+        {tab === TOTAL_TAB && placesPaid > 0 && (
+          <PrizeDistribution placesPaid={placesPaid} />
         )}
       </div>
     </>

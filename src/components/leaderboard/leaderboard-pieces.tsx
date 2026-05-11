@@ -28,11 +28,11 @@
 
 import Link from "next/link"
 import { Trophy } from "lucide-react"
-import { cn, formatCurrency } from "@/lib/utils"
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import { WORLD_CUP_START, getCountdown } from "@/lib/utils"
-import { computePayouts, estimateUserShare } from "@/lib/payout-curve"
+import { estimateUserShare } from "@/lib/payout-curve"
 
 export interface LeaderboardEntry {
   rank: number
@@ -305,88 +305,105 @@ export function PreTournamentState({ hasClaimed }: { hasClaimed: boolean }) {
   )
 }
 
-// Prize Distribution table — collapses the per-rank payouts into the
-// natural SLAB ranges from payout-curve.ts so users see the curve
-// shape without scrolling through 500 individual rows. Rank "1" gets
-// its own row (highlight); the long tail collapses to ranges.
+// Reward Distribution table — Season Zero (WC '26) pays in exclusive
+// packs + Elite cards, NOT cash. The earlier dollar-curve version
+// implied a USDC payout that doesn't exist this season. Reward tiers
+// here are the canonical card ladder; the per-tier slabs mirror the
+// SLAB shape in payout-curve.ts so the curve is consistent with the
+// cash split that S26/27 will switch to.
 //
-// Pool figure here is the eventual settlement pool — pre-WC the
-// accrued snapshot, scaled by stage% upstream if desired. We render
-// regardless of stage so users can preview "if the WC ended right
-// now…" payouts.
+// `placesPaid` is the only input — pool size + dollar curve aren't
+// referenced because the reward is fixed per tier, not proportional.
+
+interface CardRewardTier {
+  /** 1-indexed inclusive bounds on rank. */
+  from: number
+  to: number
+  /** Headline reward label rendered on the right column. */
+  reward: string
+  /** Optional one-line elaboration shown under the row label. */
+  sub?: string
+}
+
+// Tier 1 = "Trophy" winner. Tier 7 catches the long tail past 1000 so
+// even tail ranks see SOMETHING (a starter pack), keeping competitive
+// motivation alive for users who finish mid-pack. Numbers chosen to
+// be aspirational without diluting the top-tier scarcity.
+const REWARD_LADDER: CardRewardTier[] = [
+  { from: 1,    to: 1,    reward: "1-of-1 Limited Elite", sub: "Trophy pack + signed card art" },
+  { from: 2,    to: 3,    reward: "3 Elite cards",        sub: "+ Exclusive WC pack" },
+  { from: 4,    to: 10,   reward: "1 Elite card",          sub: "+ 2 Exclusive packs" },
+  { from: 11,   to: 50,   reward: "3 Exclusive packs" },
+  { from: 51,   to: 500,  reward: "1 Exclusive pack" },
+  { from: 501,  to: 1000, reward: "1 Standard pack" },
+]
+
 export function PrizeDistribution({
-  pool,
   placesPaid,
 }: {
-  pool: number
   placesPaid: number
 }) {
-  if (pool <= 0 || placesPaid <= 0) return null
-  const payouts = computePayouts(pool, placesPaid)
-  if (payouts.length === 0) return null
+  if (placesPaid <= 0) return null
 
-  // Bucket consecutive ranks sharing the same payout. The slab table
-  // already groups them by design — this collapses the result into
-  // ≤ 6 readable rows even at maximum tier sizes.
-  type Bucket = { fromRank: number; toRank: number; amount: number }
-  const buckets: Bucket[] = []
-  for (const p of payouts) {
-    const last = buckets[buckets.length - 1]
-    if (last && Math.abs(last.amount - p.amountUsdc) < 0.01) {
-      last.toRank = p.rank
-    } else {
-      buckets.push({ fromRank: p.rank, toRank: p.rank, amount: p.amountUsdc })
-    }
-  }
-
-  const totalPaid = payouts.reduce((s, p) => s + p.amountUsdc, 0)
+  // Truncate the ladder to whatever range placesPaid actually pays.
+  const tiers = REWARD_LADDER
+    .filter((t) => t.from <= placesPaid)
+    .map((t) => ({ ...t, to: Math.min(t.to, placesPaid) }))
+  if (tiers.length === 0) return null
 
   return (
     <section className="tf-card overflow-hidden">
       <header className="px-4 py-3 border-b border-border-subtle flex items-baseline justify-between gap-3">
         <div>
-          <div className="eyebrow text-[10px] tracking-[0.14em]">Prize Distribution</div>
-          <div className="font-display text-base mt-0.5">If settled today</div>
+          <div className="eyebrow text-[10px] tracking-[0.14em]">Reward Distribution</div>
+          <div className="font-display text-base mt-0.5">Season Zero · Cards + Packs</div>
         </div>
         <div className="text-right">
-          <div className="mono text-[10px] uppercase tracking-[0.12em] text-text-quaternary">Pool</div>
-          <div className="serif tab text-base text-text-primary mt-0.5">{formatCurrency(totalPaid)}</div>
+          <div className="mono text-[10px] uppercase tracking-[0.12em] text-text-quaternary">Paid places</div>
+          <div className="serif tab text-base text-text-primary mt-0.5">{placesPaid.toLocaleString()}</div>
         </div>
       </header>
       <div className="divide-y divide-border-subtle">
-        {buckets.map((b) => {
-          const rangeLabel = b.fromRank === b.toRank
-            ? `#${b.fromRank}`
-            : `#${b.fromRank}–${b.toRank.toLocaleString()}`
-          const places = b.toRank - b.fromRank + 1
+        {tiers.map((t) => {
+          const rangeLabel = t.from === t.to
+            ? `#${t.from}`
+            : `#${t.from}–${t.to.toLocaleString()}`
+          const places = t.to - t.from + 1
           return (
-            <div key={`${b.fromRank}-${b.toRank}`} className="flex items-center justify-between px-4 py-2.5">
-              <div className="flex items-baseline gap-2">
-                <span
-                  className={cn(
-                    "serif tab text-sm shrink-0",
-                    b.fromRank === 1 ? "text-[var(--rank-worldclass)]"
-                      : b.fromRank === 2 ? "text-[var(--rank-squad)]"
-                      : b.fromRank === 3 ? "text-[#c68456]"
-                      : "text-text-secondary",
-                  )}
-                >
-                  {rangeLabel}
-                </span>
-                {places > 1 && (
-                  <span className="mono text-[10px] uppercase tracking-[0.12em] text-text-quaternary">
-                    {places} places · each
+            <div key={`${t.from}-${t.to}`} className="flex items-start justify-between gap-3 px-4 py-2.5">
+              <div className="flex flex-col min-w-0">
+                <div className="flex items-baseline gap-2">
+                  <span
+                    className={cn(
+                      "serif tab text-sm shrink-0",
+                      t.from === 1 ? "text-[var(--rank-worldclass)]"
+                        : t.from === 2 ? "text-[var(--rank-squad)]"
+                        : t.from === 3 ? "text-[#c68456]"
+                        : "text-text-secondary",
+                    )}
+                  >
+                    {rangeLabel}
                   </span>
+                  {places > 1 && (
+                    <span className="mono text-[10px] uppercase tracking-[0.12em] text-text-quaternary">
+                      {places} places · each
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="text-sm text-text-primary font-semibold leading-tight">{t.reward}</div>
+                {t.sub && (
+                  <div className="mono text-[10px] uppercase tracking-[0.10em] text-text-quaternary mt-0.5">{t.sub}</div>
                 )}
               </div>
-              <div className="serif tab text-sm text-text-primary">{formatCurrency(b.amount)}</div>
             </div>
           )
         })}
       </div>
       <footer className="px-4 py-2.5 border-t border-border-subtle">
         <p className="mono text-[10px] uppercase tracking-[0.12em] text-text-quaternary">
-          {payouts.length.toLocaleString()} paid places · $1 minimum payout
+          Season Zero · cash payouts begin S26/27
         </p>
       </footer>
     </section>

@@ -171,17 +171,29 @@ async function downloadAndParseCSV(localPath: string | null): Promise<CsvPlayer[
 
   const lines = text.split("\n")
   const header = parseCSVRow(lines[0])
-  const idx = (col: string) => header.indexOf(col)
-  const iShort = idx("short_name")
-  const iLong = idx("long_name")
-  const iNat = idx("nationality_name")
-  const iOvr = idx("overall")
-  const iPac = idx("pace")
-  const iSho = idx("shooting")
-  const iPas = idx("passing")
-  const iDri = idx("dribbling")
-  const iDef = idx("defending")
-  const iPhy = idx("physic")
+  // First-match-wins over a set of plausible column names. Lets us
+  // read both rovnez/ismailoksuz format (short_name / long_name /
+  // nationality_name / overall / pace / shooting / physic) AND
+  // flynn28's format (Name / Nation / OVR / PAC / SHO / PHY). Some
+  // datasets only ship one Name column — we fall back to using it
+  // for both short and long.
+  const idxOf = (...names: string[]): number => {
+    for (const n of names) {
+      const i = header.indexOf(n)
+      if (i >= 0) return i
+    }
+    return -1
+  }
+  const iShort = idxOf("short_name", "Name")
+  const iLong = idxOf("long_name", "Name")    // fall back to Name when no long form
+  const iNat = idxOf("nationality_name", "Nation", "Country")
+  const iOvr = idxOf("overall", "OVR", "Overall")
+  const iPac = idxOf("pace", "PAC", "Pace")
+  const iSho = idxOf("shooting", "SHO", "Shooting")
+  const iPas = idxOf("passing", "PAS", "Passing")
+  const iDri = idxOf("dribbling", "DRI", "Dribbling")
+  const iDef = idxOf("defending", "DEF", "Defending")
+  const iPhy = idxOf("physic", "PHY", "Physical")
   if ([iShort, iLong, iNat, iOvr, iPac, iSho, iPas, iDri, iDef, iPhy].some((i) => i < 0)) {
     throw new Error(`CSV missing expected columns. Got header: ${header.slice(0, 50).join(",")}`)
   }

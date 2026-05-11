@@ -92,12 +92,13 @@ export async function GET(req: NextRequest) {
       .sort((a, b) => b.formPoints - a.formPoints)
       .slice(0, limit)
 
-    return NextResponse.json({
-      players: ranked,
-      windowSlots,
-      fromMatchday,
-      toMatchday: maxMatchday,
-    })
+    return NextResponse.json(
+      { players: ranked, windowSlots, fromMatchday, toMatchday: maxMatchday },
+      // Practice cron writes new match_scores every 30 min; a 60s
+      // CDN cache + 5min stale-while-revalidate keeps the dashboard
+      // snappy without serving truly stale rankings.
+      { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } },
+    )
   } catch (err) {
     logger.error("[in-form] GET error", { error: err instanceof Error ? err.message : String(err) })
     return NextResponse.json({ players: [], windowSlots, fromMatchday: null, toMatchday: null })

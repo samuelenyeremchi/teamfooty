@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { ALL_PLAYERS } from "@/data/players"
-import type { Player } from "@/types"
+import type { Player, Position } from "@/types"
 import { logger } from "@/lib/logger"
 import { errorResponse } from "@/lib/api-errors"
 import { requireAdmin } from "@/lib/admin-auth"
@@ -61,6 +61,33 @@ interface BotCard {
   is_listed?: boolean
 }
 
+// Module-level lookups — single ALL_PLAYERS scan per process instead
+// of a linear search on every ratingOf/positionOf call deep inside the
+// per-bot loops.
+const PLAYER_BY_ID = new Map<string, Player>(ALL_PLAYERS.map((p) => [p.id, p]))
+const ratingOf = (c: BotCard): number => PLAYER_BY_ID.get(c.player_id)?.rating ?? 0
+const positionOf = (c: BotCard): Position | null => PLAYER_BY_ID.get(c.player_id)?.position ?? null
+
+// Pick specs for the 5 stat comps. Per-bot picks are top-N from the
+// bot's pool sorted preferred-position first, then by rating. When
+// the bot has no preferred-position cards the same sort still
+// returns the top-rated of any position (so every bot ends up with
+// picks across every comp, just less optimized for the comp's stat
+// focus).
+interface StatCompPickSpec {
+  compId: string
+  preferred: Position[]
+  starterSlots: number
+  benchSlots: number
+}
+const STAT_COMP_PICK_SPECS: StatCompPickSpec[] = [
+  { compId: "wc2026-cristianos", preferred: ["FWD", "MID"], starterSlots: 3, benchSlots: 2 },
+  { compId: "wc2026-lionels",    preferred: ["MID", "FWD"], starterSlots: 3, benchSlots: 2 },
+  { compId: "wc2026-lukas",      preferred: ["MID", "FWD"], starterSlots: 3, benchSlots: 2 },
+  { compId: "wc2026-ngolos",     preferred: ["DEF", "MID"], starterSlots: 3, benchSlots: 2 },
+  { compId: "wc2026-thibauts",   preferred: ["GK"],         starterSlots: 2, benchSlots: 1 },
+]
+
 /** Pick a valid 1-3-3-1 squad from a bot's cards. Returns slot
  *  assignments + captain. Returns null if the card pool doesn't
  *  contain enough positions to fill the formation. */
@@ -69,12 +96,11 @@ function buildBotSquad(cards: BotCard[]): {
 } | null {
   const byPos = { GK: [] as BotCard[], DEF: [] as BotCard[], MID: [] as BotCard[], FWD: [] as BotCard[] }
   for (const c of cards) {
-    const player = ALL_PLAYERS.find((p) => p.id === c.player_id)
-    if (!player) continue
-    byPos[player.position].push(c)
+    const pos = positionOf(c)
+    if (!pos) continue
+    byPos[pos].push(c)
   }
   // Sort each position pool by rating desc so the bot picks its best.
-  const ratingOf = (c: BotCard): number => ALL_PLAYERS.find((p) => p.id === c.player_id)?.rating ?? 0
   for (const k of Object.keys(byPos) as (keyof typeof byPos)[]) {
     byPos[k].sort((a, b) => ratingOf(b) - ratingOf(a))
   }
@@ -249,28 +275,10 @@ export async function POST(req: NextRequest) {
     //    scoring cron reads from that bucket every slot. This costs 1 row
     //    per bot per stat comp instead of N × slots.
     //
-    //    Position preferences mirror the comp's stat focus — Ngolo's wants
-    //    defenders, Thibaut's wants GKs (position-locked), etc. Fall back
-    //    to highest-rated of any position if the preferred pool is too
-    //    small.
+    //    Spec lives at module level so the pick generation is a pure
+    //    transform of (bot cards, spec) — no hidden capture from the
+    //    request scope.
     let picksCreated = 0
-    const STAT_COMP_PICK_SPECS: Array<{
-      compId: string
-      preferred: Array<keyof typeof playersByPos>
-      starterSlots: number
-      benchSlots: number
-      starterKey: "pick_1" | "pick_2" | "pick_3"
-    }> = [
-      { compId: "wc2026-cristianos", preferred: ["FWD", "MID"],            starterSlots: 3, benchSlots: 2, starterKey: "pick_1" },
-      { compId: "wc2026-lionels",    preferred: ["MID", "FWD"],            starterSlots: 3, benchSlots: 2, starterKey: "pick_1" },
-      { compId: "wc2026-lukas",      preferred: ["MID", "FWD"],            starterSlots: 3, benchSlots: 2, starterKey: "pick_1" },
-      { compId: "wc2026-ngolos",     preferred: ["DEF", "MID"],            starterSlots: 3, benchSlots: 2, starterKey: "pick_1" },
-      { compId: "wc2026-thibauts",   preferred: ["GK"],                    starterSlots: 2, benchSlots: 1, starterKey: "pick_1" },
-    ]
-    const ratingOf = (c: BotCard): number => ALL_PLAYERS.find((p) => p.id === c.player_id)?.rating ?? 0
-    const positionOf = (c: BotCard): "GK" | "DEF" | "MID" | "FWD" | null =>
-      ALL_PLAYERS.find((p) => p.id === c.player_id)?.position ?? null
-
     for (const bot of bots) {
       const botCards = allBotCards.filter((c) => c.owner_id === bot.id)
       if (botCards.length === 0) continue

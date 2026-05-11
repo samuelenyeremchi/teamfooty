@@ -30,6 +30,16 @@ import { logger } from "@/lib/logger"
 
 export const maxDuration = 60
 
+// Cap on slots advanced per cron tick. Each advancement runs the full
+// scoring recompute over every active comp, which at WC scale costs
+// roughly 2-4s on Supabase free tier. With maxDuration=60s and a
+// safety margin for network + cold-start overhead, six slots is
+// comfortably under the cliff. The remainder gets picked up by the
+// next scheduled tick (every 30 min), so a 24-slot backlog drains in
+// at most 4 ticks (~2h) — fine for a backfill scenario, and at steady
+// state only one or two slots are due per tick.
+const MAX_SLOTS_PER_TICK = 6
+
 function authorize(req: NextRequest): boolean {
   const cronSecret = process.env.CRON_SECRET
   if (!cronSecret) return false
@@ -78,6 +88,13 @@ export async function GET(req: NextRequest) {
   // computed from started_at — no need to populate a per-slot map.
   const advanced: number[] = []
   for (let slot = run.last_advanced_matchday + 1; slot < TOTAL_PRACTICE_SLOTS; slot++) {
+    if (advanced.length >= MAX_SLOTS_PER_TICK) {
+      logger.info("[practice-tournament] tick cap reached — remaining slots defer to next run", {
+        advancedCount: advanced.length,
+        nextSlot: slot,
+      })
+      break
+    }
     const scheduledAt = scheduledTimeForSlot(startTime, slot)
     if (scheduledAt > now) break    // future — wait
 
@@ -92,11 +109,18 @@ export async function GET(req: NextRequest) {
   }
 
   if (advanced.length > 0) {
+    // Guarded write: only update the watermark when our new value is
+    // strictly greater than what's already on disk. Prevents a slower
+    // concurrent run from rolling the watermark backwards if a faster
+    // run wrote ahead of us. (The .lt filter is applied server-side
+    // by Supabase, so the WHERE clause runs in the same statement as
+    // the UPDATE — no read-modify-write race.)
     const newWatermark = Math.max(...advanced, run.last_advanced_matchday)
     const { error: updErr } = await db
       .from("practice_runs")
       .update({ last_advanced_matchday: newWatermark })
       .eq("id", run.id)
+      .lt("last_advanced_matchday", newWatermark)
     if (updErr) {
       logger.error("[practice-tournament] watermark write failed", { error: updErr.message })
     }

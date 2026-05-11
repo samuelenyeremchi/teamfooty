@@ -151,7 +151,13 @@ export async function GET(req: NextRequest) {
       .sort((a, b) => b.axisScore - a.axisScore)
       .slice(0, limit)
 
-    return NextResponse.json({ players: ranked, axis, period, limit })
+    return NextResponse.json(
+      { players: ranked, axis, period, limit },
+      // Cron writes every 30 min; the per-axis ranking changes slowly.
+      // Mirror /api/players/in-form's cache so dashboard mounts share
+      // a CDN hit when the axis dropdown toggles.
+      { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } },
+    )
   } catch (err) {
     logger.error("[top-stats] GET error", { error: err instanceof Error ? err.message : String(err) })
     return NextResponse.json({ players: [], axis, period })

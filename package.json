@@ -21,6 +21,7 @@
     "enrich:sofifa": "tsx scripts/enrich-from-sofifa.ts",
     "override:stars": "tsx scripts/apply-star-overrides.ts",
     "enrich:sofifa-browser": "tsx scripts/enrich-from-sofifa-browser.ts",
+    "enrich:fc26": "tsx scripts/enrich-from-fc26-csv.ts",
     "smoke:api-football-ratings": "tsx scripts/smoke-test-api-football-ratings.ts"
   },
   "dependencies": {

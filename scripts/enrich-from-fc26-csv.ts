@@ -1,0 +1,280 @@
+#!/usr/bin/env tsx
+// scripts/enrich-from-fc26-csv.ts
+//
+// THE solution to the ratings problem. Pulls a public FC 26 player
+// CSV (~18k rows, all EA FC 26 attributes incl. overall + the 6-stat
+// breakdown), matches against our wc26-provisional.json seed by
+// (nationality, normalized name), and overwrites rating + stats +
+// rank with the real EA values.
+//
+// CSV source:
+//   https://raw.githubusercontent.com/ismailoksuz/EAFC26-DataHub/main/data/players.csv
+//   ~30 MB, no auth required. Sourced from Kaggle's
+//   rovnez/fc-26-fifa-26-player-data (FC 26 release Sep 2025).
+//
+// Columns we read: short_name, long_name, nationality_name, overall,
+// pace, shooting, passing, dribbling, defending, physic.
+//
+// Match strategy:
+//   1. (nationality_normalized, long_name_normalized)
+//   2. (nationality_normalized, short_name_normalized)
+//   3. (nationality_normalized, last_token of long_name)
+// Unmatched players keep their existing (heuristic or override) values.
+//
+// Run:
+//   npm run enrich:fc26
+//   npm run enrich:fc26 -- --dry-run
+
+import { config as loadEnv } from "dotenv"
+import * as fs from "node:fs"
+import * as path from "node:path"
+loadEnv({ path: path.resolve(process.cwd(), ".env.local") })
+
+const CSV_URL = "https://raw.githubusercontent.com/ismailoksuz/EAFC26-DataHub/main/data/players.csv"
+const SEED_PATH = path.resolve(process.cwd(), "src/data/wc26-provisional.json")
+const REPORT_PATH = path.resolve(process.cwd(), "data-raw/fc26-enrich-report.json")
+
+type Position = "GK" | "DEF" | "MID" | "FWD"
+type PlayerRank = "world-class" | "elite" | "first-team" | "squad-player"
+interface PlayerStats {
+  pace: number; shooting: number; passing: number
+  dribbling: number; defending: number; physical: number
+}
+interface Player {
+  id: string
+  name: string
+  shortName: string
+  nationality: string
+  nationalityCode: string
+  position: Position
+  rank: PlayerRank
+  rating: number
+  stats: PlayerStats
+  apiFootballId?: number
+  jerseyNumber?: number
+  fc26Enriched?: boolean
+  [key: string]: unknown
+}
+
+function ratingToRank(r: number): PlayerRank {
+  if (r >= 87) return "world-class"
+  if (r >= 82) return "elite"
+  if (r >= 75) return "first-team"
+  return "squad-player"
+}
+
+function normalize(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[.\-']/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase()
+}
+
+function lastToken(s: string): string {
+  const parts = normalize(s).split(/\s+/).filter(Boolean)
+  return parts[parts.length - 1] ?? ""
+}
+
+// CSV nationality names → our seed nationality names. CSV uses some
+// alternate forms; we map them so both sides land on the same key.
+const NATIONALITY_ALIASES: Record<string, string> = {
+  "korea republic": "south korea",
+  "ivory coast": "ivory coast",     // identity, both sides agree
+  "cote d ivoire": "ivory coast",   // some CSVs use this
+  "czech republic": "czechia",
+  "dr congo": "dr congo",
+  "democratic republic of the congo": "dr congo",
+  "congo dr": "dr congo",
+  "turkey": "turkiye",
+  "türkiye": "turkiye",
+  "bosnia and herzegovina": "bosnia and herzegovina",
+}
+
+function normalizeNation(s: string): string {
+  const n = normalize(s)
+  return NATIONALITY_ALIASES[n] ?? n
+}
+
+/**
+ * Minimal RFC-4180-ish CSV row parser. Handles quoted fields with
+ * embedded commas + escaped double-quotes. Returns a string array
+ * per row.
+ */
+function parseCSVRow(line: string): string[] {
+  const out: string[] = []
+  let cur = ""
+  let inQuote = false
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i]
+    if (inQuote) {
+      if (c === '"' && line[i + 1] === '"') {
+        cur += '"'
+        i++
+      } else if (c === '"') {
+        inQuote = false
+      } else {
+        cur += c
+      }
+    } else {
+      if (c === '"') inQuote = true
+      else if (c === ",") { out.push(cur); cur = "" }
+      else cur += c
+    }
+  }
+  out.push(cur)
+  return out
+}
+
+interface CsvPlayer {
+  shortName: string
+  longName: string
+  nationality: string
+  overall: number
+  pace: number
+  shooting: number
+  passing: number
+  dribbling: number
+  defending: number
+  physic: number
+}
+
+async function downloadAndParseCSV(): Promise<CsvPlayer[]> {
+  console.log("Downloading FC 26 CSV (~30 MB)…")
+  const res = await fetch(CSV_URL)
+  if (!res.ok) throw new Error(`CSV fetch failed: ${res.status} ${res.statusText}`)
+  const text = await res.text()
+  console.log(`Downloaded ${(text.length / 1_000_000).toFixed(1)} MB. Parsing…`)
+
+  const lines = text.split("\n")
+  const header = parseCSVRow(lines[0])
+  const idx = (col: string) => header.indexOf(col)
+  const iShort = idx("short_name")
+  const iLong = idx("long_name")
+  const iNat = idx("nationality_name")
+  const iOvr = idx("overall")
+  const iPac = idx("pace")
+  const iSho = idx("shooting")
+  const iPas = idx("passing")
+  const iDri = idx("dribbling")
+  const iDef = idx("defending")
+  const iPhy = idx("physic")
+  if ([iShort, iLong, iNat, iOvr, iPac, iSho, iPas, iDri, iDef, iPhy].some((i) => i < 0)) {
+    throw new Error(`CSV missing expected columns. Got header: ${header.slice(0, 50).join(",")}`)
+  }
+
+  const players: CsvPlayer[] = []
+  for (let li = 1; li < lines.length; li++) {
+    const line = lines[li]
+    if (!line.trim()) continue
+    const row = parseCSVRow(line)
+    if (row.length < header.length / 2) continue   // truncated row
+    const overall = Number(row[iOvr])
+    if (!Number.isFinite(overall) || overall < 40) continue
+    players.push({
+      shortName: row[iShort],
+      longName: row[iLong],
+      nationality: row[iNat],
+      overall,
+      pace: Number(row[iPac]) || 50,
+      shooting: Number(row[iSho]) || 50,
+      passing: Number(row[iPas]) || 50,
+      dribbling: Number(row[iDri]) || 50,
+      defending: Number(row[iDef]) || 50,
+      physic: Number(row[iPhy]) || 50,
+    })
+  }
+  console.log(`Parsed ${players.length} CSV players.`)
+  return players
+}
+
+async function main() {
+  const dryRun = process.argv.includes("--dry-run")
+
+  if (!fs.existsSync(SEED_PATH)) {
+    console.error(`seed missing: ${SEED_PATH} — run \`npm run seed:api-football\` first.`)
+    process.exit(1)
+  }
+  const seed = JSON.parse(fs.readFileSync(SEED_PATH, "utf-8")) as Player[]
+  if (!Array.isArray(seed) || seed.length === 0) {
+    console.error("seed is empty — run `npm run seed:api-football` first.")
+    process.exit(1)
+  }
+
+  const csvPlayers = await downloadAndParseCSV()
+
+  // Build lookups by (nation, key).
+  const byLong = new Map<string, CsvPlayer>()
+  const byShort = new Map<string, CsvPlayer>()
+  const byLast = new Map<string, CsvPlayer[]>()
+  for (const p of csvPlayers) {
+    const nat = normalizeNation(p.nationality)
+    byLong.set(`${nat}|${normalize(p.longName)}`, p)
+    byShort.set(`${nat}|${normalize(p.shortName)}`, p)
+    const lastKey = `${nat}|${lastToken(p.longName)}`
+    const list = byLast.get(lastKey) ?? []
+    list.push(p)
+    byLast.set(lastKey, list)
+  }
+
+  let enriched = 0
+  let unmatched = 0
+  const unmatchedSample: { name: string; nationality: string }[] = []
+
+  for (const p of seed) {
+    const nat = normalizeNation(p.nationality)
+    const longKey = `${nat}|${normalize(p.name)}`
+    const shortKey = `${nat}|${normalize(p.shortName)}`
+    let match = byLong.get(longKey) ?? byShort.get(longKey) ?? byShort.get(shortKey)
+    if (!match) {
+      const lastKey = `${nat}|${lastToken(p.name)}`
+      const candidates = byLast.get(lastKey) ?? []
+      if (candidates.length === 1) match = candidates[0]
+      // If multiple, leave unmatched — could be wrong player
+    }
+    if (!match) {
+      unmatched++
+      if (unmatchedSample.length < 30) unmatchedSample.push({ name: p.name, nationality: p.nationality })
+      continue
+    }
+    p.rating = match.overall
+    p.rank = ratingToRank(match.overall)
+    p.stats = {
+      pace: match.pace,
+      shooting: match.shooting,
+      passing: match.passing,
+      dribbling: match.dribbling,
+      defending: match.defending,
+      physical: match.physic,
+    }
+    p.fc26Enriched = true
+    enriched++
+  }
+
+  console.log(`\n=== ENRICHMENT SUMMARY ===`)
+  console.log(`Seed players:     ${seed.length}`)
+  console.log(`Enriched:         ${enriched}`)
+  console.log(`Unmatched:        ${unmatched}`)
+  if (unmatchedSample.length > 0) {
+    console.log(`\nFirst 30 unmatched (typically transliteration / lower-tier players):`)
+    for (const u of unmatchedSample) console.log(`  ${u.nationality.padEnd(20)} ${u.name}`)
+  }
+
+  fs.mkdirSync(path.dirname(REPORT_PATH), { recursive: true })
+  fs.writeFileSync(REPORT_PATH, JSON.stringify({ enriched, unmatched, unmatchedSample }, null, 2) + "\n")
+  console.log(`Report: ${REPORT_PATH}`)
+
+  if (dryRun) {
+    console.log("\n--dry-run: not writing seed file")
+    return
+  }
+  fs.writeFileSync(SEED_PATH, JSON.stringify(seed, null, 2) + "\n")
+  console.log(`Wrote ${SEED_PATH}`)
+}
+
+main().catch((err) => {
+  console.error(err)
+  process.exit(1)
+})

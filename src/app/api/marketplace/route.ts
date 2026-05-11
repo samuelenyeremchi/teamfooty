@@ -144,9 +144,6 @@ const PUBLIC_POST_ACTIONS = new Set(["get-open-offers"])
 // POST /api/marketplace — authenticated actions (+ public reads)
 // ============================================
 export async function POST(req: NextRequest) {
-  const rl = await enforceRateLimit(req, "trade")
-  if (rl) return rl
-
   const db = getServiceClient()
   if (!db) return NextResponse.json({ error: "Database not configured" }, { status: 500 })
 
@@ -154,11 +151,29 @@ export async function POST(req: NextRequest) {
     const body = await req.json()
     const { action, userId } = body
 
-    // Only require auth for non-public actions
+    // Resolve identity for rate-limiting before applying the cap.
+    // Authenticated actions get a per-user bucket (privyId). Public
+    // actions fall back to IP. Done up-front so a CGNAT / office-wifi
+    // crowd doesn't share one global trade-rate bucket — the old
+    // ordering applied the limit before auth, which lumped every
+    // signed-in user behind the same NAT into one rate-limit pool.
+    let rateLimitIdentity: string | null = null
+    let auth: Awaited<ReturnType<typeof verifyAuth>> | null = null
     if (!PUBLIC_POST_ACTIONS.has(action)) {
-      const auth = await verifyAuth(req)
+      auth = await verifyAuth(req)
       if (!auth.authenticated) {
         return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: 401 })
+      }
+      rateLimitIdentity = auth.privyId ?? null
+    }
+    const rl = await enforceRateLimit(req, "trade", rateLimitIdentity)
+    if (rl) return rl
+
+    // Only require auth for non-public actions
+    if (!PUBLIC_POST_ACTIONS.has(action)) {
+      // auth resolved above; narrow non-null for the rest of this block.
+      if (!auth) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
       }
 
       if (!userId) return NextResponse.json({ error: "userId required" }, { status: 400 })

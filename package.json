@@ -19,7 +19,8 @@
     "lookup:api-football-team-ids": "tsx scripts/lookup-api-football-team-ids.ts",
     "seed:api-football": "tsx scripts/seed-from-api-football.ts",
     "enrich:sofifa": "tsx scripts/enrich-from-sofifa.ts",
-    "override:stars": "tsx scripts/apply-star-overrides.ts"
+    "override:stars": "tsx scripts/apply-star-overrides.ts",
+    "enrich:sofifa-browser": "tsx scripts/enrich-from-sofifa-browser.ts"
   },
   "dependencies": {
     "@privy-io/react-auth": "^3.18.0",
@@ -55,6 +56,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.2.2",
     "hardhat": "^2.22.17",
+    "playwright": "^1.49.0",
     "tailwindcss": "^4",
     "ts-node": "^10.9.2",
     "tsx": "^4.19.2",

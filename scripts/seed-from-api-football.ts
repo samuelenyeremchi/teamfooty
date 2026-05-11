@@ -150,8 +150,15 @@ function deriveShortName(name: string): string {
 
   // Disambiguate if the bare last token is a common surname.
   // Otherwise iconic single surname reads cleanly on the card.
-  const lastLower = parts[parts.length - 1].toLowerCase()
-  if (COMMON_SURNAMES.has(lastLower)) {
+  // Normalize diacritics before checking — "Martínez" must match
+  // "martinez" in COMMON_SURNAMES; otherwise we'd miss every Spanish
+  // / Portuguese / French surname that comes back accented from api-
+  // football.
+  const lastNormalized = parts[parts.length - 1]
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+  if (COMMON_SURNAMES.has(lastNormalized)) {
     const firstInitial = parts[0][0].toUpperCase()
     return `${firstInitial}. ${surname}`
   }

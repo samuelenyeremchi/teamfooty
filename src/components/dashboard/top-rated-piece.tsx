@@ -15,6 +15,7 @@
 
 import type { Player } from "@/types"
 import { RANK_LABELS, RANK_TIER } from "@/types"
+import { rankColor } from "@/components/ui/player-card"
 import { type PlayerBrowseStats, EMPTY_BROWSE_STATS } from "@/lib/player-browse-stats"
 import { getRelevantStats, type StatCell } from "@/components/marketplace/relevant-stats"
 import type { SortKey } from "@/components/marketplace/sort-menu"
@@ -34,7 +35,7 @@ export function TopRatedPiece({ player, sortBy, stats, onClick, disabled }: TopR
   // looking at the player's points for whatever axis is selected.
   const cells: StatCell[] = getRelevantStats(sortBy, player.position, player.subPosition, stats ?? EMPTY_BROWSE_STATS)
     .map((c) => (c.label === "Stat Points" || c.label === "Match Points") ? { ...c, label: "Points" } : c)
-  const rankVar = `var(--rank-${player.rank.replace(/-/g, "")})`
+  const rankVar = rankColor(player.rank)
   return (
     <button
       type="button"

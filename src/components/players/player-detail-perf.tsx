@@ -16,6 +16,7 @@
 
 import { X as XIcon } from "lucide-react"
 import type { PlayerRank } from "@/types"
+import { rankColor } from "@/components/ui/player-card"
 import { cn } from "@/lib/utils"
 import type { MatchLogEvent } from "@/types"
 
@@ -41,7 +42,7 @@ export function PerformanceLogBars({
   // Bars scale to the absolute max — gives negative bars (own goal,
   // red, errors-leading-to-goal) visible space below the zero line.
   const maxAbs = Math.max(1, ...sorted.map((e) => Math.abs(e.totalPoints)))
-  const colorVar = `var(--rank-${rank.replace(/-/g, "")})`
+  const colorVar = rankColor(rank)
 
   return (
     <div className="bg-card border border-card-border rounded-md p-4">

@@ -1,24 +1,31 @@
 // Practice tournament advancement cron.
 //
-// Runs every 30 minutes during the practice window. Reads the active
-// practice_runs row, compares the current wall-clock time against the
-// `simulated_matchday_map`, and advances any matchdays whose scheduled
-// time has passed. Each advancement triggers `processNewMatches(useMock=
-// true)` for that matchday — generating synthetic match results via
-// mock-tournament.ts → writing match_scores rows → recomputing
-// competition_scores per matchday.
+// Runs every 30 minutes during the practice window (pre-WC). Reads
+// the active practice_runs row, computes the wall-clock schedule
+// implied by `started_at` (each slot is 12 matches; slots are 6h
+// apart within a day, days are 24h apart), and advances any slots
+// whose scheduled time has passed. Each advancement generates 12
+// fresh practice matches with full per-player stats via
+// generatePracticeSlot → writes match_scores rows → triggers
+// recomputeCompetitionScoresForMatchday so leaderboards + In Form
+// + Top Rated + Wunderkinds dashboards refresh.
 //
-// Idempotent: writes upsert-style, so reruns within the same window
-// don't double-score. Tracks `last_advanced_matchday` on the
-// practice_runs row to avoid replaying older matchdays after a
-// schedule edit.
+// Idempotent: writes upsert-style on match_scores, so reruns within
+// the same window don't double-score. Tracks `last_advanced_matchday`
+// on practice_runs as the slot watermark (the column predates the
+// slot-vs-matchday distinction; we reuse it).
 //
 // Auth: Vercel cron sends Authorization: Bearer <CRON_SECRET>. Also
 // accepts ?secret= for manual runs.
 
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
-import { generateMockTournament } from "@/lib/mock-tournament"
+import {
+  generatePracticeSlot,
+  scheduledTimeForSlot,
+  TOTAL_PRACTICE_SLOTS,
+  type PracticeMatch,
+} from "@/lib/practice-engine"
 import { logger } from "@/lib/logger"
 
 export const maxDuration = 60
@@ -64,31 +71,22 @@ export async function GET(req: NextRequest) {
 
   const run = runRow as PracticeRunRow
   const now = Date.now()
+  const startTime = run.started_at ? new Date(run.started_at).getTime() : now
 
-  // Walk the schedule in matchday order. Every matchday whose
-  // wall-clock time has passed AND which is greater than the
-  // `last_advanced_matchday` watermark gets advanced.
-  const sortedMatchdays = Object.keys(run.simulated_matchday_map)
-    .map((k) => Number(k))
-    .filter((n) => Number.isFinite(n))
-    .sort((a, b) => a - b)
-
+  // Walk slots in order. Advance any whose scheduled time is in the
+  // past AND which is greater than the watermark. The schedule is
+  // computed from started_at — no need to populate a per-slot map.
   const advanced: number[] = []
-  for (const md of sortedMatchdays) {
-    if (md <= run.last_advanced_matchday) continue
-    const scheduledAt = new Date(run.simulated_matchday_map[String(md)]).getTime()
-    if (Number.isNaN(scheduledAt)) {
-      logger.warn(`[practice-tournament] invalid timestamp in schedule for md ${md}`)
-      continue
-    }
+  for (let slot = run.last_advanced_matchday + 1; slot < TOTAL_PRACTICE_SLOTS; slot++) {
+    const scheduledAt = scheduledTimeForSlot(startTime, slot)
     if (scheduledAt > now) break    // future — wait
 
-    const result = await advanceOneMatchday(md, run)
-    advanced.push(md)
+    const result = await advancePracticeSlot(slot)
+    advanced.push(slot)
     if (!result.ok) {
       // Don't roll back; partial-advance is OK because the
       // pipeline is idempotent.
-      logger.error(`[practice-tournament] advancement failed for md ${md}`, { error: result.error })
+      logger.error(`[practice-tournament] advancement failed for slot ${slot}`, { error: result.error })
       break
     }
   }
@@ -121,40 +119,30 @@ interface AdvanceResult {
 }
 
 /**
- * Advance one synthetic matchday: filter the mock tournament's
- * generated matches to that matchday, write per-player match_scores
- * rows, and trigger competition_scores recompute.
+ * Advance one practice slot: generate 12 fresh matches with random
+ * scores + per-player stats via the practice engine, upsert into
+ * match_scores, then trigger competition_scores recompute.
  *
- * Reuses the existing `generateMockTournament()` pipeline — that
- * function already returns matches keyed by matchday with full per-
- * player stat rows.
+ * Match IDs are deterministic on (slot, home, away), so re-running
+ * the cron for the same slot replaces rather than duplicates rows.
  */
-async function advanceOneMatchday(matchday: number, run: PracticeRunRow): Promise<AdvanceResult> {
+async function advancePracticeSlot(slot: number): Promise<AdvanceResult> {
   const db = getServiceClient()
   if (!db) return { ok: false, error: "DB not configured" }
 
-  // generateMockTournament returns ALL synthetic matches across the
-  // whole tournament; filter to the matchday at hand. Practice runs
-  // call this freshly each cron tick so the synthetic data is
-  // deterministic per matchday.
-  const allMatches = generateMockTournament()
-  const matches = allMatches.filter((m) => m.matchday === matchday)
+  const matches: PracticeMatch[] = generatePracticeSlot(slot)
   if (matches.length === 0) {
-    return { ok: false, error: `no synthetic matches for matchday ${matchday}` }
+    return { ok: false, error: `practice schedule exhausted (slot ${slot})` }
   }
 
   let matchesScored = 0
   for (const match of matches) {
-    // Each `match` already contains per-player synthesised stats
-    // (see src/lib/mock-tournament.ts). Upsert into match_scores so
-    // the existing scoring pipeline can run identically to the live
-    // path.
     const rows = match.playerStats.map((ps) => {
       const s = ps.stats
       return {
         player_id: ps.playerId,
         match_id: match.id,
-        matchday,
+        matchday: slot,   // re-use the matchday column as slot index for practice
         minutes_played: s.minutesPlayed,
         goals: s.goals,
         assists: s.assists,
@@ -180,8 +168,6 @@ async function advanceOneMatchday(matchday: number, run: PracticeRunRow): Promis
         errors_leading_to_goal: s.errorsLeadingToGoal,
         man_of_the_match: s.manOfTheMatch,
         total_points: ps.points,
-        // Paid-API columns — mock data fills them with zeros via
-        // RawMatchStats's defaults (see mock-tournament.ts).
         goals_in_box: s.goalsInBox,
         goals_outside_box: s.goalsOutsideBox,
         freekick_goals: s.freekickGoals,
@@ -190,6 +176,7 @@ async function advanceOneMatchday(matchday: number, run: PracticeRunRow): Promis
         goal_line_clearances: s.goalLineClearances,
       }
     })
+    if (rows.length === 0) continue   // teams without seeded players: skip
     const { error } = await db.from("match_scores").upsert(rows, {
       onConflict: "player_id,match_id",
     })
@@ -203,15 +190,12 @@ async function advanceOneMatchday(matchday: number, run: PracticeRunRow): Promis
     matchesScored++
   }
 
-  // Recompute per-comp scores for this matchday — pulls picks +
+  // Recompute per-comp scores for this slot — pulls picks +
   // match_scores, runs each comp's scorer, upserts competition_scores.
-  // Imports lazily so the route module doesn't pull the heavy
-  // pipeline graph when the cron is idle.
   const { recomputeCompetitionScoresForMatchday } = await import("@/lib/competition-scoring")
-  const recompResult = await recomputeCompetitionScoresForMatchday(matchday)
-  logger.info("[practice-tournament] matchday advanced", {
-    runId: run.id,
-    matchday,
+  const recompResult = await recomputeCompetitionScoresForMatchday(slot)
+  logger.info("[practice-tournament] slot advanced", {
+    slot,
     matchesScored,
     competitionRowsWritten: recompResult.rowsWritten,
   })

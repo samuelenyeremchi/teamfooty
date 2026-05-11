@@ -95,12 +95,10 @@ async function main() {
 
   // API-Football's WC nation team IDs aren't the same as Sofifa /
   // Transfermarkt ids. The team-id is required for /players/squads.
-  // For now we DO NOT have those ids in WC_2026_NATIONS — operator
-  // must extend the meta with `apiFootballTeamId` per nation as a
-  // one-time prep. The script logs which nations are missing the
-  // id and skips them rather than crashing.
+  // Nations missing `apiFootballTeamId` are skipped + warned about
+  // rather than crashing — partial population is fine.
   for (const nation of WC_2026_NATIONS) {
-    const apiTeamId = (nation as { apiFootballTeamId?: number }).apiFootballTeamId
+    const apiTeamId = nation.apiFootballTeamId
     if (!apiTeamId) {
       console.warn(`[${nation.code}] no apiFootballTeamId set on WC_2026_NATIONS — skipping`)
       continue

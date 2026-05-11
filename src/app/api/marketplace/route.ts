@@ -47,7 +47,18 @@ export async function GET(_req: NextRequest) {
 
   try {
     const now = new Date().toISOString()
-    const { data: cards } = await db
+
+    // Bot-owned listings are excluded from /marketplace browse. Bots
+    // don't have real wallets, so on-chain settlement would fail mid-
+    // trade if a user tried to buy one — surfacing them would just
+    // produce ghost rows nobody can actually purchase. This filter is
+    // defense in depth: the canonical answer is "don't seed bot
+    // listings in the first place", but this guards against accidental
+    // is_listed flips from older code paths or manual SQL.
+    const { data: bots } = await db.from("users").select("id").eq("is_bot", true)
+    const botIds = (bots ?? []).map((b) => b.id as string)
+
+    let query = db
       .from("player_cards")
       .select("id, player_id, owner_id, list_price, mint_number, acquired_at, token_id, list_expires_at")
       .eq("is_listed", true)
@@ -55,6 +66,10 @@ export async function GET(_req: NextRequest) {
       // Treat list_expires_at as "not set = no expiry"; drop only the ones
       // whose expiry is in the past.
       .or(`list_expires_at.is.null,list_expires_at.gt.${now}`)
+    if (botIds.length > 0) {
+      query = query.not("owner_id", "in", `(${botIds.join(",")})`)
+    }
+    const { data: cards } = await query
       .order("list_price", { ascending: false })
       .limit(100)
 

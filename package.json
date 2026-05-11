@@ -20,7 +20,8 @@
     "seed:api-football": "tsx scripts/seed-from-api-football.ts",
     "enrich:sofifa": "tsx scripts/enrich-from-sofifa.ts",
     "override:stars": "tsx scripts/apply-star-overrides.ts",
-    "enrich:sofifa-browser": "tsx scripts/enrich-from-sofifa-browser.ts"
+    "enrich:sofifa-browser": "tsx scripts/enrich-from-sofifa-browser.ts",
+    "smoke:api-football-ratings": "tsx scripts/smoke-test-api-football-ratings.ts"
   },
   "dependencies": {
     "@privy-io/react-auth": "^3.18.0",

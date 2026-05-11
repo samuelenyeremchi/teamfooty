@@ -198,17 +198,45 @@ async function scrapePlayerDetail(page: Page, slug: string, debug = false): Prom
   return { name, rating, stats }
 }
 
-async function scrapeTeamSlugs(page: Page, sofifaTeamId: number): Promise<string[]> {
+async function scrapeTeamSlugs(page: Page, sofifaTeamId: number, debug = false): Promise<string[]> {
   const url = `${SOFIFA_BASE}/team/${sofifaTeamId}`
   const html = await fetchHtml(page, url)
-  if (!html) return []
+  if (!html) {
+    console.log(`    [team] fetchHtml returned null (challenge / timeout)`)
+    return []
+  }
   const $ = cheerio.load(html)
   const slugs: string[] = []
   $("a[href^='/player/']").each((_, el) => {
     const href = $(el).attr("href")
     if (href && !slugs.includes(href)) slugs.push(href)
   })
+  if (slugs.length === 0 && debug) {
+    await dumpDebugHtml(page, html, `team-${sofifaTeamId}`)
+  }
   return slugs
+}
+
+/** Visit sofifa's homepage so Cloudflare's challenge cookies get
+ *  set on the browser context. Subsequent navigations re-use the
+ *  cleared session, so the team + player pages don't each have to
+ *  pass the challenge from scratch. */
+async function warmupSession(page: Page): Promise<void> {
+  console.log("Warming up sofifa session…")
+  try {
+    await page.goto(SOFIFA_BASE, { waitUntil: "domcontentloaded", timeout: 30_000 })
+    await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => {})
+    // Sofifa's challenge JS can take 2-5 seconds to complete after
+    // network goes idle — bonus wait so the cf_clearance cookie is set.
+    await page.waitForTimeout(5_000)
+    const title = await page.title()
+    console.log(`  homepage title: "${title}"`)
+    if (title.toLowerCase().includes("just a moment") || title.toLowerCase().includes("attention required")) {
+      console.log("  ⚠ Cloudflare challenge still active — script may struggle")
+    }
+  } catch (err) {
+    console.log(`  warmup failed: ${String(err).slice(0, 80)}`)
+  }
 }
 
 async function main() {
@@ -253,6 +281,7 @@ async function main() {
     locale: "en-US",
   })
   const page = await context.newPage()
+  await warmupSession(page)
 
   let enriched = 0
   let unmatched = 0
@@ -267,9 +296,12 @@ async function main() {
       continue
     }
     console.log(`\n[${nation.code}] ${nation.name}`)
-    const slugs = await scrapeTeamSlugs(page, nation.sofifaId)
+    const slugs = await scrapeTeamSlugs(page, nation.sofifaId, !debugDumped)
     console.log(`  team page → ${slugs.length} slugs`)
-    if (slugs.length === 0) continue
+    if (slugs.length === 0) {
+      if (!debugDumped) debugDumped = true   // don't dump every nation's empty page
+      continue
+    }
 
     for (const slug of slugs) {
       const detail = await scrapePlayerDetail(page, slug, !debugDumped)

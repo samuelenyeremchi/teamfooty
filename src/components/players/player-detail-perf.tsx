@@ -101,14 +101,19 @@ interface PeekRow {
   tone?: "good" | "bad"
 }
 
-// Position-relevant key-stat template. Each position has a FIXED set of
-// rows that always render (counts included, even when zero) so a quiet
-// match still reads as "Goal · 0 / Assist · 0 / Tackle · 1" rather
-// than the previous "No standout events" placeholder.
+// Position-relevant key-stat template. Each position has a FIXED set
+// of rows that always render with their count (zero included) so a
+// quiet match reads "Goal · 0 / Assist · 0 / Tackle · 1" rather than
+// "No standout events". Key-stat list mirrors the reference: Goal /
+// Assist / Chance Created / Key Pass / Tackle / Save / Goal Conceded
+// — no interceptions, no clearances, no own goals in MatchPeek by
+// design (those live on the bigger Stats slide).
 //
-// A MID never sees Clean Sheet; a FWD never sees Tackle. Cards (yellow/
-// red), own goals, MOTM, and goals-conceded overlay on top when
-// present — same across all positions.
+// Conditional overlays (only render when present):
+//   * Clean sheet — GK + DEF only (a MID shouldn't see "Clean sheet"
+//     as a personal key event when their backline kept it)
+//   * MOTM
+//   * Yellow / red card
 function buildPeekRows(event: MatchLogEvent, position: Position): PeekRow[] {
   if (event.minutesPlayed === 0) {
     return [{ label: "Did not play", tone: "bad" }]
@@ -117,43 +122,39 @@ function buildPeekRows(event: MatchLogEvent, position: Position): PeekRow[] {
   const rows: PeekRow[] = []
   switch (position) {
     case "GK":
-      rows.push({ label: "Save",          count: event.saves,          tone: event.saves > 0 ? "good" : undefined })
-      rows.push({ label: "Clean sheet",   count: event.cleanSheet ? 1 : 0, tone: event.cleanSheet ? "good" : undefined })
-      rows.push({ label: "Goal conceded", count: event.goalsConceded,  tone: event.goalsConceded > 0 ? "bad" : undefined })
-      rows.push({ label: "Goal",          count: event.goals,          tone: event.goals > 0 ? "good" : undefined })
-      rows.push({ label: "Assist",        count: event.assists,        tone: event.assists > 0 ? "good" : undefined })
+      rows.push({ label: "Save",          count: event.saves,         tone: event.saves > 0         ? "good" : undefined })
+      rows.push({ label: "Goal conceded", count: event.goalsConceded, tone: event.goalsConceded > 0 ? "bad"  : undefined })
+      rows.push({ label: "Goal",          count: event.goals,         tone: event.goals > 0         ? "good" : undefined })
+      rows.push({ label: "Assist",        count: event.assists,       tone: event.assists > 0       ? "good" : undefined })
       break
     case "DEF":
-      rows.push({ label: "Tackle",        count: event.tacklesWon,     tone: event.tacklesWon > 0 ? "good" : undefined })
-      rows.push({ label: "Interception",  count: event.interceptions,  tone: event.interceptions > 0 ? "good" : undefined })
-      rows.push({ label: "Clearance",     count: event.clearances,     tone: event.clearances > 0 ? "good" : undefined })
-      rows.push({ label: "Clean sheet",   count: event.cleanSheet ? 1 : 0, tone: event.cleanSheet ? "good" : undefined })
-      rows.push({ label: "Goal",          count: event.goals,          tone: event.goals > 0 ? "good" : undefined })
-      rows.push({ label: "Assist",        count: event.assists,        tone: event.assists > 0 ? "good" : undefined })
+      rows.push({ label: "Tackle",         count: event.tacklesWon,     tone: event.tacklesWon > 0     ? "good" : undefined })
+      rows.push({ label: "Goal",           count: event.goals,          tone: event.goals > 0          ? "good" : undefined })
+      rows.push({ label: "Assist",         count: event.assists,        tone: event.assists > 0        ? "good" : undefined })
+      rows.push({ label: "Chance created", count: event.chancesCreated, tone: event.chancesCreated > 0 ? "good" : undefined })
+      rows.push({ label: "Key pass",       count: event.keyPasses,      tone: event.keyPasses > 0      ? "good" : undefined })
       break
     case "MID":
-      rows.push({ label: "Goal",          count: event.goals,          tone: event.goals > 0 ? "good" : undefined })
-      rows.push({ label: "Assist",        count: event.assists,        tone: event.assists > 0 ? "good" : undefined })
+      rows.push({ label: "Goal",           count: event.goals,          tone: event.goals > 0          ? "good" : undefined })
+      rows.push({ label: "Assist",         count: event.assists,        tone: event.assists > 0        ? "good" : undefined })
       rows.push({ label: "Chance created", count: event.chancesCreated, tone: event.chancesCreated > 0 ? "good" : undefined })
-      rows.push({ label: "Key pass",      count: event.keyPasses,      tone: event.keyPasses > 0 ? "good" : undefined })
-      rows.push({ label: "Tackle",        count: event.tacklesWon,     tone: event.tacklesWon > 0 ? "good" : undefined })
+      rows.push({ label: "Key pass",       count: event.keyPasses,      tone: event.keyPasses > 0      ? "good" : undefined })
+      rows.push({ label: "Tackle",         count: event.tacklesWon,     tone: event.tacklesWon > 0     ? "good" : undefined })
       break
     case "FWD":
-      rows.push({ label: "Goal",          count: event.goals,          tone: event.goals > 0 ? "good" : undefined })
-      rows.push({ label: "Assist",        count: event.assists,        tone: event.assists > 0 ? "good" : undefined })
+      rows.push({ label: "Goal",           count: event.goals,          tone: event.goals > 0          ? "good" : undefined })
+      rows.push({ label: "Assist",         count: event.assists,        tone: event.assists > 0        ? "good" : undefined })
       rows.push({ label: "Chance created", count: event.chancesCreated, tone: event.chancesCreated > 0 ? "good" : undefined })
-      rows.push({ label: "Key pass",      count: event.keyPasses,      tone: event.keyPasses > 0 ? "good" : undefined })
+      rows.push({ label: "Key pass",       count: event.keyPasses,      tone: event.keyPasses > 0      ? "good" : undefined })
       break
   }
 
-  // Overlays — always render when present, on top of the position
-  // template. Tone shifts so the disciplinary / negative events read
-  // visually distinct from the key stats. (Own goals + shots-on-
-  // target aren't on MatchLogEvent today; light them up once the
-  // upstream feed adds them.)
-  if (event.manOfTheMatch)             rows.push({ label: "Man of the Match", tone: "good" })
-  if (event.yellowCards > 0)           rows.push({ label: "Yellow card",   count: event.yellowCards, tone: "bad" })
-  if (event.redCards > 0)              rows.push({ label: "Red card",      count: event.redCards,    tone: "bad" })
+  // Conditional overlays — render only when present.
+  const showCleanSheet = event.cleanSheet && (position === "GK" || position === "DEF")
+  if (showCleanSheet)        rows.push({ label: "Clean sheet",      tone: "good" })
+  if (event.manOfTheMatch)   rows.push({ label: "Man of the Match", tone: "good" })
+  if (event.yellowCards > 0) rows.push({ label: "Yellow card", count: event.yellowCards, tone: "bad" })
+  if (event.redCards > 0)    rows.push({ label: "Red card",    count: event.redCards,    tone: "bad" })
   return rows
 }
 

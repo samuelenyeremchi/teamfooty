@@ -15,7 +15,15 @@
 // to paste than autogenerate.
 //
 // Usage:
-//   API_FOOTBALL_KEY=... npx tsx scripts/lookup-api-football-team-ids.ts
+//   npm run lookup:api-football-team-ids
+// (loads API_FOOTBALL_KEY from .env.local, falling back to .env)
+
+// Load env BEFORE reading process.env — tsx doesn't auto-load .env*.
+// .env.local first so operator overrides win, .env as fallback.
+import { config as loadEnv } from "dotenv"
+import * as path from "node:path"
+loadEnv({ path: path.resolve(process.cwd(), ".env.local") })
+loadEnv({ path: path.resolve(process.cwd(), ".env") })
 
 import { WC_2026_NATIONS } from "./scrape/common"
 

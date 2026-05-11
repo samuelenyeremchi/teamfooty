@@ -19,8 +19,10 @@ export interface FetchOptions {
   backoffMs?: number
 }
 
+// Plain ASCII only — HTTP headers must be ByteString (chars 0-255).
+// Em-dashes etc. trip fetch with "Cannot convert argument to a ByteString".
 const DEFAULT_UA =
-  "TeamFooty/0.1 (+https://teamfooty.vercel.app — fantasy football data prep)"
+  "TeamFooty/0.1 (+https://teamfooty.vercel.app - fantasy football data prep)"
 
 /**
  * Fetches a URL with retry/backoff. Throws on non-2xx after retries

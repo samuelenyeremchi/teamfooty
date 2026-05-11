@@ -18,7 +18,8 @@
     "map:api-football-ids": "tsx scripts/build-api-football-id-map.ts",
     "lookup:api-football-team-ids": "tsx scripts/lookup-api-football-team-ids.ts",
     "seed:api-football": "tsx scripts/seed-from-api-football.ts",
-    "enrich:sofifa": "tsx scripts/enrich-from-sofifa.ts"
+    "enrich:sofifa": "tsx scripts/enrich-from-sofifa.ts",
+    "override:stars": "tsx scripts/apply-star-overrides.ts"
   },
   "dependencies": {
     "@privy-io/react-auth": "^3.18.0",

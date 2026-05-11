@@ -308,10 +308,6 @@ export function BrowseTab({
                 case "defense-last-round":
                 case "cards-all":
                 case "cards-last-round":
-                case "passing-all":
-                case "passing-last-round":
-                case "setpieces-all":
-                case "setpieces-last-round":
                   return getCompPointsForSort(sortBy, statsFor(b.player.id))
                     - getCompPointsForSort(sortBy, statsFor(a.player.id))
                 default:

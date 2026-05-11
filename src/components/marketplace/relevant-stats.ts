@@ -28,10 +28,10 @@ export interface StatCell {
 
 // MID defaults split by sub-position when known — AMs read like
 // forwards (goals/assists drive their value), CMs/LMs/RMs are
-// creators (chances created + key passes), DMs are defenders
-// (tackles + interceptions). When subPosition isn't set, fall back
-// to the generic MID default (goals/assists/points) so unlabelled
-// mids don't read empty.
+// creators (key passes + assists), DMs are defenders (tackles +
+// interceptions). When subPosition isn't set, fall back to the
+// generic MID default (goals/assists/points) so unlabelled mids
+// don't read empty.
 function midCells(subPosition: SubPosition | null | undefined, stats: PlayerBrowseStats): StatCell[] {
   switch (subPosition) {
     case "AM":
@@ -43,10 +43,10 @@ function midCells(subPosition: SubPosition | null | undefined, stats: PlayerBrow
     case "CM":
     case "LM":
     case "RM":
-      // Wide mids (LM/RM) judged the same as a CM — chance creators.
+      // Wide mids (LM/RM) judged the same as a CM — creators.
       return [
-        { label: "Chances Created", value: stats.chancesCreated },
         { label: "Key Passes", value: stats.keyPasses },
+        { label: "Assists", value: stats.assists },
         { label: "Match Points", value: stats.points, decimals: 1 },
       ]
     case "DM":
@@ -78,13 +78,14 @@ function midCells(subPosition: SubPosition | null | undefined, stats: PlayerBrow
  * goals × the in-box default multiplier.
  *
  * Stat axis → comp:
- *   goals      → Cristiano's Verdict
- *   assists    → Lionel's Needle
- *   passing    → Luka's Lenses (chance creation = closest live stat)
- *   defense    → Ngolo's Shield
- *   saves      → Thibaut's Wall
- *   cards      → Sergio's Gamble (S26/27 placeholder)
- *   setpieces  → Juninho's Gambit (S26/27 placeholder, no live data)
+ *   goals    → Cristiano's Verdict (open-play × 4 + penalty × 2)
+ *   assists  → Lionel's Needle (assists × 4 + key passes × 1)
+ *   defense  → Ngolo's Shield (tackle + interception + block, all × 1)
+ *   saves    → Thibaut's Wall (saves + penalty saves + clean sheets)
+ *   cards    → Sergio's Gamble (yellow × 2 + red × 5)
+ *
+ * Lukas's Lenses (passing) + Juninho's Gambit (setpieces) deferred
+ * to S26/27 — both axes removed from the sort menu.
  */
 export function getCompPointsForSort(sortBy: SortKey, stats: PlayerBrowseStats): number {
   const axis = sortBy
@@ -93,30 +94,26 @@ export function getCompPointsForSort(sortBy: SortKey, stats: PlayerBrowseStats):
     .replace(/-low$/, "")
     .replace(/-high$/, "")
   switch (axis) {
-    case "goals":
-      // Cristiano's — approximation. Real scorer splits goals into
-      // 3pt (in-box) / 4pt (outside-box) / 5pt (freekick) / 2pt
-      // (penalty); without that breakdown we use 3pt × goals as the
-      // default. Once goalsInBox/goalsOutsideBox/freekickGoals/
-      // penaltyGoals land in PlayerBrowseStats this becomes exact.
-      return (stats.goals ?? 0) * 3
+    case "goals": {
+      // Cristiano's: open-play × 4 + penalty × 2. PlayerBrowseStats
+      // doesn't carry penaltyGoals yet — when it lands, swap to
+      //   (goals − penaltyGoals) × 4 + penaltyGoals × 2
+      // For now approximate as goals × 4 (slight over-rewards
+      // penalty-takers; harmless pre-WC).
+      return (stats.goals ?? 0) * 4
+    }
     case "assists":
-      return (stats.assists ?? 0) * 4
-    case "passing":
-    case "chances-created":
-      return (stats.chancesCreated ?? 0) * 2
+      return (stats.assists ?? 0) * 4 + (stats.keyPasses ?? 0) * 1
     case "defense":
-      return (stats.tackles ?? 0) * 2
-        + (stats.interceptions ?? 0) * 2
-        + (stats.clearances ?? 0) * 0.5
+      return (stats.tackles ?? 0) * 1
+        + (stats.interceptions ?? 0) * 1
+      // Block coverage lands when PlayerBrowseStats grows the field.
     case "saves":
       return (stats.saves ?? 0) * 1
         + (stats.cleanSheets ?? 0) * 3
     case "cards":
-      return (stats.yellowCards ?? 0) * 1
-        + (stats.redCards ?? 0) * 3
-    case "setpieces":
-      return 0
+      return (stats.yellowCards ?? 0) * 2
+        + (stats.redCards ?? 0) * 5
     default:
       return stats.points ?? 0
   }
@@ -180,7 +177,7 @@ function pointsByPosition(
         case "CM":
         case "LM":
         case "RM":
-          return [pointsCell, { label: "Chances Created", value: stats.chancesCreated }, { label: "Key Passes", value: stats.keyPasses }]
+          return [pointsCell, { label: "Key Passes", value: stats.keyPasses }, { label: "Assists", value: stats.assists }]
         case "DM":
           return [pointsCell, { label: "Tackles", value: stats.tackles }, { label: "Interceptions", value: stats.interceptions }]
         case "AM":
@@ -228,22 +225,22 @@ export function getRelevantStats(
       return [
         { label: "Stat Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
         { label: "Assists", value: stats.assists },
-        { label: "Chances Created", value: stats.chancesCreated },
         { label: "Key Passes", value: stats.keyPasses },
+        { label: "Pass %", value: stats.passCompletionPct, decimals: 1, suffix: "%" },
       ]
     case "defense":
       return [
         { label: "Stat Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
         { label: "Tackles", value: stats.tackles },
         { label: "Interceptions", value: stats.interceptions },
-        { label: "Recoveries", value: stats.recoveries },         // scaffold; clearances available as fallback
+        { label: "Blocks", value: stats.blocks },
       ]
     case "cards":
       return [
         { label: "Stat Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
-        { label: "Fouls", value: stats.foulsMade },               // scaffold
         { label: "Yellows", value: stats.yellowCards },
         { label: "Reds", value: stats.redCards },
+        { label: "Fouls", value: stats.foulsMade },               // scaffold
       ]
     case "saves":
       return [
@@ -251,20 +248,6 @@ export function getRelevantStats(
         { label: "Saves", value: stats.saves },
         { label: "Clean Sheets", value: stats.cleanSheets },
         { label: "Goals Conc", value: stats.goalsConceded },
-      ]
-    case "passing":
-      return [
-        { label: "Stat Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
-        { label: "Pass %", value: stats.passCompletionPct, decimals: 1 },
-        { label: "Key Passes", value: stats.keyPasses },
-        { label: "Assists", value: stats.assists },
-      ]
-    case "setpieces":
-      return [
-        { label: "Stat Points", value: getCompPointsForSort(sortBy, stats), decimals: 1 },
-        { label: "SP Goals", value: stats.spGoals },              // scaffold
-        { label: "SP Assists", value: stats.spAssists },          // scaffold
-        { label: "Chances Created", value: stats.chancesCreated },
       ]
     // Floor and rating sorts don't imply a stat focus — show the
     // position-relevant defaults so the row reads with whatever's

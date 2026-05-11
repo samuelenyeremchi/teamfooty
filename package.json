@@ -15,7 +15,8 @@
     "deploy:prize-pool": "tsx scripts/deploy-prize-pool.ts",
     "deploy:rewards-pool": "tsx scripts/deploy-rewards-pool.ts",
     "scrape:wc-squads": "tsx scripts/scrape-wc-squads.ts",
-    "map:api-football-ids": "tsx scripts/build-api-football-id-map.ts"
+    "map:api-football-ids": "tsx scripts/build-api-football-id-map.ts",
+    "lookup:api-football-team-ids": "tsx scripts/lookup-api-football-team-ids.ts"
   },
   "dependencies": {
     "@privy-io/react-auth": "^3.18.0",

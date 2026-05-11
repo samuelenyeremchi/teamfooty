@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 import { Trophy, ChevronRight } from "lucide-react"
 import { useAppStore } from "@/lib/store"
 import { useAuth } from "@/lib/auth"
@@ -27,12 +27,11 @@ import type { PlayerCard } from "@/types"
 import { type PlayerBrowseStats } from "@/lib/player-browse-stats"
 import type { SortKey } from "@/components/marketplace/sort-menu"
 import {
-  FEATURED_PLAYERS,
   TOP_RATED_AXES,
   TOP_RATED_TO_SORT,
-  topByAxis,
   type TopRatedAxis,
 } from "./dashboard-data"
+import type { Player } from "@/types"
 import { TopRatedPiece } from "./top-rated-piece"
 import { QuickActions } from "./quick-actions"
 import { PrizePoolCard } from "./prize-pool-card"
@@ -195,7 +194,36 @@ export function Dashboard() {
     return () => { cancelled = true }
   }, [])
 
-  const currentTopRatedPlayers = useMemo(() => topByAxis(topRatedAxis), [topRatedAxis])
+  // "In Form This Week" rail — fetched from /api/players/in-form, which
+  // aggregates SUM(total_points) over the last N practice slots and
+  // returns the top 12 players. Pre-cron-tick the response is empty
+  // and the rail renders its EmptyState.
+  const [inFormPlayers, setInFormPlayers] = useState<Array<Player & { formPoints: number }>>([])
+  useEffect(() => {
+    let cancelled = false
+    fetch("/api/players/in-form?slots=10&limit=12")
+      .then((r) => r.json())
+      .then((d: { players?: Array<Player & { formPoints: number }> }) => {
+        if (!cancelled) setInFormPlayers(Array.isArray(d?.players) ? d.players : [])
+      })
+      .catch(() => { if (!cancelled) setInFormPlayers([]) })
+    return () => { cancelled = true }
+  }, [])
+
+  // "Top Rated" rail — fetched from /api/players/top-stats with the
+  // currently-selected axis. Position-weighted aggregation lives
+  // server-side so the rail just renders the returned order.
+  const [currentTopRatedPlayers, setCurrentTopRatedPlayers] = useState<Player[]>([])
+  useEffect(() => {
+    let cancelled = false
+    fetch(`/api/players/top-stats?axis=${topRatedAxis}&limit=12`)
+      .then((r) => r.json())
+      .then((d: { players?: Player[] }) => {
+        if (!cancelled) setCurrentTopRatedPlayers(Array.isArray(d?.players) ? d.players : [])
+      })
+      .catch(() => { if (!cancelled) setCurrentTopRatedPlayers([]) })
+    return () => { cancelled = true }
+  }, [topRatedAxis])
 
   // Per-player aggregated stats for the Top Rated rail. Same source +
   // shape as the marketplace browse rows. Refetches when the rail's
@@ -309,9 +337,9 @@ export function Dashboard() {
               linkHref="/marketplace?sort=last-round"
               linkText="View all"
             >
-              {FEATURED_PLAYERS.length > 0 ? (
+              {inFormPlayers.length > 0 ? (
                 <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">
-                  {FEATURED_PLAYERS.map((p) => (
+                  {inFormPlayers.map((p) => (
                     <button
                       key={p.id}
                       type="button"
@@ -321,7 +349,7 @@ export function Dashboard() {
                     >
                       <PlayerCardComponent player={p} size="sm" />
                       <span className="mono tab text-[11px] text-primary font-bold">
-                        +{Math.round(p.rating / 9)} pts
+                        +{Math.round(p.formPoints)} pts
                       </span>
                     </button>
                   ))}

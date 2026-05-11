@@ -66,7 +66,11 @@ export async function isRoundLocked(roundId: string): Promise<boolean> {
 /** Find the next round in `competitionId` whose lock_at is still in the
  *  future. Used by the prefill endpoint to decide which round to seed.
  *  Returns null when every round of the competition is already locked
- *  (tournament complete or fixture data missing). */
+ *  (tournament complete or fixture data missing).
+ *
+ *  Excludes is_practice rounds — prefill is for real WC matchdays only;
+ *  practice rounds are populated programmatically by the cron + seed
+ *  scripts, not by user-facing pick flow. */
 export async function getCurrentRound(competitionId: string): Promise<CompetitionRound | null> {
   const db = getServiceClient()
   if (!db) return null
@@ -75,6 +79,7 @@ export async function getCurrentRound(competitionId: string): Promise<Competitio
     .from("competition_rounds")
     .select("id, competition_id, round_label, round_number, stage, first_kickoff_at, lock_at")
     .eq("competition_id", competitionId)
+    .eq("is_practice", false)
     .gt("lock_at", nowIso)
     .order("round_number", { ascending: true })
     .limit(1)
@@ -82,7 +87,11 @@ export async function getCurrentRound(competitionId: string): Promise<Competitio
   return data ? rowToRound(data) : null
 }
 
-/** Fetch every round for a competition, ordered by round_number. */
+/** Fetch every round for a competition, ordered by round_number.
+ *  Excludes is_practice rounds so the leaderboard dropdown only shows
+ *  the 8 real WC rounds (MD1..F). Practice rounds still contribute to
+ *  the "Overall" leaderboard view since /api/leaderboard sums across
+ *  all rounds when no roundId is passed. */
 export async function listRounds(competitionId: string): Promise<CompetitionRound[]> {
   const db = getServiceClient()
   if (!db) return []
@@ -90,6 +99,7 @@ export async function listRounds(competitionId: string): Promise<CompetitionRoun
     .from("competition_rounds")
     .select("id, competition_id, round_label, round_number, stage, first_kickoff_at, lock_at")
     .eq("competition_id", competitionId)
+    .eq("is_practice", false)
     .order("round_number", { ascending: true })
   return ((data ?? []) as RoundRow[]).map(rowToRound)
 }

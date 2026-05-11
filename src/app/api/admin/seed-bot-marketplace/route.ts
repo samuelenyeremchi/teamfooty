@@ -244,7 +244,90 @@ export async function POST(req: NextRequest) {
       squadsBuilt++
     }
 
-    // 4. List ~30% of NON-squad cards (bench overflow / extras only).
+    // 4. Stat-comp picks. Each stat comp gets a "practice-default" round
+    //    (migration 064) where bots stake one pick set; the practice
+    //    scoring cron reads from that bucket every slot. This costs 1 row
+    //    per bot per stat comp instead of N × slots.
+    //
+    //    Position preferences mirror the comp's stat focus — Ngolo's wants
+    //    defenders, Thibaut's wants GKs (position-locked), etc. Fall back
+    //    to highest-rated of any position if the preferred pool is too
+    //    small.
+    let picksCreated = 0
+    const STAT_COMP_PICK_SPECS: Array<{
+      compId: string
+      preferred: Array<keyof typeof playersByPos>
+      starterSlots: number
+      benchSlots: number
+      starterKey: "pick_1" | "pick_2" | "pick_3"
+    }> = [
+      { compId: "wc2026-cristianos", preferred: ["FWD", "MID"],            starterSlots: 3, benchSlots: 2, starterKey: "pick_1" },
+      { compId: "wc2026-lionels",    preferred: ["MID", "FWD"],            starterSlots: 3, benchSlots: 2, starterKey: "pick_1" },
+      { compId: "wc2026-lukas",      preferred: ["MID", "FWD"],            starterSlots: 3, benchSlots: 2, starterKey: "pick_1" },
+      { compId: "wc2026-ngolos",     preferred: ["DEF", "MID"],            starterSlots: 3, benchSlots: 2, starterKey: "pick_1" },
+      { compId: "wc2026-thibauts",   preferred: ["GK"],                    starterSlots: 2, benchSlots: 1, starterKey: "pick_1" },
+    ]
+    const ratingOf = (c: BotCard): number => ALL_PLAYERS.find((p) => p.id === c.player_id)?.rating ?? 0
+    const positionOf = (c: BotCard): "GK" | "DEF" | "MID" | "FWD" | null =>
+      ALL_PLAYERS.find((p) => p.id === c.player_id)?.position ?? null
+
+    for (const bot of bots) {
+      const botCards = allBotCards.filter((c) => c.owner_id === bot.id)
+      if (botCards.length === 0) continue
+
+      for (const spec of STAT_COMP_PICK_SPECS) {
+        const pool = [...botCards].sort((a, b) => {
+          const posA = positionOf(a)
+          const posB = positionOf(b)
+          const prefA = posA && spec.preferred.includes(posA) ? 0 : 1
+          const prefB = posB && spec.preferred.includes(posB) ? 0 : 1
+          if (prefA !== prefB) return prefA - prefB    // preferred positions first
+          return ratingOf(b) - ratingOf(a)              // then by rating desc
+        })
+        const totalSlots = spec.starterSlots + spec.benchSlots
+        if (pool.length < totalSlots) continue
+        const chosen = pool.slice(0, totalSlots)
+
+        const pickRows: Array<Record<string, unknown>> = []
+        for (let i = 0; i < spec.starterSlots; i++) {
+          pickRows.push({
+            user_id: bot.id,
+            competition_id: spec.compId,
+            round_id: `${spec.compId}-practice-default`,
+            position_slot: `pick_${i + 1}`,
+            card_id: chosen[i].id,
+            is_bench: false,
+            bench_order: null,
+            is_captain: false,
+            is_pre_filled: true,
+          })
+        }
+        for (let i = 0; i < spec.benchSlots; i++) {
+          pickRows.push({
+            user_id: bot.id,
+            competition_id: spec.compId,
+            round_id: `${spec.compId}-practice-default`,
+            position_slot: `bench_${i + 1}`,
+            card_id: chosen[spec.starterSlots + i].id,
+            is_bench: true,
+            bench_order: i + 1,
+            is_captain: false,
+            is_pre_filled: true,
+          })
+        }
+
+        const { error: pickErr } = await db
+          .from("competition_picks")
+          .upsert(pickRows, { onConflict: "user_id,competition_id,round_id,position_slot" })
+        if (pickErr) {
+          logger.warn("[seed-bot-marketplace] picks upsert failed", { botId: bot.id, compId: spec.compId, error: pickErr.message })
+          continue
+        }
+        picksCreated += pickRows.length
+      }
+    }
+
+    // 5. List ~30% of NON-squad cards (bench overflow / extras only).
     //    Squad cards stay un-listed so the bot can keep "playing" them.
     const nonSquadCards = allBotCards.filter((c) => !squadCardIds.has(c.id) && !c.is_listed)
     const toList = nonSquadCards.filter(() => Math.random() < LIST_PROBABILITY)
@@ -256,7 +339,7 @@ export async function POST(req: NextRequest) {
       if (!listErr) listingsCreated++
     }
 
-    // 5. Insert ~30 historical trade rows between bots if none exist yet.
+    // 6. Insert ~30 historical trade rows between bots if none exist yet.
     const { count: existingTrades } = await db
       .from("trades")
       .select("id", { count: "exact", head: true })
@@ -296,9 +379,10 @@ export async function POST(req: NextRequest) {
       botsGivenCards: botsWithCards,
       cardsCreated,
       squadsBuilt,
+      picksCreated,
       listingsCreated,
       tradesCreated,
-      note: "Bots now have squads + cards + listings + trade history. Practice cron will accumulate points for them on every tick. token_id NULL = display-only, not on-chain.",
+      note: "Bots now have squads + stat-comp picks + cards + listings + trade history. Practice cron will accumulate points for them on every tick across all 6 comps. token_id NULL = display-only, not on-chain.",
     })
   })
 }

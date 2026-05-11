@@ -81,7 +81,7 @@ export async function GET(req: NextRequest) {
     const scheduledAt = scheduledTimeForSlot(startTime, slot)
     if (scheduledAt > now) break    // future — wait
 
-    const result = await advancePracticeSlot(slot)
+    const result = await advancePracticeSlot(slot, scheduledAt)
     advanced.push(slot)
     if (!result.ok) {
       // Don't roll back; partial-advance is OK because the
@@ -121,18 +121,42 @@ interface AdvanceResult {
 /**
  * Advance one practice slot: generate 12 fresh matches with random
  * scores + per-player stats via the practice engine, upsert into
- * match_scores, then trigger competition_scores recompute.
+ * match_scores AND practice_matches (match-level metadata for the
+ * Fixtures > Matches tab), then trigger competition_scores recompute.
  *
  * Match IDs are deterministic on (slot, home, away), so re-running
  * the cron for the same slot replaces rather than duplicates rows.
  */
-async function advancePracticeSlot(slot: number): Promise<AdvanceResult> {
+async function advancePracticeSlot(slot: number, scheduledAt: number): Promise<AdvanceResult> {
   const db = getServiceClient()
   if (!db) return { ok: false, error: "DB not configured" }
 
   const matches: PracticeMatch[] = generatePracticeSlot(slot)
   if (matches.length === 0) {
     return { ok: false, error: `practice schedule exhausted (slot ${slot})` }
+  }
+
+  // Persist match-level metadata so the Fixtures > Matches tab can
+  // render the slot's 12 games. Date is the UTC calendar day of
+  // kickoff — used by the matches list to group by day.
+  const kickoffIso = new Date(scheduledAt).toISOString()
+  const matchDateIso = kickoffIso.slice(0, 10)
+  const practiceMatchRows = matches.map((m) => ({
+    id: m.id,
+    slot: m.slot,
+    round: m.round,
+    home_code: m.homeTeam,
+    away_code: m.awayTeam,
+    home_goals: m.homeGoals,
+    away_goals: m.awayGoals,
+    kickoff_utc: kickoffIso,
+    match_date: matchDateIso,
+  }))
+  const { error: pmErr } = await db.from("practice_matches").upsert(practiceMatchRows, { onConflict: "id" })
+  if (pmErr) {
+    logger.error("[practice-tournament] practice_matches upsert failed", { slot, error: pmErr.message })
+    // Don't abort — match_scores write is the primary goal; metadata
+    // is recoverable on a re-run.
   }
 
   let matchesScored = 0
@@ -192,8 +216,10 @@ async function advancePracticeSlot(slot: number): Promise<AdvanceResult> {
 
   // Recompute per-comp scores for this slot — pulls picks +
   // match_scores, runs each comp's scorer, upserts competition_scores.
+  // Practice mode resolves picks from the per-comp practice-default
+  // bucket and writes scores per slot so leaderboards accumulate.
   const { recomputeCompetitionScoresForMatchday } = await import("@/lib/competition-scoring")
-  const recompResult = await recomputeCompetitionScoresForMatchday(slot)
+  const recompResult = await recomputeCompetitionScoresForMatchday(slot, { mode: "practice" })
   logger.info("[practice-tournament] slot advanced", {
     slot,
     matchesScored,

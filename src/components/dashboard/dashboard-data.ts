@@ -8,25 +8,18 @@
 //   - top-rated-rail.tsx (renders the rail itself)
 //   - top-rated-piece.tsx (renders a single tile)
 
-import { ALL_PLAYERS } from "@/data/players"
 import type { Position, PlayerRank } from "@/types"
-
-// ---- "In form" featured strip --------------------------------------------
-//
-// Cleared pre-tournament — the dashboard renders an empty state ("Opens
-// at first matchday") until the practice tournament cron writes real
-// last-round scores. When that lands the rail will source from a
-// backend route (/api/players/in-form or similar) ordered by
-// last-round comp points. Importing ALL_PLAYERS just to show static
-// "top-rated" mockups was misleading users into thinking the data
-// was live.
-
-export const FEATURED_PLAYERS: typeof ALL_PLAYERS = []
 
 // ---- Top Rated axis registry ---------------------------------------------
 //
 // Each axis is one stat category. Drops Points (covered by In Form This
 // Week) and the comp suffixes; the dropdown shows just the stat name.
+//
+// The actual data fetches live in dashboard.tsx:
+//   - "In Form This Week" rail  → /api/players/in-form
+//   - "Top Rated" rail          → /api/players/top-stats?axis=...
+// Both endpoints aggregate from match_scores so the rails grow as the
+// practice cron + real WC pipeline write scoring rows.
 
 export type TopRatedAxis = "goals" | "assists" | "saves" | "cards" | "setpiece" | "defense" | "passing"
 
@@ -56,15 +49,6 @@ export const TOP_RATED_AXES: {
   { key: "defense",  label: "DEFENSE",  positionWeights: { DEF: 1.0, MID: 0.8, FWD: 0.2, GK: 0.1 } },
   { key: "passing",  label: "PASSING",  positionWeights: { MID: 1.0, FWD: 0.8, DEF: 0.5, GK: 0.1 } },
 ]
-
-// Cleared pre-tournament — rank-by-rating was misleading (no real
-// per-axis stats existed). Returns empty so the rail shows its
-// empty state until /api/players/top-stats (backend, reads
-// competition_scores per axis) is wired. Argument retained so
-// callers can pass it through without conditional logic.
-export function topByAxis(_axis: TopRatedAxis): typeof ALL_PLAYERS {
-  return []
-}
 
 // ---- Rank palette helpers -------------------------------------------------
 

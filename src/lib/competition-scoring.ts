@@ -29,10 +29,21 @@ import type { Position } from "@/types"
 
 const STAT_COMP_IDS = ACTIVE_SCORER_COMP_IDS.filter((id) => id !== "wc2026-vicentes")
 
-// Maps matchday number to the canonical round label suffix used in
-// competition_rounds.id (`<compId>-<labelLower>`). Mirrors the seed
-// in migration 043.
-function matchdayToRoundLabelLower(matchday: number): string | null {
+// Maps a matchday (real WC) or slot (practice) to the round label
+// suffix used in competition_rounds.id (`<compId>-<labelLower>`).
+//
+// Real mode (default): matchdays 1..8 map to md1..md3, r32..f, mirroring
+// the seed in migration 043. Out-of-range returns null.
+//
+// Practice mode: any non-negative slot maps to `practice-<slot>` so the
+// 94 slots of the cyclic round-robin each get their own round_id and
+// per-slot scores accumulate in competition_scores instead of upserting
+// over the same 8 buckets.
+function matchdayToRoundLabelLower(matchday: number, mode: ScoringMode = "real"): string | null {
+  if (mode === "practice") {
+    if (matchday < 0) return null
+    return `practice-${matchday}`
+  }
   switch (matchday) {
     case 1: return "md1"
     case 2: return "md2"
@@ -44,6 +55,19 @@ function matchdayToRoundLabelLower(matchday: number): string | null {
     case 8: return "f"
     default: return null
   }
+}
+
+export type ScoringMode = "real" | "practice"
+
+// For practice mode the picks the bot/user staked live under a fixed
+// "default" round per comp — re-staking every slot would mean 30 bots ×
+// 5 stat comps × 94 slots = 14k rows for no game-design reason. So we
+// resolve the picks-query round_id separately from the output round_id:
+// picks come from <compId>-practice-default, scores get written to
+// <compId>-practice-<slot> so leaderboards grow per slot.
+function picksRoundIdFor(compId: string, outputLabelLower: string, mode: ScoringMode): string {
+  if (mode === "practice") return `${compId}-practice-default`
+  return `${compId}-${outputLabelLower}`
 }
 
 interface MatchScoreRow {
@@ -150,10 +174,17 @@ interface CompetitionScoringResult {
  *  Reads from match_scores (per-fixture per-player stats) and
  *  competition_picks (per-user lineup), aggregates, and upserts.
  *  Vicente's reads from the legacy `squads` table since lineup
- *  selection lives there. */
+ *  selection lives there.
+ *
+ *  Pass mode: "practice" when invoked by the practice tournament cron
+ *  so each slot writes to its own round_id and bot picks resolve from
+ *  the "practice-default" round instead of demanding fresh picks per
+ *  slot. */
 export async function recomputeCompetitionScoresForMatchday(
   matchday: number,
+  options: { mode?: ScoringMode } = {},
 ): Promise<CompetitionScoringResult> {
+  const mode: ScoringMode = options.mode ?? "real"
   const result: CompetitionScoringResult = { matchday, rowsWritten: 0, errors: [] }
 
   const db = getServiceClient()
@@ -162,9 +193,9 @@ export async function recomputeCompetitionScoresForMatchday(
     return result
   }
 
-  const labelLower = matchdayToRoundLabelLower(matchday)
+  const labelLower = matchdayToRoundLabelLower(matchday, mode)
   if (!labelLower) {
-    result.errors.push(`Unknown matchday ${matchday}`)
+    result.errors.push(`Unknown matchday ${matchday} (mode ${mode})`)
     return result
   }
 
@@ -203,6 +234,7 @@ export async function recomputeCompetitionScoresForMatchday(
     matchday,
     rowsByPlayer,
     labelLower,
+    mode,
     result,
   })
 
@@ -215,6 +247,7 @@ export async function recomputeCompetitionScoresForMatchday(
       matchday,
       rowsByPlayer,
       labelLower,
+      mode,
       result,
     })
   }
@@ -235,6 +268,7 @@ interface VicentesContext {
   matchday: number
   rowsByPlayer: Map<string, MatchScoreRow[]>
   labelLower: string
+  mode: ScoringMode
   result: CompetitionScoringResult
 }
 
@@ -345,6 +379,7 @@ interface StatCompContext {
   matchday: number
   rowsByPlayer: Map<string, MatchScoreRow[]>
   labelLower: string
+  mode: ScoringMode
   result: CompetitionScoringResult
 }
 
@@ -356,7 +391,8 @@ interface PickRow {
 
 async function scoreStatCompForMatchday(ctx: StatCompContext): Promise<void> {
   if (!ctx.db) return
-  const roundId = `${ctx.compId}-${ctx.labelLower}`
+  const outputRoundId = `${ctx.compId}-${ctx.labelLower}`
+  const picksRoundId = picksRoundIdFor(ctx.compId, ctx.labelLower, ctx.mode)
   const scorer = getScorer(ctx.compId)
   if (!scorer) return  // placeholder comp — skip
 
@@ -367,11 +403,15 @@ async function scoreStatCompForMatchday(ctx: StatCompContext): Promise<void> {
   // Bench rows are included so we can implement pre-match injury
   // sub at the next phase. For now: only starter (is_bench=false)
   // picks earn points.
+  //
+  // Practice mode reads from <compId>-practice-default (a fixed seed
+  // bucket bots stake once) but writes scores under <compId>-practice-
+  // <slot>, so leaderboards accumulate per slot.
   const { data: pickRows, error } = await ctx.db
     .from("competition_picks")
     .select("user_id, card_id, is_bench")
     .eq("competition_id", ctx.compId)
-    .eq("round_id", roundId)
+    .eq("round_id", picksRoundId)
 
   if (error) {
     ctx.result.errors.push(`${ctx.compId} picks fetch: ${error.message}`)
@@ -411,7 +451,7 @@ async function scoreStatCompForMatchday(ctx: StatCompContext): Promise<void> {
   const upsertRows = Array.from(pointsByUser.entries()).map(([userId, points]) => ({
     competition_id: ctx.compId,
     user_id: userId,
-    round_id: roundId,
+    round_id: outputRoundId,
     points: Math.round(points * 10) / 10,
   }))
 

@@ -67,6 +67,7 @@ function main() {
     p.rating = override.rating
     p.rank = rankForRating(override.rating)
     if (override.stats) p.stats = { ...override.stats }
+    if (override.shortName) p.shortName = override.shortName
     p.starOverrideApplied = true
 
     // Mark this override key consumed so the leftover list is accurate.

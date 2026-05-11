@@ -28,6 +28,12 @@ export interface StarOverride {
     defending: number
     physical: number
   }
+  // Optional shortName override — applied when the auto-derived
+  // shortName (last token after suffix strip) reads wrong. Notable
+  // cases: Brazilian players whose famous handle is the first name
+  // (Vinicius, Neymar, Casemiro), or where api-football's full name
+  // produces an ugly shortName.
+  shortName?: string
 }
 
 /** Normalise a name to the same shape the applier uses for matching.
@@ -46,8 +52,8 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   // ===== Forwards =====
   "kylian mbappe":     { rating: 91, stats: { pace: 97, shooting: 90, passing: 80, dribbling: 92, defending: 36, physical: 78 } },
   "erling haaland":    { rating: 91, stats: { pace: 89, shooting: 94, passing: 65, dribbling: 80, defending: 45, physical: 88 } },
-  "vinicius junior":   { rating: 90, stats: { pace: 95, shooting: 86, passing: 78, dribbling: 91, defending: 29, physical: 68 } },
-  "vinicius jr":       { rating: 90, stats: { pace: 95, shooting: 86, passing: 78, dribbling: 91, defending: 29, physical: 68 } },
+  "vinicius junior":   { rating: 90, shortName: "Vinicius",  stats: { pace: 95, shooting: 86, passing: 78, dribbling: 91, defending: 29, physical: 68 } },
+  "vinicius jr":       { rating: 90, shortName: "Vinicius",  stats: { pace: 95, shooting: 86, passing: 78, dribbling: 91, defending: 29, physical: 68 } },
   "lionel messi":      { rating: 88, stats: { pace: 78, shooting: 87, passing: 90, dribbling: 93, defending: 33, physical: 64 } },
   "harry kane":        { rating: 90, stats: { pace: 70, shooting: 93, passing: 82, dribbling: 81, defending: 50, physical: 84 } },
   "lautaro martinez":  { rating: 88, stats: { pace: 82, shooting: 89, passing: 73, dribbling: 84, defending: 35, physical: 79 } },

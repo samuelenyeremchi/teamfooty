@@ -16,7 +16,7 @@
 // there's a single source of truth: edit the match table and the
 // table re-sorts. No separate standings store.
 
-import { WC2022_BUNDLE } from "@/data/wc2022-reference"
+import { WC26_PRACTICE_BUNDLE } from "@/data/wc26-practice-reference"
 import type {
   GroupStanding,
   MatchFixture,
@@ -24,7 +24,13 @@ import type {
   TournamentBundle,
 } from "@/types/fixtures"
 
-const ACTIVE_BUNDLE: TournamentBundle = WC2022_BUNDLE
+// Pre-WC mode: practice bundle with the real 48-nation roster + 12-group
+// draw but empty matches + empty knockouts. The Standings tab renders
+// each group with 0 played / 0 points until the practice tournament
+// cron writes match results (or until June 11 when the real WC '26
+// fixtures swap in). The Matches tab is empty for now — practice
+// matches flow through a separate data path, not this static bundle.
+const ACTIVE_BUNDLE: TournamentBundle = WC26_PRACTICE_BUNDLE
 
 export function getActiveTournament(): TournamentBundle {
   return ACTIVE_BUNDLE

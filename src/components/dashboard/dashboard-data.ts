@@ -13,13 +13,15 @@ import type { Position, PlayerRank } from "@/types"
 
 // ---- "In form" featured strip --------------------------------------------
 //
-// Top World Class players sorted by static rating until live matchday-
-// gain data is wired. Picks the top ten so the carousel feels populated
-// even pre-tournament.
+// Cleared pre-tournament — the dashboard renders an empty state ("Opens
+// at first matchday") until the practice tournament cron writes real
+// last-round scores. When that lands the rail will source from a
+// backend route (/api/players/in-form or similar) ordered by
+// last-round comp points. Importing ALL_PLAYERS just to show static
+// "top-rated" mockups was misleading users into thinking the data
+// was live.
 
-export const FEATURED_PLAYERS = ALL_PLAYERS.filter((p) => p.rank === "world-class")
-  .sort((a, b) => b.rating - a.rating)
-  .slice(0, 10)
+export const FEATURED_PLAYERS: typeof ALL_PLAYERS = []
 
 // ---- Top Rated axis registry ---------------------------------------------
 //
@@ -55,18 +57,13 @@ export const TOP_RATED_AXES: {
   { key: "passing",  label: "PASSING",  positionWeights: { MID: 1.0, FWD: 0.8, DEF: 0.5, GK: 0.1 } },
 ]
 
-// Pre-tournament fallback: rank by position-affinity × rating. Once
-// paid-API stats land, swap to a backend-driven /api/players/featured
-// endpoint that reads competition_scores per axis.
-export function topByAxis(axis: TopRatedAxis): typeof ALL_PLAYERS {
-  const cfg = TOP_RATED_AXES.find((a) => a.key === axis)
-  if (!cfg) return []
-  return [...ALL_PLAYERS]
-    .map((p) => ({ p, score: p.rating * (cfg.positionWeights[p.position] ?? 0) }))
-    .filter((entry) => entry.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 10)
-    .map((entry) => entry.p)
+// Cleared pre-tournament — rank-by-rating was misleading (no real
+// per-axis stats existed). Returns empty so the rail shows its
+// empty state until /api/players/top-stats (backend, reads
+// competition_scores per axis) is wired. Argument retained so
+// callers can pass it through without conditional logic.
+export function topByAxis(_axis: TopRatedAxis): typeof ALL_PLAYERS {
+  return []
 }
 
 // ---- Rank palette helpers -------------------------------------------------

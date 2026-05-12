@@ -321,7 +321,7 @@
   {
     "id": "af-257",
     "name": "Marquinhos",
-    "shortName": "Marquinhos Cipriano",
+    "shortName": "Marquinhos",
     "nationality": "Brazil",
     "nationalityCode": "BR",
     "position": "DEF",
@@ -424,7 +424,7 @@
   {
     "id": "af-305834",
     "name": "Andrey Santos",
-    "shortName": "A. Santos",
+    "shortName": "André Milazisco",
     "nationality": "Brazil",
     "nationalityCode": "BR",
     "position": "MID",
@@ -528,20 +528,20 @@
   },
   {
     "id": "af-275170",
-    "name": "Estevão Danilo Rios Chiamulera",
-    "shortName": "E. Chiamulera",
+    "name": "Estevão Danilo Candeira Inácio",
+    "shortName": "Estevão Candeira",
     "nationality": "Brazil",
     "nationalityCode": "BR",
     "position": "MID",
-    "rank": "squad-player",
-    "rating": 66,
+    "rank": "first-team",
+    "rating": 75,
     "stats": {
-      "pace": 44,
-      "shooting": 57,
-      "passing": 73,
-      "dribbling": 65,
-      "defending": 27,
-      "physical": 57
+      "pace": 77,
+      "shooting": 59,
+      "passing": 70,
+      "dribbling": 69,
+      "defending": 70,
+      "physical": 68
     },
     "apiFootballId": 275170,
     "fc26Enriched": true
@@ -574,24 +574,26 @@
   },
   {
     "id": "af-80552",
-    "name": "Gabriel",
-    "shortName": "Gabriel Sara",
+    "name": "Gabriel Sara",
+    "shortName": "Sara",
     "nationality": "Brazil",
     "nationalityCode": "BR",
-    "position": "DEF",
-    "subPosition": "CB",
+    "position": "MID",
+    "subPosition": "CM",
     "subPositions": [
-      "CB"
+      "CM",
+      "AM",
+      "RM"
     ],
-    "rank": "world-class",
-    "rating": 88,
+    "rank": "first-team",
+    "rating": 80,
     "stats": {
-      "pace": 64,
-      "shooting": 44,
-      "passing": 64,
-      "dribbling": 65,
-      "defending": 88,
-      "physical": 84
+      "pace": 74,
+      "shooting": 74,
+      "passing": 83,
+      "dribbling": 79,
+      "defending": 68,
+      "physical": 78
     },
     "apiFootballId": 80552,
     "fc26Enriched": true
@@ -732,7 +734,7 @@
   {
     "id": "af-425733",
     "name": "Estêvão",
-    "shortName": "Estevão Candeira",
+    "shortName": "Estêvão",
     "nationality": "Brazil",
     "nationalityCode": "BR",
     "position": "MID",
@@ -784,7 +786,7 @@
   {
     "id": "af-10329",
     "name": "João Pedro",
-    "shortName": "J. Pedro",
+    "shortName": "Talisca",
     "nationality": "Brazil",
     "nationalityCode": "BR",
     "position": "FWD",
@@ -809,8 +811,8 @@
   },
   {
     "id": "af-265785",
-    "name": "Gustavo Henrique da Silva Sousa",
-    "shortName": "Gustavo",
+    "name": "Thalys henrique Gomes de Araújo",
+    "shortName": "Thalys",
     "nationality": "Brazil",
     "nationalityCode": "BR",
     "position": "FWD",
@@ -819,14 +821,14 @@
       "ST"
     ],
     "rank": "squad-player",
-    "rating": 73,
+    "rating": 68,
     "stats": {
-      "pace": 75,
-      "shooting": 74,
-      "passing": 51,
-      "dribbling": 66,
-      "defending": 24,
-      "physical": 80
+      "pace": 66,
+      "shooting": 68,
+      "passing": 57,
+      "dribbling": 67,
+      "defending": 38,
+      "physical": 69
     },
     "apiFootballId": 265785,
     "jerseyNumber": 19,
@@ -990,31 +992,6 @@
     "fc26Enriched": true
   },
   {
-    "id": "af-340279",
-    "name": "Maurides Roque Junior",
-    "shortName": "Maurides",
-    "nationality": "Brazil",
-    "nationalityCode": "BR",
-    "position": "FWD",
-    "subPosition": "ST",
-    "subPositions": [
-      "ST"
-    ],
-    "rank": "squad-player",
-    "rating": 65,
-    "stats": {
-      "pace": 38,
-      "shooting": 67,
-      "passing": 53,
-      "dribbling": 63,
-      "defending": 30,
-      "physical": 77
-    },
-    "apiFootballId": 340279,
-    "jerseyNumber": 9,
-    "fc26Enriched": true
-  },
-  {
     "id": "af-22157",
     "name": "Walter Benítez",
     "shortName": "W. Benítez",
@@ -1067,7 +1044,7 @@
   {
     "id": "af-19599",
     "name": "Emiliano Martínez",
-    "shortName": "E. Martínez",
+    "shortName": "E. Ponce",
     "nationality": "Argentina",
     "nationalityCode": "AR",
     "position": "GK",
@@ -3355,25 +3332,26 @@
   },
   {
     "id": "af-1323",
-    "name": "Carvajal",
-    "shortName": "Carvajal",
+    "name": "Dani Olmo",
+    "shortName": "Olmo",
     "nationality": "Spain",
     "nationalityCode": "ES",
-    "position": "DEF",
-    "subPosition": "RB",
+    "position": "MID",
+    "subPosition": "AM",
     "subPositions": [
-      "RB",
-      "RM"
+      "AM",
+      "CM",
+      "ST"
     ],
     "rank": "elite",
     "rating": 85,
     "stats": {
-      "pace": 80,
-      "shooting": 58,
-      "passing": 79,
-      "dribbling": 81,
-      "defending": 81,
-      "physical": 79
+      "pace": 73,
+      "shooting": 79,
+      "passing": 83,
+      "dribbling": 87,
+      "defending": 50,
+      "physical": 56
     },
     "apiFootballId": 1323,
     "jerseyNumber": 10,
@@ -3724,7 +3702,7 @@
   {
     "id": "af-358628",
     "name": "Samu",
-    "shortName": "Samu Sáiz",
+    "shortName": "Samu",
     "nationality": "Spain",
     "nationalityCode": "ES",
     "position": "FWD",
@@ -4688,7 +4666,7 @@
   {
     "id": "af-18778",
     "name": "Harvey Barnes",
-    "shortName": "H. Barnes",
+    "shortName": "B. Nelson",
     "nationality": "England",
     "nationalityCode": "GB",
     "position": "FWD",
@@ -5728,26 +5706,26 @@
   },
   {
     "id": "af-24798",
-    "name": "Caspar Jander",
-    "shortName": "C. Jander",
+    "name": "Chris Führich",
+    "shortName": "C. Führich",
     "nationality": "Germany",
     "nationalityCode": "DE",
     "position": "MID",
-    "subPosition": "CM",
+    "subPosition": "LM",
     "subPositions": [
-      "CM",
-      "AM",
-      "DM"
+      "LM",
+      "LW",
+      "AM"
     ],
-    "rank": "squad-player",
-    "rating": 73,
+    "rank": "first-team",
+    "rating": 77,
     "stats": {
-      "pace": 65,
-      "shooting": 55,
-      "passing": 73,
-      "dribbling": 73,
-      "defending": 63,
-      "physical": 72
+      "pace": 84,
+      "shooting": 69,
+      "passing": 71,
+      "dribbling": 83,
+      "defending": 51,
+      "physical": 58
     },
     "apiFootballId": 24798,
     "jerseyNumber": 11,
@@ -5944,7 +5922,7 @@
   {
     "id": "af-369",
     "name": "Diogo Costa",
-    "shortName": "D. Costa",
+    "shortName": "Rochinha",
     "nationality": "Portugal",
     "nationalityCode": "PT",
     "position": "GK",
@@ -6303,7 +6281,7 @@
   {
     "id": "af-335051",
     "name": "João Neves",
-    "shortName": "J. Neves",
+    "shortName": "Jota",
     "nationality": "Portugal",
     "nationalityCode": "PT",
     "position": "MID",
@@ -6778,7 +6756,7 @@
   {
     "id": "af-194536",
     "name": "Robin Roefs",
-    "shortName": "R. Roefs",
+    "shortName": "R. Pröpper",
     "nationality": "Netherlands",
     "nationalityCode": "NL",
     "position": "GK",
@@ -7679,24 +7657,24 @@
   },
   {
     "id": "af-102685",
-    "name": "Tim Parker",
-    "shortName": "T. Parker",
+    "name": "Patrick Timothy Schulte",
+    "shortName": "P. Schulte",
     "nationality": "United States",
     "nationalityCode": "US",
-    "position": "DEF",
-    "subPosition": "CB",
+    "position": "GK",
+    "subPosition": "GK",
     "subPositions": [
-      "CB"
+      "GK"
     ],
     "rank": "squad-player",
-    "rating": 67,
+    "rating": 71,
     "stats": {
-      "pace": 64,
-      "shooting": 31,
-      "passing": 44,
+      "pace": 50,
+      "shooting": 50,
+      "passing": 50,
       "dribbling": 50,
-      "defending": 65,
-      "physical": 79
+      "defending": 50,
+      "physical": 50
     },
     "apiFootballId": 102685,
     "jerseyNumber": 18,
@@ -8043,7 +8021,7 @@
   {
     "id": "af-133185",
     "name": "Johnny Cardoso",
-    "shortName": "J. Cardoso",
+    "shortName": "C. Bassett",
     "nationality": "United States",
     "nationalityCode": "US",
     "position": "MID",
@@ -10623,7 +10601,7 @@
   {
     "id": "af-542644",
     "name": "Ali Adnan",
-    "shortName": "A. Adnan",
+    "shortName": "A. Jasim",
     "nationality": "Iraq",
     "nationalityCode": "IQ",
     "position": "DEF",
@@ -10800,32 +10778,6 @@
     },
     "apiFootballId": 8564,
     "jerseyNumber": 11,
-    "fc26Enriched": true
-  },
-  {
-    "id": "af-29720",
-    "name": "Ali Karimi",
-    "shortName": "A. Karimi",
-    "nationality": "Iran",
-    "nationalityCode": "IR",
-    "position": "MID",
-    "subPosition": "DM",
-    "subPositions": [
-      "DM",
-      "CM"
-    ],
-    "rank": "squad-player",
-    "rating": 67,
-    "stats": {
-      "pace": 55,
-      "shooting": 60,
-      "passing": 64,
-      "dribbling": 66,
-      "defending": 65,
-      "physical": 71
-    },
-    "apiFootballId": 29720,
-    "jerseyNumber": 8,
     "fc26Enriched": true
   },
   {
@@ -11528,7 +11480,7 @@
   {
     "id": "af-33838",
     "name": "Koki Saito斉藤 光毅",
-    "shortName": "K. 光毅",
+    "shortName": "K. Saito",
     "nationality": "Japan",
     "nationalityCode": "JP",
     "position": "MID",
@@ -11703,7 +11655,7 @@
   {
     "id": "af-175439",
     "name": "Homam Al Amin Mohamed Ahmedهمام الأمين",
-    "shortName": "H. الأمين",
+    "shortName": "H. Ahmed",
     "nationality": "Qatar",
     "nationalityCode": "QA",
     "position": "MID",
@@ -11791,7 +11743,7 @@
   {
     "id": "af-2535",
     "name": "Assim Omer Al Haj Madiboعاصم ماديبو",
-    "shortName": "A. ماديبو",
+    "shortName": "A. Madibo",
     "nationality": "Qatar",
     "nationalityCode": "QA",
     "position": "MID",
@@ -11812,7 +11764,7 @@
   {
     "id": "af-283174",
     "name": "Mohamed Khaled Ahmed Gamal Al Deen Goudaمحمد خالد جودة",
-    "shortName": "M. جودة",
+    "shortName": "M. Gouda",
     "nationality": "Qatar",
     "nationalityCode": "QA",
     "position": "MID",
@@ -11959,7 +11911,7 @@
   {
     "id": "af-42089",
     "name": "Mohammed Muntariمحمد مونتاري",
-    "shortName": "M. مونتاري",
+    "shortName": "M. Muntari",
     "nationality": "Qatar",
     "nationalityCode": "QA",
     "position": "FWD",
@@ -12239,7 +12191,7 @@
   {
     "id": "af-2628",
     "name": "Muteb Al Mufarrij",
-    "shortName": "M. Al Mufarrij",
+    "shortName": "M. Qasem",
     "nationality": "Saudi Arabia",
     "nationalityCode": "SA",
     "position": "DEF",
@@ -12264,7 +12216,7 @@
   {
     "id": "af-363310",
     "name": "Mohammed Essa Harbush",
-    "shortName": "M. Harbush",
+    "shortName": "M. Harboush",
     "nationality": "Saudi Arabia",
     "nationalityCode": "SA",
     "position": "MID",
@@ -12517,7 +12469,7 @@
   {
     "id": "af-442343",
     "name": "Zakaria Seraj Hawsawiزكريا سراج هوساوي",
-    "shortName": "Z. هوساوي",
+    "shortName": "Z. Hawsawi",
     "nationality": "Saudi Arabia",
     "nationalityCode": "SA",
     "position": "MID",
@@ -12645,7 +12597,7 @@
   {
     "id": "af-326984",
     "name": "Mohammed Mahzari",
-    "shortName": "M. Mahzari",
+    "shortName": "M. Dawran",
     "nationality": "Saudi Arabia",
     "nationalityCode": "SA",
     "position": "DEF",
@@ -16883,7 +16835,7 @@
   {
     "id": "af-181421",
     "name": "Abdessamad Ezzalzouli",
-    "shortName": "A. Ezzalzouli",
+    "shortName": "Abde",
     "nationality": "Morocco",
     "nationalityCode": "MA",
     "position": "MID",
@@ -16990,7 +16942,7 @@
   {
     "id": "af-457101",
     "name": "Yassir Zabiriيسير محمد زبيري",
-    "shortName": "Y. زبيري",
+    "shortName": "Y. Zabiri",
     "nationality": "Morocco",
     "nationalityCode": "MA",
     "position": "FWD",
@@ -17504,7 +17456,7 @@
   {
     "id": "af-22015",
     "name": "Boulaye Dia",
-    "shortName": "B. Dia",
+    "shortName": "B. Ndiaye",
     "nationality": "Senegal",
     "nationalityCode": "SN",
     "position": "FWD",
@@ -17525,31 +17477,6 @@
     },
     "apiFootballId": 22015,
     "jerseyNumber": 9,
-    "fc26Enriched": true
-  },
-  {
-    "id": "af-386481",
-    "name": "Madiodio Dia",
-    "shortName": "Dia",
-    "nationality": "Senegal",
-    "nationalityCode": "SN",
-    "position": "DEF",
-    "subPosition": "CB",
-    "subPositions": [
-      "CB"
-    ],
-    "rank": "squad-player",
-    "rating": 64,
-    "stats": {
-      "pace": 60,
-      "shooting": 28,
-      "passing": 44,
-      "dribbling": 54,
-      "defending": 63,
-      "physical": 69
-    },
-    "apiFootballId": 386481,
-    "jerseyNumber": 20,
     "fc26Enriched": true
   },
   {
@@ -20772,7 +20699,7 @@
   {
     "id": "af-70549",
     "name": "Diego Duarte",
-    "shortName": "D. Duarte",
+    "shortName": "D. León",
     "nationality": "Paraguay",
     "nationalityCode": "PY",
     "position": "FWD",
@@ -22795,7 +22722,7 @@
   {
     "id": "af-7598",
     "name": "Patrick Pentz",
-    "shortName": "P. Pentz",
+    "shortName": "P. Greil",
     "nationality": "Austria",
     "nationalityCode": "AT",
     "position": "GK",
@@ -25232,7 +25159,7 @@
   {
     "id": "af-284869",
     "name": "Tonio Teklić",
-    "shortName": "T. Teklić",
+    "shortName": "T. Fruk",
     "nationality": "Croatia",
     "nationalityCode": "HR",
     "position": "MID",
@@ -25882,7 +25809,7 @@
   {
     "id": "af-128793",
     "name": "David Douděra",
-    "shortName": "D. Douděra",
+    "shortName": "D. Jurásek",
     "nationality": "Czechia",
     "nationalityCode": "CZ",
     "position": "MID",
@@ -26788,7 +26715,7 @@
   {
     "id": "af-277745",
     "name": "Fredrik Knudsen",
-    "shortName": "F. Knudsen",
+    "shortName": "K. Arnstad",
     "nationality": "Norway",
     "nationalityCode": "NO",
     "position": "DEF",
@@ -28018,7 +27945,7 @@
   {
     "id": "af-278454",
     "name": "Melker Ellborg",
-    "shortName": "M. Ellborg",
+    "shortName": "E. Ahlstrand",
     "nationality": "Sweden",
     "nationalityCode": "SE",
     "position": "GK",
@@ -28042,7 +27969,7 @@
   },
   {
     "id": "af-158700",
-    "name": "Viktor Tobias Johansson",
+    "name": "Viktor Johansson",
     "shortName": "V. Johansson",
     "nationality": "Sweden",
     "nationalityCode": "SE",
@@ -28054,12 +27981,12 @@
     "rank": "squad-player",
     "rating": 74,
     "stats": {
-      "pace": 50,
-      "shooting": 50,
-      "passing": 50,
-      "dribbling": 50,
-      "defending": 50,
-      "physical": 50
+      "pace": 75,
+      "shooting": 71,
+      "passing": 70,
+      "dribbling": 77,
+      "defending": 40,
+      "physical": 73
     },
     "apiFootballId": 158700,
     "jerseyNumber": 6,
@@ -29920,7 +29847,7 @@
   {
     "id": "af-1719",
     "name": "Mert Müldür",
-    "shortName": "M. Müldür",
+    "shortName": "M. Yandaş",
     "nationality": "Türkiye",
     "nationalityCode": "TR",
     "position": "DEF",

@@ -15,11 +15,31 @@
 
 DROP SCHEMA public CASCADE;
 CREATE SCHEMA public;
+
+-- Schema-level grants. DROP SCHEMA wiped both schema-level and
+-- table-level privileges; we restore the schema ones here and the
+-- default privileges below so every CREATE TABLE in the migrations
+-- that follow auto-grants access to Supabase's three runtime roles.
+-- Without this, service_role can't even SELECT on the tables the
+-- migrations create — every API route then 500s with "permission
+-- denied for table X" even though my code uses the service client.
 GRANT ALL ON SCHEMA public TO postgres;
 GRANT ALL ON SCHEMA public TO anon;
 GRANT ALL ON SCHEMA public TO authenticated;
 GRANT ALL ON SCHEMA public TO service_role;
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+
+-- Default privileges — apply to every table/sequence/function
+-- created after this statement runs (i.e. by the migrations below).
+-- Granting ALL doesn't bypass RLS; it just lets the role attempt
+-- operations. RLS policies on each table filter what's actually
+-- allowed per row.
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT ALL ON TABLES TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT ALL ON FUNCTIONS TO anon, authenticated, service_role;
 
 -- -----------------------------------------------------------------------------
 -- The 68 migrations follow, concatenated in numeric order.
@@ -6562,3 +6582,17 @@ UPDATE practice_runs
        started_at = COALESCE(started_at, TIMESTAMPTZ '2026-05-16 12:00:00+00'),
        ends_at    = COALESCE(ends_at,    TIMESTAMPTZ '2026-05-24 21:00:00+00')
  WHERE label = 'Pre-WC 2026 Practice T1';
+
+-- =============================================================================
+-- POST-MIGRATION SAFETY GRANTS
+-- =============================================================================
+--
+-- Belt-and-braces: re-grant on everything created above in case any
+-- migration's CREATE TABLE bypassed the ALTER DEFAULT PRIVILEGES
+-- (e.g. a CREATE TABLE inside a DO $$ block doesn't always inherit
+-- default privileges in Postgres). RLS is still enforced on top.
+
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON ALL FUNCTIONS IN SCHEMA public TO anon, authenticated, service_role;

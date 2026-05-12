@@ -21,7 +21,7 @@ const FIFA_TO_ISO: Record<string, string> = {
   IRQ: "IQ", JOR: "JO", JPN: "JP", KOR: "KR",
   KSA: "SA", MAR: "MA", MEX: "MX", NED: "NL",
   NOR: "NO", NZL: "NZ", PAN: "PA", PAR: "PY",
-  POR: "PT", QAT: "QA", RSA: "ZA", SCO: "GB",
+  POR: "PT", QAT: "QA", RSA: "ZA", SCO: "GB-SCT",
   SEN: "SN", SUI: "CH", SWE: "SE", TUN: "TN",
   TUR: "TR", URU: "UY", USA: "US", UZB: "UZ",
   // Other nations we still encounter in legacy fixtures / WC '22 ref

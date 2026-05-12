@@ -41,7 +41,7 @@ export const API_TEAM_MAP: Record<number, ApiTeamRow> = {
      7: { fifa: "URU", iso: "UY",     name: "Uruguay" },
      8: { fifa: "COL", iso: "CO",     name: "Colombia" },
      9: { fifa: "ESP", iso: "ES",     name: "Spain" },
-    10: { fifa: "ENG", iso: "GB-ENG", name: "England" },
+    10: { fifa: "ENG", iso: "GB",     name: "England" },
     11: { fifa: "PAN", iso: "PA",     name: "Panama" },
     12: { fifa: "JPN", iso: "JP",     name: "Japan" },
     13: { fifa: "SEN", iso: "SN",     name: "Senegal" },

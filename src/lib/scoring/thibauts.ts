@@ -13,7 +13,7 @@
 // Position-locked: only GKs eligible (enforced at API layer).
 // The "busy GK" framing is a feature: a Crystal Palace #1 making 9
 // saves can outscore a clean-sheet keeper at Real Madrid.
-// Captain / MOTM / appearance: not applicable.
+// Captain / appearance: not applicable.
 
 import type { RawMatchStats } from "../scoring"
 

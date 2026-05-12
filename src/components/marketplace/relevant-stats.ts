@@ -107,7 +107,7 @@ export function getCompPointsForSort(sortBy: SortKey, stats: PlayerBrowseStats):
     case "defense":
       return (stats.tackles ?? 0) * 1
         + (stats.interceptions ?? 0) * 1
-      // Block coverage lands when PlayerBrowseStats grows the field.
+        + (stats.blocks ?? 0) * 1
     case "saves":
       return (stats.saves ?? 0) * 1
         + (stats.cleanSheets ?? 0) * 3

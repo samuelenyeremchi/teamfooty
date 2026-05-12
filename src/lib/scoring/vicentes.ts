@@ -1,8 +1,8 @@
 // Vicente's Patience scorer.
 //
 // The lineup competition. Position-weighted fantasy scoring with
-// goals/assists/CS/cards/MOTM and per-position bonuses. Identical to
-// the legacy `calculateMatchPoints` from src/lib/scoring.ts — this file
+// goals/assists/CS/cards and per-position bonuses. Identical to the
+// legacy `calculateMatchPoints` from src/lib/scoring.ts — this file
 // just re-exports under the `score` convention used by every per-comp
 // scorer.
 //

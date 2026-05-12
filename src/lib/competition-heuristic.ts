@@ -23,7 +23,7 @@
 //     locked decision; getPickConfig returns null for Vicente's so
 //     callers can short-circuit).
 
-import { getPlayerPositions, type Player, type PlayerCard, type Position } from "@/types"
+import type { Player, PlayerCard, Position } from "@/types"
 
 /** Per-comp slot config: how many starters + bench slots the comp uses. */
 interface PickConfig {
@@ -151,15 +151,11 @@ function compositeScore(
   player: Player,
   history?: StatsHistory,
 ): number {
-  // Take the BEST affinity across every position the player can fill.
-  // Single-position players collapse to `player.position` alone (via
-  // `getPlayerPositions` fallback); a versatile player like Valverde
-  // (MID/DEF/FWD) gets credit for whichever position is most
-  // valuable in this comp.
-  const table = POSITION_AFFINITY[competitionId]
-  const affinity = getPlayerPositions(player)
-    .map((p) => table[p])
-    .reduce((max, a) => (a > max ? a : max), 0)
+  // Position-affinity reads from `player.position` alone. Multi-
+  // position eligibility was suspended (no working data source after
+  // Sofifa was retired; FPL itself only supports single-position too)
+  // — see `positions[]` notes in @/types.
+  const affinity = POSITION_AFFINITY[competitionId][player.position]
   const baseRanking = player.rating * affinity
 
   // No history at all → pre-tournament mode. Rank by position-affinity

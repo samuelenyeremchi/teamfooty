@@ -403,16 +403,25 @@ function generatePlayerStats(
  *  For knockouts: scores are forced apart by tacking on a synthetic
  *  shootout when regulation ends level. The shootout score is
  *  written to the home/away_shootout_score columns; goals stay at
- *  the regulation tally. */
+ *  the regulation tally.
+ *
+ *  `bracketIndex` encodes the match's slot in its matchday's bracket
+ *  (0..15 for R32, 0..7 for R16, etc.). Embedding it in the id
+ *  preserves structural pair order on read-back via ORDER BY id
+ *  ASC — otherwise alphabetical-by-team-codes scrambles the tree
+ *  and downstream rounds advance from wrong winners. Group-stage
+ *  matchdays still pass an index (0..23) for parity but it doesn't
+ *  affect tree wiring there. */
 export function generateMatch(input: {
   home: string
   away: string
   matchday: number
+  bracketIndex: number
   groupLetter: GroupLetter | null
   knockoutStage: KnockoutStageLabel | null
   kickoffUtc: Date
 }): PracticeMatchData {
-  const { home, away, matchday, groupLetter, knockoutStage, kickoffUtc } = input
+  const { home, away, matchday, bracketIndex, groupLetter, knockoutStage, kickoffUtc } = input
   const homeGoals = randomScore()
   const awayGoals = randomScore()
 
@@ -427,7 +436,8 @@ export function generateMatch(input: {
     }
   }
 
-  const matchId = `practice-md${matchday}-${home}-${away}`
+  const idx = String(bracketIndex).padStart(2, "0")
+  const matchId = `practice-md${matchday}-p${idx}-${home}-${away}`
   const homePlayers = pickStarters(home, matchday)
   const awayPlayers = pickStarters(away, matchday)
 
@@ -494,6 +504,7 @@ export function generateGroupMatchday(
     home: f.home,
     away: f.away,
     matchday,
+    bracketIndex: i,
     groupLetter: f.group,
     knockoutStage: null,
     kickoffUtc: kickoffByIndex[i],
@@ -502,7 +513,12 @@ export function generateGroupMatchday(
 
 /** Generate the matches for a KO matchday given the pairings and
  *  kickoff timestamps. Pairings come from buildR32Pairings /
- *  buildNextRoundPairings / build3rdPlacePairing. */
+ *  buildNextRoundPairings / build3rdPlacePairing.
+ *
+ *  The pairings array order IS the bracket order — `pairings[0]`'s
+ *  winner advances against `pairings[1]`'s winner in the next round,
+ *  and so on. Embedding the array index in the match id preserves
+ *  that order on read-back. */
 export function generateKnockoutMatchday(
   matchday: number,
   pairings: KnockoutPairing[],
@@ -515,6 +531,7 @@ export function generateKnockoutMatchday(
     home: p.home,
     away: p.away,
     matchday,
+    bracketIndex: i,
     groupLetter: null,
     knockoutStage: p.stage,
     kickoffUtc: kickoffByIndex[i],

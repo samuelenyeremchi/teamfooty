@@ -118,6 +118,16 @@ export function isoToFifa(iso: string): string | null {
   return API_TEAM_MAP[apiId].fifa
 }
 
+/** Resolve a FIFA TLA to its display name. Used by the practice
+ *  cron to populate match_scores.opponent_name + practice_matches
+ *  metadata so UI surfaces (composite cards, match log) can render
+ *  full nation names rather than three-letter codes. */
+export function fifaToDisplayName(fifa: string): string | null {
+  const apiId = FIFA_TO_API_ID[fifa]
+  if (apiId === undefined) return null
+  return API_TEAM_MAP[apiId].name
+}
+
 // ============================================================
 // Group draw — 12 groups × 4 teams. Order within each group
 // follows the FIFA draw position (pot order at the time of the

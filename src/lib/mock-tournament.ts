@@ -87,9 +87,12 @@ function generatePlayerStats(
     dribbledPast: (position === "DEF" || position === "MID") && Math.random() < 0.3 ? 1 : 0,
     errorsLeadingToGoal: Math.random() < 0.03 ? 1 : 0,
     manOfTheMatch: Math.random() < 0.05,
-    // Paid-API fields default to 0 in mock data — paid-tier scorers
-    // (Cristiano's, Luka's big-CC, Ngolo's GLC) will score 0 against
-    // mock fixtures until real data wires in.
+    // Paid-API fields default to 0 in mock data. Cristiano's
+    // penaltyGoals breakdown lights up once real data wires in; the
+    // remaining fields (goalsInBox/etc, bigChancesCreated,
+    // goalLineClearances) are defensive only — the active scorers
+    // (Vicente's / Cristiano's / Lionel's / Sergio's / Ngolo's /
+    // Thibaut's) don't consume them.
     goalsInBox: 0,
     goalsOutsideBox: 0,
     freekickGoals: 0,

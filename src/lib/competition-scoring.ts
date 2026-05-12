@@ -30,9 +30,34 @@ import type { Position } from "@/types"
 const STAT_COMP_IDS = ACTIVE_SCORER_COMP_IDS.filter((id) => id !== "wc2026-vicentes")
 
 // Maps matchday number to the canonical round label suffix used in
-// competition_rounds.id (`<compId>-<labelLower>`). Mirrors the seed
-// in migration 043.
-function matchdayToRoundLabelLower(matchday: number): string | null {
+// competition_rounds.id (`<compId>-<labelLower>` for real WC,
+// `<compId>-practice-<labelLower>` for practice runs).
+//
+// Real WC (migration 043 seed): 8 matchdays, 3rd-place folded into
+// Final (matchday 8). Mirrors the api-football-provider's
+// roundToMatchday() collapsing.
+//
+// Practice (migration 066 seed): 9 matchdays, 3rd-place is its own
+// matchday (8), Final is matchday 9. Matches the WC '26 bracket
+// shape the practice engine produces.
+function matchdayToRoundLabelLower(
+  matchday: number,
+  mode: ScoringMode = "real",
+): string | null {
+  if (mode === "practice") {
+    switch (matchday) {
+      case 1: return "md1"
+      case 2: return "md2"
+      case 3: return "md3"
+      case 4: return "r32"
+      case 5: return "r16"
+      case 6: return "qf"
+      case 7: return "sf"
+      case 8: return "3rd"
+      case 9: return "f"
+      default: return null
+    }
+  }
   switch (matchday) {
     case 1: return "md1"
     case 2: return "md2"
@@ -44,6 +69,18 @@ function matchdayToRoundLabelLower(matchday: number): string | null {
     case 8: return "f"
     default: return null
   }
+}
+
+export type ScoringMode = "real" | "practice"
+
+/** Build the canonical round_id for a (comp, matchday) pair. Adds
+ *  the "practice" segment for practice runs so the practice round
+ *  rows (seeded in migration 066) get hit instead of the real-WC
+ *  rounds (migration 043). */
+function roundIdFor(compId: string, labelLower: string, mode: ScoringMode): string {
+  return mode === "practice"
+    ? `${compId}-practice-${labelLower}`
+    : `${compId}-${labelLower}`
 }
 
 interface MatchScoreRow {
@@ -153,7 +190,9 @@ interface CompetitionScoringResult {
  *  selection lives there. */
 export async function recomputeCompetitionScoresForMatchday(
   matchday: number,
+  opts: { mode?: ScoringMode } = {},
 ): Promise<CompetitionScoringResult> {
+  const mode: ScoringMode = opts.mode ?? "real"
   const result: CompetitionScoringResult = { matchday, rowsWritten: 0, errors: [] }
 
   const db = getServiceClient()
@@ -162,9 +201,9 @@ export async function recomputeCompetitionScoresForMatchday(
     return result
   }
 
-  const labelLower = matchdayToRoundLabelLower(matchday)
+  const labelLower = matchdayToRoundLabelLower(matchday, mode)
   if (!labelLower) {
-    result.errors.push(`Unknown matchday ${matchday}`)
+    result.errors.push(`Unknown matchday ${matchday} for mode=${mode}`)
     return result
   }
 
@@ -203,6 +242,7 @@ export async function recomputeCompetitionScoresForMatchday(
     matchday,
     rowsByPlayer,
     labelLower,
+    mode,
     result,
   })
 
@@ -215,6 +255,7 @@ export async function recomputeCompetitionScoresForMatchday(
       matchday,
       rowsByPlayer,
       labelLower,
+      mode,
       result,
     })
   }
@@ -235,6 +276,7 @@ interface VicentesContext {
   matchday: number
   rowsByPlayer: Map<string, MatchScoreRow[]>
   labelLower: string
+  mode: ScoringMode
   result: CompetitionScoringResult
 }
 
@@ -260,7 +302,7 @@ interface SquadRow {
 async function scoreVicentesForMatchday(ctx: VicentesContext): Promise<void> {
   if (!ctx.db) return
   const compId = "wc2026-vicentes"
-  const roundId = `${compId}-${ctx.labelLower}`
+  const roundId = roundIdFor(compId, ctx.labelLower, ctx.mode)
 
   // Pull every Vicente's squad. WC scale is bounded (50k users).
   // Post-WC at multi-comp scale, query by competition_id only.
@@ -345,6 +387,7 @@ interface StatCompContext {
   matchday: number
   rowsByPlayer: Map<string, MatchScoreRow[]>
   labelLower: string
+  mode: ScoringMode
   result: CompetitionScoringResult
 }
 
@@ -356,7 +399,7 @@ interface PickRow {
 
 async function scoreStatCompForMatchday(ctx: StatCompContext): Promise<void> {
   if (!ctx.db) return
-  const roundId = `${ctx.compId}-${ctx.labelLower}`
+  const roundId = roundIdFor(ctx.compId, ctx.labelLower, ctx.mode)
   const scorer = getScorer(ctx.compId)
   if (!scorer) return  // placeholder comp — skip
 

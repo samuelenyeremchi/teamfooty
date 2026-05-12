@@ -5,6 +5,7 @@ import { enforceRateLimit } from "@/lib/rate-limit"
 import { ALL_PLAYERS, getPlayerById } from "@/data/players"
 import { type PlayerRank } from "@/types"
 import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
+import { getActiveBurnState } from "@/lib/burn"
 import { logger } from "@/lib/logger"
 import { errorResponse, supabaseErrorResponse } from "@/lib/api-errors"
 import { burnSchemas, parseBody } from "@/lib/api-schemas"
@@ -102,10 +103,35 @@ function calculateBurnOutput(inputRank: PlayerRank): BurnOutput[] {
   return [] // squad-player can't be burned down
 }
 
-function pickRandomPlayerOfRank(rank: PlayerRank, exclude: Set<string>): string | null {
-  const pool = ALL_PLAYERS.filter((p) => p.rank === rank && !exclude.has(p.id))
-  if (pool.length === 0) return null
-  return pool[Math.floor(Math.random() * pool.length)].id
+/** Pick a random player at the given rank, optionally restricted to
+ *  players whose nationality (ISO alpha-2) is in `advancingIso`. The
+ *  filter is applied unconditionally during practice / live-tourney
+ *  knockouts so reward cards always come from teams still in the
+ *  bracket — the canonical post-group-stage burn rule.
+ *
+ *  Falls back to "any rank in advancing" if the rolled rank is empty
+ *  in the advancing pool (rare but possible at the SF/F stage when
+ *  only 2-4 teams remain). Returns null only when even the wide pool
+ *  is empty. */
+function pickRandomPlayerOfRank(
+  rank: PlayerRank,
+  exclude: Set<string>,
+  advancingIso: Set<string> | null,
+): string | null {
+  const matchesAdvancing = (nat: string) => !advancingIso || advancingIso.has(nat)
+  const primary = ALL_PLAYERS.filter(
+    (p) => p.rank === rank && !exclude.has(p.id) && matchesAdvancing(p.nationalityCode),
+  )
+  if (primary.length > 0) return primary[Math.floor(Math.random() * primary.length)].id
+  // Late-tournament fallback — advancing pool has no card of this
+  // rank. Open the filter to any rank within advancing.
+  if (advancingIso) {
+    const fallback = ALL_PLAYERS.filter(
+      (p) => !exclude.has(p.id) && advancingIso.has(p.nationalityCode),
+    )
+    if (fallback.length > 0) return fallback[Math.floor(Math.random() * fallback.length)].id
+  }
+  return null
 }
 
 // ============================================
@@ -145,6 +171,22 @@ export async function POST(req: NextRequest) {
     const inputRanks = cards.map((c) => getPlayerById(c.player_id)?.rank || "squad-player")
     const existingPlayerIds = new Set(cards.map((c) => c.player_id))
 
+    // ---- Tournament-stage gate ----------------------------------
+    //
+    // Combine / Burn / Replace all unlock at the same point: end of
+    // group stage. Before that the forge is read-only. Once unlocked,
+    // every reward card must come from a team still in the
+    // bracket — the canonical "fold dead-team cards into alive-team
+    // cards" mechanic. The set updates after each KO round as more
+    // teams eliminate.
+    const burnState = await getActiveBurnState()
+    if (!burnState) {
+      return NextResponse.json({
+        error: "Forge is locked. Combine / Burn / Replace unlock after the group stage ends.",
+      }, { status: 403 })
+    }
+    const advancingIso = new Set<string>(burnState.state.advancingTeams)
+
     // Helper: clear ALL FK references to these cards before deleting (atomic via RPC)
     async function clearCardRefs(cardIdsToRemove: string[]) {
       // Use atomic RPC to clear squad slots, trades, offers in one transaction
@@ -165,7 +207,7 @@ export async function POST(req: NextRequest) {
         // Calculate total weight from ALL cards (supports mixed ranks)
         const totalWeight = inputRanks.reduce((sum, rank) => sum + (RANK_WEIGHT[rank as PlayerRank] || 1), 0)
         const resultRank = calculateCombineResult(totalWeight, cards.length)
-        const resultPlayerId = pickRandomPlayerOfRank(resultRank, existingPlayerIds)
+        const resultPlayerId = pickRandomPlayerOfRank(resultRank, existingPlayerIds, advancingIso)
         if (!resultPlayerId) return NextResponse.json({ error: "No eligible player found" }, { status: 500 })
 
         // Delete input cards
@@ -215,7 +257,7 @@ export async function POST(req: NextRequest) {
 
         for (const output of outputs) {
           for (let i = 0; i < output.count; i++) {
-            const playerId = pickRandomPlayerOfRank(output.rank, existingPlayerIds)
+            const playerId = pickRandomPlayerOfRank(output.rank, existingPlayerIds, advancingIso)
             if (!playerId) continue
             existingPlayerIds.add(playerId)
 
@@ -253,7 +295,7 @@ export async function POST(req: NextRequest) {
         if (cards.length !== 1) return NextResponse.json({ error: "Replace takes exactly 1 card" }, { status: 400 })
 
         const inputRank = inputRanks[0] as PlayerRank
-        const replacementId = pickRandomPlayerOfRank(inputRank, existingPlayerIds)
+        const replacementId = pickRandomPlayerOfRank(inputRank, existingPlayerIds, advancingIso)
         if (!replacementId) return NextResponse.json({ error: "No eligible replacement" }, { status: 500 })
 
         await clearCardRefs(cardIds)

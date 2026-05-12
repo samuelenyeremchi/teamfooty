@@ -151,14 +151,17 @@ export function calculateSquadStrength(
 }
 
 // Canonical tournament stage derived from a matchday integer.
-// Group stage matchdays are 1–3; knockout matchdays 4–8 (R32 → Final).
+// Group stage matchdays are 1–3; knockout matchdays 4–9 (R32, R16,
+// QF, SF, 3rd-place playoff, Final). The 9-matchday model accommodates
+// the practice tournament's 3rd-place fixture; the real WC will also
+// run a 3rd-place playoff so the same range applies for both.
 // Anything outside that range is rejected rather than silently bucketed.
 type TournamentStage = "group" | "knockout" | "unknown"
 
 export function classifyMatchday(matchday: number): TournamentStage {
   if (!Number.isFinite(matchday)) return "unknown"
   if (matchday >= 1 && matchday <= 3) return "group"
-  if (matchday >= 4 && matchday <= 8) return "knockout"
+  if (matchday >= 4 && matchday <= 9) return "knockout"
   return "unknown"
 }
 

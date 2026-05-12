@@ -195,7 +195,33 @@ export function Dashboard() {
     return () => { cancelled = true }
   }, [])
 
-  const currentTopRatedPlayers = useMemo(() => topByAxis(topRatedAxis), [topRatedAxis])
+  // Top Rated: pull top-N player IDs from the backend per axis, then
+  // map IDs to Player records via ALL_PLAYERS for rendering. The
+  // backend ranks across all played matchdays (period=last-round so
+  // the rail reflects the most recent action). Empty array pre-
+  // tournament — the rail renders its empty state until practice
+  // MD1 has fired and match_scores has rows.
+  const [topByAxisIds, setTopByAxisIds] = useState<string[]>([])
+  useEffect(() => {
+    let cancelled = false
+    fetch(`/api/players/top-stats?axis=${topRatedAxis}&period=last-round&limit=10`)
+      .then((r) => r.json())
+      .then((d: { players?: { playerId: string }[] }) => {
+        if (cancelled) return
+        setTopByAxisIds((d?.players ?? []).map((p) => p.playerId))
+      })
+      .catch(() => { if (!cancelled) setTopByAxisIds([]) })
+    return () => { cancelled = true }
+  }, [topRatedAxis])
+
+  const currentTopRatedPlayers = useMemo(() => {
+    if (topByAxisIds.length === 0) return topByAxis(topRatedAxis)
+    // Resolve in the order returned by the backend so the rail reflects
+    // the server-side ranking.
+    return topByAxisIds
+      .map((id) => ALL_PLAYERS.find((p) => p.id === id))
+      .filter((p): p is (typeof ALL_PLAYERS)[number] => p !== undefined)
+  }, [topByAxisIds, topRatedAxis])
 
   // Per-player aggregated stats for the Top Rated rail. Same source +
   // shape as the marketplace browse rows. Refetches when the rail's

@@ -15,16 +15,19 @@
 // MATCHING ORDER (per squad member):
 //   1. Same nation, local CSV    (exact → last-token → fuzzy)
 //   2. Same nation, rovnez CSV   (same fan-out)
-//   3. Cross-nation, local CSV   (fuzzy multi-token — handles dual-
-//                                 nationality / naturalized players
-//                                 whose Kaggle nation differs from
-//                                 their current senior team)
-//   4. Cross-nation, rovnez CSV
+//   3. ALLOWLIST cross-nation lookup — only fires for hand-curated
+//      dual-nationality / naturalized players whose Kaggle row sits
+//      under a different nation. See CROSS_NATION_ALLOWLIST below.
 //
 // On any match: write the seed record with Kaggle's canonical Name,
 // OVR, 6-stat block, sub-position. Attach apiFootballId + jersey from
 // API-Football. NATIONALITY stays from API-Football (the player's
-// current senior team) regardless of which Kaggle row matched.
+// current senior team).
+//
+// PLAYERS WHO DON'T MATCH ARE DROPPED FROM THE SEED. The unmatched
+// report lists them so they can be curated later (either added to
+// the allowlist, or accepted as gaps until final WC squads land
+// June 1 and EA refreshes its dataset).
 //
 // Run:
 //   npm run seed:api-football
@@ -258,6 +261,25 @@ function fuzzyMatch(seedTokens: string[], kaggleTokens: string[]): boolean {
   return substantive >= 1
 }
 
+// Hand-curated allowlist of dual-nationality / naturalized WC players
+// whose Kaggle row lives under a different nation than their current
+// senior team. Keyed by API-Football player id. The Kaggle hint
+// disambiguates when multiple players share the surname.
+//
+// Add an entry here only when you've VERIFIED the Kaggle row is the
+// correct human (look it up by name + DOB + club). Without an entry,
+// cross-nation Kaggle matches are rejected and the player is dropped
+// from the seed entirely.
+//
+// Once final WC squads land (~June 1, 2026) and EA refreshes the FC26
+// dataset, most of these should resolve same-nation and this list
+// can be trimmed.
+const CROSS_NATION_ALLOWLIST: Record<number, { kaggleName: string; kaggleNation: string }> = {
+  744:    { kaggleName: "Brahim Díaz",         kaggleNation: "Spain" },   // MA — Real Madrid, Spain youth
+  138935: { kaggleName: "Carney Chukwuemeka",  kaggleNation: "England" }, // AT — England youth, Austrian born
+  327895: { kaggleName: "Paul Wanner",         kaggleNation: "Germany" }, // AT — Germany youth, Bayern Munich
+}
+
 // Common surnames where a cross-nation last-token-only match is too
 // promiscuous to trust (multiple players per nation worldwide).
 const COMMON_SURNAMES = new Set([
@@ -439,15 +461,6 @@ function pickShortName(kp: KagglePlayer): string {
   return deriveShortName(lg)
 }
 
-function placeholderStats(position: Position): PlayerStats {
-  switch (position) {
-    case "GK":  return { pace: 50, shooting: 22, passing: 55, dribbling: 30, defending: 40, physical: 70 }
-    case "DEF": return { pace: 65, shooting: 45, passing: 60, dribbling: 55, defending: 70, physical: 72 }
-    case "MID": return { pace: 65, shooting: 60, passing: 70, dribbling: 65, defending: 60, physical: 65 }
-    case "FWD": return { pace: 70, shooting: 70, passing: 60, dribbling: 70, defending: 35, physical: 65 }
-  }
-}
-
 function mapApiPosition(raw: string | null): Position {
   const p = raw?.toLowerCase() ?? ""
   if (p.startsWith("goal")) return "GK"
@@ -534,37 +547,35 @@ function matchInPool(
   return null
 }
 
-/** Two-stage match: same-nation pools first, then cross-nation fallback.
- *  Per the data-pipeline locked decision: if names match across nations,
- *  accept the Kaggle row for name + stats but KEEP API-Football's
- *  nationality (which the caller sets from WC_2026_NATIONS). */
+/** Match a squad member against same-nation Kaggle pools. Cross-nation
+ *  is intentionally NOT automatic — too many false positives from
+ *  shared surnames. Only the hand-curated CROSS_NATION_ALLOWLIST fires
+ *  cross-nation lookups, and even then only for the exact Kaggle name
+ *  it points to. */
 function matchSquadEntry(
   squadName: string,
   squadPosition: Position,
   seedNation: string,
+  apiFootballId: number,
   sources: KaggleSource[],
 ): MatchResult | null {
   const cleanName = decodeHtmlEntities(fixMojibake(squadName))
-  // Same-nation passes (one per source, in priority order).
+  // Same-nation passes (local → rovnez).
   for (const src of sources) {
     const pool = src.byNation.get(seedNation) ?? []
     const hit = matchInPool(cleanName, squadPosition, pool)
     if (hit) return { player: hit, sourceLabel: src.label, crossNation: false }
   }
-  // Cross-nation passes — these recover dual-nationality + naturalized
-  // players whose Kaggle nation differs from their current senior team.
-  // Risk control: the matcher already rejects single-token common-surname
-  // matches, and requires multi-token fuzzy overlap.
-  for (const src of sources) {
-    // Exclude the same-nation pool (already searched above) — just go
-    // through everyone else.
-    const otherNations: KagglePlayer[] = []
-    for (const [nation, list] of src.byNation.entries()) {
-      if (nation === seedNation) continue
-      otherNations.push(...list)
+  // Cross-nation: only if hand-curated allowlist names this player.
+  const allowed = CROSS_NATION_ALLOWLIST[apiFootballId]
+  if (allowed) {
+    const allowedNationKey = normalizeNation(allowed.kaggleNation)
+    for (const src of sources) {
+      const pool = src.byNation.get(allowedNationKey) ?? []
+      // Search the hinted Kaggle nation pool for the allowlist's name.
+      const hit = matchInPool(allowed.kaggleName, squadPosition, pool)
+      if (hit) return { player: hit, sourceLabel: src.label, crossNation: true }
     }
-    const hit = matchInPool(cleanName, squadPosition, otherNations)
-    if (hit) return { player: hit, sourceLabel: src.label, crossNation: true }
   }
   return null
 }
@@ -630,7 +641,7 @@ async function main() {
       seen.add(sp.id)
       const apiPos = mapApiPosition(sp.position)
       const cleanApiName = decodeHtmlEntities(fixMojibake(sp.name || ""))
-      const m = matchSquadEntry(cleanApiName, apiPos, seedNation, sources)
+      const m = matchSquadEntry(cleanApiName, apiPos, seedNation, sp.id, sources)
       if (m) {
         const kp = m.player
         const sub = parseSubPosition(kp.position)
@@ -667,20 +678,9 @@ async function main() {
           })
         }
       } else {
-        seed.push({
-          id: `af-${sp.id}`,
-          name: cleanApiName,
-          shortName: deriveShortName(cleanApiName),
-          nationality: nation.name,
-          nationalityCode: nation.code,
-          position: apiPos,
-          rank: "squad-player",
-          rating: 60,
-          stats: placeholderStats(apiPos),
-          apiFootballId: sp.id,
-          ...(sp.number != null ? { jerseyNumber: sp.number } : {}),
-          fc26Enriched: false,
-        })
+        // DROP — no seed record. Reported below so the player can be
+        // curated later (added to CROSS_NATION_ALLOWLIST if they have a
+        // legit dual-nationality Kaggle row, or accepted as a gap).
         unmatched.push({
           code: nation.code,
           nation: nation.name,
@@ -700,18 +700,17 @@ async function main() {
   console.log(`\n=== SUMMARY ===`)
   console.log(`Teams processed: ${teamsProcessed} / 48`)
   console.log(`Teams failed:    ${teamsFailed}`)
-  console.log(`Total players:   ${seed.length}`)
-  console.log(`  Matched:           ${seed.length - unmatched.length}`)
-  console.log(`    same-nation:     ${seed.length - unmatched.length - crossMatches.length}`)
-  console.log(`    cross-nation:    ${crossMatches.length}`)
-  console.log(`  Unmatched:         ${unmatched.length}`)
+  console.log(`Squad entries seen:    ${seed.length + unmatched.length}`)
+  console.log(`  Written to seed:     ${seed.length}`)
+  console.log(`    same-nation match: ${seed.length - crossMatches.length}`)
+  console.log(`    allowlist match:   ${crossMatches.length}`)
+  console.log(`  DROPPED (no match):  ${unmatched.length}`)
 
   if (crossMatches.length > 0) {
-    console.log(`\n=== CROSS-NATION MATCHES (Kaggle nation differs from API-Football) ===`)
-    for (const c of crossMatches.slice(0, 30)) {
+    console.log(`\n=== ALLOWLIST MATCHES (Kaggle nation differs, hand-curated) ===`)
+    for (const c of crossMatches) {
       console.log(`  [${c.code}] ${c.apiName} → Kaggle "${c.kaggleName}" (${c.kaggleNation}) via ${c.source}`)
     }
-    if (crossMatches.length > 30) console.log(`  …+${crossMatches.length - 30} more`)
   }
 
   if (unmatched.length > 0) {
@@ -721,7 +720,10 @@ async function main() {
       list.push(u)
       byNat.set(u.code, list)
     }
-    console.log(`\n=== UNMATCHED (kept partial API-Football name as placeholder) ===`)
+    console.log(`\n=== DROPPED (no Kaggle match, NOT in seed) ===`)
+    console.log(`Add to CROSS_NATION_ALLOWLIST in this script if the player has a verified`)
+    console.log(`Kaggle row under a different nation; otherwise accept as a gap until`)
+    console.log(`final WC squads + EA refresh land.`)
     for (const code of [...byNat.keys()].sort()) {
       const rows = byNat.get(code)!
       console.log(`\n  ${code} (${rows.length}):`)

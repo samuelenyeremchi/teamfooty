@@ -205,6 +205,9 @@ export async function PUT(req: NextRequest) {
     }
 
     if (compId === "wc2026-thibauts") {
+      // GKs are single-position by invariant — primary `position`
+      // is authoritative for the goalkeeper check. Multi-position
+      // only applies to outfield overlap (MID/DEF/FWD), never GK.
       const playerPos = new Map(ALL_PLAYERS.map((p) => [p.id, p.position]))
       for (const p of picks) {
         const playerId = ownedMap.get(p.cardId)

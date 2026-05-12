@@ -105,7 +105,9 @@ export function StatCompPicker({ comp, roundId, lockAt }: StatCompPickerProps) {
   // Lookup — current card for a slot.
   const cardById = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards])
 
-  // Eligibility filter — Thibaut's = GK only.
+  // Eligibility filter — Thibaut's = GK only. GKs are single-position
+  // by invariant so the check reads primary `position` directly; the
+  // multi-position helper exists for outfield versatility, not GK.
   const eligibleCards = useMemo(() => {
     if (comp.positionLock) {
       const lock: Position = comp.positionLock

@@ -71,6 +71,12 @@ export function getPickConfig(competitionId: string): PickConfig | null {
 }
 
 // ---- Eligibility ----
+//
+// Thibaut's Wall is GK-locked. GKs are single-position by invariant
+// (a goalkeeper never moonlights as an outfielder in this game), so
+// the gate reads `player.position === "GK"` directly rather than
+// going through `getPlayerPositions()` — that helper exists for
+// versatile OUTFIELD players (MID/DEF/FWD overlap), not GKs.
 
 function isEligible(competitionId: string, player: Player): boolean {
   if (competitionId === "wc2026-thibauts") return player.position === "GK"
@@ -145,6 +151,10 @@ function compositeScore(
   player: Player,
   history?: StatsHistory,
 ): number {
+  // Position-affinity reads from `player.position` alone. Multi-
+  // position eligibility was suspended (no working data source after
+  // Sofifa was retired; FPL itself only supports single-position too)
+  // — see `positions[]` notes in @/types.
   const affinity = POSITION_AFFINITY[competitionId][player.position]
   const baseRanking = player.rating * affinity
 

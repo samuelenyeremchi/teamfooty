@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Pencil, Check } from "lucide-react"
-import { PlayerCard, Squad, getPlayerPositions } from "@/types"
+import { PlayerCard, Squad } from "@/types"
 import { Button } from "@/components/ui/button"
 import { FORMATIONS, type FormationConfig } from "@/lib/formations"
 import { compAccent, DEFAULT_COMP_ID } from "@/lib/competitions-meta"
@@ -109,7 +109,7 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }
     const newStarters: Record<string, PlayerCard | null> = {}
     const newSlots = buildSlots(f)
     for (const slot of newSlots) {
-      if (starters[slot.key] && getPlayerPositions(starters[slot.key]!.player).includes(slot.position)) {
+      if (starters[slot.key] && starters[slot.key]!.player.position === slot.position) {
         newStarters[slot.key] = starters[slot.key]
       } else {
         newStarters[slot.key] = null
@@ -157,17 +157,11 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }
         return
       }
 
-      // Bench or available → drop into first empty matching lineup
-      // slot. Versatile players (positions array length > 1) try
-      // their primary position first, then secondary slots in
-      // declared order — so Valverde lands in a MID slot if open,
-      // otherwise DEF, otherwise FWD.
-      const eligible = getPlayerPositions(card.player)
-      let emptyLineup: typeof slots[number] | undefined
-      for (const pos of eligible) {
-        emptyLineup = slots.find((s) => s.position === pos && !starters[s.key])
-        if (emptyLineup) break
-      }
+      // Bench or available → drop into the first empty lineup slot
+      // matching the player's primary position. Multi-position
+      // eligibility is suspended (see notes in @/types) so versatile
+      // players land only in their declared `position` slot.
+      const emptyLineup = slots.find((s) => s.position === card.player.position && !starters[s.key])
       if (emptyLineup) {
         const newStarters = { ...starters, [emptyLineup.key]: card }
         if (fromBenchIdx >= 0) {
@@ -214,10 +208,10 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }
         // into that lineup slot (position-compatible).
         const srcSlotCfg = slots.find((s) => s.key === fromSlotKey)
         const newStarters = { ...starters }
-        newStarters[fromSlotKey] = (destCard && srcSlotCfg && getPlayerPositions(destCard.player).includes(srcSlotCfg.position))
+        newStarters[fromSlotKey] = (destCard && srcSlotCfg && destCard.player.position === srcSlotCfg.position)
           ? destCard
           : null
-        if (destCard && !(srcSlotCfg && getPlayerPositions(destCard.player).includes(srcSlotCfg.position))) {
+        if (destCard && !(srcSlotCfg && destCard.player.position === srcSlotCfg.position)) {
           // Displaced wouldn't fit — find another empty bench spot or drop.
           const otherEmpty = newBench.findIndex((b, i) => b === null && i !== destIdx)
           if (otherEmpty >= 0) newBench[otherEmpty] = destCard
@@ -232,7 +226,7 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }
 
     // ---- A lineup slot is selected ----
     const slotCfg = slots.find((s) => s.key === selectedSlot)
-    if (slotCfg && !getPlayerPositions(card.player).includes(slotCfg.position)) return
+    if (slotCfg && card.player.position !== slotCfg.position) return
     // Tapping the currently-selected slot's own card — just deselect.
     if (fromSlotKey && fromSlotKey === selectedSlot) {
       setSelectedSlot(null)
@@ -397,7 +391,7 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }
     ? slots.find((s) => s.key === selectedSlot)?.position ?? null
     : null
   const filteredAvailable = positionFilter
-    ? availableCards.filter((c) => getPlayerPositions(c.player).includes(positionFilter))
+    ? availableCards.filter((c) => c.player.position === positionFilter)
     : availableCards
 
   return (
@@ -491,4 +485,3 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }
     </>
   )
 }
-

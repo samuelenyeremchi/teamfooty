@@ -95,7 +95,10 @@ export function AnalyzeSection({ comp, cards: cardsProp, mockMatchLogProvider, c
   // effect, which the React 19 lint rule blocks.
   const [lastFetched, setLastFetched] = useState<string | null>(null)
 
-  // Eligibility-filtered card list per design spec.
+  // Eligibility-filtered card list per design spec. Thibaut's locks
+  // to GK; GKs are single-position by invariant so the gate reads
+  // primary `position` directly (multi-position only applies to
+  // outfield overlap).
   const eligibleCards = useMemo(() => {
     if (comp.positionLock) {
       return cards.filter((c) => c.player.position === comp.positionLock)

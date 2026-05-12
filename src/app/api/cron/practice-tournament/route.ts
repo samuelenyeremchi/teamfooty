@@ -42,7 +42,7 @@ import {
   type KnockoutPairing,
   type KnockoutStageLabel,
 } from "@/lib/practice-engine"
-import { PRACTICE_T1_SCHEDULE, type MatchdayConfig } from "@/data/wc26-real-draw"
+import { PRACTICE_T1_SCHEDULE, fifaToDisplayName, type MatchdayConfig } from "@/data/wc26-real-draw"
 import { fifaToIso } from "@/lib/fifa-codes"
 import { applyPracticeInjuries } from "@/lib/practice-injuries"
 import { logger } from "@/lib/logger"
@@ -137,16 +137,20 @@ function nextMatchdayFirstKickoffIso(currentMatchday: number, currentDate: strin
 // Phase transitions
 // ============================================================
 
+/** Phase the tournament ENTERS after matchday N just finished —
+ *  i.e. the next stage about to be played. After MD3 (group done)
+ *  the tournament is in R32. After MD4 (R32 done) it's in R16. And
+ *  so on. The 3rd-place playoff (MD8) and Final (MD9) both live in
+ *  the 'final' phase per the tournament_state CHECK constraint. */
 function phaseAfterMatchday(matchday: number): string {
-  // pre-start → group (MD1..3) → ro32 (MD4) → ro16 (MD5) → qf (MD6)
-  // → sf (MD7) → final (MD8 = 3rd, MD9 = F) → complete (after F)
-  if (matchday <= 3) return "group"
-  if (matchday === 4) return "ro32"
-  if (matchday === 5) return "ro16"
-  if (matchday === 6) return "qf"
-  if (matchday === 7) return "sf"
-  if (matchday === 8 || matchday === 9) return "final"
-  return "complete"
+  if (matchday < 3) return "group"      // MD1, MD2 — still in group stage
+  if (matchday === 3) return "ro32"     // group done → R32 next
+  if (matchday === 4) return "ro16"     // R32 done → R16 next
+  if (matchday === 5) return "qf"       // R16 done → QF next
+  if (matchday === 6) return "sf"       // QF done → SF next
+  if (matchday === 7) return "final"    // SF done → 3rd + Final next
+  if (matchday === 8) return "final"    // 3rd done → Final next (still 'final' phase)
+  return "complete"                     // matchday >= 9 → tournament over
 }
 
 // ============================================================
@@ -343,6 +347,7 @@ async function advanceMatchday(
         big_chances_created: s.bigChancesCreated,
         goal_line_clearances: s.goalLineClearances,
         opponent_tla: ps.opponentTla,
+        opponent_name: fifaToDisplayName(ps.opponentTla),
       }
     })
     if (rows.length === 0) continue

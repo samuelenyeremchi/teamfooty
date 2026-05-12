@@ -18,10 +18,7 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { cn, matchesSearch } from "@/lib/utils"
 import { type PlayerBrowseStats, EMPTY_BROWSE_STATS } from "@/lib/player-browse-stats"
-import {
-  type Position, type PlayerRank,
-  getPlayerPositions,
-} from "@/types"
+import type { Position, PlayerRank } from "@/types"
 import type { ListingData } from "@/lib/marketplace"
 import { SortMenu, getSortLabel, type SortKey } from "./sort-menu"
 import { MarketPlayerRow } from "./player-row"
@@ -73,7 +70,7 @@ export function BrowseTab({
     if (search && !matchesSearch(l.card.player.name, search) &&
         !matchesSearch(l.card.player.shortName, search) &&
         !matchesSearch(l.card.player.nationality, search)) return false
-    if (posFilter !== "ALL" && !getPlayerPositions(l.card.player).includes(posFilter)) return false
+    if (posFilter !== "ALL" && l.card.player.position !== posFilter) return false
     if (rarityFilter !== "ALL" && l.card.player.rank !== rarityFilter) return false
     return true
   })
@@ -244,7 +241,7 @@ export function BrowseTab({
               if (search) {
                 if (!matchesSearch(p.shortName, search) && !matchesSearch(p.name, search) && !matchesSearch(p.nationality, search)) return false
               }
-              if (posFilter !== "ALL" && !getPlayerPositions(p).includes(posFilter)) return false
+              if (posFilter !== "ALL" && p.position !== posFilter) return false
               if (rarityFilter !== "ALL" && p.rank !== rarityFilter) return false
               return true
             })

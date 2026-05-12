@@ -106,9 +106,12 @@ describe("calculateMatchPoints — universal events", () => {
     const s = zeroStats("DEF"); s.ownGoals = 1
     expect(calculateMatchPoints(s)).toBe(2 - 2)
   })
-  it("MOTM = +3", () => {
+  // MOTM bonus dropped — FIFA-awarded MOTM isn't sourceable from
+  // the data feed; passing the field still type-checks but should
+  // contribute 0 points.
+  it("MOTM flag contributes nothing", () => {
     const s = zeroStats("MID"); s.manOfTheMatch = true
-    expect(calculateMatchPoints(s)).toBe(2 + 3)
+    expect(calculateMatchPoints(s)).toBe(2)
   })
 })
 
@@ -145,71 +148,84 @@ describe("calculateMatchPoints — DEF-specific", () => {
     s.tacklesWon = 2; s.interceptions = 2; s.blocks = 2
     expect(calculateMatchPoints(s)).toBe(2 + 3) // 6 actions × 0.5
   })
-  it("clearance = +0.3", () => {
+  // Clearances, dribbled-past, and errors-leading-to-goal dropped —
+  // not exposed by API-Football paid tier (Opta-only). Setting them
+  // in stats should be a no-op.
+  it("clearances no longer scored", () => {
     const s = zeroStats("DEF"); s.clearances = 10
-    // 2 (appearance) + 3.0 (clearances) = 5.0
-    expect(calculateMatchPoints(s)).toBeCloseTo(5.0, 1)
+    expect(calculateMatchPoints(s)).toBe(2)
   })
-  it("dribbled past = -0.5", () => {
+  it("dribbled-past no longer scored", () => {
     const s = zeroStats("DEF"); s.dribbledPast = 2
-    expect(calculateMatchPoints(s)).toBe(2 - 1)
+    expect(calculateMatchPoints(s)).toBe(2)
   })
 })
 
 describe("calculateMatchPoints — MID-specific", () => {
-  it("chance created = +1", () => {
-    const s = zeroStats("MID"); s.chancesCreated = 2
+  it("key pass = +1 (absorbs old chance-created weight)", () => {
+    const s = zeroStats("MID"); s.keyPasses = 2
     expect(calculateMatchPoints(s)).toBe(2 + 2)
   })
-  it("key pass = +0.5", () => {
-    const s = zeroStats("MID"); s.keyPasses = 2
-    expect(calculateMatchPoints(s)).toBe(2 + 1)
-  })
-  it("through ball = +1", () => {
-    const s = zeroStats("MID"); s.throughBalls = 1
-    expect(calculateMatchPoints(s)).toBe(2 + 1)
+  it("tackle / interception = +0.5 each", () => {
+    const s = zeroStats("MID"); s.tacklesWon = 2; s.interceptions = 2
+    expect(calculateMatchPoints(s)).toBe(2 + 2) // 4 actions × 0.5
   })
   it("dribble = +0.5", () => {
     const s = zeroStats("MID"); s.dribblesCompleted = 2
     expect(calculateMatchPoints(s)).toBe(2 + 1)
   })
-  it("90%+ pass completion = +1, <90% = 0", () => {
-    const hi = zeroStats("MID"); hi.passCompletionPct = 91
+  it("85%+ pass completion = +1, <85% = 0", () => {
+    const hi = zeroStats("MID"); hi.passCompletionPct = 85
     expect(calculateMatchPoints(hi)).toBe(2 + 1)
-    const lo = zeroStats("MID"); lo.passCompletionPct = 89.9
+    const lo = zeroStats("MID"); lo.passCompletionPct = 84.9
     expect(calculateMatchPoints(lo)).toBe(2)
+  })
+  // chancesCreated + throughBalls dropped — API-Football paid only
+  // exposes passes.key (== keyPasses) and through balls aren't broken
+  // out separately.
+  it("chancesCreated no longer scored", () => {
+    const s = zeroStats("MID"); s.chancesCreated = 5
+    expect(calculateMatchPoints(s)).toBe(2)
+  })
+  it("throughBalls no longer scored", () => {
+    const s = zeroStats("MID"); s.throughBalls = 3
+    expect(calculateMatchPoints(s)).toBe(2)
   })
 })
 
 describe("calculateMatchPoints — FWD-specific", () => {
-  it("shot on target = +0.5", () => {
+  it("shot on target = +1", () => {
     const s = zeroStats("FWD"); s.shotsOnTarget = 2
-    expect(calculateMatchPoints(s)).toBe(2 + 1)
-  })
-  it("big chance missed = -1", () => {
-    const s = zeroStats("FWD"); s.bigChancesMissed = 1
-    expect(calculateMatchPoints(s)).toBe(2 - 1)
-  })
-  it("dribble = +0.5", () => {
-    const s = zeroStats("FWD"); s.dribblesCompleted = 2
-    expect(calculateMatchPoints(s)).toBe(2 + 1)
-  })
-  it("chance created = +1", () => {
-    const s = zeroStats("FWD"); s.chancesCreated = 2
     expect(calculateMatchPoints(s)).toBe(2 + 2)
+  })
+  it("dribble = +1", () => {
+    const s = zeroStats("FWD"); s.dribblesCompleted = 2
+    expect(calculateMatchPoints(s)).toBe(2 + 2)
+  })
+  it("key pass = +1", () => {
+    const s = zeroStats("FWD"); s.keyPasses = 2
+    expect(calculateMatchPoints(s)).toBe(2 + 2)
+  })
+  // bigChancesMissed + chancesCreated dropped — Opta-only / paid-tier
+  // gaps; the FWD ledger relies on shots, dribbles, key passes.
+  it("bigChancesMissed no longer scored", () => {
+    const s = zeroStats("FWD"); s.bigChancesMissed = 3
+    expect(calculateMatchPoints(s)).toBe(2)
+  })
+  it("chancesCreated no longer scored", () => {
+    const s = zeroStats("FWD"); s.chancesCreated = 3
+    expect(calculateMatchPoints(s)).toBe(2)
   })
 })
 
 describe("calculateMatchPoints — reconstructed real cases", () => {
-  // Messi vs France 2022 WC Final (FWD, 120 min, 2 goals, 0 assists, 0 cards,
-  // MOTM). Roughly: 2 (appearance) + 8 (2 goals × 4) + 3 (MOTM) = 13.
-  // Plus shot-on-target bonus + dribbles is realistic but we hold them at 0
-  // so the number is deterministic.
-  it("Messi-ish 2-goal MOTM forward = 13", () => {
+  // Messi vs France 2022 WC Final (FWD, 120 min, 2 goals, 0 assists, 0 cards).
+  // Post-MOTM-removal: 2 (appearance) + 8 (2 goals × 4) = 10.
+  // Shots / dribbles / key passes held at 0 so the number is deterministic.
+  it("Messi-ish 2-goal forward = 10", () => {
     const s = zeroStats("FWD", 120)
     s.goals = 2
-    s.manOfTheMatch = true
-    expect(calculateMatchPoints(s)).toBe(13)
+    expect(calculateMatchPoints(s)).toBe(10)
   })
 
   // Martinez GK, 1 clean sheet, 3 saves, 1 penalty save. 2 + 4 + 1 + 5 = 12.

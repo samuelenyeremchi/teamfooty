@@ -8,9 +8,10 @@
 //
 // Item categories surfaced:
 //   - injury / suspension   availability changes (drives squad decisions)
-//   - hat-trick / motm      post-match performance
+//   - hat-trick             post-match performance
 //   - personal-best         viewer-specific (cards they own)
 //   - seasonal              evergreen placeholders pre-tournament
+// (MOTM dropped — FIFA-awarded MOTM isn't sourceable from the feed.)
 //
 // Tap-target: items with a player open the marketplace search for
 // that player (or the user's owned card if they have one); seasonal

@@ -10,8 +10,8 @@
 // Two ranking modes:
 //   * Pre-tournament fallback (no statsHistory): rank by base rating
 //     × position-affinity for the comp. Forwards rank higher in
-//     Cristiano's; CMs/CAMs in Lukas; defensive mids/CBs in Ngolos;
-//     etc.
+//     Cristiano's; CMs/CAMs in Lionel's; CBs/aggressive DMs in
+//     Sergio's; defensive mids/CBs in Ngolo's; etc.
 //   * With statsHistory (paid API populated): rank by sum of
 //     comp-relevant stats across recent matches. Falls back to pre-
 //     tournament rule when a player has no history.

@@ -21,14 +21,24 @@ export type SubPosition =
  * have a `positions` array honour it; legacy data without the field
  * falls back to a single-element list with the primary position.
  *
- * Used by:
- *   - marketplace position filter (chip filter)
- *   - team-builder slot eligibility (which slot can a card fill)
+ * NOTE: Multi-position eligibility is currently SUSPENDED. Every
+ * gating surface (team-builder slot eligibility, marketplace position
+ * filter, stat-comp picks, heuristic affinity) reads `player.position`
+ * directly. Two reasons:
+ *   1. No working upstream data source — Sofifa (the only source that
+ *      emitted a multi-`positions[]` list) was retired. Wikipedia /
+ *      Transfermarkt / API-Football all collapse to single primary.
+ *   2. FPL itself doesn't support multi-position — every player is
+ *      locked to one of GK/DEF/MID/FWD for the season. Matching that
+ *      mental model is simpler for users + easier to reason about.
  *
- * Scoring multipliers + pack composition do NOT use this — those
- * always read `player.position` directly to keep the model simple
- * (a defender scoring is still a defender goal, regardless of which
- * slot they're in).
+ * The helper + the `positions[]` type field stay so a future revival
+ * doesn't need a refactor — just populate the data + flip a handful
+ * of call sites back.
+ *
+ * Composite-card position dots (the visual pitch slide) still read
+ * `subPositions[]` — that's a flavor display ("Valverde can play
+ * CM/RB/RW"), not gameplay eligibility.
  */
 export function getPlayerPositions(player: { position: Position; positions?: Position[] }): Position[] {
   return player.positions && player.positions.length > 0 ? player.positions : [player.position]
@@ -282,4 +292,3 @@ export interface Squad {
   bench: (PlayerCard | null)[]
   captainCardId: string | null
 }
-

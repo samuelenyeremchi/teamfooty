@@ -236,10 +236,27 @@ export async function POST(req: NextRequest) {
 
   // Resolve practice round ids per active stat comp. Round ids are
   // shaped `<compId>-practice-<labelLower>` per migration 066's seed.
-  // We don't hit the DB for this — IDs are deterministic.
+  // We fetch + validate against DB up front: any expected round id
+  // that's missing in competition_rounds gets surfaced in summary.errors
+  // BEFORE bot inserts start, so a missing migration doesn't manifest
+  // as 30 cryptic "FK violation" errors.
   const roundIdsByComp: Record<string, string[]> = {}
   for (const compId of Object.keys(STAT_COMP_SHAPES)) {
     roundIdsByComp[compId] = PRACTICE_ROUND_LABELS.map((lbl) => `${compId}-practice-${lbl}`)
+  }
+  const allExpectedRoundIds = Object.values(roundIdsByComp).flat()
+  const { data: existingRoundsData } = await db
+    .from("competition_rounds")
+    .select("id")
+    .in("id", allExpectedRoundIds)
+  const validRoundIds = new Set<string>((existingRoundsData ?? []).map((r) => r.id as string))
+  const missingRoundIds = allExpectedRoundIds.filter((id) => !validRoundIds.has(id))
+  if (missingRoundIds.length > 0) {
+    summary.errors.push(
+      `practice rounds missing in competition_rounds (apply migration 066): ${missingRoundIds.slice(0, 6).join(", ")}${missingRoundIds.length > 6 ? ` …+${missingRoundIds.length - 6} more` : ""}`,
+    )
+    summary.ok = false
+    return NextResponse.json(summary, { status: 400 })
   }
 
   for (let i = 0; i < count; i++) {

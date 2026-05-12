@@ -259,7 +259,7 @@ function getCommentary(player: Player): string {
       return `${name} joins your squad. Captain him before kickoff for a 1.5× multiplier on matchday points.`
     }
     if (pos === "MID") {
-      return `${name} runs your midfield. Goals, assists, chances created and 90%+ pass completion all stack fast.`
+      return `${name} runs your midfield. Goals, assists, key passes and 85%+ pass completion all stack fast.`
     }
     if (pos === "DEF") {
       return `${name} anchors your back line. Clean sheets earn +4 on top of defensive actions and interceptions.`
@@ -272,7 +272,7 @@ function getCommentary(player: Player): string {
       return `${name} is a reliable scorer. Strong form could turn this into a starter-grade pickup.`
     }
     if (pos === "MID") {
-      return `${name} adds creativity. Assists and chances created compound over the tournament.`
+      return `${name} adds creativity. Assists and key passes compound over the tournament.`
     }
     if (pos === "DEF") {
       return `${name} shores up your defence. Defensive actions stack steadily across matchdays.`

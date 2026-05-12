@@ -57,7 +57,8 @@ export const RANK_TIER: Record<PlayerRank, string> = {
 // Per-fixture event row from /api/match-log. Backs the player-detail
 // performance log + the composite-card-modal stats slide. One row per
 // fixture the player's team played, ordered newest-matchday first.
-// `rating` is optional because some legacy callers don't surface it.
+// (Per-match pseudo-rating dropped — bar highlights use totalPoints
+// thresholds directly.)
 export interface MatchLogEvent {
   matchId: string
   matchday: number

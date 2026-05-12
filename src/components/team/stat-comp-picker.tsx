@@ -24,7 +24,7 @@ import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { compFitScore } from "@/lib/competition-heuristic"
 import { type CompMeta, compAccent } from "@/lib/competitions-meta"
-import { getPlayerPositions, type Position } from "@/types"
+import type { Position } from "@/types"
 import { SlotTile, SlotPickerModal } from "./stat-comp-picker-tiles"
 
 interface StatCompPickerProps {
@@ -105,13 +105,13 @@ export function StatCompPicker({ comp, roundId, lockAt }: StatCompPickerProps) {
   // Lookup — current card for a slot.
   const cardById = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards])
 
-  // Eligibility filter — Thibaut's = GK only. Versatile players whose
-  // `positions[]` list includes the lock count as eligible even when
-  // their primary `position` is different.
+  // Eligibility filter — Thibaut's = GK only. GKs are single-position
+  // by invariant so the check reads primary `position` directly; the
+  // multi-position helper exists for outfield versatility, not GK.
   const eligibleCards = useMemo(() => {
     if (comp.positionLock) {
       const lock: Position = comp.positionLock
-      return cards.filter((c) => getPlayerPositions(c.player).includes(lock))
+      return cards.filter((c) => c.player.position === lock)
     }
     return cards
   }, [cards, comp.positionLock])

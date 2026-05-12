@@ -4,7 +4,6 @@ import { verifyAuth } from "@/lib/api-auth"
 import { enforceRateLimit } from "@/lib/rate-limit"
 import { logger } from "@/lib/logger"
 import { ALL_PLAYERS } from "@/data/players"
-import { getPlayerPositions } from "@/types"
 import { getRound, isRoundLocked } from "@/lib/competition-rounds"
 
 // Picks API for stat competitions.
@@ -206,15 +205,14 @@ export async function PUT(req: NextRequest) {
     }
 
     if (compId === "wc2026-thibauts") {
-      // Versatile players whose `positions[]` includes GK pass this
-      // gate even when their primary `position` is different — keeps
-      // server-side validation in sync with the UI's getPlayerPositions
-      // eligibility check.
-      const playerById = new Map(ALL_PLAYERS.map((p) => [p.id, p]))
+      // GKs are single-position by invariant — primary `position`
+      // is authoritative for the goalkeeper check. Multi-position
+      // only applies to outfield overlap (MID/DEF/FWD), never GK.
+      const playerPos = new Map(ALL_PLAYERS.map((p) => [p.id, p.position]))
       for (const p of picks) {
         const playerId = ownedMap.get(p.cardId)
-        const player = playerId ? playerById.get(playerId) : undefined
-        if (!player || !getPlayerPositions(player).includes("GK")) {
+        const pos = playerId ? playerPos.get(playerId) : undefined
+        if (pos !== "GK") {
           return NextResponse.json({ error: `Thibaut's Wall accepts goalkeepers only (slot ${p.slot})` }, { status: 400 })
         }
       }

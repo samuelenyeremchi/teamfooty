@@ -1,29 +1,30 @@
 #!/usr/bin/env tsx
 // scripts/seed-from-api-football.ts
 //
-// Build src/data/wc26-provisional.json by combining:
-//   * Kaggle FC26 CSV (data-raw/EAFC26-Men.csv) as the PRIMARY source
-//     of names, OVR ratings, 6-stat block, sub-positions. Local file,
-//     zero API calls. Names are EA's canonical "Mohamed Salah" form,
-//     not API-Football's sparse "Mohsen".
-//   * API-Football /players/squads?team={NAT_ID} for each WC 2026
-//     nation as the SOURCE OF SQUAD MEMBERSHIP (who's actually called
-//     up) and the source of apiFootballId (needed for live-stats
-//     matching later). 48 calls. Partial-name field unused — Kaggle
-//     wins on display.
+// Build src/data/wc26-provisional.json by matching API-Football's
+// WC 2026 squad lists against the Kaggle FC26 datasets for clean
+// names + ratings + stats. API-Football's nationality is always
+// authoritative — Kaggle data fills in everything else.
 //
-// For each squad member returned by /players/squads:
-//   1. Match against Kaggle CSV rows of the same nation by name (the
-//      enrich script's tokens/fuzzy logic, simplified).
-//   2. On match: write a seed record with Kaggle's Name + OVR + stats
-//      + sub-position, attach apiFootballId + jersey from API-Football.
-//   3. On miss: write a fallback record with API-Football's partial
-//      name + placeholder rating; flag in the unmatched-report for
-//      hand-curation.
+// SOURCES (in matching priority):
+//   1. data-raw/EAFC26-Men.csv      — local, ~16k players, primary
+//   2. rovnez (downloaded + cached) — ~18k players, fills gaps
+//      https://raw.githubusercontent.com/ismailoksuz/EAFC26-DataHub/main/data/players.csv
+//      Cached at data-raw/rovnez-cache.csv. Re-downloaded weekly.
 //
-// Kaggle players whose nation is in the WC pool but who AREN'T in
-// /players/squads (retired, dropped, EA hasn't refreshed) are NOT
-// written — squad list is the source of "is at the WC".
+// MATCHING ORDER (per squad member):
+//   1. Same nation, local CSV    (exact → last-token → fuzzy)
+//   2. Same nation, rovnez CSV   (same fan-out)
+//   3. Cross-nation, local CSV   (fuzzy multi-token — handles dual-
+//                                 nationality / naturalized players
+//                                 whose Kaggle nation differs from
+//                                 their current senior team)
+//   4. Cross-nation, rovnez CSV
+//
+// On any match: write the seed record with Kaggle's canonical Name,
+// OVR, 6-stat block, sub-position. Attach apiFootballId + jersey from
+// API-Football. NATIONALITY stays from API-Football (the player's
+// current senior team) regardless of which Kaggle row matched.
 //
 // Run:
 //   npm run seed:api-football
@@ -39,10 +40,11 @@ import { WC_2026_NATIONS } from "./scrape/common"
 
 const API_BASE = "https://v3.football.api-sports.io"
 const SEED_PATH = path.resolve(process.cwd(), "src/data/wc26-provisional.json")
-const KAGGLE_CSV_PATH = path.resolve(process.cwd(), "data-raw/EAFC26-Men.csv")
+const KAGGLE_LOCAL_PATH = path.resolve(process.cwd(), "data-raw/EAFC26-Men.csv")
+const ROVNEZ_URL = "https://raw.githubusercontent.com/ismailoksuz/EAFC26-DataHub/main/data/players.csv"
+const ROVNEZ_CACHE_PATH = path.resolve(process.cwd(), "data-raw/rovnez-cache.csv")
+const ROVNEZ_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000  // 7 days
 const REPORT_PATH = path.resolve(process.cwd(), "data-raw/seed-unmatched-report.json")
-// Default tier is 75 req/min = 800 ms/req; pad for headroom. 48 calls
-// finishes in ~40s. Paid tiers (450/min+) effectively ignore this.
 const RATE_LIMIT_MS = 800
 
 type Position = "GK" | "DEF" | "MID" | "FWD"
@@ -72,19 +74,22 @@ interface SeedPlayer {
   apiFootballId: number
   jerseyNumber?: number
   fc26Enriched: boolean
+  /** When the match was found in a Kaggle row whose nation differed
+   *  from API-Football's. Logged in the report for transparency. */
+  crossNationMatch?: boolean
 }
 
-// ---- API-Football types (only the fields we read) -------------------
+// ---- API-Football types ---------------------------------------------
 
 interface SquadsResponse {
   response: Array<{
     team: { id: number; name: string }
     players: Array<{
       id: number
-      name: string            // partial, e.g. "Mohsen" — we ignore for display
+      name: string
       age: number | null
       number: number | null
-      position: string | null // "Goalkeeper" / "Defender" / "Midfielder" / "Attacker"
+      position: string | null
     }>
   }>
   errors?: unknown[]
@@ -93,17 +98,23 @@ interface SquadsResponse {
 // ---- Kaggle CSV types ------------------------------------------------
 
 interface KagglePlayer {
-  /** EA's canonical display name. Always full given + family. */
-  name: string
-  /** ISO-style nation string from the CSV (raw, before normalize). */
+  /** Display name. Prefer the "Name" column when present; for rovnez
+   *  this is short_name (e.g. "M. Salah"). */
+  shortName: string
+  /** Full canonical name. rovnez's `long_name` ("Mohamed Salah");
+   *  local CSV uses `Name` (which is already the canonical form). */
+  longName: string
   nationality: string
-  /** EA overall rating 1-99. */
   ovr: number
-  /** Sub-position string from CSV's `Position` column (e.g. "RM"). */
   position: string
-  /** Alternative positions, parsed from "['RW', 'LM']" → ["RW", "LM"]. */
   altPositions: string[]
   stats: PlayerStats
+}
+
+interface KaggleSource {
+  label: string
+  byNation: Map<string, KagglePlayer[]>
+  all: KagglePlayer[]
 }
 
 // ---- Position parsing ------------------------------------------------
@@ -119,21 +130,17 @@ const SUB_TO_PRIMARY: Record<string, Position> = {
 function parsePrimaryPosition(fifaCode: string): Position {
   const code = fifaCode.trim().toUpperCase()
   if (code in SUB_TO_PRIMARY) return SUB_TO_PRIMARY[code]
-  // Fall back to a single-letter prefix if unknown
   if (code.startsWith("G")) return "GK"
-  if (code.startsWith("D") || code.startsWith("L") && code.endsWith("B") || code.startsWith("R") && code.endsWith("B")) return "DEF"
+  if (code.startsWith("D")) return "DEF"
   if (code.startsWith("F") || code.startsWith("ST")) return "FWD"
   return "MID"
 }
 
-/** Map FIFA codes to our SubPosition union. Returns null for unknown. */
 function parseSubPosition(fifaCode: string): SubPosition | null {
   const code = fifaCode.trim().toUpperCase()
-  // Already-canonical
   if (["GK","LB","CB","RB","DM","CM","AM","LM","RM","LW","ST","RW"].includes(code)) {
     return code as SubPosition
   }
-  // Close-enough mappings
   const map: Record<string, SubPosition> = {
     LWB: "LB", RWB: "RB", CDM: "DM", CAM: "AM",
     LF: "LW", RF: "RW", CF: "ST",
@@ -141,10 +148,8 @@ function parseSubPosition(fifaCode: string): SubPosition | null {
   return map[code] ?? null
 }
 
-/** Parse the CSV's "['RW', 'LM']" string into an array of FIFA codes. */
 function parseAltPositions(raw: string): string[] {
   if (!raw) return []
-  // Strip quotes + brackets, split on commas, trim each token.
   return raw
     .replace(/[\[\]'"]/g, "")
     .split(",")
@@ -152,16 +157,46 @@ function parseAltPositions(raw: string): string[] {
     .filter(Boolean)
 }
 
-// ---- Name + nation normalization (lifted from enrich script) ---------
+// ---- Encoding repair -------------------------------------------------
 
-function normalize(s: string): string {
+/**
+ * Detect + repair the classic UTF-8-decoded-as-Latin-1 mojibake
+ * pattern. e.g. "OulaÃ¯" → "Oulaï", "Café" → "Café" → already-fixed.
+ *
+ * Only fires when we see the unmistakable pattern (Ã followed by
+ * another high-byte char). Safe no-op for everything else.
+ */
+function fixMojibake(s: string): string {
+  if (!/[À-Ã][-¿]/.test(s)) return s
+  try {
+    const repaired = Buffer.from(s, "latin1").toString("utf8")
+    // Sanity check — a successful re-decode shouldn't introduce U+FFFD
+    // replacement chars. If it does the source wasn't actually mojibake.
+    if (repaired.includes("�")) return s
+    return repaired
+  } catch {
+    return s
+  }
+}
+
+function decodeHtmlEntities(s: string): string {
   return s
     .replace(/&apos;/g, "'")
     .replace(/&#39;/g, "'")
     .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#34;/g, '"')
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&nbsp;/g, " ")
+}
+
+// ---- Name + nation normalization ------------------------------------
+
+function normalize(s: string): string {
+  return decodeHtmlEntities(fixMojibake(s))
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
-    // Strip non-ASCII (Arabic / Hebrew / Hangul suffixes).
     .replace(/[^\x20-\x7e\s]/g, "")
     .replace(/[.\-']/g, " ")
     .replace(/\s+/g, " ")
@@ -196,7 +231,7 @@ function normalizeNation(s: string): string {
   return NATIONALITY_ALIASES[n] ?? n
 }
 
-// ---- Name matching (lifted from enrich-from-fc26-csv.ts) ------------
+// ---- Token matching --------------------------------------------------
 
 function tokenLike(a: string, b: string): boolean {
   if (a === b) return true
@@ -209,11 +244,11 @@ function tokenLike(a: string, b: string): boolean {
   return false
 }
 
+/** Every seed token has a kaggle token it resembles. Requires at least
+ *  one substantive (length > 1) match to avoid trivial initial-only
+ *  collisions. */
 function fuzzyMatch(seedTokens: string[], kaggleTokens: string[]): boolean {
   if (seedTokens.length === 0 || kaggleTokens.length === 0) return false
-  // Every seed token has SOME kaggle token that resembles it (allow
-  // initial expansion + prefix). Requires at least one substantive
-  // (non-initial) match.
   let substantive = 0
   for (const st of seedTokens) {
     const km = kaggleTokens.find((k) => tokenLike(st, k))
@@ -222,6 +257,23 @@ function fuzzyMatch(seedTokens: string[], kaggleTokens: string[]): boolean {
   }
   return substantive >= 1
 }
+
+// Common surnames where a cross-nation last-token-only match is too
+// promiscuous to trust (multiple players per nation worldwide).
+const COMMON_SURNAMES = new Set([
+  "silva", "santos", "costa", "alves", "souza", "lima", "pereira",
+  "oliveira", "rocha", "carvalho", "ribeiro", "mendes", "barbosa",
+  "fernandes", "dias", "ferreira", "almeida", "neves", "rodrigues",
+  "martins", "monteiro", "gomes", "lopes",
+  "garcia", "rodriguez", "martinez", "lopez", "gonzalez", "perez",
+  "sanchez", "ramirez", "torres", "flores", "rivera", "morales",
+  "ortiz", "vargas", "diaz", "hernandez", "ruiz", "navarro",
+  "romero", "alvarez", "gutierrez", "molina", "delgado", "soto",
+  "ahmed", "hassan", "ibrahim", "ali", "khan",
+  "kim", "lee", "park", "choi",
+  "smith", "jones", "williams", "brown", "johnson", "wilson",
+  "muller", "schmidt", "schneider", "fischer", "weber",
+])
 
 // ---- CSV parsing -----------------------------------------------------
 
@@ -245,12 +297,7 @@ function parseCSVRow(line: string): string[] {
   return out
 }
 
-function loadKaggleCSV(): KagglePlayer[] {
-  if (!fs.existsSync(KAGGLE_CSV_PATH)) {
-    console.error(`Kaggle CSV missing: ${KAGGLE_CSV_PATH}`)
-    process.exit(1)
-  }
-  const text = fs.readFileSync(KAGGLE_CSV_PATH, "utf-8")
+function parseCSV(text: string, label: string): KagglePlayer[] {
   const lines = text.split("\n")
   const header = parseCSVRow(lines[0])
   const idxOf = (...names: string[]) => {
@@ -260,19 +307,20 @@ function loadKaggleCSV(): KagglePlayer[] {
     }
     return -1
   }
-  const iName = idxOf("Name", "short_name", "long_name")
-  const iNat = idxOf("Nation", "nationality_name", "Country")
-  const iOvr = idxOf("OVR", "overall", "Overall")
-  const iPac = idxOf("PAC", "pace", "Pace")
-  const iSho = idxOf("SHO", "shooting", "Shooting")
-  const iPas = idxOf("PAS", "passing", "Passing")
-  const iDri = idxOf("DRI", "dribbling", "Dribbling")
-  const iDef = idxOf("DEF", "defending", "Defending")
-  const iPhy = idxOf("PHY", "physic", "Physical")
-  const iPos = idxOf("Position", "player_positions")
-  const iAlt = idxOf("Alternative positions")
-  if ([iName, iNat, iOvr, iPos].some((i) => i < 0)) {
-    throw new Error(`CSV missing required columns. Header: ${header.slice(0, 30).join(",")}`)
+  const iShort = idxOf("short_name", "Name")
+  const iLong = idxOf("long_name", "Name")
+  const iNat = idxOf("nationality_name", "Nation", "Country")
+  const iOvr = idxOf("overall", "OVR", "Overall")
+  const iPac = idxOf("pace", "PAC", "Pace")
+  const iSho = idxOf("shooting", "SHO", "Shooting")
+  const iPas = idxOf("passing", "PAS", "Passing")
+  const iDri = idxOf("dribbling", "DRI", "Dribbling")
+  const iDef = idxOf("defending", "DEF", "Defending")
+  const iPhy = idxOf("physic", "PHY", "Physical")
+  const iPos = idxOf("Position", "player_positions", "club_position")
+  const iAlt = idxOf("Alternative positions", "player_positions_alt")
+  if ([iShort, iLong, iNat, iOvr].some((i) => i < 0)) {
+    throw new Error(`${label}: CSV missing required columns. Got: ${header.slice(0, 30).join(",")}`)
   }
 
   const players: KagglePlayer[] = []
@@ -284,10 +332,11 @@ function loadKaggleCSV(): KagglePlayer[] {
     const ovr = Number(row[iOvr])
     if (!Number.isFinite(ovr) || ovr < 40) continue
     players.push({
-      name: row[iName],
-      nationality: row[iNat],
+      shortName: row[iShort] ?? "",
+      longName: row[iLong] ?? row[iShort] ?? "",
+      nationality: row[iNat] ?? "",
       ovr,
-      position: row[iPos],
+      position: iPos >= 0 ? (row[iPos] ?? "") : "",
       altPositions: iAlt >= 0 ? parseAltPositions(row[iAlt]) : [],
       stats: {
         pace: Number(row[iPac]) || 50,
@@ -302,6 +351,43 @@ function loadKaggleCSV(): KagglePlayer[] {
   return players
 }
 
+async function loadRovnezCSV(): Promise<string> {
+  // Use cached copy when fresh (<7 days). Saves a 30 MB download.
+  if (fs.existsSync(ROVNEZ_CACHE_PATH)) {
+    const age = Date.now() - fs.statSync(ROVNEZ_CACHE_PATH).mtimeMs
+    if (age < ROVNEZ_CACHE_MAX_AGE_MS) {
+      console.log(`Using cached rovnez CSV (${Math.floor(age / (24 * 60 * 60 * 1000))}d old)`)
+      return fs.readFileSync(ROVNEZ_CACHE_PATH, "utf-8")
+    }
+  }
+  console.log(`Downloading rovnez CSV from ${ROVNEZ_URL} (~30 MB)…`)
+  const res = await fetch(ROVNEZ_URL)
+  if (!res.ok) throw new Error(`rovnez fetch failed: ${res.status} ${res.statusText}`)
+  const text = await res.text()
+  fs.mkdirSync(path.dirname(ROVNEZ_CACHE_PATH), { recursive: true })
+  fs.writeFileSync(ROVNEZ_CACHE_PATH, text)
+  console.log(`Cached to ${ROVNEZ_CACHE_PATH}`)
+  return text
+}
+
+function buildSource(label: string, players: KagglePlayer[], wcNations: Set<string>): KaggleSource {
+  const byNation = new Map<string, KagglePlayer[]>()
+  const all: KagglePlayer[] = []
+  for (const kp of players) {
+    const nn = normalizeNation(kp.nationality)
+    // Include in `all` regardless of nation — cross-nation matching
+    // needs the full pool. Only the per-nation bucket is filtered.
+    all.push(kp)
+    if (wcNations.has(nn)) {
+      const list = byNation.get(nn) ?? []
+      list.push(kp)
+      byNation.set(nn, list)
+    }
+  }
+  console.log(`  ${label}: ${players.length} parsed, ${all.length} retained, ${[...byNation.values()].reduce((s, l) => s + l.length, 0)} in WC nations`)
+  return { label, byNation, all }
+}
+
 // ---- Rank derivation -------------------------------------------------
 
 function ratingToRank(r: number): PlayerRank {
@@ -311,20 +397,12 @@ function ratingToRank(r: number): PlayerRank {
   return "squad-player"
 }
 
-// ---- Short-name derivation (placeholder for unmatched players) ------
+// ---- Short-name derivation -------------------------------------------
 
 const NAME_SUFFIXES = new Set(["jr", "jr.", "junior", "júnior", "sr", "sr.", "senior", "ii", "iii", "iv"])
 const SURNAME_PARTICLES = new Set([
   "van", "von", "de", "der", "den", "do", "da", "dos", "des",
   "le", "la", "el", "al", "bin", "ibn", "ten", "ter", "di",
-])
-const COMMON_SURNAMES = new Set([
-  "silva", "santos", "costa", "fernandes", "rodrigues", "martins",
-  "garcia", "rodriguez", "martinez", "lopez", "gonzalez", "hernandez",
-  "diaz", "perez", "sanchez", "ramirez", "torres", "alvarez", "ruiz",
-  "ahmed", "hassan", "ibrahim", "ali",
-  "kim", "lee", "park", "yamamoto", "tanaka",
-  "smith", "jones", "williams", "muller",
 ])
 
 function deriveShortName(name: string): string {
@@ -350,6 +428,15 @@ function deriveShortName(name: string): string {
     return `${parts[0][0].toUpperCase()}. ${surname}`
   }
   return surname
+}
+
+/** Pick the display short name from a Kaggle match. rovnez ships a
+ *  distinct short_name; local CSV reuses the canonical Name for both. */
+function pickShortName(kp: KagglePlayer): string {
+  const s = (kp.shortName ?? "").trim()
+  const lg = (kp.longName ?? "").trim()
+  if (s && s !== lg) return s
+  return deriveShortName(lg)
 }
 
 function placeholderStats(position: Position): PlayerStats {
@@ -382,48 +469,103 @@ async function fetchSquad(apiKey: string, teamId: number): Promise<SquadsRespons
 
 // ---- Matching --------------------------------------------------------
 
-/** Match an API-Football squad entry to a Kaggle player from the same
- *  nation. The API-Football name is often partial ("Mohsen") so we
- *  fan out — exact match first, then last-token, then fuzzy. */
-function matchSquadToKaggle(
+interface MatchResult {
+  player: KagglePlayer
+  sourceLabel: string
+  crossNation: boolean
+}
+
+/** In a pool of Kaggle players, find the best fit for a squad entry
+ *  (exact → last-token → fuzzy). Returns the highest-OVR same-position
+ *  candidate when multiple match. */
+function matchInPool(
   squadName: string,
   squadPosition: Position,
-  kaggleNation: KagglePlayer[],
+  pool: KagglePlayer[],
 ): KagglePlayer | null {
+  if (pool.length === 0) return null
   const seedTokens = tokensOf(squadName)
   const seedLast = lastToken(squadName)
   if (seedTokens.length === 0) return null
 
-  // Exact normalized match (rare for partial names but cheap).
-  for (const kp of kaggleNation) {
-    if (normalize(kp.name) === normalize(squadName)) return kp
+  // Exact normalized match (on either short_name or long_name).
+  for (const kp of pool) {
+    if (normalize(kp.longName) === normalize(squadName)) return kp
+    if (normalize(kp.shortName) === normalize(squadName)) return kp
   }
 
-  // Match by last token (works for "Mohsen" → "Mohamed Mohsen Salah")
-  // — when multiple, prefer same primary position + highest OVR.
+  // Last-token match — Kaggle's name contains the squad's last token.
+  // For common surnames we require multi-token consistency to avoid
+  // the "smith" / "garcia" cross-collision problem.
   const lastTokenCandidates: KagglePlayer[] = []
-  for (const kp of kaggleNation) {
-    const kTokens = tokensOf(kp.name)
-    if (kTokens.includes(seedLast)) lastTokenCandidates.push(kp)
+  const seedIsCommonOnly = seedTokens.length === 1 && COMMON_SURNAMES.has(seedLast)
+  for (const kp of pool) {
+    const kTokens = tokensOf(kp.longName).concat(tokensOf(kp.shortName))
+    if (!kTokens.includes(seedLast)) continue
+    // For common surnames, also require that the seed's first token
+    // (often an initial) matches one of the kaggle name's tokens.
+    if (seedIsCommonOnly) continue
+    if (COMMON_SURNAMES.has(seedLast) && seedTokens.length >= 2) {
+      const firstSeed = seedTokens[0]
+      const hasFirstMatch = kTokens.some((k) => tokenLike(firstSeed, k))
+      if (!hasFirstMatch) continue
+    }
+    lastTokenCandidates.push(kp)
   }
   if (lastTokenCandidates.length > 0) {
-    const samePosition = lastTokenCandidates.filter((kp) => parsePrimaryPosition(kp.position) === squadPosition)
-    const pool = samePosition.length > 0 ? samePosition : lastTokenCandidates
-    return pool.reduce((a, b) => (a.ovr >= b.ovr ? a : b))
+    const samePos = lastTokenCandidates.filter((kp) => parsePrimaryPosition(kp.position) === squadPosition)
+    const set = samePos.length > 0 ? samePos : lastTokenCandidates
+    return set.reduce((a, b) => (a.ovr >= b.ovr ? a : b))
   }
 
-  // Fuzzy: every seed token has a kaggle token it resembles.
-  const fuzzy: KagglePlayer[] = []
-  for (const kp of kaggleNation) {
-    const kTokens = tokensOf(kp.name)
-    if (fuzzyMatch(seedTokens, kTokens)) fuzzy.push(kp)
+  // Fuzzy: every seed token resembles a kaggle token (multi-token
+  // overlap; safe across nations too).
+  const fuzzyCandidates: KagglePlayer[] = []
+  for (const kp of pool) {
+    const kTokens = tokensOf(kp.longName).concat(tokensOf(kp.shortName))
+    if (fuzzyMatch(seedTokens, kTokens)) fuzzyCandidates.push(kp)
   }
-  if (fuzzy.length > 0) {
-    const samePosition = fuzzy.filter((kp) => parsePrimaryPosition(kp.position) === squadPosition)
-    const pool = samePosition.length > 0 ? samePosition : fuzzy
-    return pool.reduce((a, b) => (a.ovr >= b.ovr ? a : b))
+  if (fuzzyCandidates.length > 0) {
+    const samePos = fuzzyCandidates.filter((kp) => parsePrimaryPosition(kp.position) === squadPosition)
+    const set = samePos.length > 0 ? samePos : fuzzyCandidates
+    return set.reduce((a, b) => (a.ovr >= b.ovr ? a : b))
   }
 
+  return null
+}
+
+/** Two-stage match: same-nation pools first, then cross-nation fallback.
+ *  Per the data-pipeline locked decision: if names match across nations,
+ *  accept the Kaggle row for name + stats but KEEP API-Football's
+ *  nationality (which the caller sets from WC_2026_NATIONS). */
+function matchSquadEntry(
+  squadName: string,
+  squadPosition: Position,
+  seedNation: string,
+  sources: KaggleSource[],
+): MatchResult | null {
+  const cleanName = decodeHtmlEntities(fixMojibake(squadName))
+  // Same-nation passes (one per source, in priority order).
+  for (const src of sources) {
+    const pool = src.byNation.get(seedNation) ?? []
+    const hit = matchInPool(cleanName, squadPosition, pool)
+    if (hit) return { player: hit, sourceLabel: src.label, crossNation: false }
+  }
+  // Cross-nation passes — these recover dual-nationality + naturalized
+  // players whose Kaggle nation differs from their current senior team.
+  // Risk control: the matcher already rejects single-token common-surname
+  // matches, and requires multi-token fuzzy overlap.
+  for (const src of sources) {
+    // Exclude the same-nation pool (already searched above) — just go
+    // through everyone else.
+    const otherNations: KagglePlayer[] = []
+    for (const [nation, list] of src.byNation.entries()) {
+      if (nation === seedNation) continue
+      otherNations.push(...list)
+    }
+    const hit = matchInPool(cleanName, squadPosition, otherNations)
+    if (hit) return { player: hit, sourceLabel: src.label, crossNation: true }
+  }
   return null
 }
 
@@ -437,27 +579,32 @@ async function main() {
   }
   const dryRun = process.argv.includes("--dry-run")
 
-  console.log(`Loading Kaggle CSV ${KAGGLE_CSV_PATH}…`)
-  const kaggleAll = loadKaggleCSV()
-  console.log(`Parsed ${kaggleAll.length} Kaggle players.\n`)
-
-  // Bucket Kaggle players by normalized nation, filtered to WC nations.
-  const wcNations = new Map<string, { code: string; name: string }>()
+  // Build WC nations set for filtering Kaggle pools.
+  const wcNationSet = new Set<string>()
   for (const n of WC_2026_NATIONS) {
-    if (n.apiFootballTeamId) wcNations.set(normalizeNation(n.name), { code: n.code, name: n.name })
+    if (n.apiFootballTeamId) wcNationSet.add(normalizeNation(n.name))
   }
-  const kaggleByNation = new Map<string, KagglePlayer[]>()
-  for (const kp of kaggleAll) {
-    const nn = normalizeNation(kp.nationality)
-    if (!wcNations.has(nn)) continue
-    const list = kaggleByNation.get(nn) ?? []
-    list.push(kp)
-    kaggleByNation.set(nn, list)
+
+  // Load both CSV sources — local first (fast, offline), rovnez second
+  // (network, ~30 MB, cached).
+  console.log(`Loading CSV sources…`)
+  let localPlayers: KagglePlayer[] = []
+  if (fs.existsSync(KAGGLE_LOCAL_PATH)) {
+    localPlayers = parseCSV(fs.readFileSync(KAGGLE_LOCAL_PATH, "utf-8"), "local")
+  } else {
+    console.warn(`Local CSV missing: ${KAGGLE_LOCAL_PATH} — proceeding with rovnez only`)
   }
-  console.log(`Kaggle WC pool: ${[...kaggleByNation.values()].reduce((s, l) => s + l.length, 0)} players across ${kaggleByNation.size} nations.\n`)
+  const rovnezText = await loadRovnezCSV()
+  const rovnezPlayers = parseCSV(rovnezText, "rovnez")
+  const sources: KaggleSource[] = [
+    buildSource("local", localPlayers, wcNationSet),
+    buildSource("rovnez", rovnezPlayers, wcNationSet),
+  ]
+  console.log("")
 
   const seed: SeedPlayer[] = []
   const unmatched: { code: string; nation: string; apiName: string; apiFootballId: number; position: Position; jersey?: number }[] = []
+  const crossMatches: { code: string; apiName: string; kaggleName: string; kaggleNation: string; source: string }[] = []
   const seen = new Set<number>()
   let teamsProcessed = 0
   let teamsFailed = 0
@@ -475,25 +622,29 @@ async function main() {
       continue
     }
 
-    const nn = normalizeNation(nation.name)
-    const kagglePool = kaggleByNation.get(nn) ?? []
+    const seedNation = normalizeNation(nation.name)
     let matched = 0
+    let crossed = 0
     for (const sp of squadList) {
       if (seen.has(sp.id)) continue
       seen.add(sp.id)
       const apiPos = mapApiPosition(sp.position)
-      const kp = matchSquadToKaggle(sp.name, apiPos, kagglePool)
-      if (kp) {
+      const cleanApiName = decodeHtmlEntities(fixMojibake(sp.name || ""))
+      const m = matchSquadEntry(cleanApiName, apiPos, seedNation, sources)
+      if (m) {
+        const kp = m.player
         const sub = parseSubPosition(kp.position)
         const altSubs = kp.altPositions.map(parseSubPosition).filter((s): s is SubPosition => s !== null)
         const allSubs = sub ? [sub, ...altSubs.filter((s) => s !== sub)] : altSubs
         seed.push({
           id: `af-${sp.id}`,
-          name: kp.name,
-          shortName: deriveShortName(kp.name),
+          name: kp.longName,
+          shortName: pickShortName(kp),
+          // Nationality stays from API-Football — even on cross-nation
+          // match, the player's CURRENT senior team is what counts.
           nationality: nation.name,
           nationalityCode: nation.code,
-          position: parsePrimaryPosition(kp.position),
+          position: parsePrimaryPosition(kp.position) || apiPos,
           ...(sub ? { subPosition: sub } : {}),
           ...(allSubs.length > 0 ? { subPositions: allSubs } : {}),
           rank: ratingToRank(kp.ovr),
@@ -502,16 +653,24 @@ async function main() {
           apiFootballId: sp.id,
           ...(sp.number != null ? { jerseyNumber: sp.number } : {}),
           fc26Enriched: true,
+          ...(m.crossNation ? { crossNationMatch: true } : {}),
         })
         matched++
+        if (m.crossNation) {
+          crossed++
+          crossMatches.push({
+            code: nation.code,
+            apiName: cleanApiName,
+            kaggleName: kp.longName,
+            kaggleNation: kp.nationality,
+            source: m.sourceLabel,
+          })
+        }
       } else {
-        // No Kaggle hit — keep a placeholder seed record so the player
-        // still exists in the marketplace + log to the unmatched
-        // report for hand-curation.
         seed.push({
           id: `af-${sp.id}`,
-          name: sp.name,
-          shortName: deriveShortName(sp.name),
+          name: cleanApiName,
+          shortName: deriveShortName(cleanApiName),
           nationality: nation.name,
           nationalityCode: nation.code,
           position: apiPos,
@@ -525,7 +684,7 @@ async function main() {
         unmatched.push({
           code: nation.code,
           nation: nation.name,
-          apiName: sp.name,
+          apiName: cleanApiName,
           apiFootballId: sp.id,
           position: apiPos,
           ...(sp.number != null ? { jersey: sp.number } : {}),
@@ -533,7 +692,8 @@ async function main() {
       }
     }
     teamsProcessed++
-    console.log(`${matched}/${squadList.length} matched`)
+    const crossTag = crossed > 0 ? ` (${crossed} cross-nation)` : ""
+    console.log(`${matched}/${squadList.length} matched${crossTag}`)
     await new Promise((r) => setTimeout(r, RATE_LIMIT_MS))
   }
 
@@ -541,8 +701,18 @@ async function main() {
   console.log(`Teams processed: ${teamsProcessed} / 48`)
   console.log(`Teams failed:    ${teamsFailed}`)
   console.log(`Total players:   ${seed.length}`)
-  console.log(`  Matched (Kaggle): ${seed.length - unmatched.length}`)
-  console.log(`  Unmatched:        ${unmatched.length}`)
+  console.log(`  Matched:           ${seed.length - unmatched.length}`)
+  console.log(`    same-nation:     ${seed.length - unmatched.length - crossMatches.length}`)
+  console.log(`    cross-nation:    ${crossMatches.length}`)
+  console.log(`  Unmatched:         ${unmatched.length}`)
+
+  if (crossMatches.length > 0) {
+    console.log(`\n=== CROSS-NATION MATCHES (Kaggle nation differs from API-Football) ===`)
+    for (const c of crossMatches.slice(0, 30)) {
+      console.log(`  [${c.code}] ${c.apiName} → Kaggle "${c.kaggleName}" (${c.kaggleNation}) via ${c.source}`)
+    }
+    if (crossMatches.length > 30) console.log(`  …+${crossMatches.length - 30} more`)
+  }
 
   if (unmatched.length > 0) {
     const byNat = new Map<string, typeof unmatched>()
@@ -551,7 +721,7 @@ async function main() {
       list.push(u)
       byNat.set(u.code, list)
     }
-    console.log(`\nUnmatched players by nation (kept partial API-Football name as placeholder):`)
+    console.log(`\n=== UNMATCHED (kept partial API-Football name as placeholder) ===`)
     for (const code of [...byNat.keys()].sort()) {
       const rows = byNat.get(code)!
       console.log(`\n  ${code} (${rows.length}):`)
@@ -565,7 +735,9 @@ async function main() {
   fs.mkdirSync(path.dirname(REPORT_PATH), { recursive: true })
   fs.writeFileSync(REPORT_PATH, JSON.stringify({
     matched: seed.length - unmatched.length,
+    crossNationMatches: crossMatches.length,
     unmatched: unmatched.length,
+    crossNationDetail: crossMatches,
     unmatchedDetail: unmatched,
   }, null, 2) + "\n")
   console.log(`\nReport: ${REPORT_PATH}`)

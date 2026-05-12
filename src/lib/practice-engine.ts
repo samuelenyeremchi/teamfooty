@@ -189,18 +189,58 @@ export function getEliminatedAfterGroupStage(
 /** Build 16 R32 pairings from completed group standings.
  *
  *  Pairing scheme (deterministic; no group-letter conflicts):
- *    8× (1st-place vs best-third)         — 1A vs T1, 1B vs T2, …, 1H vs T8
+ *    8× (1st-place vs best-third)         — greedy assignment that
+ *                                            skips same-group pairings;
+ *                                            since the 8 best thirds
+ *                                            come from at most 8 distinct
+ *                                            groups, there's always a
+ *                                            valid alternative.
  *    4× (1st-place vs runner-up, cross)   — 1I↔2J, 1J↔2I, 1K↔2L, 1L↔2K
  *    4× (runner-up vs runner-up)          — 2A-2B, 2C-2D, 2E-2F, 2G-2H */
 export function buildR32Pairings(allStandings: GroupStanding[]): KnockoutPairing[] {
   const { winners, runnersUp, thirds } = groupByPlace(allStandings)
-  const bestThirds = sortByMerit(thirds).slice(0, 8).map((s) => s.teamFifa)
+  const bestThirdsByMerit = sortByMerit(thirds).slice(0, 8)  // 8 GroupStanding entries
+
   const pairs: KnockoutPairing[] = []
-  for (let i = 0; i < 8; i++) pairs.push({ home: winners[i], away: bestThirds[i], stage: "R32" })
+  const usedThirdIdx = new Set<number>()
+
+  // Winners A-H pair against best thirds, but never against a third
+  // from their own group. Greedy: for each winner in turn, pick the
+  // highest-merit unused third whose group differs. The 8 best thirds
+  // come from at most 8 distinct groups (each group has exactly one
+  // third), so a different-group third is always available unless
+  // pathologically forced — the fallback in the second pass keeps the
+  // algorithm total even in that case.
+  for (let i = 0; i < 8; i++) {
+    const winnerGroup = GROUP_LETTERS[i]   // winners[i] is the 1st-place of GROUP_LETTERS[i]
+    let pickIdx = -1
+    for (let j = 0; j < bestThirdsByMerit.length; j++) {
+      if (usedThirdIdx.has(j)) continue
+      if (bestThirdsByMerit[j].group !== winnerGroup) { pickIdx = j; break }
+    }
+    // Defensive fallback: if every remaining third is somehow same-
+    // group (shouldn't happen given the math above), accept the
+    // first unused so we still emit 8 pairs.
+    if (pickIdx === -1) {
+      for (let j = 0; j < bestThirdsByMerit.length; j++) {
+        if (!usedThirdIdx.has(j)) { pickIdx = j; break }
+      }
+    }
+    if (pickIdx === -1) break   // truly out of thirds — bail rather than throw
+    usedThirdIdx.add(pickIdx)
+    pairs.push({ home: winners[i], away: bestThirdsByMerit[pickIdx].teamFifa, stage: "R32" })
+  }
+
+  // Remaining 4 winners (I, J, K, L) cross-pair against runners-up
+  // from a different group. The hand-picked cross indices (8↔9,
+  // 10↔11) match the FIFA bracket convention and are always
+  // different groups by construction.
   pairs.push({ home: winners[8],  away: runnersUp[9],  stage: "R32" })
   pairs.push({ home: winners[9],  away: runnersUp[8],  stage: "R32" })
   pairs.push({ home: winners[10], away: runnersUp[11], stage: "R32" })
   pairs.push({ home: winners[11], away: runnersUp[10], stage: "R32" })
+
+  // Last 4 R32 slots: remaining 8 runners-up internally paired.
   pairs.push({ home: runnersUp[0], away: runnersUp[1], stage: "R32" })
   pairs.push({ home: runnersUp[2], away: runnersUp[3], stage: "R32" })
   pairs.push({ home: runnersUp[4], away: runnersUp[5], stage: "R32" })

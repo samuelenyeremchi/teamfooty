@@ -88,8 +88,8 @@ than "build from scratch" — the slides exist, but values are seeded.
 
 ### Card-as-ledger — schema + data wire
 
-The Stats slide already renders `Captained × N · MOTM × N · Best round`
-in a "This card" block. Values come from `getCardStamps()` (deterministic
+The Stats slide already renders `Captained × N · Best round` in a
+"This card" block. Values come from `getCardStamps()` (deterministic
 hash off `card.id`). Only the data layer is missing.
 
 - New migration: `player_cards.captained_count`,
@@ -345,7 +345,7 @@ returns 200; nothing renders.
 ### Card visual second wave
 
 - Iconic on-face stamp strip for prestigious thresholds (best round
-  > 40, MOTM ≥ 3) — editorial only, don't clutter
+  > 40, captained ≥ 3) — editorial only, don't clutter
 - Foil parallax tuned per rank from analytics
 
 ---

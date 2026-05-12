@@ -276,14 +276,14 @@ function informationalTiles(): NewsItem[] {
       id: "info-one-squad",
       type: "seasonal",
       player: null, verb: "", context: "",
-      seasonalHeadline: "One 8-card squad earns points across all 6 competitions — Vicente's, Cristiano's, Lionel's, Sergio's, Ngolo's, Thibaut's",
+      seasonalHeadline: "One Squad 6 competitions",
       weight: 21,
     },
     {
       id: "info-rewards",
       type: "seasonal",
       player: null, verb: "", context: "",
-      seasonalHeadline: "Top 10% in each comp earns an Elite card pack — Season Zero pays in cards, not cash",
+      seasonalHeadline: "top 10% earn card packs",
       weight: 22,
     },
     {
@@ -330,7 +330,7 @@ function wcCountdownTile(): NewsItem {
     id: "info-wc-countdown",
     type: "seasonal",
     player: null, verb: "", context: "",
-    seasonalHeadline: `FIFA World Cup '26 kicks off in ${detail} — claim your pack, build your squad`,
+    seasonalHeadline: `FIFA World Cup '26 kicks off in ${detail}`,
     weight: 20,
   }
 }

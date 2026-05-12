@@ -17,7 +17,7 @@
 // re-render on score ticks. NewsTab pulls /api/news?all=1 on its own
 // (independent of the tournament bundle).
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useTournament } from "./use-tournament"
 import { MatchesTab } from "./matches-tab"
 import { StandingsTab } from "./standings-tab"
@@ -76,6 +76,13 @@ export function FixturesPage() {
           </div>
         </div>
 
+        {/* Pre-kickoff countdown band. Renders only when the tournament
+            hasn't started yet (nextKickoffAt is in the future). During
+            practice T1 this anchors at MD1 first kickoff (May 16 12:00 UTC).
+            Drops once practice is live and the matches tab carries the
+            UX weight instead. */}
+        <CountdownBand kickoffIso={data.tournament.nextKickoffAt} />
+
         {/* Tabs — thick acid underline on active, matches the rest of
             the app's tab vocabulary. */}
         <div className="px-4 flex gap-6 border-t border-border-subtle/40">
@@ -112,9 +119,19 @@ function TabButton({ label, active, onClick }: { label: string; active: boolean;
 }
 
 function PhaseChip({ phase }: { phase: string }) {
+  // Two phase vocabularies live in the data — the legacy bundle's
+  // coarse "pre" / "group" / "knockout" / "complete" and tournament_state's
+  // finer "pre-start" / "group" / "ro32" / "ro16" / "qf" / "sf" /
+  // "final" / "complete". Map both to user-facing labels here so the
+  // chip stays accurate as the cron advances knockout rounds.
   const label = (
-    phase === "pre" ? "PRE-TOURNAMENT" :
+    phase === "pre" || phase === "pre-start" ? "PRE-TOURNAMENT" :
     phase === "group" ? "GROUP STAGE" :
+    phase === "ro32" ? "ROUND OF 32" :
+    phase === "ro16" ? "ROUND OF 16" :
+    phase === "qf" ? "QUARTER FINALS" :
+    phase === "sf" ? "SEMI FINALS" :
+    phase === "final" ? "FINAL" :
     phase === "knockout" ? "KNOCKOUTS" :
     "COMPLETE"
   )
@@ -123,6 +140,47 @@ function PhaseChip({ phase }: { phase: string }) {
     <span className={cn("mono uppercase text-[9px] tracking-[0.14em] px-1.5 py-0.5 rounded border", tone)}>
       {label}
     </span>
+  )
+}
+
+/** Countdown band — renders the days/hours/minutes until the next
+ *  kickoff anchor (practice T1 MD1 today; real WC MD1 between practice
+ *  end and June 11). Refreshes every minute. Returns null when the
+ *  anchor is null or in the past so the band disappears once the
+ *  tournament is live. */
+function CountdownBand({ kickoffIso }: { kickoffIso?: string | null }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60_000)
+    return () => clearInterval(t)
+  }, [])
+  if (!kickoffIso) return null
+  const kickoff = new Date(kickoffIso).getTime()
+  const ms = kickoff - now
+  if (ms <= 0) return null
+  const days = Math.floor(ms / 86_400_000)
+  const hours = Math.floor((ms % 86_400_000) / 3_600_000)
+  const mins = Math.floor((ms % 3_600_000) / 60_000)
+  // Format kickoff time for the sub-label: "May 16 · 12:00 UTC".
+  const kd = new Date(kickoffIso)
+  const dateLabel = kd.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })
+  const timeLabel = kd.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC", hour12: false })
+  return (
+    <div className="px-4 pb-3">
+      <div className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2">
+        <div className="mono uppercase text-[9px] tracking-[0.18em] text-primary">
+          MATCHDAY 1 IN
+        </div>
+        <div className="font-display tab text-xl leading-none mt-1 text-text-primary">
+          {days}<span className="text-muted text-base">d</span>{" "}
+          {hours}<span className="text-muted text-base">h</span>{" "}
+          {mins}<span className="text-muted text-base">m</span>
+        </div>
+        <div className="mono text-[10px] uppercase tracking-[0.14em] text-muted mt-1">
+          Kickoff {dateLabel} · {timeLabel} UTC · picks lock 1h before
+        </div>
+      </div>
+    </div>
   )
 }
 

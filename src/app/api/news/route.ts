@@ -195,16 +195,59 @@ export async function GET(req: NextRequest) {
     // from API-Football paid tier, and the dropped scoring side meant
     // these items had no game-design weight either.)
 
+    // Pull the active practice run's start time so the seasonal
+    // strip can render a "WC '26 PRACTICE starts in Xd Yh" tile
+    // until kickoff. Once practice MD1 starts, this tile drops.
+    const practiceStartsAt = await fetchPracticeStartsAt(db)
+
     if (items.length === 0) {
-      items.push(...seasonalPlaceholders())
+      items.push(...seasonalPlaceholders(practiceStartsAt))
+    } else if (practiceStartsAt && practiceStartsAt.getTime() > Date.now()) {
+      // Even with real news, surface the practice countdown — it's
+      // the pre-tourney CTA. Push at the same weight as kickoff to
+      // ride near the top of the rail.
+      items.push(...practiceCountdownItems(practiceStartsAt))
     }
 
     items.sort((a, b) => a.weight - b.weight)
     return NextResponse.json({ items: items.slice(0, cap) })
   } catch (err) {
     logger.error("news GET error", { error: err instanceof Error ? err.message : String(err) })
-    return NextResponse.json({ items: seasonalPlaceholders() })
+    return NextResponse.json({ items: seasonalPlaceholders(null) })
   }
+}
+
+async function fetchPracticeStartsAt(
+  db: NonNullable<ReturnType<typeof getServiceClient>>,
+): Promise<Date | null> {
+  const { data } = await db
+    .from("practice_runs")
+    .select("started_at")
+    .eq("is_active", true)
+    .maybeSingle()
+  if (!data?.started_at) return null
+  return new Date(data.started_at as string)
+}
+
+/** "WC '26 PRACTICE starts in Xd Yh" tile. Returns empty array when
+ *  the start is in the past — once MD1 kicks off, the tile is
+ *  redundant (real match news will dominate the strip). */
+function practiceCountdownItems(practiceStartsAt: Date): NewsItem[] {
+  const msUntil = practiceStartsAt.getTime() - Date.now()
+  if (msUntil <= 0) return []
+  const days = Math.floor(msUntil / 86_400_000)
+  const hours = Math.floor((msUntil % 86_400_000) / 3_600_000)
+  const detail = days > 0 ? `${days}d ${hours}h` : `${hours}h`
+  return [{
+    id: "seasonal-practice-countdown",
+    type: "seasonal",
+    player: null,
+    verb: "",
+    context: "",
+    seasonalHeadline: `WC '26 PRACTICE starts in ${detail} — claim your pack + lock your squad`,
+    seasonalHref: "/pack",
+    weight: 28,
+  }]
 }
 
 function daysBetween(from: Date, to: Date): number {
@@ -237,8 +280,10 @@ function shapePlayer(p: {
   }
 }
 
-function seasonalPlaceholders(): NewsItem[] {
-  return [
+function seasonalPlaceholders(practiceStartsAt: Date | null): NewsItem[] {
+  const items: NewsItem[] = []
+  if (practiceStartsAt) items.push(...practiceCountdownItems(practiceStartsAt))
+  const trailing: NewsItem[] = [
     {
       id: "seasonal-kickoff",
       type: "seasonal",
@@ -270,4 +315,6 @@ function seasonalPlaceholders(): NewsItem[] {
       weight: 32,
     },
   ]
+  items.push(...trailing)
+  return items
 }

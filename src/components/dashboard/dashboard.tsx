@@ -223,6 +223,32 @@ export function Dashboard() {
       .filter((p): p is (typeof ALL_PLAYERS)[number] => p !== undefined)
   }, [topByAxisIds, topRatedAxis])
 
+  // In Form This Week: ranks by total_points sum on the latest
+  // played matchday. Sourced from /api/players/in-form which
+  // aggregates from match_scores. Empty pre-tournament; populates
+  // as soon as practice MD1 advances.
+  const [inFormEntries, setInFormEntries] = useState<Array<{ playerId: string; points: number }>>([])
+  useEffect(() => {
+    let cancelled = false
+    fetch("/api/players/in-form?limit=10")
+      .then((r) => r.json())
+      .then((d: { players?: Array<{ playerId: string; points: number }> }) => {
+        if (cancelled) return
+        setInFormEntries(d?.players ?? [])
+      })
+      .catch(() => { if (!cancelled) setInFormEntries([]) })
+    return () => { cancelled = true }
+  }, [])
+  const inFormPlayers = useMemo(() => {
+    if (inFormEntries.length === 0) return FEATURED_PLAYERS
+    return inFormEntries
+      .map((e) => {
+        const p = ALL_PLAYERS.find((x) => x.id === e.playerId)
+        return p ? { player: p, points: e.points } : null
+      })
+      .filter((x): x is { player: (typeof ALL_PLAYERS)[number]; points: number } => x !== null)
+  }, [inFormEntries])
+
   // Per-player aggregated stats for the Top Rated rail. Same source +
   // shape as the marketplace browse rows. Refetches when the rail's
   // axis flips (so the period — `last-round` for all axes here —
@@ -335,22 +361,32 @@ export function Dashboard() {
               linkHref="/marketplace?sort=last-round"
               linkText="View all"
             >
-              {FEATURED_PLAYERS.length > 0 ? (
+              {inFormPlayers.length > 0 ? (
                 <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">
-                  {FEATURED_PLAYERS.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => openPlayerFloor(p.id, p.shortName)}
-                      disabled={openingCard === p.id}
-                      className="flex flex-col items-center gap-2 flex-shrink-0 disabled:opacity-50"
-                    >
-                      <PlayerCardComponent player={p} size="sm" />
-                      <span className="mono tab text-[11px] text-primary font-bold">
-                        +{Math.round(p.rating / 9)} pts
-                      </span>
-                    </button>
-                  ))}
+                  {inFormPlayers.map((entry) => {
+                    // `entry` is either the live { player, points } shape
+                    // from /api/players/in-form or a fallback Player record
+                    // from FEATURED_PLAYERS (which is [] today). The fallback
+                    // path renders a placeholder pts badge so the rail still
+                    // works if the endpoint fails — but in practice the
+                    // empty-state branch covers pre-tournament.
+                    const player = "player" in entry ? entry.player : entry
+                    const points = "points" in entry ? entry.points : Math.round(player.rating / 9)
+                    return (
+                      <button
+                        key={player.id}
+                        type="button"
+                        onClick={() => openPlayerFloor(player.id, player.shortName)}
+                        disabled={openingCard === player.id}
+                        className="flex flex-col items-center gap-2 flex-shrink-0 disabled:opacity-50"
+                      >
+                        <PlayerCardComponent player={player} size="sm" />
+                        <span className="mono tab text-[11px] text-primary font-bold">
+                          +{points} pts
+                        </span>
+                      </button>
+                    )
+                  })}
                 </div>
               ) : (
                 <EmptyState

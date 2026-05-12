@@ -25,18 +25,16 @@ export interface AggregatedStats {
   started: number
   minutesTotal: number
   minutesPerGame: number
-  motm: number
   goals: number
   goalsPerGame: number
   assists: number
   shotsOnTargetTotal: number
-  chancesCreatedTotal: number
+  dribblesTotal: number
   keyPassesTotal: number
   passPctAvg: number | null
   tacklesTotal: number
   interceptionsTotal: number
   blocksTotal: number
-  clearancesTotal: number
   saves: number
   savesPerGame: number
   goalsConceded: number
@@ -56,12 +54,11 @@ export function aggregateLog(events: MatchLogEvent[]): AggregatedStats {
     started: played.filter((e) => e.minutesPlayed >= 60).length,
     minutesTotal,
     minutesPerGame: totalPlayed > 0 ? Math.round(minutesTotal / totalPlayed) : 0,
-    motm: played.filter((e) => e.manOfTheMatch).length,
     goals: sum(played, (e) => e.goals),
     goalsPerGame: totalPlayed > 0 ? round1(sum(played, (e) => e.goals) / totalPlayed) : 0,
     assists: sum(played, (e) => e.assists),
-    shotsOnTargetTotal: 0,                   // populated when api/match-log exposes it
-    chancesCreatedTotal: sum(played, (e) => e.chancesCreated),
+    shotsOnTargetTotal: sum(played, (e) => e.shotsOnTarget),
+    dribblesTotal: sum(played, (e) => e.dribblesCompleted),
     keyPassesTotal: sum(played, (e) => e.keyPasses),
     passPctAvg: passPctValues.length > 0
       ? round1(passPctValues.reduce((s, v) => s + v, 0) / passPctValues.length)
@@ -69,7 +66,6 @@ export function aggregateLog(events: MatchLogEvent[]): AggregatedStats {
     tacklesTotal: sum(played, (e) => e.tacklesWon),
     interceptionsTotal: sum(played, (e) => e.interceptions),
     blocksTotal: sum(played, (e) => e.blocks),
-    clearancesTotal: sum(played, (e) => e.clearances),
     saves: sum(played, (e) => e.saves),
     savesPerGame: totalPlayed > 0 ? round1(sum(played, (e) => e.saves) / totalPlayed) : 0,
     goalsConceded: sum(played, (e) => e.goalsConceded),
@@ -97,7 +93,6 @@ export function StatDictionary({ agg, matches, isGK }: { agg: AggregatedStats; m
         <StatRow label="Started"            value={agg.started} />
         <StatRow label="Minutes per game"   value={agg.minutesPerGame} />
         <StatRow label="Total minutes played" value={agg.minutesTotal} />
-        <StatRow label="Man of the Match"   value={agg.motm} />
       </StatSection>
 
       {isGK ? (
@@ -114,12 +109,12 @@ export function StatDictionary({ agg, matches, isGK }: { agg: AggregatedStats; m
             <StatRow label="Goals"          value={agg.goals} />
             <StatRow label="Goals per game" value={agg.goalsPerGame} />
             <StatRow label="Shots on target" value={agg.shotsOnTargetTotal} />
+            <StatRow label="Successful dribbles" value={agg.dribblesTotal} />
           </StatSection>
 
-          <StatSection title="Passes">
+          <StatSection title="Passing">
             <StatRow label="Assists"          value={agg.assists} />
             <StatRow label="Key passes"       value={agg.keyPassesTotal} />
-            <StatRow label="Chances created"  value={agg.chancesCreatedTotal} />
             <StatRow label="Pass completion"  value={agg.passPctAvg != null ? `${agg.passPctAvg}%` : "—"} />
           </StatSection>
 
@@ -127,7 +122,6 @@ export function StatDictionary({ agg, matches, isGK }: { agg: AggregatedStats; m
             <StatRow label="Tackles"        value={agg.tacklesTotal} />
             <StatRow label="Interceptions"  value={agg.interceptionsTotal} />
             <StatRow label="Blocks"         value={agg.blocksTotal} />
-            <StatRow label="Clearances"     value={agg.clearancesTotal} />
           </StatSection>
         </>
       )}

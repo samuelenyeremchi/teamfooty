@@ -28,7 +28,9 @@ export const FEATURED_PLAYERS: typeof ALL_PLAYERS = []
 // Each axis is one stat category. Drops Points (covered by In Form This
 // Week) and the comp suffixes; the dropdown shows just the stat name.
 
-export type TopRatedAxis = "goals" | "assists" | "saves" | "cards" | "setpiece" | "defense" | "passing"
+// Passing + setpiece axes dropped — they pointed at Luka's Lenses
+// and Juninho's Gambit respectively, both comps deferred to S26/27.
+export type TopRatedAxis = "goals" | "assists" | "saves" | "cards" | "defense"
 
 // Maps a Top Rated axis to the marketplace sort key used by the View
 // All link. Always pairs with the "last-round" period so the user lands
@@ -38,9 +40,7 @@ export const TOP_RATED_TO_SORT: Record<TopRatedAxis, string> = {
   assists: "assists-last-round",
   saves: "saves-last-round",
   cards: "cards-last-round",
-  setpiece: "setpieces-last-round",
   defense: "defense-last-round",
-  passing: "chances-created-last-round",
 }
 
 export const TOP_RATED_AXES: {
@@ -48,13 +48,12 @@ export const TOP_RATED_AXES: {
   label: string
   positionWeights: Record<Position, number>
 }[] = [
-  { key: "goals",    label: "GOALS",    positionWeights: { FWD: 1.0, MID: 0.7, DEF: 0.3, GK: 0.1 } },
-  { key: "assists",  label: "ASSISTS",  positionWeights: { MID: 1.0, FWD: 0.9, DEF: 0.7, GK: 0.1 } },
-  { key: "saves",    label: "SAVES",    positionWeights: { GK: 1.0, DEF: 0, MID: 0, FWD: 0 } },
-  { key: "cards",    label: "CARDS",    positionWeights: { DEF: 1.0, MID: 0.9, FWD: 0.5, GK: 0.2 } },
-  { key: "setpiece", label: "SETPIECE", positionWeights: { MID: 1.0, FWD: 0.7, DEF: 0.4, GK: 0.1 } },
-  { key: "defense",  label: "DEFENSE",  positionWeights: { DEF: 1.0, MID: 0.8, FWD: 0.2, GK: 0.1 } },
-  { key: "passing",  label: "PASSING",  positionWeights: { MID: 1.0, FWD: 0.8, DEF: 0.5, GK: 0.1 } },
+  { key: "goals",   label: "GOALS",   positionWeights: { FWD: 1.0, MID: 0.7, DEF: 0.3, GK: 0.1 } },
+  { key: "assists", label: "ASSISTS", positionWeights: { MID: 1.0, FWD: 0.9, DEF: 0.7, GK: 0.1 } },
+  { key: "saves",   label: "SAVES",   positionWeights: { GK: 1.0, DEF: 0, MID: 0, FWD: 0 } },
+  // Sergio's tilt: aggressive defenders + DMs book most.
+  { key: "cards",   label: "CARDS",   positionWeights: { DEF: 1.0, MID: 0.9, FWD: 0.5, GK: 0.2 } },
+  { key: "defense", label: "DEFENSE", positionWeights: { DEF: 1.0, MID: 0.8, FWD: 0.2, GK: 0.1 } },
 ]
 
 // Cleared pre-tournament — rank-by-rating was misleading (no real

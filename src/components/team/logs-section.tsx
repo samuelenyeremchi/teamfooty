@@ -8,7 +8,7 @@
 // after each fixture" (per design spec round 3).
 //
 // Tap a bar to open RoundPeek — a popup that lists every player's
-// contribution for that round (G · A · MOTM · captain bonus). In
+// contribution for that round (G · A · captain bonus). In
 // production the breakdown is fetched from the round-detail endpoint;
 // /dev/preview supplies a synchronous mock provider via the
 // `roundBreakdownProvider` prop so the surface renders against

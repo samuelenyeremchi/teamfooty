@@ -15,7 +15,7 @@
 //                        (clean sheet for GKs/DEFs, etc.).
 
 import { X as XIcon } from "lucide-react"
-import type { PlayerRank } from "@/types"
+import type { PlayerRank, Position } from "@/types"
 import { rankColor } from "@/components/ui/player-card"
 import { cn } from "@/lib/utils"
 import type { MatchLogEvent } from "@/types"
@@ -94,37 +94,46 @@ export function PerformanceLogBars({
 }
 
 export function MatchPeek({
-  event, isGK, onClose,
+  event, position, onClose,
 }: {
   event: MatchLogEvent
-  isGK: boolean
+  position: Position
   onClose: () => void
 }) {
+  const isGK = position === "GK"
   const rows: { label: string; count?: number; suffix?: string; tone?: "good" | "bad" }[] = []
   if (event.minutesPlayed === 0) {
     rows.push({ label: "Did not play", tone: "bad" })
   } else {
     if (event.goals > 0)             rows.push({ label: "Goal",          count: event.goals, tone: "good" })
     if (event.assists > 0)           rows.push({ label: "Assist",        count: event.assists, tone: "good" })
-    if (event.manOfTheMatch)         rows.push({ label: "Man of the Match", tone: "good" })
-    if (isGK || event.cleanSheet) {
-      if (event.cleanSheet)          rows.push({ label: "Clean sheet",   tone: "good" })
+
+    // Clean sheet is a personal key event for GK + DEF only. A MID
+    // or FWD whose backline kept a clean sheet doesn't earn personal
+    // credit for it — shouldn't appear on their match peek.
+    if (event.cleanSheet && (position === "GK" || position === "DEF")) {
+      rows.push({ label: "Clean sheet", tone: "good" })
     }
-    if (isGK && event.saves > 0)     rows.push({ label: "Save",          count: event.saves, tone: "good" })
-    if (event.chancesCreated > 0 && rows.length < 5) {
-      rows.push({ label: "Chance created", count: event.chancesCreated })
+
+    if (isGK) {
+      if (event.saves > 0)           rows.push({ label: "Save",          count: event.saves, tone: "good" })
+      if (event.goalsConceded > 0)   rows.push({ label: "Goal conceded", count: event.goalsConceded, tone: "bad" })
+    } else {
+      // Outfield: key passes + tackles + shots-on-target + dribbles
+      // are the scored fields per the new spec. Cap at 5 rows so a
+      // very busy match doesn't overflow the popup.
+      if (event.keyPasses > 0 && rows.length < 5)         rows.push({ label: "Key pass",         count: event.keyPasses })
+      if (event.tacklesWon > 0 && rows.length < 5)        rows.push({ label: "Tackle",           count: event.tacklesWon })
+      if (event.interceptions > 0 && rows.length < 5)     rows.push({ label: "Interception",     count: event.interceptions })
+      if (event.shotsOnTarget > 0 && rows.length < 5)     rows.push({ label: "Shot on target",   count: event.shotsOnTarget })
+      if (event.dribblesCompleted > 0 && rows.length < 5) rows.push({ label: "Successful dribble", count: event.dribblesCompleted })
+      if (position === "DEF" && event.blocks > 0 && rows.length < 5) {
+        rows.push({ label: "Block", count: event.blocks })
+      }
     }
-    if (event.keyPasses > 0 && rows.length < 5) {
-      rows.push({ label: "Key pass", count: event.keyPasses })
-    }
-    if (event.tacklesWon > 0 && rows.length < 5 && !isGK) {
-      rows.push({ label: "Tackle", count: event.tacklesWon })
-    }
+
     if (event.yellowCards > 0)       rows.push({ label: "Yellow card",   count: event.yellowCards, tone: "bad" })
     if (event.redCards > 0)          rows.push({ label: "Red card",      count: event.redCards, tone: "bad" })
-    if (event.goalsConceded > 0 && isGK) {
-      rows.push({ label: "Goal conceded", count: event.goalsConceded, tone: "bad" })
-    }
   }
 
   return (

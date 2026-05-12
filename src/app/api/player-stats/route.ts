@@ -38,11 +38,11 @@ interface ScoreRow {
   goals_conceded: number
   tackles_won: number
   interceptions: number
-  clearances: number
-  chances_created: number
+  blocks: number
   key_passes: number
   pass_completion_pct: number
   shots_on_target: number
+  dribbles_completed: number
   total_points: number
 }
 
@@ -70,8 +70,8 @@ export async function GET(req: NextRequest) {
       .from("match_scores")
       .select(
         "player_id, matchday, minutes_played, goals, assists, yellow_cards, red_cards, " +
-          "clean_sheet, saves, goals_conceded, tackles_won, interceptions, clearances, " +
-          "chances_created, key_passes, pass_completion_pct, shots_on_target, total_points",
+          "clean_sheet, saves, goals_conceded, tackles_won, interceptions, blocks, " +
+          "key_passes, pass_completion_pct, shots_on_target, dribbles_completed, total_points",
       )
       .in("player_id", ids)
       .gt("minutes_played", 0)
@@ -106,16 +106,16 @@ export async function GET(req: NextRequest) {
       assists: number
       points: number
       keyPasses: number
-      chancesCreated: number
       tackles: number
       interceptions: number
-      clearances: number
+      blocks: number
       saves: number
       cleanSheets: number
       goalsConceded: number
       yellowCards: number
       redCards: number
       shotsOnTarget: number
+      dribblesCompleted: number
       passPctSum: number
       passPctCount: number
     }
@@ -127,16 +127,16 @@ export async function GET(req: NextRequest) {
         assists: 0,
         points: 0,
         keyPasses: 0,
-        chancesCreated: 0,
         tackles: 0,
         interceptions: 0,
-        clearances: 0,
+        blocks: 0,
         saves: 0,
         cleanSheets: 0,
         goalsConceded: 0,
         yellowCards: 0,
         redCards: 0,
         shotsOnTarget: 0,
+        dribblesCompleted: 0,
         passPctSum: 0,
         passPctCount: 0,
       }
@@ -144,16 +144,16 @@ export async function GET(req: NextRequest) {
       acc.assists += Number(r.assists) || 0
       acc.points += Number(r.total_points) || 0
       acc.keyPasses += Number(r.key_passes) || 0
-      acc.chancesCreated += Number(r.chances_created) || 0
       acc.tackles += Number(r.tackles_won) || 0
       acc.interceptions += Number(r.interceptions) || 0
-      acc.clearances += Number(r.clearances) || 0
+      acc.blocks += Number(r.blocks) || 0
       acc.saves += Number(r.saves) || 0
       acc.cleanSheets += r.clean_sheet ? 1 : 0
       acc.goalsConceded += Number(r.goals_conceded) || 0
       acc.yellowCards += Number(r.yellow_cards) || 0
       acc.redCards += Number(r.red_cards) || 0
       acc.shotsOnTarget += Number(r.shots_on_target) || 0
+      acc.dribblesCompleted += Number(r.dribbles_completed) || 0
       const pct = Number(r.pass_completion_pct) || 0
       if (pct > 0) {
         acc.passPctSum += pct
@@ -175,10 +175,9 @@ export async function GET(req: NextRequest) {
         assists: acc.assists,
         points: Math.round(acc.points * 10) / 10,
         keyPasses: acc.keyPasses,
-        chancesCreated: acc.chancesCreated,
         tackles: acc.tackles,
         interceptions: acc.interceptions,
-        clearances: acc.clearances,
+        blocks: acc.blocks ?? 0,
         saves: acc.saves,
         cleanSheets: acc.cleanSheets,
         goalsConceded: acc.goalsConceded,
@@ -188,12 +187,10 @@ export async function GET(req: NextRequest) {
           ? Math.round((acc.passPctSum / acc.passPctCount) * 10) / 10
           : null,
         shotsOnTarget: acc.shotsOnTarget,
+        dribblesCompleted: acc.dribblesCompleted ?? 0,
         // Scaffold — no data source yet.
         shotAttempts: null,
         foulsMade: null,
-        recoveries: null,
-        spGoals: null,
-        spAssists: null,
       }
     }
 

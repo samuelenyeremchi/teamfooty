@@ -88,7 +88,7 @@ function compShareBps(compId: string): number | null {
   if ([
     "wc2026-cristianos",
     "wc2026-lionels",
-    "wc2026-lukas",
+    "wc2026-sergios",
     "wc2026-ngolos",
     "wc2026-thibauts",
   ].includes(compId)) return WC2026_STAT_COMP_BPS

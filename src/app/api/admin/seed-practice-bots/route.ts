@@ -255,7 +255,7 @@ export async function POST(req: NextRequest) {
         display_name: displayName,
         wallet_address: walletAddress,
         is_bot: true,
-        has_claimed: true,           // pre-claimed via this script
+        has_claimed_pack: true,      // pre-claimed via this script
         balance: 0,
       })
       if (userErr) {

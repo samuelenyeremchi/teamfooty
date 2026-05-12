@@ -488,21 +488,35 @@ interface MatchResult {
   crossNation: boolean
 }
 
+/** Stable identity key for a Kaggle row. Used to deduplicate across
+ *  the two CSV sources (local + rovnez ship most of the same humans
+ *  under different object identities) and to mark a row as CLAIMED
+ *  once a squad entry has matched it. Without this, the canonical
+ *  "Mohamed Mohsen Hassan Salah" row would back BOTH the "Mohamed
+ *  Salah" squad entry AND the separate "Mohsen" entry — two cards,
+ *  same human. */
+function kaggleKey(kp: KagglePlayer): string {
+  return `${normalize(kp.longName)}|${normalizeNation(kp.nationality)}`
+}
+
 /** In a pool of Kaggle players, find the best fit for a squad entry
- *  (exact → last-token → fuzzy). Returns the highest-OVR same-position
- *  candidate when multiple match. */
+ *  (exact → last-token → fuzzy). Skips any row whose key is already in
+ *  the claimed set. Returns the highest-OVR same-position candidate
+ *  when multiple match. */
 function matchInPool(
   squadName: string,
   squadPosition: Position,
   pool: KagglePlayer[],
+  claimed: Set<string>,
 ): KagglePlayer | null {
-  if (pool.length === 0) return null
+  const available = pool.filter((kp) => !claimed.has(kaggleKey(kp)))
+  if (available.length === 0) return null
   const seedTokens = tokensOf(squadName)
   const seedLast = lastToken(squadName)
   if (seedTokens.length === 0) return null
 
   // Exact normalized match (on either short_name or long_name).
-  for (const kp of pool) {
+  for (const kp of available) {
     if (normalize(kp.longName) === normalize(squadName)) return kp
     if (normalize(kp.shortName) === normalize(squadName)) return kp
   }
@@ -512,11 +526,9 @@ function matchInPool(
   // the "smith" / "garcia" cross-collision problem.
   const lastTokenCandidates: KagglePlayer[] = []
   const seedIsCommonOnly = seedTokens.length === 1 && COMMON_SURNAMES.has(seedLast)
-  for (const kp of pool) {
+  for (const kp of available) {
     const kTokens = tokensOf(kp.longName).concat(tokensOf(kp.shortName))
     if (!kTokens.includes(seedLast)) continue
-    // For common surnames, also require that the seed's first token
-    // (often an initial) matches one of the kaggle name's tokens.
     if (seedIsCommonOnly) continue
     if (COMMON_SURNAMES.has(seedLast) && seedTokens.length >= 2) {
       const firstSeed = seedTokens[0]
@@ -531,10 +543,9 @@ function matchInPool(
     return set.reduce((a, b) => (a.ovr >= b.ovr ? a : b))
   }
 
-  // Fuzzy: every seed token resembles a kaggle token (multi-token
-  // overlap; safe across nations too).
+  // Fuzzy: every seed token resembles a kaggle token.
   const fuzzyCandidates: KagglePlayer[] = []
-  for (const kp of pool) {
+  for (const kp of available) {
     const kTokens = tokensOf(kp.longName).concat(tokensOf(kp.shortName))
     if (fuzzyMatch(seedTokens, kTokens)) fuzzyCandidates.push(kp)
   }
@@ -558,12 +569,13 @@ function matchSquadEntry(
   seedNation: string,
   apiFootballId: number,
   sources: KaggleSource[],
+  claimed: Set<string>,
 ): MatchResult | null {
   const cleanName = decodeHtmlEntities(fixMojibake(squadName))
   // Same-nation passes (local → rovnez).
   for (const src of sources) {
     const pool = src.byNation.get(seedNation) ?? []
-    const hit = matchInPool(cleanName, squadPosition, pool)
+    const hit = matchInPool(cleanName, squadPosition, pool, claimed)
     if (hit) return { player: hit, sourceLabel: src.label, crossNation: false }
   }
   // Cross-nation: only if hand-curated allowlist names this player.
@@ -572,8 +584,7 @@ function matchSquadEntry(
     const allowedNationKey = normalizeNation(allowed.kaggleNation)
     for (const src of sources) {
       const pool = src.byNation.get(allowedNationKey) ?? []
-      // Search the hinted Kaggle nation pool for the allowlist's name.
-      const hit = matchInPool(allowed.kaggleName, squadPosition, pool)
+      const hit = matchInPool(allowed.kaggleName, squadPosition, pool, claimed)
       if (hit) return { player: hit, sourceLabel: src.label, crossNation: true }
     }
   }
@@ -617,6 +628,12 @@ async function main() {
   const unmatched: { code: string; nation: string; apiName: string; apiFootballId: number; position: Position; jersey?: number }[] = []
   const crossMatches: { code: string; apiName: string; kaggleName: string; kaggleNation: string; source: string }[] = []
   const seen = new Set<number>()
+  // Tracks which Kaggle rows have been claimed by a seed record so
+  // each row backs AT MOST ONE card. Without this, the canonical
+  // Mohamed Salah Kaggle row was matching both the "Mohamed Salah"
+  // and "Mohsen" squad entries from API-Football (two slots, same
+  // human) → duplicate cards.
+  const claimedKaggle = new Set<string>()
   let teamsProcessed = 0
   let teamsFailed = 0
 
@@ -641,9 +658,10 @@ async function main() {
       seen.add(sp.id)
       const apiPos = mapApiPosition(sp.position)
       const cleanApiName = decodeHtmlEntities(fixMojibake(sp.name || ""))
-      const m = matchSquadEntry(cleanApiName, apiPos, seedNation, sp.id, sources)
+      const m = matchSquadEntry(cleanApiName, apiPos, seedNation, sp.id, sources, claimedKaggle)
       if (m) {
         const kp = m.player
+        claimedKaggle.add(kaggleKey(kp))
         const sub = parseSubPosition(kp.position)
         const altSubs = kp.altPositions.map(parseSubPosition).filter((s): s is SubPosition => s !== null)
         const allSubs = sub ? [sub, ...altSubs.filter((s) => s !== sub)] : altSubs

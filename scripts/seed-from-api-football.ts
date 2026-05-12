@@ -410,6 +410,70 @@ function buildSource(label: string, players: KagglePlayer[], wcNations: Set<stri
   return { label, byNation, all }
 }
 
+/**
+ * Merge local + rovnez into a single source per nation, collapsing
+ * same-human entries that ship under different long names. Without
+ * this, the canonical "Mohamed Salah" Kaggle row appears as two
+ * separate entries:
+ *   local:  longName = "Mohamed Salah"
+ *   rovnez: longName = "Mohamed Mohsen Hassan Salah"
+ * The claim-set in matchInPool keys on (longName, nation), so it
+ * treats these as different humans and lets BOTH back separate
+ * seed records — duplicate Salah cards.
+ *
+ * Strategy: for each rovnez entry, check if any local entry in the
+ * same nation is fuzzy-equivalent (same human under a different
+ * canonical form). If yes, MERGE the data into the local entry —
+ * prefer local's longName (the football-friendly canonical, "Mohamed
+ * Salah") and prefer rovnez's short_name when distinct ("M. Salah").
+ * Local has the user's intended display naming convention;
+ * rovnez fills the short-form gap and rounds out missing players.
+ */
+function mergeSources(local: KaggleSource, rovnez: KaggleSource): KaggleSource {
+  const byNation = new Map<string, KagglePlayer[]>()
+  // Seed with all local entries (local wins on display naming).
+  for (const [nat, list] of local.byNation) {
+    byNation.set(nat, list.slice())
+  }
+  let mergedCount = 0
+  let appendedCount = 0
+  for (const [nat, rovnezList] of rovnez.byNation) {
+    const localList = byNation.get(nat) ?? []
+    for (const rp of rovnezList) {
+      const rpTokens = tokensOf(rp.longName).concat(tokensOf(rp.shortName))
+      const localTwinIdx = localList.findIndex((lp) => {
+        // Exact normalized match on longName or shortName.
+        if (normalize(lp.longName) === normalize(rp.longName)) return true
+        if (lp.shortName && rp.shortName && normalize(lp.shortName) === normalize(rp.shortName)) return true
+        // Fuzzy bidirectional: tokens of one are a subset/fuzzy of the other.
+        const lpTokens = tokensOf(lp.longName).concat(tokensOf(lp.shortName))
+        if (fuzzyMatch(lpTokens, rpTokens)) return true
+        if (fuzzyMatch(rpTokens, lpTokens)) return true
+        return false
+      })
+      if (localTwinIdx >= 0) {
+        // Same human — enrich the local entry with rovnez's short_name
+        // when local doesn't have a distinct one. Keep local's longName.
+        const lp = localList[localTwinIdx]
+        const localShortIsDistinct = lp.shortName && normalize(lp.shortName) !== normalize(lp.longName)
+        const rovnezShortIsDistinct = rp.shortName && normalize(rp.shortName) !== normalize(rp.longName)
+        if (!localShortIsDistinct && rovnezShortIsDistinct) {
+          localList[localTwinIdx] = { ...lp, shortName: rp.shortName }
+        }
+        mergedCount++
+      } else {
+        // New human not in local. Add rovnez entry to the pool.
+        localList.push(rp)
+        appendedCount++
+      }
+    }
+    byNation.set(nat, localList)
+  }
+  const totalInWC = [...byNation.values()].reduce((s, l) => s + l.length, 0)
+  console.log(`  merged: ${totalInWC} entries in WC nations (${mergedCount} dups collapsed, ${appendedCount} new from rovnez)`)
+  return { label: "merged", byNation, all: [...local.all, ...rovnez.all] }
+}
+
 // ---- Rank derivation -------------------------------------------------
 
 function ratingToRank(r: number): PlayerRank {
@@ -618,10 +682,11 @@ async function main() {
   }
   const rovnezText = await loadRovnezCSV()
   const rovnezPlayers = parseCSV(rovnezText, "rovnez")
-  const sources: KaggleSource[] = [
-    buildSource("local", localPlayers, wcNationSet),
-    buildSource("rovnez", rovnezPlayers, wcNationSet),
-  ]
+  const localSrc = buildSource("local", localPlayers, wcNationSet)
+  const rovnezSrc = buildSource("rovnez", rovnezPlayers, wcNationSet)
+  // Merge into a single per-nation pool, deduping cross-source twins
+  // so each human has at most one Kaggle row backing them.
+  const sources: KaggleSource[] = [mergeSources(localSrc, rovnezSrc)]
   console.log("")
 
   const seed: SeedPlayer[] = []

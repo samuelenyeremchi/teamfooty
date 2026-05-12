@@ -6,11 +6,13 @@
 //
 // Per design spec round 1:
 //   - Vicente's: picker scope = any owned card. Stats line shows
-//     standard fantasy summary (G · A · pts · avg rating · matches).
+//     standard fantasy summary (G · A · pts · matches).
 //   - Stat comps: picker scope = comp-eligible cards (Thibaut's = GK
 //     only, Cristiano's = open but emphasizes scorers, etc.). Stats
-//     line shows comp-relevant breakdown (Cristiano's: in-box / out
-//     / FK / pen counts; Lionel's: assists; Luka's: CC / big-CC; etc).
+//     line shows comp-relevant breakdown (Cristiano's: total / open-
+//     play / pen goals; Lionel's: assists + key passes; Sergio's:
+//     yellows + reds; Ngolo's: tackles / ints / blocks; Thibaut's:
+//     saves + clean sheets).
 
 import { useEffect, useMemo, useState } from "react"
 import { ChevronDown } from "lucide-react"

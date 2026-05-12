@@ -23,7 +23,8 @@ export interface CompMeta {
   /** Restrict picks to this position. Null = open to any position. */
   positionLock: "GK" | null
   /** True for the 6 active WC competitions, false for placeholder
-   *  competitions (Juninho's, Sergio's). UI hides inactive comps. */
+   *  competitions (Juninho's Gambit, Luka's Lenses) deferred to
+   *  Season 26/27. UI hides inactive comps. */
   isActive: boolean
 }
 
@@ -163,7 +164,7 @@ export function compAbbrev(competitionId: string): string {
  * without lighting up the wrong colour.
  *
  * Vicente's reuses --brand under the hood (the lineup comp keeps the
- * canonical brand identity). Juninho's + Sergio's are muted greys
+ * canonical brand identity). Juninho's + Luka's are muted greys
  * during WC because they're placeholder comps and shouldn't draw
  * attention until they activate post-WC.
  */

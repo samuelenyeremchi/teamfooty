@@ -9,7 +9,7 @@
 //   MatchPeek          — popup that surfaces the relevant events for
 //                        one fixture: capped at ~6 rows of counted
 //                        events (goal × N, assist × N, yellow card,
-//                        MOTM, clean sheet, etc.). Rows skip when
+//                        clean sheet, etc.). Rows skip when
 //                        the count is zero, and the GK / outfield
 //                        split decides which optional rows show up
 //                        (clean sheet for GKs/DEFs, etc.).
@@ -40,7 +40,7 @@ export function PerformanceLogBars({
 }) {
   const sorted = [...events].sort((a, b) => a.matchday - b.matchday)
   // Bars scale to the absolute max — gives negative bars (own goal,
-  // red, errors-leading-to-goal) visible space below the zero line.
+  // red card, sub-60 yellow) visible space below the zero line.
   const maxAbs = Math.max(1, ...sorted.map((e) => Math.abs(e.totalPoints)))
   const colorVar = rankColor(rank)
 

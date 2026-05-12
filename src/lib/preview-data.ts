@@ -274,19 +274,17 @@ const POSITION_PROFILE: Record<
     goalsRange: [number, number]
     assistsRange: [number, number]
     savesRange: [number, number]
-    chancesCreatedRange: [number, number]
     keyPassesRange: [number, number]
     tacklesRange: [number, number]
     interceptionsRange: [number, number]
     cleanSheetOdds: number      // probability per match
-    motmOdds: number
     yellowOdds: number
   }
 > = {
-  GK:  { goalsRange: [0, 0], assistsRange: [0, 0], savesRange: [1, 7], chancesCreatedRange: [0, 0], keyPassesRange: [0, 1], tacklesRange: [0, 0], interceptionsRange: [0, 0], cleanSheetOdds: 0.45, motmOdds: 0.10, yellowOdds: 0.05 },
-  DEF: { goalsRange: [0, 1], assistsRange: [0, 1], savesRange: [0, 0], chancesCreatedRange: [0, 1], keyPassesRange: [0, 2], tacklesRange: [1, 5], interceptionsRange: [0, 4], cleanSheetOdds: 0.40, motmOdds: 0.08, yellowOdds: 0.18 },
-  MID: { goalsRange: [0, 1], assistsRange: [0, 2], savesRange: [0, 0], chancesCreatedRange: [0, 4], keyPassesRange: [0, 4], tacklesRange: [0, 4], interceptionsRange: [0, 3], cleanSheetOdds: 0.30, motmOdds: 0.14, yellowOdds: 0.12 },
-  FWD: { goalsRange: [0, 2], assistsRange: [0, 1], savesRange: [0, 0], chancesCreatedRange: [0, 3], keyPassesRange: [0, 2], tacklesRange: [0, 1], interceptionsRange: [0, 1], cleanSheetOdds: 0.20, motmOdds: 0.18, yellowOdds: 0.10 },
+  GK:  { goalsRange: [0, 0], assistsRange: [0, 0], savesRange: [1, 7], keyPassesRange: [0, 1], tacklesRange: [0, 0], interceptionsRange: [0, 0], cleanSheetOdds: 0.45, yellowOdds: 0.05 },
+  DEF: { goalsRange: [0, 1], assistsRange: [0, 1], savesRange: [0, 0], keyPassesRange: [0, 2], tacklesRange: [1, 5], interceptionsRange: [0, 4], cleanSheetOdds: 0.40, yellowOdds: 0.18 },
+  MID: { goalsRange: [0, 1], assistsRange: [0, 2], savesRange: [0, 0], keyPassesRange: [0, 4], tacklesRange: [0, 4], interceptionsRange: [0, 3], cleanSheetOdds: 0.30, yellowOdds: 0.12 },
+  FWD: { goalsRange: [0, 2], assistsRange: [0, 1], savesRange: [0, 0], keyPassesRange: [0, 2], tacklesRange: [0, 1], interceptionsRange: [0, 1], cleanSheetOdds: 0.20, yellowOdds: 0.10 },
 }
 
 function hashString(s: string): number {
@@ -365,16 +363,20 @@ export function generateMockMatchLog(
         : 0
 
     // Approximate fantasy points — close enough that the bar graph
-    // visualises sensibly. Real scoring happens server-side.
+    // visualises sensibly. Real scoring happens server-side. Tracks
+    // the locked spec: MOTM dropped, FWD shots/dribbles/keyPasses ×1,
+    // MID dribbles ×0.5, DEF blocks ×0.5, GK saves floored per 3.
+    const pos = player.position
     const totalPoints =
       (minutes >= 60 ? 2 : 1) +
-      goals * (player.position === "GK" ? 10 : player.position === "DEF" ? 6 : player.position === "MID" ? 5 : 4) +
+      goals * (pos === "GK" ? 10 : pos === "DEF" ? 6 : pos === "MID" ? 5 : 4) +
       assists * 3 +
-      (cleanSheet && (player.position === "DEF" || player.position === "GK") ? 4 : 0) +
+      (cleanSheet && (pos === "DEF" || pos === "GK") ? 4 : 0) +
       (yellow ? -1 : 0) +
-      saves * 0.33 +
-      keyPasses * 1 +
-      tackles * 0.5
+      Math.floor(saves / 3) * 1 +
+      (pos === "MID" ? keyPasses * 1 + tackles * 0.5 + intercepts * 0.5 + dribblesCompleted * 0.5 : 0) +
+      (pos === "DEF" ? tackles * 0.5 + intercepts * 0.5 + blocks * 0.5 : 0) +
+      (pos === "FWD" ? shotsOnTarget * 1 + dribblesCompleted * 1 + keyPasses * 1 : 0)
 
     events.push({
       matchId: `mock_${player.id}_md${md}`,
@@ -646,25 +648,26 @@ export function generateMockRoundBreakdown({
     const noise = rng() * 0.4 + (stage === "knockout" ? 0.1 : 0)
     const goals    = pickInRange(rng, profile.goalsRange,    Math.min(1, skill + noise * 0.5))
     const assists  = pickInRange(rng, profile.assistsRange,  Math.min(1, skill + noise * 0.5))
-    const motm     = rng() < (slot.isCaptain ? profile.motmOdds * 1.4 : profile.motmOdds)
     const yellow   = rng() < profile.yellowOdds ? 1 : 0
     const cleanSheet = rng() < profile.cleanSheetOdds
     const saves      = pickInRange(rng, profile.savesRange, skill)
     const tackles    = pickInRange(rng, profile.tacklesRange, skill)
-    const chances    = pickInRange(rng, profile.chancesCreatedRange, skill)
+    const intercepts = pickInRange(rng, profile.interceptionsRange, skill)
+    const keyPasses  = pickInRange(rng, profile.keyPassesRange, skill)
 
     // Approximate fantasy points — close to scoring.ts ranges so the
     // popup sums roughly match the LogsSection bar total. Captain
-    // gets the 1.5x multiplier baked in here.
+    // gets the 1.5x multiplier baked in here. MOTM bonus + chance-
+    // created bonus dropped to match the locked scoring spec.
+    const pos = slot.player.position
     let pts =
       2 + // appearance
-      goals * (slot.player.position === "GK" ? 10 : slot.player.position === "DEF" ? 6 : slot.player.position === "MID" ? 5 : 4) +
+      goals * (pos === "GK" ? 10 : pos === "DEF" ? 6 : pos === "MID" ? 5 : 4) +
       assists * 3 +
-      (cleanSheet && (slot.player.position === "DEF" || slot.player.position === "GK") ? 4 : 0) +
-      (motm ? 3 : 0) +
-      saves * 0.33 +
-      tackles * 0.5 +
-      chances * 1 +
+      (cleanSheet && (pos === "DEF" || pos === "GK") ? 4 : 0) +
+      Math.floor(saves / 3) * 1 +
+      (pos === "MID" || pos === "FWD" ? keyPasses * 1 : 0) +
+      (pos === "DEF" || pos === "MID" ? tackles * 0.5 + intercepts * 0.5 : 0) +
       (yellow ? -1 : 0)
 
     if (slot.isCaptain) pts *= 1.5

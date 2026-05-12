@@ -103,8 +103,8 @@ export async function GET(req: NextRequest) {
 
     // Injuries + suspensions land first. These outweigh
     // performance items for the news strip — fitness news drives
-    // squad decisions before kickoff. Hat-tricks / MOTM are
-    // post-match consumption.
+    // squad decisions before kickoff. Hat-tricks are post-match
+    // consumption. (MOTM dropped — unsourceable from the feed.)
     for (const r of statusRows) {
       const player = getPlayerById(r.player_id)
       if (!player) continue

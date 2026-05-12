@@ -1,35 +1,41 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient, getAnonClient } from "@/lib/supabase-server"
 import { getPlayerById } from "@/data/players"
+import { WORLD_CUP_START } from "@/lib/utils"
 import { logger } from "@/lib/logger"
 
 // GET /api/news?userId=<id?>&all=<1?>
 //
 // Hot-news feed for the dashboard's HotNewsCarousel + the fuller
-// News tab on /fixtures. Returns headline-worthy events from
-// match_scores + player_status in the recent window. Player-driven
-// items intentionally DO NOT pre-compose the full headline — the
-// client knows whether the viewer owns the player's card and
-// prepends "Your " accordingly. Same item shape drives both
-// ownership branches.
+// News tab on /fixtures.
+//
+// Mode switches on WORLD_CUP_START:
+//
+//   * PRE-WC (today through 2026-06-11 kickoff): informational
+//     tiles only — countdown to kickoff, scoring/competition rules
+//     explainers, tips & tricks. Synthetic practice-tournament match
+//     events (hat-tricks, MOTM, synthetic injuries) DO NOT surface
+//     here. Their place in the UX is the leaderboard / top-stats /
+//     in-form rails, where users want to see practice scores; the
+//     news strip is reserved for real-tournament news + meta.
+//
+//   * POST-WC (June 11 onward): real fixture events drive the
+//     headlines — hat-tricks, personal-bests, injuries from the
+//     live API-Football provider. Informational tiles fall back in
+//     when there aren't enough live events to fill the strip.
 //
 // Categories:
-//   - hat-trick:     goals >= 3 in a single fixture
-//   - (MOTM dropped — FIFA-awarded MOTM not sourceable from
-//     API-Football paid tier; scoring side also dropped the bonus.)
+//   - hat-trick:     goals >= 3 in a real-WC fixture
 //   - personal-best: top best_round_points on cards the user OWNS
-//   - injury:        player_status row with status = 'out' (or 'doubtful')
-//   - suspension:    player_status row with status = 'suspended'
-//   - seasonal:      pre-tournament fallback so the bar's never silent
+//   - injury:        player_status row from non-practice source
+//   - suspension:    player_status row from non-practice source
+//   - seasonal:      informational tiles — WC countdown, rules, tips
+//                    (carousel + news-tab key off this type literal;
+//                    the variable name is historical, contents are
+//                    curated game-meta + countdown)
 //
 // `all=1` — return the full feed (used by /fixtures News tab); the
-// default cap of 8 items keeps the home strip light. Both branches
-// use the same shape so callers don't have to special-case.
-//
-// The carousel resolves the action target at render time:
-//   - owned card → open composite modal on the user's card
-//   - unowned    → /marketplace?q=PlayerName
-//   - seasonal   → href baked into the item
+// default cap of 8 items keeps the home strip light.
 
 interface NewsPlayer {
   id: string
@@ -43,13 +49,13 @@ interface NewsPlayer {
 interface NewsItem {
   id: string
   type: "hat-trick" | "personal-best" | "injury" | "suspension" | "seasonal"
-  /** Player driving the story. Null for seasonal placeholders. */
+  /** Player driving the story. Null for seasonal/info tiles. */
   player: NewsPlayer | null
   /** Verb phrase appended after the player name. Empty for seasonal. */
   verb: string
   /** One-line context (vs OPP · MD3, +12 pts, etc). Empty allowed. */
   context: string
-  /** Seasonal items only — full headline + canned destination. */
+  /** Seasonal tiles only — full headline + canned destination. */
   seasonalHeadline?: string
   seasonalHref?: string
   /** Carousel sort order (lower = earlier). */
@@ -66,6 +72,7 @@ interface PlayerStatusRow {
   reason: string | null
   returns_at: string | null
   matches_out: number | null
+  source: string
   updated_at: string
 }
 
@@ -74,10 +81,17 @@ export async function GET(req: NextRequest) {
   if (!db) return NextResponse.json({ items: [] })
 
   const userId = req.nextUrl.searchParams.get("userId")
-  // `all=1` returns the full feed for the /fixtures News tab.
-  // Default to the 8-item home-strip cap.
   const wantAll = req.nextUrl.searchParams.get("all") === "1"
   const cap = wantAll ? 50 : 8
+
+  const wcStarted = Date.now() >= WORLD_CUP_START.getTime()
+
+  // Pre-WC: informational only. We deliberately skip the match_scores
+  // + player_status reads — practice-tournament data lives in those
+  // tables but doesn't belong on the news strip per design.
+  if (!wcStarted) {
+    return NextResponse.json({ items: informationalTiles().slice(0, cap) })
+  }
 
   try {
     const since = new Date(Date.now() - RECENT_WINDOW_HOURS * 60 * 60 * 1000).toISOString()
@@ -86,12 +100,17 @@ export async function GET(req: NextRequest) {
         .from("match_scores")
         .select("player_id, match_id, matchday, goals, total_points, opponent_tla, opponent_name, created_at")
         .gte("created_at", since)
+        // Exclude practice matches by id prefix — defense in depth in
+        // case the date-gate above is bypassed by an admin re-run.
+        .not("match_id", "like", "practice-%")
         .order("created_at", { ascending: false })
         .limit(60),
       db
         .from("player_status")
-        .select("player_id, status, reason, returns_at, matches_out, updated_at")
+        .select("player_id, status, reason, returns_at, matches_out, source, updated_at")
         .neq("status", "available")
+        // Exclude synthetic practice-cron injuries from real-WC news.
+        .neq("source", "practice-cron")
         .order("updated_at", { ascending: false })
         .limit(40),
     ])
@@ -104,7 +123,7 @@ export async function GET(req: NextRequest) {
     // Injuries + suspensions land first. These outweigh
     // performance items for the news strip — fitness news drives
     // squad decisions before kickoff. Hat-tricks are post-match
-    // consumption. (MOTM dropped — unsourceable from the feed.)
+    // consumption.
     for (const r of statusRows) {
       const player = getPlayerById(r.player_id)
       if (!player) continue
@@ -124,8 +143,6 @@ export async function GET(req: NextRequest) {
           publishedAt: r.updated_at,
         })
       } else {
-        // 'out' or 'doubtful' both render under 'injury' news; the
-        // overlay component distinguishes severity via card chrome.
         const days = r.returns_at ? daysBetween(new Date(), new Date(r.returns_at)) : null
         const ctx = days != null
           ? `out ${days}d${r.reason ? ` · ${r.reason}` : ""}`
@@ -191,63 +208,16 @@ export async function GET(req: NextRequest) {
       })
     }
 
-    // (MOTM news items dropped — FIFA-awarded MOTM isn't sourceable
-    // from API-Football paid tier, and the dropped scoring side meant
-    // these items had no game-design weight either.)
-
-    // Pull the active practice run's start time so the seasonal
-    // strip can render a "WC '26 PRACTICE starts in Xd Yh" tile
-    // until kickoff. Once practice MD1 starts, this tile drops.
-    const practiceStartsAt = await fetchPracticeStartsAt(db)
-
-    if (items.length === 0) {
-      items.push(...seasonalPlaceholders(practiceStartsAt))
-    } else if (practiceStartsAt && practiceStartsAt.getTime() > Date.now()) {
-      // Even with real news, surface the practice countdown — it's
-      // the pre-tourney CTA. Push at the same weight as kickoff to
-      // ride near the top of the rail.
-      items.push(...practiceCountdownItems(practiceStartsAt))
-    }
+    // Backfill with info tiles so the strip is never empty + always
+    // surfaces the rules/comp meta even during a live tournament.
+    items.push(...informationalTiles())
 
     items.sort((a, b) => a.weight - b.weight)
     return NextResponse.json({ items: items.slice(0, cap) })
   } catch (err) {
     logger.error("news GET error", { error: err instanceof Error ? err.message : String(err) })
-    return NextResponse.json({ items: seasonalPlaceholders(null) })
+    return NextResponse.json({ items: informationalTiles().slice(0, cap) })
   }
-}
-
-async function fetchPracticeStartsAt(
-  db: NonNullable<ReturnType<typeof getServiceClient>>,
-): Promise<Date | null> {
-  const { data } = await db
-    .from("practice_runs")
-    .select("started_at")
-    .eq("is_active", true)
-    .maybeSingle()
-  if (!data?.started_at) return null
-  return new Date(data.started_at as string)
-}
-
-/** "WC '26 PRACTICE starts in Xd Yh" tile. Returns empty array when
- *  the start is in the past — once MD1 kicks off, the tile is
- *  redundant (real match news will dominate the strip). */
-function practiceCountdownItems(practiceStartsAt: Date): NewsItem[] {
-  const msUntil = practiceStartsAt.getTime() - Date.now()
-  if (msUntil <= 0) return []
-  const days = Math.floor(msUntil / 86_400_000)
-  const hours = Math.floor((msUntil % 86_400_000) / 3_600_000)
-  const detail = days > 0 ? `${days}d ${hours}h` : `${hours}h`
-  return [{
-    id: "seasonal-practice-countdown",
-    type: "seasonal",
-    player: null,
-    verb: "",
-    context: "",
-    seasonalHeadline: `WC '26 PRACTICE starts in ${detail} — claim your pack + lock your squad`,
-    seasonalHref: "/pack",
-    weight: 28,
-  }]
 }
 
 function daysBetween(from: Date, to: Date): number {
@@ -261,7 +231,8 @@ function matchdayLabel(md: number): string {
     case 5: return "R16"
     case 6: return "QF"
     case 7: return "SF"
-    case 8: return "Final"
+    case 8: return "3rd"
+    case 9: return "Final"
     default: return `MD${md}`
   }
 }
@@ -280,41 +251,86 @@ function shapePlayer(p: {
   }
 }
 
-function seasonalPlaceholders(practiceStartsAt: Date | null): NewsItem[] {
-  const items: NewsItem[] = []
-  if (practiceStartsAt) items.push(...practiceCountdownItems(practiceStartsAt))
-  const trailing: NewsItem[] = [
+// ============================================================
+// Informational tiles
+// ============================================================
+//
+// Curated set of "what TeamFooty is + how to play + when the WC
+// kicks off" tiles. Pre-WC these ARE the news strip — they don't
+// share the rail with practice-tournament event tiles. Post-WC
+// they backfill behind live hat-tricks / injuries / personal-bests
+// so the strip never goes silent in a quiet news window.
+//
+// IMPORTANT: the news strip + News tab are read-only by design —
+// neither the home carousel nor the fixtures News tab is clickable.
+// `seasonalHref` is therefore omitted on these tiles; they exist
+// purely to inform.
+//
+// Weights 20-25: each tile sorted by editorial priority (countdown
+// first, then how-to-play essentials).
+
+function informationalTiles(): NewsItem[] {
+  return [
+    { ...wcCountdownTile(), weight: 20 },
     {
-      id: "seasonal-kickoff",
+      id: "info-one-squad",
       type: "seasonal",
-      player: null,
-      verb: "",
-      context: "",
-      seasonalHeadline: "World Cup 2026 kicks off June 11 — squad lock comes earlier",
-      seasonalHref: "/team",
-      weight: 30,
+      player: null, verb: "", context: "",
+      seasonalHeadline: "One Squad 6 competitions",
+      weight: 21,
     },
     {
-      id: "seasonal-rewards",
+      id: "info-rewards",
       type: "seasonal",
-      player: null,
-      verb: "",
-      context: "",
-      seasonalHeadline: "Top 10% earn an Elite Bundle this Season Zero",
-      seasonalHref: "/rules",
-      weight: 31,
+      player: null, verb: "", context: "",
+      seasonalHeadline: "top 10% earn card packs",
+      weight: 22,
     },
     {
-      id: "seasonal-marketplace",
+      id: "info-knockouts-weight",
       type: "seasonal",
-      player: null,
-      verb: "",
-      context: "",
-      seasonalHeadline: "Barter is free — trade card-for-card with no fee",
-      seasonalHref: "/marketplace",
-      weight: 32,
+      player: null, verb: "", context: "",
+      seasonalHeadline: "Knockout rounds count 60% of your total — group stage 40%. Plan picks accordingly",
+      weight: 23,
+    },
+    {
+      id: "info-burn",
+      type: "seasonal",
+      player: null, verb: "", context: "",
+      seasonalHeadline: "Group stage over? Burn cards from eliminated teams + craft survivor-team cards in the Forge",
+      weight: 24,
+    },
+    {
+      id: "info-barter",
+      type: "seasonal",
+      player: null, verb: "", context: "",
+      seasonalHeadline: "Barter is free — trade card-for-card with no marketplace fee",
+      weight: 25,
     },
   ]
-  items.push(...trailing)
-  return items
+}
+
+/** Countdown tile to real WC '26 kickoff. Drops the countdown
+ *  string once the tournament starts and flips to a "live" headline. */
+function wcCountdownTile(): NewsItem {
+  const ms = WORLD_CUP_START.getTime() - Date.now()
+  if (ms <= 0) {
+    return {
+      id: "info-wc-live",
+      type: "seasonal",
+      player: null, verb: "", context: "",
+      seasonalHeadline: "FIFA World Cup '26 is live — track fixtures + standings on the Fixtures tab",
+      weight: 20,
+    }
+  }
+  const days = Math.floor(ms / 86_400_000)
+  const hours = Math.floor((ms % 86_400_000) / 3_600_000)
+  const detail = days > 0 ? `${days}d ${hours}h` : `${hours}h`
+  return {
+    id: "info-wc-countdown",
+    type: "seasonal",
+    player: null, verb: "", context: "",
+    seasonalHeadline: `FIFA World Cup '26 kicks off in ${detail}`,
+    weight: 20,
+  }
 }

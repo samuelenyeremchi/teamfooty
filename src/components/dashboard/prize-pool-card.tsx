@@ -35,12 +35,8 @@ export function PrizePoolCard({ prizePool }: { prizePool: number | string }) {
           <span className="mono tab text-[14px] text-text-primary">$0.00</span>
         </div>
         <div className="flex justify-between items-baseline mt-2.5">
-          <span className="text-[12px] text-muted">Top 1,000 tier</span>
-          <span className="mono tab text-[14px] text-primary">5 Elite cards</span>
-        </div>
-        <div className="flex justify-between items-baseline mt-2.5">
-          <span className="text-[12px] text-muted">Winner tier</span>
-          <span className="text-[14px] text-text-primary">1-of-1 Elite card</span>
+          <span className="text-[12px] text-muted">Top 10%</span>
+          <span className="mono tab text-[14px] text-primary">Cards pack</span>
         </div>
       </div>
     </section>

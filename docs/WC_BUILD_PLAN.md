@@ -9,14 +9,14 @@
 
 | Comp | Type | Picks | Scoring focus |
 |---|---|---|---|
-| Vicente's Patience | Lineup | 8 starters + 3 bench, captain (1.5×) | Existing position-based scoring |
-| Cristiano's Verdict | Stat | 3 + 2 bench | 3pt in-box, 4pt outside-box, 5pt FK, 2pt penalty |
-| Lionel's Needle | Stat | 3 + 2 bench | 4pt per assist, all kinds |
-| Luka's Lenses | Stat | 3 + 2 bench | 2pt CC, 5pt big-CC |
-| Ngolo's Shield | Stat | 3 + 2 bench | 2pt tackle, 2pt int, 0.5pt clearance, 3pt GLC |
+| Vicente's Patience | Lineup | 8 starters + 3 bench, captain (1.5×) | Position-based fantasy scoring (see rules page) |
+| Cristiano's Verdict | Stat | 3 + 2 bench | 4pt open-play goal, 2pt penalty goal |
+| Lionel's Needle | Stat | 3 + 2 bench | 4pt assist, 1pt key pass |
+| Sergio's Gamble | Stat | 3 + 2 bench | 2pt yellow card, 5pt red card |
+| Ngolo's Shield | Stat | 3 + 2 bench | 1pt tackle, 1pt interception, 1pt block |
 | Thibaut's Wall | Stat | 2 + 1 bench (GK supply) | 1pt save, 5pt pen-save, 3pt CS |
 | Juninho's Gambit | Stat (placeholder) | — | Greyed out, S26/27 |
-| Sergio's Gamble | Stat (placeholder) | — | Greyed out, S26/27 |
+| Luka's Lenses | Stat (placeholder) | — | Greyed out, S26/27 |
 
 **Cross-cutting:**
 - One pack, one inventory, one marketplace. Cards multi-use across comps.
@@ -63,12 +63,11 @@ If $1 floor would be violated, contract paid places until each receives ≥ $1.
 
 - Procure API-Football paid tier key. Add to Vercel env (`API_FOOTBALL_KEY`).
 - Verify all needed stat fields populate end-to-end against a recent fixture via `src/lib/match-data/api-football-provider.ts`:
-  - `bigChancesCreated` (Luka's)
-  - shot location → `goalsInBox` / `goalsOutsideBox` (Cristiano's)
-  - free-kick goal flag (Cristiano's)
-  - penalty goal flag (Cristiano's)
-  - goal-line clearance (Ngolo's)
-- Extend `RawMatchStats` (`src/lib/scoring.ts`) with the new fields.
+  - `penaltyGoals` (Cristiano's — penalty subset of total goals)
+  - `keyPasses` (Lionel's, Vicente's MID/FWD)
+  - `tacklesWon`, `interceptions`, `blocks` (Ngolo's, Vicente's DEF/MID)
+  - `yellowCards`, `redCards` (Sergio's, Vicente's universal)
+  - `saves`, `penaltySaves`, `cleanSheet` (Thibaut's, Vicente's GK)
 - If any field is missing or inconsistent: decide swap-out (estimate from other signals, drop scoring rule, or change provider).
 - **Hard gate** — don't proceed to Phase 1 until verified.
 
@@ -87,10 +86,10 @@ If $1 floor would be violated, contract paid places until each receives ≥ $1.
 
 - Refactor `src/lib/scoring.ts` into `src/lib/scoring/`:
   - `scoring/vicentes.ts` — existing `calculateMatchPoints` renamed.
-  - `scoring/cristianos.ts` — 3pt in-box, 4pt outside-box, 5pt FK, 2pt penalty.
-  - `scoring/lionels.ts` — 4pt per assist, all kinds.
-  - `scoring/lukas.ts` — 2pt CC, 5pt big-CC.
-  - `scoring/ngolos.ts` — 2pt tackle, 2pt int, 0.5pt clearance, 3pt GLC.
+  - `scoring/cristianos.ts` — 4pt open-play, 2pt penalty.
+  - `scoring/lionels.ts` — 4pt assist, 1pt key pass.
+  - `scoring/sergios.ts` — 2pt yellow, 5pt red.
+  - `scoring/ngolos.ts` — 1pt tackle, 1pt int, 1pt block.
   - `scoring/thibauts.ts` — 1pt save, 5pt pen-save, 3pt CS.
   - Each exports `score(stats: RawMatchStats): number`.
 - New `src/lib/competition-heuristic.ts`:

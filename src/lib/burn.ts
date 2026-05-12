@@ -78,8 +78,46 @@ export async function getTournamentState(
 // alone don't imply phase was intentionally flipped.
 export async function isBurnMechanicActive(tournamentId = "wc2026"): Promise<boolean> {
   const state = await getTournamentState(tournamentId)
-  const phaseUnlocksBurn = state.phase !== "pre-start" && state.phase !== "group"
+  const phaseUnlocksBurn = state.phase !== "pre-start" && state.phase !== "group" && state.phase !== "complete"
   return phaseUnlocksBurn && state.eliminatedTeams.length > 0 && state.advancingTeams.length > 0
+}
+
+/** Locate the active tournament that should drive burn UI/API gating.
+ *  Returns the practice tournament state when practice is in a
+ *  burn-eligible phase, else falls through to the real WC. Returns
+ *  null when neither tournament is in burn range (pre-MD3 or
+ *  post-Final).
+ *
+ *  Callers use this to:
+ *    - Decide whether to allow burn requests (null → 400)
+ *    - Resolve which advancing_teams list filters reward generation */
+export async function getActiveBurnState(): Promise<{
+  tournamentId: string
+  state: TournamentState
+} | null> {
+  // Practice takes precedence: while practice is active (pre-WC),
+  // burn flows through the practice tournament_state row.
+  const practiceState = await getTournamentState("wc2026-practice")
+  if (
+    practiceState.phase !== "pre-start" &&
+    practiceState.phase !== "group" &&
+    practiceState.phase !== "complete" &&
+    practiceState.eliminatedTeams.length > 0 &&
+    practiceState.advancingTeams.length > 0
+  ) {
+    return { tournamentId: "wc2026-practice", state: practiceState }
+  }
+  const wcState = await getTournamentState("wc2026")
+  if (
+    wcState.phase !== "pre-start" &&
+    wcState.phase !== "group" &&
+    wcState.phase !== "complete" &&
+    wcState.eliminatedTeams.length > 0 &&
+    wcState.advancingTeams.length > 0
+  ) {
+    return { tournamentId: "wc2026", state: wcState }
+  }
+  return null
 }
 
 export async function isEliminatedPlayer(player: Player, tournamentId = "wc2026"): Promise<boolean> {

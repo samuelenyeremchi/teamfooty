@@ -114,18 +114,18 @@ export function ForgeTab({ cards, userId }: ForgeTabProps) {
           tints: green = Combine (constructive), red = Burn
           (destructive), slate = Retire (neutral swap).
 
-          Retire is locked pre-WC: it swaps an unsupported / retired
-          player for a same-tier active card, which only makes sense
-          once the tournament starts and cards can go inactive (a
-          player gets dropped from a 26-man squad after MD3, etc.).
-          Combine + Burn work normally — they're craft mechanics
-          independent of tournament state. */}
+          All three modes unlock together once the group stage of
+          the active tournament (practice T1/T2 or real WC) ends.
+          The API enforces this — clicking through pre-MD3 returns
+          a 403. The UI lets users browse the modes but warns at
+          submit time. Every reward card is drawn from teams still
+          in the bracket; the alive-team filter tightens as more
+          teams eliminate through R32 / R16 / QF / SF. */}
       {(() => {
-        const RETIRE_LOCKED = true   // flip to false at WC kickoff
         const modes = [
           { key: "upward" as const,    label: "Combine", desc: "Merge 2-10 cards — more cards + higher rank = better odds.",   underline: "bg-green-500", locked: false },
           { key: "downward" as const,  label: "Burn",    desc: "Sacrifice a card for 2-4 lower cards (guaranteed minimums).",  underline: "bg-red-500",   locked: false },
-          { key: "retirement" as const, label: "Retire", desc: "Swap a retiring or unsupported player for a same-tier card.", underline: "bg-slate-400", locked: RETIRE_LOCKED },
+          { key: "retirement" as const, label: "Retire", desc: "Swap a retiring or unsupported player for a same-tier card.", underline: "bg-slate-400", locked: false },
         ]
         const active = modes.find((m) => m.key === burnMode)
         return (

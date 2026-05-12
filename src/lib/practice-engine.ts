@@ -248,36 +248,152 @@ function matchLoser(m: PracticeMatchData): string {
 }
 
 // ============================================================
-// Starter selection
+// Lineup build — real + synth padding
 // ============================================================
+//
+// Goal-allocation realism for sparse teams.
+//
+// The new seed (Kaggle-merged WC '26 squads) has uneven roster
+// coverage — some nations land at 26 players, others at just 2-3.
+// A naive "rolls per real player" goal generator misattributes:
+// e.g. Curaçao (no FWDs in seed) would never produce a FWD goal
+// because no player rolls against the FWD probability table. The
+// team's 3 goals would dribble out onto the few real defenders /
+// midfielders or get lost entirely.
+//
+// Fix: every team fields an 11-man lineup of LineupEntry. Real
+// players (top-rated, per-matchday rotated) come first; synth
+// markers pad each position to the 1+4+4+2 target. The goal +
+// assist allocators sample across the full 11; real picks record
+// stats, synth picks silently drop.
+//
+// Synth entries DO NOT generate match_scores rows, DO NOT exist
+// as cards in player_cards, DO NOT appear in leaderboards / news /
+// top-stats / in-form. They only exist for the duration of the
+// match-generation function and inflate the "could have scored"
+// denominator so real players' stats stay realistic.
 
-/** Pick 11 starters for a team: 1 GK + 4 DEF + 4 MID + 2 FWD.
- *  Seed roster sizes vary 22-51 per nation; this clips to the top
- *  11 by rating with a per-matchday rotation so the same XI doesn't
- *  play every game. Bench players don't generate match_scores rows. */
-function pickStarters(teamFifa: string, matchday: number): Array<{ id: string; position: Position }> {
+const TARGET_LINEUP: Record<Position, number> = { GK: 1, DEF: 4, MID: 4, FWD: 2 }
+
+export type LineupEntry =
+  | { kind: "real"; id: string; position: Position }
+  | { kind: "synth"; position: Position }
+
+/** Build an 11-man lineup: as many real players as the seed has
+ *  (top-rated, rotated by matchday), then synth padding to the
+ *  1+4+4+2 target. Real-player pool is filtered by ISO alpha-2
+ *  nationalityCode (the seed's convention). */
+export function buildLineup(teamFifa: string, matchday: number): LineupEntry[] {
   const iso = fifaToIso(teamFifa)
-  if (!iso) return []
-
-  const roster = ALL_PLAYERS.filter((p) => p.nationalityCode === iso)
-  if (roster.length === 0) return []
-
-  // Per-bucket sort by rating then rotate by matchday so each MD
-  // freshens the lineup without scrambling order.
-  function bucket(pos: Position, count: number): Array<{ id: string; position: Position }> {
-    const sorted = roster.filter((p) => p.position === pos).sort((a, b) => b.rating - a.rating)
-    if (sorted.length === 0) return []
-    const shift = (matchday - 1) % Math.max(sorted.length, 1)
-    const rotated = [...sorted.slice(shift), ...sorted.slice(0, shift)]
-    return rotated.slice(0, Math.min(count, rotated.length)).map((p) => ({ id: p.id, position: pos }))
+  if (!iso) {
+    // Unknown team — produce a pure synth lineup so the match
+    // still has 11-vs-11 plumbing. No real stats will be written.
+    return [
+      ...synthPad("GK",  TARGET_LINEUP.GK),
+      ...synthPad("DEF", TARGET_LINEUP.DEF),
+      ...synthPad("MID", TARGET_LINEUP.MID),
+      ...synthPad("FWD", TARGET_LINEUP.FWD),
+    ]
   }
 
-  return [
-    ...bucket("GK",  1),
-    ...bucket("DEF", 4),
-    ...bucket("MID", 4),
-    ...bucket("FWD", 2),
-  ]
+  const roster = ALL_PLAYERS.filter((p) => p.nationalityCode === iso)
+  const lineup: LineupEntry[] = []
+
+  function fill(pos: Position, target: number) {
+    const sorted = roster.filter((p) => p.position === pos).sort((a, b) => b.rating - a.rating)
+    if (sorted.length > 0) {
+      const shift = (matchday - 1) % Math.max(sorted.length, 1)
+      const rotated = [...sorted.slice(shift), ...sorted.slice(0, shift)]
+      const taken = rotated.slice(0, Math.min(target, rotated.length))
+      for (const p of taken) lineup.push({ kind: "real", id: p.id, position: pos })
+    }
+    const deficit = target - Math.min(sorted.length, target)
+    for (let i = 0; i < deficit; i++) lineup.push({ kind: "synth", position: pos })
+  }
+
+  fill("GK",  TARGET_LINEUP.GK)
+  fill("DEF", TARGET_LINEUP.DEF)
+  fill("MID", TARGET_LINEUP.MID)
+  fill("FWD", TARGET_LINEUP.FWD)
+  return lineup
+}
+
+function synthPad(pos: Position, count: number): LineupEntry[] {
+  const out: LineupEntry[] = []
+  for (let i = 0; i < count; i++) out.push({ kind: "synth", position: pos })
+  return out
+}
+
+// ============================================================
+// Goal + assist allocation (conservation-aware)
+// ============================================================
+//
+// Team scored N → sample N scorers from the 11-man lineup, weighted
+// by position propensity. Real scorers record a goal; synth scorers
+// silently drop. Same scheme for assists, gated by an ASSIST_RATE
+// per team-goal (only ~60% of goals have a recorded assist in real
+// top-flight football).
+
+const GOAL_WEIGHT_BY_POS: Record<Position, number> = {
+  FWD: 0.30,
+  MID: 0.15,
+  DEF: 0.05,
+  GK:  0.01,
+}
+const ASSIST_WEIGHT_BY_POS: Record<Position, number> = {
+  MID: 0.25,
+  FWD: 0.15,
+  DEF: 0.05,
+  GK:  0.05,
+}
+const ASSIST_RATE = 0.60
+
+function sampleWeighted(
+  lineup: LineupEntry[],
+  weights: number[],
+  totalWeight: number,
+): LineupEntry {
+  // totalWeight is precomputed so we don't sum on every sample.
+  const r = Math.random() * totalWeight
+  let acc = 0
+  for (let i = 0; i < lineup.length; i++) {
+    acc += weights[i]
+    if (r < acc) return lineup[i]
+  }
+  return lineup[lineup.length - 1]   // unreachable except for FP drift
+}
+
+/** Returns a map of real player_id → goals scored. Synth picks are
+ *  rolled but discarded. The map's totals sum to ≤ teamGoals (the
+ *  difference is the goals that landed on synths). */
+function allocateGoals(lineup: LineupEntry[], teamGoals: number): Map<string, number> {
+  const out = new Map<string, number>()
+  if (teamGoals === 0 || lineup.length === 0) return out
+  const weights = lineup.map((p) => GOAL_WEIGHT_BY_POS[p.position])
+  const total = weights.reduce((s, w) => s + w, 0)
+  if (total === 0) return out
+  for (let g = 0; g < teamGoals; g++) {
+    const pick = sampleWeighted(lineup, weights, total)
+    if (pick.kind === "real") out.set(pick.id, (out.get(pick.id) ?? 0) + 1)
+  }
+  return out
+}
+
+/** Returns a map of real player_id → assists. Each team-goal has
+ *  ASSIST_RATE chance of carrying an assist; if so we sample an
+ *  assister from the lineup. */
+function allocateAssists(lineup: LineupEntry[], teamGoals: number): Map<string, number> {
+  const out = new Map<string, number>()
+  if (teamGoals === 0 || lineup.length === 0) return out
+  const weights = lineup.map((p) => ASSIST_WEIGHT_BY_POS[p.position])
+  const total = weights.reduce((s, w) => s + w, 0)
+  if (total === 0) return out
+  for (let g = 0; g < teamGoals; g++) {
+    if (Math.random() >= ASSIST_RATE) continue
+    const pick = sampleWeighted(lineup, weights, total)
+    if (pick.kind === "real") out.set(pick.id, (out.get(pick.id) ?? 0) + 1)
+  }
+  return out
 }
 
 // ============================================================
@@ -295,28 +411,20 @@ function randomScore(): number {
 
 function generatePlayerStats(
   playerId: string, matchId: string, position: Position,
-  teamGoals: number, teamConceded: number,
+  teamConceded: number,
+  goals: number,
+  assists: number,
 ): RawMatchStats {
   // Starter minutes distribution: ~75% play the full 90, ~25% get
   // subbed off between 45-89 mins. Bench players (not selected by
-  // pickStarters) don't get a row at all.
+  // buildLineup) don't get a row at all.
   const minutes = Math.random() < 0.75 ? 90 : Math.floor(Math.random() * 45) + 45
 
-  // ---- Goals + assists, position-weighted per team goal ----
-  const goalChance =
-    position === "FWD" ? 0.30 :
-    position === "MID" ? 0.15 :
-    position === "DEF" ? 0.05 : 0.01
-  const assistChance =
-    position === "MID" ? 0.25 :
-    position === "FWD" ? 0.15 : 0.05
-
-  let goals = 0
-  let assists = 0
-  for (let i = 0; i < teamGoals; i++) {
-    if (Math.random() < goalChance)   goals++
-    if (Math.random() < assistChance) assists++
-  }
+  // Goals + assists are allocated centrally by the conservation-aware
+  // allocator (allocateGoals + allocateAssists) so the team's total
+  // goals are distributed across the 11-man lineup including synth
+  // padding. Synth picks are dropped; real picks land here as
+  // pre-allocated counts.
 
   // ---- Penalty subset of goals — Cristiano's scorer needs this
   // split to weight pens (2 pts) vs open-play (4 pts). Roughly 10%
@@ -438,22 +546,45 @@ export function generateMatch(input: {
 
   const idx = String(bracketIndex).padStart(2, "0")
   const matchId = `practice-md${matchday}-p${idx}-${home}-${away}`
-  const homePlayers = pickStarters(home, matchday)
-  const awayPlayers = pickStarters(away, matchday)
+
+  // Build 11-man lineups (real + synth padding) so the goal +
+  // assist allocators can sample over the full team. Sparse-roster
+  // nations (Curaçao, UZB, etc.) still register realistic-looking
+  // team-level distributions; real players just absorb fewer of the
+  // events, and synth picks silently drop.
+  const homeLineup = buildLineup(home, matchday)
+  const awayLineup = buildLineup(away, matchday)
+
+  const homeGoalsByPlayer = allocateGoals(homeLineup, homeGoals)
+  const homeAssistsByPlayer = allocateAssists(homeLineup, homeGoals)
+  const awayGoalsByPlayer = allocateGoals(awayLineup, awayGoals)
+  const awayAssistsByPlayer = allocateAssists(awayLineup, awayGoals)
 
   const playerStats: PracticePlayerStats[] = []
-  for (const p of homePlayers) {
-    const stats = generatePlayerStats(p.id, matchId, p.position, homeGoals, awayGoals)
+  for (const entry of homeLineup) {
+    if (entry.kind !== "real") continue   // synth padding — no stats written
+    const stats = generatePlayerStats(
+      entry.id, matchId, entry.position,
+      awayGoals,
+      homeGoalsByPlayer.get(entry.id) ?? 0,
+      homeAssistsByPlayer.get(entry.id) ?? 0,
+    )
     playerStats.push({
-      playerId: p.id, position: p.position, stats,
+      playerId: entry.id, position: entry.position, stats,
       points: calculateMatchPoints(stats),
       opponentTla: away,
     })
   }
-  for (const p of awayPlayers) {
-    const stats = generatePlayerStats(p.id, matchId, p.position, awayGoals, homeGoals)
+  for (const entry of awayLineup) {
+    if (entry.kind !== "real") continue
+    const stats = generatePlayerStats(
+      entry.id, matchId, entry.position,
+      homeGoals,
+      awayGoalsByPlayer.get(entry.id) ?? 0,
+      awayAssistsByPlayer.get(entry.id) ?? 0,
+    )
     playerStats.push({
-      playerId: p.id, position: p.position, stats,
+      playerId: entry.id, position: entry.position, stats,
       points: calculateMatchPoints(stats),
       opponentTla: home,
     })

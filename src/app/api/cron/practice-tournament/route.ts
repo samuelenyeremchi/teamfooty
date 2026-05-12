@@ -363,15 +363,50 @@ async function advanceMatchday(
     matchesWritten++
   }
 
-  // 4. Trigger per-comp score recompute.
+  // 4. Per-(player, match) ledger stamps — best_round_points,
+  //    motm_count, captain_bonus_points, qualified_to_knockouts_at.
+  //    These power the news strip personal-best events + composite
+  //    card best-round highlights + captain history.
+  const { updateLedgerForMatch, updateAllUserScores } = await import("@/lib/scoring-pipeline")
+  for (const m of matches) {
+    for (const ps of m.playerStats) {
+      // Only stamp the ledger when the player actually took the field.
+      // Bench/non-selected players have minutesPlayed=0 and no row;
+      // but generatePlayerStats writes minutes 45-90 for every starter,
+      // so this almost always runs. Defensive in case minutesPlayed=0
+      // sneaks through.
+      if (ps.stats.minutesPlayed <= 0) continue
+      await updateLedgerForMatch(
+        ps.playerId,
+        m.id,
+        ps.points,
+        ps.stats.manOfTheMatch,
+        ps.stats.minutesPlayed,
+        ps.opponentTla,
+        matchday,
+      )
+    }
+  }
+
+  // 5. Per-comp score recompute (writes competition_scores at the
+  //    practice round_ids).
   const { recomputeCompetitionScoresForMatchday } = await import("@/lib/competition-scoring")
   const recomp = await recomputeCompetitionScoresForMatchday(matchday, { mode: "practice" })
 
-  // 5. Update tournament_state for downstream gates (burn flow,
+  // 6. Roll the per-user aggregates (users.weighted_score +
+  //    users.total_points + group/knockout splits) so the home
+  //    Wunderkinds rail, the marketplace "manager" badge, the
+  //    profile total-points chip + the prize-distribution ranking
+  //    all reflect the new matchday data. updateAllUserScores
+  //    scans every squad in competition_id='wc2026' (bots + real
+  //    users) and rebuilds their totals from match_scores.
+  await updateAllUserScores()
+
+  // 7. Update tournament_state for downstream gates (burn flow,
   //    UI phase chips, eliminated/advancing lists).
   await updateTournamentStateAfter(matchday, matches)
 
-  // 6. Synthetic injuries + suspensions — populates player_status
+  // 8. Synthetic injuries + suspensions — populates player_status
   //    so the news strip / fixtures news tab / card status chips
   //    surface "INJURED" / "SUSPENDED" events during practice.
   const nextMatchdayKickoff = nextMatchdayFirstKickoffIso(matchday, date)

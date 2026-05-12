@@ -72,16 +72,14 @@ export function getPickConfig(competitionId: string): PickConfig | null {
 
 // ---- Eligibility ----
 //
-// Thibaut's Wall is GK-locked. A versatile player with GK in their
-// `positions[]` list (e.g. a sweeper-keeper coded as ["GK","DEF"])
-// is eligible even if their primary `position` is something else —
-// `getPlayerPositions` returns the full list, falling back to
-// `[primary]` for single-position players.
+// Thibaut's Wall is GK-locked. GKs are single-position by invariant
+// (a goalkeeper never moonlights as an outfielder in this game), so
+// the gate reads `player.position === "GK"` directly rather than
+// going through `getPlayerPositions()` — that helper exists for
+// versatile OUTFIELD players (MID/DEF/FWD overlap), not GKs.
 
 function isEligible(competitionId: string, player: Player): boolean {
-  if (competitionId === "wc2026-thibauts") {
-    return getPlayerPositions(player).includes("GK")
-  }
+  if (competitionId === "wc2026-thibauts") return player.position === "GK"
   return true
 }
 

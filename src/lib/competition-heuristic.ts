@@ -23,7 +23,7 @@
 //     locked decision; getPickConfig returns null for Vicente's so
 //     callers can short-circuit).
 
-import type { Player, PlayerCard, Position } from "@/types"
+import { getPlayerPositions, type Player, type PlayerCard, type Position } from "@/types"
 
 /** Per-comp slot config: how many starters + bench slots the comp uses. */
 interface PickConfig {
@@ -71,9 +71,17 @@ export function getPickConfig(competitionId: string): PickConfig | null {
 }
 
 // ---- Eligibility ----
+//
+// Thibaut's Wall is GK-locked. A versatile player with GK in their
+// `positions[]` list (e.g. a sweeper-keeper coded as ["GK","DEF"])
+// is eligible even if their primary `position` is something else —
+// `getPlayerPositions` returns the full list, falling back to
+// `[primary]` for single-position players.
 
 function isEligible(competitionId: string, player: Player): boolean {
-  if (competitionId === "wc2026-thibauts") return player.position === "GK"
+  if (competitionId === "wc2026-thibauts") {
+    return getPlayerPositions(player).includes("GK")
+  }
   return true
 }
 
@@ -145,7 +153,15 @@ function compositeScore(
   player: Player,
   history?: StatsHistory,
 ): number {
-  const affinity = POSITION_AFFINITY[competitionId][player.position]
+  // Take the BEST affinity across every position the player can fill.
+  // Single-position players collapse to `player.position` alone (via
+  // `getPlayerPositions` fallback); a versatile player like Valverde
+  // (MID/DEF/FWD) gets credit for whichever position is most
+  // valuable in this comp.
+  const table = POSITION_AFFINITY[competitionId]
+  const affinity = getPlayerPositions(player)
+    .map((p) => table[p])
+    .reduce((max, a) => (a > max ? a : max), 0)
   const baseRanking = player.rating * affinity
 
   // No history at all → pre-tournament mode. Rank by position-affinity

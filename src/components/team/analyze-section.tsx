@@ -20,7 +20,7 @@ import { MatchLogChart, type MatchLogChartEvent } from "@/components/ui/match-lo
 import { MatchPeek } from "@/components/players/player-detail-perf"
 import { useAppStore } from "@/lib/store"
 import { type CompMeta } from "@/lib/competitions-meta"
-import type { PlayerCard, MatchLogEvent } from "@/types"
+import { getPlayerPositions, type PlayerCard, type MatchLogEvent } from "@/types"
 import { cn } from "@/lib/utils"
 
 interface MatchLogRow {
@@ -95,10 +95,13 @@ export function AnalyzeSection({ comp, cards: cardsProp, mockMatchLogProvider, c
   // effect, which the React 19 lint rule blocks.
   const [lastFetched, setLastFetched] = useState<string | null>(null)
 
-  // Eligibility-filtered card list per design spec.
+  // Eligibility-filtered card list per design spec. Versatile players
+  // whose `positions[]` list includes the lock are eligible even when
+  // their primary `position` is different.
   const eligibleCards = useMemo(() => {
     if (comp.positionLock) {
-      return cards.filter((c) => c.player.position === comp.positionLock)
+      const lock = comp.positionLock
+      return cards.filter((c) => getPlayerPositions(c.player).includes(lock))
     }
     return cards
   }, [cards, comp.positionLock])

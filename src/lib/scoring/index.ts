@@ -20,14 +20,14 @@ import type { RawMatchStats } from "../scoring"
 import { scoreVicentes } from "./vicentes"
 import { scoreCristianos } from "./cristianos"
 import { scoreLionels } from "./lionels"
-import { scoreLukas } from "./lukas"
+import { scoreSergios } from "./sergios"
 import { scoreNgolos } from "./ngolos"
 import { scoreThibauts } from "./thibauts"
 
 export { scoreVicentes } from "./vicentes"
 export { scoreCristianos } from "./cristianos"
 export { scoreLionels } from "./lionels"
-export { scoreLukas } from "./lukas"
+export { scoreSergios } from "./sergios"
 export { scoreNgolos } from "./ngolos"
 export { scoreThibauts } from "./thibauts"
 
@@ -39,12 +39,13 @@ const SCORERS: Record<string, CompScorer> = {
   "wc2026-vicentes":   scoreVicentes,
   "wc2026-cristianos": scoreCristianos,
   "wc2026-lionels":    scoreLionels,
-  "wc2026-lukas":      scoreLukas,
+  "wc2026-sergios":    scoreSergios,
   "wc2026-ngolos":     scoreNgolos,
   "wc2026-thibauts":   scoreThibauts,
-  // Placeholder comps (Juninho's, Sergio's) intentionally NOT registered
-  // — they activate at S26/27. If the pipeline accidentally attempts to
-  // score them during WC, getScorer returns null and the call is a no-op.
+  // Placeholder comps (Juninho's Gambit, Luka's Lenses) intentionally
+  // NOT registered — they activate at S26/27. If the pipeline
+  // accidentally attempts to score them during WC, getScorer returns
+  // null and the call is a no-op.
 }
 
 export function getScorer(competitionId: string): CompScorer | null {

@@ -62,7 +62,7 @@ describe("getPickConfig", () => {
   it("returns 3+2 for stat comps except Thibaut's", () => {
     expect(getPickConfig("wc2026-cristianos")).toEqual({ starters: 3, bench: 2 })
     expect(getPickConfig("wc2026-lionels")).toEqual({ starters: 3, bench: 2 })
-    expect(getPickConfig("wc2026-lukas")).toEqual({ starters: 3, bench: 2 })
+    expect(getPickConfig("wc2026-sergios")).toEqual({ starters: 3, bench: 2 })
     expect(getPickConfig("wc2026-ngolos")).toEqual({ starters: 3, bench: 2 })
   })
 
@@ -76,7 +76,7 @@ describe("getPickConfig", () => {
 
   it("returns null for placeholder comps", () => {
     expect(getPickConfig("wc2026-juninhos")).toBeNull()
-    expect(getPickConfig("wc2026-sergios")).toBeNull()
+    expect(getPickConfig("wc2026-lukas")).toBeNull()
   })
 
   it("returns null for unknown comp ids", () => {
@@ -154,12 +154,12 @@ describe("pickBestForComp — Thibaut's Wall", () => {
 
 describe("pickBestForComp — stats history weighting", () => {
   it("real-world performance overrides position affinity", () => {
-    // History: a defender has scored 5 in-box goals and a forward
-    // has scored 1. Cristiano's-relevant scoring: DEF = 5×3 = 15,
-    // FWD = 1×3 = 3. Even at lower rating, the defender ranks higher.
+    // History: a defender has scored 5 goals and a forward
+    // has scored 1. Cristiano's-relevant scoring: DEF = 5×4 = 20,
+    // FWD = 1×4 = 4. Even at lower rating, the defender ranks higher.
     const history: StatsHistory = {
-      "def-92": { goalsInBox: 5 },
-      "fwd-99": { goalsInBox: 1 },
+      "def-92": { goals: 5 },
+      "fwd-99": { goals: 1 },
     }
     const result = pickBestForComp(inv, "wc2026-cristianos", history)
     const top = result!.starters[0]

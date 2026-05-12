@@ -37,17 +37,14 @@ interface PickConfig {
 export interface StatsHistory {
   [playerId: string]: {
     goals?: number
-    goalsInBox?: number
-    goalsOutsideBox?: number
-    freekickGoals?: number
     penaltyGoals?: number
     assists?: number
-    chancesCreated?: number
-    bigChancesCreated?: number
+    keyPasses?: number
     tacklesWon?: number
     interceptions?: number
-    clearances?: number
-    goalLineClearances?: number
+    blocks?: number
+    yellowCards?: number
+    redCards?: number
     saves?: number
     penaltySaves?: number
     cleanSheets?: number
@@ -59,12 +56,12 @@ const SLOT_CONFIG: Record<string, PickConfig | null> = {
   "wc2026-vicentes":   null,
   "wc2026-cristianos": { starters: 3, bench: 2 },
   "wc2026-lionels":    { starters: 3, bench: 2 },
-  "wc2026-lukas":      { starters: 3, bench: 2 },
+  "wc2026-sergios":    { starters: 3, bench: 2 },
   "wc2026-ngolos":     { starters: 3, bench: 2 },
   "wc2026-thibauts":   { starters: 2, bench: 1 },
   // Placeholder comps — heuristic doesn't run during WC.
   "wc2026-juninhos":   null,
-  "wc2026-sergios":    null,
+  "wc2026-lukas":      null,
 }
 
 /** Returns slot config for a comp, or null if heuristic doesn't apply
@@ -90,14 +87,16 @@ function isEligible(competitionId: string, player: Player): boolean {
 type CompId =
   | "wc2026-cristianos"
   | "wc2026-lionels"
-  | "wc2026-lukas"
+  | "wc2026-sergios"
   | "wc2026-ngolos"
   | "wc2026-thibauts"
 
 const POSITION_AFFINITY: Record<CompId, Record<Position, number>> = {
   "wc2026-cristianos": { FWD: 1.0, MID: 0.7, DEF: 0.3, GK: 0.1 },
   "wc2026-lionels":    { MID: 1.0, FWD: 0.9, DEF: 0.7, GK: 0.1 },
-  "wc2026-lukas":      { MID: 1.0, FWD: 0.8, DEF: 0.5, GK: 0.1 },
+  // Sergio's: card-magnet defenders. CBs and aggressive DMs book the
+  // most; FWDs occasionally pick up tactical fouls. GKs almost never.
+  "wc2026-sergios":    { DEF: 1.0, MID: 0.8, FWD: 0.3, GK: 0.1 },
   "wc2026-ngolos":     { DEF: 1.0, MID: 0.8, FWD: 0.2, GK: 0.1 },
   // Thibaut's is GK-locked; only GKs reach the affinity table. Setting
   // the others to 0 is defensive — never read in practice.
@@ -114,20 +113,20 @@ function statSumForComp(competitionId: CompId, playerId: string, history: StatsH
   const h = history[playerId]
   if (!h) return 0
   switch (competitionId) {
-    case "wc2026-cristianos":
-      return (h.goalsInBox ?? 0) * 3
-        + (h.goalsOutsideBox ?? 0) * 4
-        + (h.freekickGoals ?? 0) * 5
-        + (h.penaltyGoals ?? 0) * 2
+    case "wc2026-cristianos": {
+      const totalGoals = h.goals ?? 0
+      const pens = h.penaltyGoals ?? 0
+      const openPlay = Math.max(0, totalGoals - pens)
+      return openPlay * 4 + pens * 2
+    }
     case "wc2026-lionels":
-      return (h.assists ?? 0) * 4
-    case "wc2026-lukas":
-      return (h.chancesCreated ?? 0) * 2 + (h.bigChancesCreated ?? 0) * 5
+      return (h.assists ?? 0) * 4 + (h.keyPasses ?? 0) * 1
+    case "wc2026-sergios":
+      return (h.yellowCards ?? 0) * 2 + (h.redCards ?? 0) * 5
     case "wc2026-ngolos":
-      return (h.tacklesWon ?? 0) * 2
-        + (h.interceptions ?? 0) * 2
-        + (h.clearances ?? 0) * 0.5
-        + (h.goalLineClearances ?? 0) * 3
+      return (h.tacklesWon ?? 0) * 1
+        + (h.interceptions ?? 0) * 1
+        + (h.blocks ?? 0) * 1
     case "wc2026-thibauts":
       return (h.saves ?? 0) * 1 + (h.penaltySaves ?? 0) * 5 + (h.cleanSheets ?? 0) * 3
   }

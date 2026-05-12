@@ -240,7 +240,14 @@ function tokenLike(a: string, b: string): boolean {
   if (a === b) return true
   if (a.length === 1 && b[0] === a) return true
   if (b.length === 1 && a[0] === b) return true
-  if (a.length >= 3 && b.length >= 3) {
+  // Prefix-of-each-other only when the lengths are close (≤2 chars apart).
+  // Without this gate, "rodri" prefix-matches "rodriguez" — a sparse
+  // API-Football name ("Rodri") then fuzzy-matches Álex Baena's full
+  // Kaggle row ("Álex Baena Rodríguez"), and mergeSources collapses
+  // unrelated humans. Keep "cristiano"↔"cristian" (diff 1), reject
+  // "rodri"↔"rodriguez" (diff 4) and "vini"↔"vinicius" (diff 4, exact
+  // shortName match handles those legitimately elsewhere).
+  if (a.length >= 3 && b.length >= 3 && Math.abs(a.length - b.length) <= 2) {
     if (a.startsWith(b) || b.startsWith(a)) return true
   }
   if ((a === "jr" && b.startsWith("ju")) || (b === "jr" && a.startsWith("ju"))) return true
@@ -441,12 +448,20 @@ function mergeSources(local: KaggleSource, rovnez: KaggleSource): KaggleSource {
     const localList = byNation.get(nat) ?? []
     for (const rp of rovnezList) {
       const rpTokens = tokensOf(rp.longName).concat(tokensOf(rp.shortName))
+      const rpDistinctSubst = new Set(rpTokens.filter((t) => t.length > 1)).size
       const localTwinIdx = localList.findIndex((lp) => {
         // Exact normalized match on longName or shortName.
         if (normalize(lp.longName) === normalize(rp.longName)) return true
         if (lp.shortName && rp.shortName && normalize(lp.shortName) === normalize(rp.shortName)) return true
-        // Fuzzy bidirectional: tokens of one are a subset/fuzzy of the other.
+        // Fuzzy bidirectional, but only when BOTH sides carry >=2 distinct
+        // substantive tokens. Without this, a single-token local row like
+        // "Carvajal" or "Rodri" merges with any rovnez entry that happens
+        // to include that token as a middle/last name (e.g. Dani Olmo's
+        // full name "Daniel Olmo Carvajal", Álex Baena's "Álex Baena
+        // Rodríguez") — different humans, fused short-names, busted seed.
         const lpTokens = tokensOf(lp.longName).concat(tokensOf(lp.shortName))
+        const lpDistinctSubst = new Set(lpTokens.filter((t) => t.length > 1)).size
+        if (lpDistinctSubst < 2 || rpDistinctSubst < 2) return false
         if (fuzzyMatch(lpTokens, rpTokens)) return true
         if (fuzzyMatch(rpTokens, lpTokens)) return true
         return false

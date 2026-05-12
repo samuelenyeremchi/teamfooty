@@ -1,29 +1,32 @@
 #!/usr/bin/env tsx
 // scripts/enrich-from-fc26-csv.ts
 //
-// THE solution to the ratings problem. Pulls a public FC 26 player
-// CSV (~18k rows, all EA FC 26 attributes incl. overall + the 6-stat
-// breakdown), matches against our wc26-provisional.json seed by
-// (nationality, normalized name), and overwrites rating + stats +
-// rank with the real EA values.
+// Match `wc26-provisional.json` against the Kaggle FC26 datasets and
+// OVERWRITE the display name, short name, rating, rank, and 6-stat
+// block from EA's canonical values. The seed step writes placeholder
+// names (API-Football firstname + lastname) — this step replaces them
+// with Kaggle's `Name` / `short_name`.
 //
-// CSV source:
-//   https://raw.githubusercontent.com/ismailoksuz/EAFC26-DataHub/main/data/players.csv
-//   ~30 MB, no auth required. Sourced from Kaggle's
-//   rovnez/fc-26-fifa-26-player-data (FC 26 release Sep 2025).
+// CSV sources (matched in order, first one wins):
+//   1. rovnez (default URL)             — primary, has short_name + long_name
+//        https://raw.githubusercontent.com/ismailoksuz/EAFC26-DataHub/main/data/players.csv
+//   2. local EAFC26-Men.csv             — fallback for misses
+//        ./data-raw/EAFC26-Men.csv (single Name column)
 //
-// Columns we read: short_name, long_name, nationality_name, overall,
-// pace, shooting, passing, dribbling, defending, physic.
-//
-// Match strategy:
-//   1. (nationality_normalized, long_name_normalized)
-//   2. (nationality_normalized, short_name_normalized)
-//   3. (nationality_normalized, last_token of long_name)
-// Unmatched players keep their existing (heuristic or override) values.
+// MATCHING POLICY:
+//   * Match key is `apiFullName` (firstname + " " + lastname from
+//     API-Football's /players endpoint). Falls back to `p.name` for
+//     legacy seed records that don't carry apiFullName.
+//   * Cross-nation matches are REJECTED. API-Football nationality is
+//     authoritative — a Kaggle row with a different nationality doesn't
+//     match even if the name is identical.
+//   * Unmatched players keep the seed placeholder name and surface in
+//     data-raw/fc26-enrich-report.json for hand-curation.
 //
 // Run:
 //   npm run enrich:fc26
 //   npm run enrich:fc26 -- --dry-run
+//   npm run enrich:fc26 -- --extra-csv data-raw/EAFC26-Men.csv
 
 import { config as loadEnv } from "dotenv"
 import * as fs from "node:fs"
@@ -51,7 +54,16 @@ interface Player {
   rating: number
   stats: PlayerStats
   apiFootballId?: number
+  // New from seed-from-api-football.ts (/players endpoint). Optional
+  // for backwards-compat with legacy seed records that pre-date the
+  // /players migration.
+  apiFirstname?: string
+  apiLastname?: string
+  apiFullName?: string
   jerseyNumber?: number
+  imageUrl?: string
+  dateOfBirth?: string
+  heightCm?: number
   fc26Enriched?: boolean
   [key: string]: unknown
 }
@@ -95,6 +107,67 @@ function normalize(s: string): string {
 function lastToken(s: string): string {
   const parts = normalize(s).split(/\s+/).filter(Boolean)
   return parts[parts.length - 1] ?? ""
+}
+
+// Suffixes that are always rank markers ("Jr", "Júnior") and
+// surname particles that should stay attached ("van Dijk", "De
+// Bruyne"). Used by the placeholder short-name derivation.
+const NAME_SUFFIXES = new Set([
+  "jr", "jr.", "junior", "júnior",
+  "sr", "sr.", "senior",
+  "ii", "iii", "iv",
+])
+const SURNAME_PARTICLES = new Set([
+  "van", "von", "de", "der", "den", "do", "da", "dos", "des",
+  "le", "la", "el", "al", "bin", "ibn", "ten", "ter", "di",
+])
+const COMMON_SURNAMES = new Set([
+  "silva", "santos", "costa", "fernandes", "rodrigues", "martins",
+  "garcia", "rodriguez", "martinez", "lopez", "gonzalez", "hernandez",
+  "diaz", "perez", "sanchez", "ramirez", "torres", "alvarez", "ruiz",
+  "ahmed", "hassan", "ibrahim", "ali",
+  "kim", "lee", "park", "yamamoto", "tanaka",
+  "smith", "jones", "williams", "muller",
+])
+
+/** Derive a placeholder short name from a full name. Used when the
+ *  matched CSV row doesn't carry a distinct `short_name` (local
+ *  EAFC26-Men.csv only has a single `Name` column). For rovnez
+ *  matches we use the CSV's own `short_name` directly. */
+function deriveShortName(fullName: string): string {
+  const trimmed = fullName.trim()
+  const parts = trimmed.split(/\s+/).filter((p) => !NAME_SUFFIXES.has(p.toLowerCase()))
+  if (parts.length === 0) return trimmed
+  if (parts.length === 1) return parts[0]
+
+  let surnameStart = parts.length - 1
+  while (surnameStart > 0 && SURNAME_PARTICLES.has(parts[surnameStart - 1].toLowerCase())) {
+    surnameStart--
+  }
+  const surname = parts.slice(surnameStart)
+    .map((p, i) => i === 0 && SURNAME_PARTICLES.has(p.toLowerCase()) ? p[0].toUpperCase() + p.slice(1).toLowerCase() : p)
+    .join(" ")
+  if (surnameStart === 0) return surname
+
+  const lastNorm = parts[parts.length - 1]
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+  if (COMMON_SURNAMES.has(lastNorm)) {
+    return `${parts[0][0].toUpperCase()}. ${surname}`
+  }
+  return surname
+}
+
+/** Pick a display short name from a Kaggle match. rovnez ships a
+ *  distinct `short_name` column ("M. Salah") which we prefer when
+ *  it differs from longName. Local CSV falls back to deriving from
+ *  the full name. */
+function pickShortName(match: { shortName: string; longName: string }): string {
+  const s = (match.shortName ?? "").trim()
+  const lg = (match.longName ?? "").trim()
+  if (s && s !== lg) return s
+  return deriveShortName(lg)
 }
 
 // CSV nationality names → our seed nationality names. CSV uses some
@@ -302,13 +375,19 @@ async function main() {
 
     for (const p of pool) {
       const nat = normalizeNation(p.nationality)
-      const longKey = `${nat}|${normalize(p.name)}`
-      const shortKey = `${nat}|${normalize(p.shortName)}`
+      // Matching name: apiFullName (firstname + lastname from
+      // API-Football's /players endpoint) is the highest-quality
+      // signal because EA's canonical "Name" column is also full
+      // given + family. Falls back to p.name for legacy seed rows.
+      const seedLong = p.apiFullName ?? p.name
+      const seedShort = p.shortName
+      const longKey = `${nat}|${normalize(seedLong)}`
+      const shortKey = `${nat}|${normalize(seedShort)}`
       let match = byLong.get(longKey) ?? byShort.get(longKey) ?? byShort.get(shortKey)
       let matchStage: "exact" | "subset" | "lastToken" | "globalFallback" | null = match ? "exact" : null
 
-      const seedTokensLong = tokensOf(p.name)
-      const seedTokensShort = tokensOf(p.shortName)
+      const seedTokensLong = tokensOf(seedLong)
+      const seedTokensShort = tokensOf(seedShort)
 
       if (!match) {
         const npool = byNation.get(nat) ?? []
@@ -352,7 +431,7 @@ async function main() {
       }
 
       if (!match) {
-        const lastKey = `${nat}|${lastToken(p.name)}`
+        const lastKey = `${nat}|${lastToken(seedLong)}`
         const candidates = byLast.get(lastKey) ?? []
         if (candidates.length > 0) {
           match = candidates.reduce((a, b) => (a.overall >= b.overall ? a : b))
@@ -360,37 +439,10 @@ async function main() {
         }
       }
 
-      // Cross-nation fallback: international-allegiance switches mean
-      // EA lists some players under their birth country while api-football
-      // tracks current national team. Dan Agyei plays for Ghana but EA
-      // has him under England; Brahim Díaz plays for Morocco but EA may
-      // still list him under Spain; etc.
-      //
-      // Search the full CSV by token-subset. Accept only if the candidate
-      // has identical normalised long_name (very high confidence) or
-      // matches the seed token pattern uniquely.
-      if (!match) {
-        // seedTokensLong / seedTokensShort already computed above
-        const allCandidates: CsvPlayer[] = []
-        for (const npool of byNation.values()) {
-          for (const c of npool) {
-            const longTok = tokensOf(c.longName)
-            const shortTok = tokensOf(c.shortName)
-            if (
-              tokensMatch(seedTokensLong, longTok) || tokensMatch(seedTokensLong, shortTok) ||
-              tokensMatch(seedTokensShort, longTok) || tokensMatch(seedTokensShort, shortTok) ||
-              fuzzySubsetMatch(seedTokensLong, longTok) || fuzzySubsetMatch(seedTokensLong, shortTok) ||
-              fuzzySubsetMatch(seedTokensShort, longTok) || fuzzySubsetMatch(seedTokensShort, shortTok)
-            ) {
-              allCandidates.push(c)
-            }
-          }
-        }
-        if (allCandidates.length > 0) {
-          match = allCandidates.reduce((a, b) => (a.overall >= b.overall ? a : b))
-          matchStage = "globalFallback"
-        }
-      }
+      // Cross-nation fallback REMOVED — API-Football nationality is
+      // authoritative per the locked data-pipeline decision. A Kaggle
+      // row from a different nation doesn't match even with identical
+      // names; the player goes to the unmatched-report for review.
 
       if (!match || !matchStage) {
         remaining.push(p)
@@ -398,6 +450,11 @@ async function main() {
       }
 
       counts[matchStage]++
+      // OVERWRITE display name + short name from Kaggle's canonical
+      // values. rovnez ships a distinct short_name; local CSV falls
+      // back to derived F. Lastname.
+      p.name = match.longName
+      p.shortName = pickShortName(match)
       p.rating = match.overall
       p.rank = ratingToRank(match.overall)
       p.stats = {
@@ -479,7 +536,25 @@ async function main() {
 
   const enriched = seed.length - unmatchedSeed.length
   const unmatched = unmatchedSeed.length
-  const unmatchedSample = unmatchedSeed.map((p) => ({ name: p.name, nationality: p.nationality }))
+  // Rich per-player unmatched detail — enough for you to triage
+  // each row by hand: was the player just missing from Kaggle, was
+  // there a name-form mismatch, or was the cross-nation reject right?
+  const unmatchedSample = unmatchedSeed.map((p) => ({
+    apiFootballId: p.apiFootballId ?? null,
+    apiFirstname: p.apiFirstname ?? null,
+    apiLastname: p.apiLastname ?? null,
+    apiFullName: p.apiFullName ?? null,
+    // Seed-side placeholder display name (what would render if we shipped
+    // unmatched). Useful when apiFullName is missing on legacy rows.
+    seedName: p.name,
+    seedShortName: p.shortName,
+    nationality: p.nationality,
+    nationalityCode: p.nationalityCode,
+    position: p.position,
+    jerseyNumber: p.jerseyNumber ?? null,
+    dateOfBirth: p.dateOfBirth ?? null,
+    photo: p.imageUrl ?? null,
+  }))
   // Backwards-compat aggregate counts for the summary block
   const matchedByExact = phaseResults.reduce((a, r) => a + r.counts.exact, 0)
   const matchedBySubset = phaseResults.reduce((a, r) => a + r.counts.subset, 0)
@@ -498,20 +573,27 @@ async function main() {
   }
   if (unmatchedSample.length > 0) {
     // Group by nationality so the output reads as a per-nation gap
-    // report instead of a flat dump. Easier to spot "all of Mexico
-    // is missing" patterns at a glance.
-    const byNat = new Map<string, string[]>()
+    // report instead of a flat dump. Show apiFullName (the matching
+    // signal) alongside the seed display name + position so you can
+    // tell at a glance whether the gap is a real missing player or
+    // a name-form mismatch worth fixing in the matcher.
+    type UnmatchedRow = (typeof unmatchedSample)[number]
+    const byNat = new Map<string, UnmatchedRow[]>()
     for (const u of unmatchedSample) {
       const list = byNat.get(u.nationality) ?? []
-      list.push(u.name)
+      list.push(u)
       byNat.set(u.nationality, list)
     }
     console.log(`\nAll ${unmatchedSample.length} unmatched, grouped by nation:`)
     const nations = Array.from(byNat.keys()).sort()
     for (const nat of nations) {
-      const names = byNat.get(nat)!
-      console.log(`\n  ${nat} (${names.length}):`)
-      for (const name of names) console.log(`    ${name}`)
+      const rows = byNat.get(nat)!
+      console.log(`\n  ${nat} (${rows.length}):`)
+      for (const r of rows) {
+        const apiName = r.apiFullName || `${r.apiFirstname ?? ""} ${r.apiLastname ?? ""}`.trim() || "(no apiFullName)"
+        const jersey = r.jerseyNumber != null ? ` #${r.jerseyNumber}` : ""
+        console.log(`    [${r.position}${jersey}] ${apiName}  (seed: ${r.seedName})`)
+      }
     }
   }
 
@@ -527,7 +609,9 @@ async function main() {
   console.log(`Wrote ${SEED_PATH}`)
 }
 
-main().catch((err) => {
-  console.error(err)
-  process.exit(1)
-})
+if (require.main === module) {
+  main().catch((err) => {
+    console.error(err)
+    process.exit(1)
+  })
+}

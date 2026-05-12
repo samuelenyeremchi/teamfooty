@@ -27,7 +27,7 @@
   {
     "id": "af-617",
     "name": "Ederson",
-    "shortName": "Éder Aldralho",
+    "shortName": "Ederson",
     "nationality": "Brazil",
     "nationalityCode": "BR",
     "position": "GK",
@@ -200,7 +200,7 @@
   {
     "id": "af-618",
     "name": "Danilo",
-    "shortName": "Elieser Baldeiro",
+    "shortName": "Danilo",
     "nationality": "Brazil",
     "nationalityCode": "BR",
     "position": "FWD",
@@ -398,7 +398,7 @@
   {
     "id": "af-265784",
     "name": "André",
-    "shortName": "Santi da Bruma",
+    "shortName": "André",
     "nationality": "Brazil",
     "nationalityCode": "BR",
     "position": "MID",
@@ -424,7 +424,7 @@
   {
     "id": "af-305834",
     "name": "Andrey Santos",
-    "shortName": "André Milazisco",
+    "shortName": "A. Santos",
     "nationality": "Brazil",
     "nationalityCode": "BR",
     "position": "MID",
@@ -529,7 +529,7 @@
   {
     "id": "af-275170",
     "name": "Estevão Danilo Rios Chiamulera",
-    "shortName": "Estevãtinho",
+    "shortName": "E. Chiamulera",
     "nationality": "Brazil",
     "nationalityCode": "BR",
     "position": "MID",
@@ -784,7 +784,7 @@
   {
     "id": "af-10329",
     "name": "João Pedro",
-    "shortName": "Talisca",
+    "shortName": "J. Pedro",
     "nationality": "Brazil",
     "nationalityCode": "BR",
     "position": "FWD",
@@ -941,7 +941,7 @@
   {
     "id": "af-196156",
     "name": "Thiago",
-    "shortName": "Elias Fontoira",
+    "shortName": "Thiago",
     "nationality": "Brazil",
     "nationalityCode": "BR",
     "position": "DEF",
@@ -1067,7 +1067,7 @@
   {
     "id": "af-19599",
     "name": "Emiliano Martínez",
-    "shortName": "E. Ponce",
+    "shortName": "E. Martínez",
     "nationality": "Argentina",
     "nationalityCode": "AR",
     "position": "GK",
@@ -3249,7 +3249,7 @@
   {
     "id": "af-340626",
     "name": "Fermín",
-    "shortName": "Fer López",
+    "shortName": "Fermín",
     "nationality": "Spain",
     "nationalityCode": "ES",
     "position": "MID",
@@ -3356,7 +3356,7 @@
   {
     "id": "af-1323",
     "name": "Carvajal",
-    "shortName": "Dani Olmo",
+    "shortName": "Carvajal",
     "nationality": "Spain",
     "nationalityCode": "ES",
     "position": "DEF",
@@ -3409,7 +3409,7 @@
   {
     "id": "af-44",
     "name": "Rodri",
-    "shortName": "Álex Baena",
+    "shortName": "Rodri",
     "nationality": "Spain",
     "nationalityCode": "ES",
     "position": "MID",
@@ -3669,7 +3669,7 @@
   {
     "id": "af-47323",
     "name": "Oyarzabal",
-    "shortName": "Selvi",
+    "shortName": "Oyarzabal",
     "nationality": "Spain",
     "nationalityCode": "ES",
     "position": "FWD",
@@ -4264,7 +4264,7 @@
   {
     "id": "af-19959",
     "name": "Benjamin White",
-    "shortName": "B. Whiteman",
+    "shortName": "B. White",
     "nationality": "England",
     "nationalityCode": "GB",
     "position": "DEF",
@@ -4688,7 +4688,7 @@
   {
     "id": "af-18778",
     "name": "Harvey Barnes",
-    "shortName": "B. Nelson",
+    "shortName": "H. Barnes",
     "nationality": "England",
     "nationalityCode": "GB",
     "position": "FWD",
@@ -5729,7 +5729,7 @@
   {
     "id": "af-24798",
     "name": "Caspar Jander",
-    "shortName": "C. Führich",
+    "shortName": "C. Jander",
     "nationality": "Germany",
     "nationalityCode": "DE",
     "position": "MID",
@@ -5944,7 +5944,7 @@
   {
     "id": "af-369",
     "name": "Diogo Costa",
-    "shortName": "Rochinha",
+    "shortName": "D. Costa",
     "nationality": "Portugal",
     "nationalityCode": "PT",
     "position": "GK",
@@ -6303,7 +6303,7 @@
   {
     "id": "af-335051",
     "name": "João Neves",
-    "shortName": "Jota",
+    "shortName": "J. Neves",
     "nationality": "Portugal",
     "nationalityCode": "PT",
     "position": "MID",
@@ -6778,7 +6778,7 @@
   {
     "id": "af-194536",
     "name": "Robin Roefs",
-    "shortName": "R. Pröpper",
+    "shortName": "R. Roefs",
     "nationality": "Netherlands",
     "nationalityCode": "NL",
     "position": "GK",
@@ -7680,7 +7680,7 @@
   {
     "id": "af-102685",
     "name": "Tim Parker",
-    "shortName": "P. Schulte",
+    "shortName": "T. Parker",
     "nationality": "United States",
     "nationalityCode": "US",
     "position": "DEF",
@@ -8043,7 +8043,7 @@
   {
     "id": "af-133185",
     "name": "Johnny Cardoso",
-    "shortName": "C. Bassett",
+    "shortName": "J. Cardoso",
     "nationality": "United States",
     "nationalityCode": "US",
     "position": "MID",
@@ -10623,7 +10623,7 @@
   {
     "id": "af-542644",
     "name": "Ali Adnan",
-    "shortName": "A. Jasim",
+    "shortName": "A. Adnan",
     "nationality": "Iraq",
     "nationalityCode": "IQ",
     "position": "DEF",
@@ -11528,7 +11528,7 @@
   {
     "id": "af-33838",
     "name": "Koki Saito斉藤 光毅",
-    "shortName": "K. Saito",
+    "shortName": "K. 光毅",
     "nationality": "Japan",
     "nationalityCode": "JP",
     "position": "MID",
@@ -11703,7 +11703,7 @@
   {
     "id": "af-175439",
     "name": "Homam Al Amin Mohamed Ahmedهمام الأمين",
-    "shortName": "H. Ahmed",
+    "shortName": "H. الأمين",
     "nationality": "Qatar",
     "nationalityCode": "QA",
     "position": "MID",
@@ -11791,7 +11791,7 @@
   {
     "id": "af-2535",
     "name": "Assim Omer Al Haj Madiboعاصم ماديبو",
-    "shortName": "A. Madibo",
+    "shortName": "A. ماديبو",
     "nationality": "Qatar",
     "nationalityCode": "QA",
     "position": "MID",
@@ -11812,7 +11812,7 @@
   {
     "id": "af-283174",
     "name": "Mohamed Khaled Ahmed Gamal Al Deen Goudaمحمد خالد جودة",
-    "shortName": "M. Gouda",
+    "shortName": "M. جودة",
     "nationality": "Qatar",
     "nationalityCode": "QA",
     "position": "MID",
@@ -11959,7 +11959,7 @@
   {
     "id": "af-42089",
     "name": "Mohammed Muntariمحمد مونتاري",
-    "shortName": "M. Muntari",
+    "shortName": "M. مونتاري",
     "nationality": "Qatar",
     "nationalityCode": "QA",
     "position": "FWD",
@@ -12239,7 +12239,7 @@
   {
     "id": "af-2628",
     "name": "Muteb Al Mufarrij",
-    "shortName": "M. Qasem",
+    "shortName": "M. Al Mufarrij",
     "nationality": "Saudi Arabia",
     "nationalityCode": "SA",
     "position": "DEF",
@@ -12264,7 +12264,7 @@
   {
     "id": "af-363310",
     "name": "Mohammed Essa Harbush",
-    "shortName": "M. Harboush",
+    "shortName": "M. Harbush",
     "nationality": "Saudi Arabia",
     "nationalityCode": "SA",
     "position": "MID",
@@ -12517,7 +12517,7 @@
   {
     "id": "af-442343",
     "name": "Zakaria Seraj Hawsawiزكريا سراج هوساوي",
-    "shortName": "Z. Hawsawi",
+    "shortName": "Z. هوساوي",
     "nationality": "Saudi Arabia",
     "nationalityCode": "SA",
     "position": "MID",
@@ -12645,7 +12645,7 @@
   {
     "id": "af-326984",
     "name": "Mohammed Mahzari",
-    "shortName": "M. Dawran",
+    "shortName": "M. Mahzari",
     "nationality": "Saudi Arabia",
     "nationalityCode": "SA",
     "position": "DEF",
@@ -16883,7 +16883,7 @@
   {
     "id": "af-181421",
     "name": "Abdessamad Ezzalzouli",
-    "shortName": "Abde",
+    "shortName": "A. Ezzalzouli",
     "nationality": "Morocco",
     "nationalityCode": "MA",
     "position": "MID",
@@ -16990,7 +16990,7 @@
   {
     "id": "af-457101",
     "name": "Yassir Zabiriيسير محمد زبيري",
-    "shortName": "Y. Zabiri",
+    "shortName": "Y. زبيري",
     "nationality": "Morocco",
     "nationalityCode": "MA",
     "position": "FWD",
@@ -17504,7 +17504,7 @@
   {
     "id": "af-22015",
     "name": "Boulaye Dia",
-    "shortName": "B. Ndiaye",
+    "shortName": "B. Dia",
     "nationality": "Senegal",
     "nationalityCode": "SN",
     "position": "FWD",
@@ -20005,7 +20005,7 @@
   {
     "id": "af-16642",
     "name": "Gonzalo Valle",
-    "shortName": "G. Vallecilla",
+    "shortName": "G. Valle",
     "nationality": "Ecuador",
     "nationalityCode": "EC",
     "position": "GK",
@@ -20772,7 +20772,7 @@
   {
     "id": "af-70549",
     "name": "Diego Duarte",
-    "shortName": "D. León",
+    "shortName": "D. Duarte",
     "nationality": "Paraguay",
     "nationalityCode": "PY",
     "position": "FWD",
@@ -22795,7 +22795,7 @@
   {
     "id": "af-7598",
     "name": "Patrick Pentz",
-    "shortName": "P. Greil",
+    "shortName": "P. Pentz",
     "nationality": "Austria",
     "nationalityCode": "AT",
     "position": "GK",
@@ -25232,7 +25232,7 @@
   {
     "id": "af-284869",
     "name": "Tonio Teklić",
-    "shortName": "T. Fruk",
+    "shortName": "T. Teklić",
     "nationality": "Croatia",
     "nationalityCode": "HR",
     "position": "MID",
@@ -25882,7 +25882,7 @@
   {
     "id": "af-128793",
     "name": "David Douděra",
-    "shortName": "D. Jurásek",
+    "shortName": "D. Douděra",
     "nationality": "Czechia",
     "nationalityCode": "CZ",
     "position": "MID",
@@ -26788,7 +26788,7 @@
   {
     "id": "af-277745",
     "name": "Fredrik Knudsen",
-    "shortName": "K. Arnstad",
+    "shortName": "F. Knudsen",
     "nationality": "Norway",
     "nationalityCode": "NO",
     "position": "DEF",
@@ -27360,7 +27360,7 @@
   {
     "id": "af-268595",
     "name": "Max Johnston",
-    "shortName": "J. Maxwell",
+    "shortName": "M. Johnston",
     "nationality": "Scotland",
     "nationalityCode": "GB-SCT",
     "position": "DEF",
@@ -28018,7 +28018,7 @@
   {
     "id": "af-278454",
     "name": "Melker Ellborg",
-    "shortName": "E. Ahlstrand",
+    "shortName": "M. Ellborg",
     "nationality": "Sweden",
     "nationalityCode": "SE",
     "position": "GK",
@@ -29920,7 +29920,7 @@
   {
     "id": "af-1719",
     "name": "Mert Müldür",
-    "shortName": "M. Yandaş",
+    "shortName": "M. Müldür",
     "nationality": "Türkiye",
     "nationalityCode": "TR",
     "position": "DEF",

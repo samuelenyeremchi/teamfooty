@@ -10,6 +10,14 @@ export type MatchStage = "group" | "r32" | "r16" | "qf" | "sf" | "3rd" | "final"
 export type MatchStatus = "scheduled" | "live" | "ft" | "ht" | "postponed" | "cancelled"
 export type TournamentPhase = "group" | "knockout"
 
+// Granular tournament-state phase mirrors tournament_state.phase in the
+// DB (migration 025 CHECK constraint). The Tournament shape carries it
+// directly so the Fixtures page chip can show "R32 IN PROGRESS" etc.
+// instead of collapsing to "KNOCKOUTS". Backward-compatible with the
+// older bundle which only knew about the two-state coarse model.
+export type TournamentStatePhase =
+  | "pre-start" | "group" | "ro32" | "ro16" | "qf" | "sf" | "final" | "complete"
+
 export interface Tournament {
   id: string
   name: string                   // "FIFA World Cup 2022"
@@ -17,8 +25,13 @@ export interface Tournament {
   startDate: string              // ISO date
   endDate: string                // ISO date
   season: string                 // "2022"
-  phase: TournamentPhase | "complete" | "pre"
+  phase: TournamentPhase | "complete" | "pre" | TournamentStatePhase
   groupStageMatchdays: number    // 3 for WC, varies for others
+  /** ISO datetime when the next thing (practice T1 MD1, real WC MD1)
+   *  kicks off. Used by the Fixtures countdown band. Null when the
+   *  tournament is already in progress or the start anchor isn't
+   *  known. */
+  nextKickoffAt?: string | null
 }
 
 export interface TeamRef {

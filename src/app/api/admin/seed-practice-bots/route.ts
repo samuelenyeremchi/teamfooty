@@ -250,8 +250,13 @@ export async function POST(req: NextRequest) {
 
     try {
       // ---- 1. Insert user row -------------------------------------
+      // `privy_id` is NOT NULL UNIQUE on the users table; bots aren't
+      // real Privy users, so we synthesise a deterministic id keyed on
+      // seed. The `bot-` prefix keeps it visually distinct from real
+      // Privy ids (which look like `did:privy:cl…`).
       const { error: userErr } = await db.from("users").insert({
         id: userId,
+        privy_id: `bot-${seed}`,
         display_name: displayName,
         wallet_address: walletAddress,
         is_bot: true,

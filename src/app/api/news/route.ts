@@ -261,8 +261,13 @@ function shapePlayer(p: {
 // they backfill behind live hat-tricks / injuries / personal-bests
 // so the strip never goes silent in a quiet news window.
 //
-// Weights 20-30: each tile sorted by editorial priority (countdown
-// first, then how-to-play essentials, then long-tail tips).
+// IMPORTANT: the news strip + News tab are read-only by design —
+// neither the home carousel nor the fixtures News tab is clickable.
+// `seasonalHref` is therefore omitted on these tiles; they exist
+// purely to inform.
+//
+// Weights 20-25: each tile sorted by editorial priority (countdown
+// first, then how-to-play essentials).
 
 function informationalTiles(): NewsItem[] {
   return [
@@ -272,7 +277,6 @@ function informationalTiles(): NewsItem[] {
       type: "seasonal",
       player: null, verb: "", context: "",
       seasonalHeadline: "One 8-card squad earns points across all 6 competitions — Vicente's, Cristiano's, Lionel's, Sergio's, Ngolo's, Thibaut's",
-      seasonalHref: "/team",
       weight: 21,
     },
     {
@@ -280,56 +284,28 @@ function informationalTiles(): NewsItem[] {
       type: "seasonal",
       player: null, verb: "", context: "",
       seasonalHeadline: "Top 10% in each comp earns an Elite card pack — Season Zero pays in cards, not cash",
-      seasonalHref: "/rules",
       weight: 22,
-    },
-    {
-      id: "info-captain",
-      type: "seasonal",
-      player: null, verb: "", context: "",
-      seasonalHeadline: "Captain earns 1.5× points — pick the player you trust most each round",
-      seasonalHref: "/team",
-      weight: 23,
     },
     {
       id: "info-knockouts-weight",
       type: "seasonal",
       player: null, verb: "", context: "",
-      seasonalHeadline: "Knockout rounds count 65% of your total — group stage 35%. Plan picks accordingly",
-      seasonalHref: "/rules",
-      weight: 24,
+      seasonalHeadline: "Knockout rounds count 60% of your total — group stage 40%. Plan picks accordingly",
+      weight: 23,
     },
     {
       id: "info-burn",
       type: "seasonal",
       player: null, verb: "", context: "",
       seasonalHeadline: "Group stage over? Burn cards from eliminated teams + craft survivor-team cards in the Forge",
-      seasonalHref: "/profile?tab=forge",
-      weight: 25,
+      weight: 24,
     },
     {
       id: "info-barter",
       type: "seasonal",
       player: null, verb: "", context: "",
       seasonalHeadline: "Barter is free — trade card-for-card with no marketplace fee",
-      seasonalHref: "/marketplace",
-      weight: 26,
-    },
-    {
-      id: "info-stat-comps",
-      type: "seasonal",
-      player: null, verb: "", context: "",
-      seasonalHeadline: "Stat comps pick 3 starters + 2 bench — your Vicente's squad cards are the eligible pool",
-      seasonalHref: "/rules",
-      weight: 27,
-    },
-    {
-      id: "info-lock-window",
-      type: "seasonal",
-      player: null, verb: "", context: "",
-      seasonalHeadline: "Squad + picks lock 1 hour before each matchday's first kickoff — set them early",
-      seasonalHref: "/team",
-      weight: 28,
+      weight: 25,
     },
   ]
 }
@@ -344,7 +320,6 @@ function wcCountdownTile(): NewsItem {
       type: "seasonal",
       player: null, verb: "", context: "",
       seasonalHeadline: "FIFA World Cup '26 is live — track fixtures + standings on the Fixtures tab",
-      seasonalHref: "/fixtures",
       weight: 20,
     }
   }
@@ -356,7 +331,6 @@ function wcCountdownTile(): NewsItem {
     type: "seasonal",
     player: null, verb: "", context: "",
     seasonalHeadline: `FIFA World Cup '26 kicks off in ${detail} — claim your pack, build your squad`,
-    seasonalHref: "/fixtures",
     weight: 20,
   }
 }

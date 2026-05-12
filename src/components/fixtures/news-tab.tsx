@@ -18,7 +18,6 @@
 // items follow their bundled href.
 
 import { useEffect, useMemo, useState } from "react"
-import Link from "next/link"
 import { AlertTriangle, ShieldAlert, Trophy, Sparkles, Calendar } from "lucide-react"
 import { useAppStore } from "@/lib/store"
 import type { PlayerCard, PlayerRank } from "@/types"
@@ -159,14 +158,11 @@ function NewsRow({ item, owned }: { item: NewsItem; owned: boolean }) {
   const playerRank = player?.rank as PlayerRank | undefined
   const rankAccent = playerRank ? RANK_COLORS[playerRank].text : null
 
-  // Resolve the destination. Player-driven items deep-link to the
-  // marketplace search; seasonal items use their bundled href.
-  const href = item.type === "seasonal"
-    ? item.seasonalHref ?? "/"
-    : player
-      ? `/marketplace?q=${encodeURIComponent(player.shortName)}`
-      : "/"
-
+  // Read-only by design — the News tab surfaces what's happening,
+  // it doesn't navigate. Users see a headline, then act elsewhere
+  // (marketplace search, /team, etc) on their own. Composing the
+  // headline string handles seasonal (canned) and player-driven
+  // (ownership-aware) cases uniformly.
   const headline = item.type === "seasonal"
     ? item.seasonalHeadline ?? ""
     : player
@@ -175,10 +171,7 @@ function NewsRow({ item, owned }: { item: NewsItem; owned: boolean }) {
 
   return (
     <li>
-      <Link
-        href={href}
-        className="block bg-card border border-card-border rounded-md hover:bg-surface-elevated transition-colors"
-      >
+      <div className="bg-card border border-card-border rounded-md">
         <div className="flex items-start gap-3 p-3">
           <span
             className={cn(
@@ -207,7 +200,7 @@ function NewsRow({ item, owned }: { item: NewsItem; owned: boolean }) {
             )}
           </div>
         </div>
-      </Link>
+      </div>
     </li>
   )
 }

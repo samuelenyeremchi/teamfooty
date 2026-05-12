@@ -270,14 +270,17 @@ describe("classifyMatchday", () => {
     expect(classifyMatchday(2)).toBe("group")
     expect(classifyMatchday(3)).toBe("group")
   })
-  it("buckets knockout (4-8) as 'knockout'", () => {
+  it("buckets knockout (4-9) as 'knockout'", () => {
+    // 4=R32, 5=R16, 6=QF, 7=SF, 8=3rd place, 9=Final.
+    // The 9-matchday model accommodates the 3rd-place playoff.
     expect(classifyMatchday(4)).toBe("knockout")
     expect(classifyMatchday(5)).toBe("knockout")
     expect(classifyMatchday(8)).toBe("knockout")
+    expect(classifyMatchday(9)).toBe("knockout")
   })
   it("returns 'unknown' for out-of-range or non-finite", () => {
     expect(classifyMatchday(0)).toBe("unknown")
-    expect(classifyMatchday(9)).toBe("unknown")
+    expect(classifyMatchday(10)).toBe("unknown")
     expect(classifyMatchday(-1)).toBe("unknown")
     expect(classifyMatchday(NaN)).toBe("unknown")
     expect(classifyMatchday(Infinity)).toBe("unknown")

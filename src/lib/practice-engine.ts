@@ -1,120 +1,288 @@
-// Practice tournament engine — continuous WC '26 warmup matches that
-// run from May until June 11 kickoff. Generates 24 matches per day in
-// two 12-match slots 6 hours apart, with all 48 qualified nations
-// playing each other exactly once across the full 47-round schedule
-// (cyclic round-robin pairing).
+// Practice tournament engine — synthesises the WC '26-shaped
+// practice tournament that runs in the four-day window before each
+// of the two practice runs.
 //
-// Outputs match-shaped data identical to mock-tournament.ts so the
-// existing /api/cron/practice-tournament writer + scoring pipeline
-// run unchanged — match_scores rows, per-player stats, total_points,
-// then the recompute kicks competition_scores and dashboards update.
+// Shape: 9 matchdays compressed into 9 calendar days, kickoffs
+// staggered across 4 windows (12 / 15 / 18 / 21 UTC) for the busy
+// matchdays, fewer for SF / 3rd / Final. See PRACTICE_T1_SCHEDULE
+// in src/data/wc26-real-draw.ts for the canonical timing.
 //
-// Slot indexing (used by the cron as the "matchday" watermark since
-// the practice tournament has no formal matchdays):
-//   slot 0: startTime + 0 days, slot-A (12 matches)
-//   slot 1: startTime + 0 days, slot-B (next 12 matches, 6h later)
-//   slot 2: startTime + 1 day,  slot-A
-//   slot 3: startTime + 1 day,  slot-B
-//   ...
-//   slot 93: startTime + 46 days, slot-B  (round-robin complete)
+// Group stage uses the real FIFA draw (12 groups × 4 teams, fixtures
+// from WC26_GROUP_FIXTURES). Knockouts are bracketed from the
+// computed group standings — top 2 per group + 8 best 3rds → R32,
+// then standard winner-advances tree through R16 / QF / SF / 3rd /
+// Final. The 3rd-place playoff is built off the SF losers.
+//
+// Code conventions:
+//   * FIFA TLA internally (ARG, BRA…). Translation to/from ISO
+//     alpha-2 (seed nationalityCode) flows through fifaToIso /
+//     isoToFifa.
+//   * Pure functions only — no DB reads or writes. The cron orchestrates
+//     persistence; the engine just transforms data.
+//   * Stats generator targets the post-overhaul scoring spec
+//     (commit f0f7edb): ~14 fields actually consumed by active
+//     scorers; Opta-only fields stay at 0.
 
-import { calculateMatchPoints, type RawMatchStats } from "./scoring"
-import { ALL_PLAYERS } from "@/data/players"
+import "server-only"
+
 import type { Position } from "@/types"
+import { ALL_PLAYERS } from "@/data/players"
+import { calculateMatchPoints, type RawMatchStats } from "./scoring"
+import {
+  WC26_GROUPS,
+  WC26_GROUP_FIXTURES,
+  type GroupLetter,
+} from "@/data/wc26-real-draw"
+import { fifaToIso } from "./fifa-codes"
 
-const TOTAL_TEAMS = 48
-const MATCHES_PER_SLOT = 12
-const SLOTS_PER_ROUND = 2
-const TOTAL_ROUNDS = TOTAL_TEAMS - 1     // 47 — each team plays everyone else once
-export const TOTAL_PRACTICE_SLOTS = TOTAL_ROUNDS * SLOTS_PER_ROUND  // 94
-const SLOT_INTERVAL_MS = 6 * 60 * 60 * 1000   // 6h between same-day slots
-const ROUND_INTERVAL_MS = 24 * 60 * 60 * 1000 // 24h between rounds
+// ============================================================
+// Types
+// ============================================================
 
-export interface PracticeMatch {
-  id: string
-  slot: number
-  round: number
-  homeTeam: string        // FIFA TLA (BRA, ARG, etc.)
-  awayTeam: string
+export type KnockoutStageLabel = "R32" | "R16" | "QF" | "SF" | "3rd" | "F"
+
+export interface PracticeMatchData {
+  id: string                              // 'practice-md{N}-{HOME}-{AWAY}'
+  matchday: number                        // 1..9
+  stage: "group" | "knockout"
+  groupLetter: GroupLetter | null         // 'A'..'L' for group; null for KO
+  knockoutStage: KnockoutStageLabel | null
+  home: string                            // FIFA TLA
+  away: string
   homeGoals: number
   awayGoals: number
+  homeShootoutScore: number | null        // populated only when KO ends level
+  awayShootoutScore: number | null
+  kickoffUtc: Date
   playerStats: PracticePlayerStats[]
 }
 
 export interface PracticePlayerStats {
   playerId: string
   position: Position
-  stats: RawMatchStats
+  stats: RawMatchStats                    // 31-field row written to match_scores
+  points: number                          // Vicente's points pre-captain
+  opponentTla: string                     // FIFA TLA of the opponent
+}
+
+export interface GroupStanding {
+  teamFifa: string
+  group: GroupLetter
+  played: number
+  won: number
+  drawn: number
+  lost: number
+  goalsFor: number
+  goalsAgainst: number
+  goalDiff: number
   points: number
-  opponentTla: string
 }
 
-/** Deterministic team-code order — same FIFA TLAs we use everywhere
- *  else. Pulled from ALL_PLAYERS' distinct nationalityCodes so the
- *  practice schedule stays in sync with whatever roster is loaded.
- *  Falls back to a stable hardcoded list if the seed is empty. */
-function getTeamCodes(): string[] {
-  const fromSeed = Array.from(new Set(ALL_PLAYERS.map((p) => p.nationalityCode))).sort()
-  if (fromSeed.length === TOTAL_TEAMS) return fromSeed
-  // Fallback: hardcoded TLAs of the 48 confirmed qualifiers, alphabetical.
-  return [
-    "ALG", "ARG", "AUS", "AUT", "BEL", "BIH", "BRA", "CAN", "CIV", "COD",
-    "COL", "CPV", "CRO", "CUW", "CZE", "ECU", "EGY", "ENG", "ESP", "FRA",
-    "GER", "GHA", "HAI", "IRN", "IRQ", "JOR", "JPN", "KOR", "KSA", "MAR",
-    "MEX", "NED", "NOR", "NZL", "PAN", "PAR", "POR", "QAT", "RSA", "SCO",
-    "SEN", "SUI", "SWE", "TUN", "TUR", "URU", "USA", "UZB",
-  ]
+export interface KnockoutPairing {
+  home: string                            // FIFA TLA
+  away: string
+  stage: KnockoutStageLabel
 }
 
-/** Cyclic round-robin pairing. With 48 teams (even count), fix team
- *  0 and rotate the others. 47 rounds total, 24 pairings per round.
- *  Returns the 24 pairings for the given round (0-indexed). */
-function pairingsForRound(teams: string[], round: number): Array<[string, string]> {
-  const n = teams.length
-  const half = n / 2
-  // Build the rotated arrangement: position 0 stays fixed; positions
-  // 1..n-1 rotate by `round`.
-  const arrangement = [teams[0]]
-  for (let i = 0; i < n - 1; i++) {
-    const src = ((i + round) % (n - 1)) + 1
-    arrangement.push(teams[src])
+// ============================================================
+// Standings
+// ============================================================
+
+/** Compute group standings from played group-stage matches.
+ *  Returns one entry per team across all 12 groups (48 total). */
+export function computeGroupStandings(matches: PracticeMatchData[]): GroupStanding[] {
+  const acc: Record<string, GroupStanding> = {}
+  for (const [letter, teams] of Object.entries(WC26_GROUPS)) {
+    for (const tla of teams) {
+      acc[tla] = {
+        teamFifa: tla,
+        group: letter as GroupLetter,
+        played: 0, won: 0, drawn: 0, lost: 0,
+        goalsFor: 0, goalsAgainst: 0, goalDiff: 0, points: 0,
+      }
+    }
   }
-  const pairs: Array<[string, string]> = []
-  for (let i = 0; i < half; i++) {
-    pairs.push([arrangement[i], arrangement[n - 1 - i]])
+  for (const m of matches) {
+    if (m.stage !== "group") continue
+    const home = acc[m.home]
+    const away = acc[m.away]
+    if (!home || !away) continue
+    home.played++; away.played++
+    home.goalsFor    += m.homeGoals;  home.goalsAgainst += m.awayGoals
+    away.goalsFor    += m.awayGoals;  away.goalsAgainst += m.homeGoals
+    if (m.homeGoals > m.awayGoals) {
+      home.won++;  home.points += 3;  away.lost++
+    } else if (m.homeGoals < m.awayGoals) {
+      away.won++;  away.points += 3;  home.lost++
+    } else {
+      home.drawn++; home.points += 1
+      away.drawn++; away.points += 1
+    }
+  }
+  for (const s of Object.values(acc)) s.goalDiff = s.goalsFor - s.goalsAgainst
+  return Object.values(acc)
+}
+
+/** Sort: points desc, goal diff desc, goals for desc, team code asc. */
+function sortByMerit(rows: GroupStanding[]): GroupStanding[] {
+  return [...rows].sort((a, b) =>
+    b.points - a.points ||
+    b.goalDiff - a.goalDiff ||
+    b.goalsFor - a.goalsFor ||
+    a.teamFifa.localeCompare(b.teamFifa)
+  )
+}
+
+const GROUP_LETTERS: GroupLetter[] = ["A","B","C","D","E","F","G","H","I","J","K","L"]
+
+interface GroupedStandings {
+  winners: string[]      // 1st place from each group, A..L (FIFA TLAs)
+  runnersUp: string[]    // 2nd place
+  thirds: GroupStanding[]
+}
+
+function groupByPlace(all: GroupStanding[]): GroupedStandings {
+  const byGroup: Record<GroupLetter, GroupStanding[]> = {} as Record<GroupLetter, GroupStanding[]>
+  for (const s of all) (byGroup[s.group] = byGroup[s.group] ?? []).push(s)
+  for (const letter of GROUP_LETTERS) {
+    byGroup[letter] = sortByMerit(byGroup[letter] ?? [])
+  }
+  return {
+    winners:  GROUP_LETTERS.map((l) => byGroup[l][0]?.teamFifa).filter(Boolean) as string[],
+    runnersUp: GROUP_LETTERS.map((l) => byGroup[l][1]?.teamFifa).filter(Boolean) as string[],
+    thirds:   GROUP_LETTERS.map((l) => byGroup[l][2]).filter(Boolean) as GroupStanding[],
+  }
+}
+
+/** After MD3: which 32 teams advance vs which 16 go home.
+ *  Returns FIFA TLAs in both arrays.
+ *
+ *    Advancing (32) = 12 group winners + 12 runners-up + 8 best 3rds
+ *    Eliminated (16) = 4 worst 3rds + 12 fourth-placed teams */
+export function getEliminatedAfterGroupStage(
+  groupMatches: PracticeMatchData[],
+): { advancing: string[]; eliminated: string[] } {
+  const standings = computeGroupStandings(groupMatches)
+  const { winners, runnersUp, thirds } = groupByPlace(standings)
+  const sortedThirds = sortByMerit(thirds)
+  const advancingThirds = sortedThirds.slice(0, 8).map((s) => s.teamFifa)
+  const eliminatedThirds = sortedThirds.slice(8).map((s) => s.teamFifa)
+
+  // Fourths = every team minus winners + runnersUp + all-12-thirds.
+  const knownByPlace = new Set<string>([
+    ...winners, ...runnersUp, ...thirds.map((s) => s.teamFifa),
+  ])
+  const fourths = standings
+    .filter((s) => !knownByPlace.has(s.teamFifa))
+    .map((s) => s.teamFifa)
+
+  return {
+    advancing: [...winners, ...runnersUp, ...advancingThirds],
+    eliminated: [...eliminatedThirds, ...fourths],
+  }
+}
+
+// ============================================================
+// Bracket builders
+// ============================================================
+
+/** Build 16 R32 pairings from completed group standings.
+ *
+ *  Pairing scheme (deterministic; no group-letter conflicts):
+ *    8× (1st-place vs best-third)         — 1A vs T1, 1B vs T2, …, 1H vs T8
+ *    4× (1st-place vs runner-up, cross)   — 1I↔2J, 1J↔2I, 1K↔2L, 1L↔2K
+ *    4× (runner-up vs runner-up)          — 2A-2B, 2C-2D, 2E-2F, 2G-2H */
+export function buildR32Pairings(allStandings: GroupStanding[]): KnockoutPairing[] {
+  const { winners, runnersUp, thirds } = groupByPlace(allStandings)
+  const bestThirds = sortByMerit(thirds).slice(0, 8).map((s) => s.teamFifa)
+  const pairs: KnockoutPairing[] = []
+  for (let i = 0; i < 8; i++) pairs.push({ home: winners[i], away: bestThirds[i], stage: "R32" })
+  pairs.push({ home: winners[8],  away: runnersUp[9],  stage: "R32" })
+  pairs.push({ home: winners[9],  away: runnersUp[8],  stage: "R32" })
+  pairs.push({ home: winners[10], away: runnersUp[11], stage: "R32" })
+  pairs.push({ home: winners[11], away: runnersUp[10], stage: "R32" })
+  pairs.push({ home: runnersUp[0], away: runnersUp[1], stage: "R32" })
+  pairs.push({ home: runnersUp[2], away: runnersUp[3], stage: "R32" })
+  pairs.push({ home: runnersUp[4], away: runnersUp[5], stage: "R32" })
+  pairs.push({ home: runnersUp[6], away: runnersUp[7], stage: "R32" })
+  return pairs
+}
+
+/** Standard advancement: winners of round N pair up sequentially
+ *  for round N+1. The PRIOR round must be ordered by the bracket
+ *  index it was generated with so the tree stays consistent. */
+export function buildNextRoundPairings(
+  priorRound: PracticeMatchData[],
+  nextStage: "R16" | "QF" | "SF" | "F",
+): KnockoutPairing[] {
+  const winners = priorRound.map(matchWinner)
+  const pairs: KnockoutPairing[] = []
+  for (let i = 0; i < winners.length; i += 2) {
+    pairs.push({ home: winners[i], away: winners[i + 1], stage: nextStage })
   }
   return pairs
 }
 
-/** Pairings for one 12-match slot. slotInRound is 0 (first half) or
- *  1 (second half) — we split the 24 pairings of a round across the
- *  two daily slots. */
-function pairingsForSlot(slotIndex: number): Array<[string, string]> {
-  const round = Math.floor(slotIndex / SLOTS_PER_ROUND)
-  const slotInRound = slotIndex % SLOTS_PER_ROUND
-  const teams = getTeamCodes()
-  const allPairs = pairingsForRound(teams, round)
-  const start = slotInRound * MATCHES_PER_SLOT
-  return allPairs.slice(start, start + MATCHES_PER_SLOT)
+/** 3rd-place playoff = the two semifinal LOSERS. */
+export function build3rdPlacePairing(semifinals: PracticeMatchData[]): KnockoutPairing {
+  if (semifinals.length !== 2) throw new Error("3rd-place playoff needs exactly 2 SF results")
+  const losers = semifinals.map(matchLoser)
+  return { home: losers[0], away: losers[1], stage: "3rd" }
 }
 
-/** Scheduled wall-clock timestamp for a slot index. Used by the cron
- *  to decide which slots have come due. startTime is the moment the
- *  practice run was initialised. */
-export function scheduledTimeForSlot(startTime: number, slotIndex: number): number {
-  const round = Math.floor(slotIndex / SLOTS_PER_ROUND)
-  const slotInRound = slotIndex % SLOTS_PER_ROUND
-  return startTime + round * ROUND_INTERVAL_MS + slotInRound * SLOT_INTERVAL_MS
+function matchWinner(m: PracticeMatchData): string {
+  if (m.homeGoals > m.awayGoals) return m.home
+  if (m.awayGoals > m.homeGoals) return m.away
+  if (m.homeShootoutScore !== null && m.awayShootoutScore !== null) {
+    return m.homeShootoutScore > m.awayShootoutScore ? m.home : m.away
+  }
+  // Defensive: a knockout match should never resolve to neither
+  // a regulation winner nor a shootout. If it does, pick the home
+  // team rather than throwing — the cron will have already written
+  // the rows.
+  return m.home
 }
 
-function getTeamPlayers(teamCode: string): Array<{ id: string; position: Position }> {
-  // nationalityCode is ISO alpha-2 in our seed; TLAs are FIFA
-  // 3-letter codes. Need to map. Pull from ALL_PLAYERS where
-  // nationalityCode = TLA. If our seed uses TLAs directly, this
-  // also works.
-  const matches = ALL_PLAYERS.filter((p) => p.nationalityCode === teamCode)
-  return matches.map((p) => ({ id: p.id, position: p.position }))
+function matchLoser(m: PracticeMatchData): string {
+  return matchWinner(m) === m.home ? m.away : m.home
 }
+
+// ============================================================
+// Starter selection
+// ============================================================
+
+/** Pick 11 starters for a team: 1 GK + 4 DEF + 4 MID + 2 FWD.
+ *  Seed roster sizes vary 22-51 per nation; this clips to the top
+ *  11 by rating with a per-matchday rotation so the same XI doesn't
+ *  play every game. Bench players don't generate match_scores rows. */
+function pickStarters(teamFifa: string, matchday: number): Array<{ id: string; position: Position }> {
+  const iso = fifaToIso(teamFifa)
+  if (!iso) return []
+
+  const roster = ALL_PLAYERS.filter((p) => p.nationalityCode === iso)
+  if (roster.length === 0) return []
+
+  // Per-bucket sort by rating then rotate by matchday so each MD
+  // freshens the lineup without scrambling order.
+  function bucket(pos: Position, count: number): Array<{ id: string; position: Position }> {
+    const sorted = roster.filter((p) => p.position === pos).sort((a, b) => b.rating - a.rating)
+    if (sorted.length === 0) return []
+    const shift = (matchday - 1) % Math.max(sorted.length, 1)
+    const rotated = [...sorted.slice(shift), ...sorted.slice(0, shift)]
+    return rotated.slice(0, Math.min(count, rotated.length)).map((p) => ({ id: p.id, position: pos }))
+  }
+
+  return [
+    ...bucket("GK",  1),
+    ...bucket("DEF", 4),
+    ...bucket("MID", 4),
+    ...bucket("FWD", 2),
+  ]
+}
+
+// ============================================================
+// Stat generation — post-overhaul fields only
+// ============================================================
 
 function randomScore(): number {
   const r = Math.random()
@@ -122,95 +290,168 @@ function randomScore(): number {
   if (r < 0.50) return 1
   if (r < 0.78) return 2
   if (r < 0.92) return 3
-  return Math.floor(Math.random() * 3) + 4
+  return Math.floor(Math.random() * 3) + 4  // 4-6
 }
 
 function generatePlayerStats(
-  playerId: string,
-  matchId: string,
-  position: Position,
-  teamGoals: number,
-  teamConceded: number,
+  playerId: string, matchId: string, position: Position,
+  teamGoals: number, teamConceded: number,
 ): RawMatchStats {
-  const minutes = Math.random() > 0.75 ? Math.floor(Math.random() * 30) + 30 : 90
-  if (minutes === 0) {
-    return emptyStats(playerId, matchId, position)
-  }
-  const goalChance = position === "FWD" ? 0.3 : position === "MID" ? 0.15 : position === "DEF" ? 0.05 : 0.01
-  const assistChance = position === "MID" ? 0.25 : position === "FWD" ? 0.15 : 0.05
-  const cleanSheet = teamConceded === 0 && minutes >= 60
+  // Starter minutes distribution: ~75% play the full 90, ~25% get
+  // subbed off between 45-89 mins. Bench players (not selected by
+  // pickStarters) don't get a row at all.
+  const minutes = Math.random() < 0.75 ? 90 : Math.floor(Math.random() * 45) + 45
+
+  // ---- Goals + assists, position-weighted per team goal ----
+  const goalChance =
+    position === "FWD" ? 0.30 :
+    position === "MID" ? 0.15 :
+    position === "DEF" ? 0.05 : 0.01
+  const assistChance =
+    position === "MID" ? 0.25 :
+    position === "FWD" ? 0.15 : 0.05
+
   let goals = 0
-  for (let i = 0; i < teamGoals; i++) if (Math.random() < goalChance) goals++
   let assists = 0
-  for (let i = 0; i < teamGoals; i++) if (Math.random() < assistChance) assists++
+  for (let i = 0; i < teamGoals; i++) {
+    if (Math.random() < goalChance)   goals++
+    if (Math.random() < assistChance) assists++
+  }
+
+  // ---- Penalty subset of goals — Cristiano's scorer needs this
+  // split to weight pens (2 pts) vs open-play (4 pts). Roughly 10%
+  // of scored goals are pens at top-flight level.
+  let penaltyGoals = 0
+  for (let i = 0; i < goals; i++) if (Math.random() < 0.10) penaltyGoals++
+
+  // ---- Discipline — Sergio's scoring depends entirely on these
+  const yellowCards = Math.random() < 0.15 ? 1 : 0
+  const redCards    = Math.random() < 0.02 ? 1 : 0
+  const ownGoals    = Math.random() < 0.02 ? 1 : 0
+
+  // ---- GK fields
+  const cleanSheet   = teamConceded === 0 && minutes >= 60
+  const saves        = position === "GK" ? Math.floor(Math.random() * 6) + (teamConceded > 0 ? 1 : 0) : 0
+  const penaltySaves = position === "GK" && Math.random() < 0.05 ? 1 : 0
+  const goalsConceded = position === "GK" ? teamConceded : 0
+
+  // ---- Defensive — Ngolo's + Vicente's DEF/MID + Sergio's neutral
+  const tacklesWon =
+    position === "DEF" ? Math.floor(Math.random() * 5) :
+    position === "MID" ? Math.floor(Math.random() * 3) :
+    position === "FWD" ? Math.floor(Math.random() * 1) : 0
+  const interceptions =
+    position === "DEF" ? Math.floor(Math.random() * 4) :
+    position === "MID" ? Math.floor(Math.random() * 2) : 0
+  const blocks =
+    position === "DEF" ? Math.floor(Math.random() * 3) :
+    position === "MID" ? Math.floor(Math.random() * 1) : 0
+
+  // ---- Creative / attacking — Lionel's + Vicente's MID/FWD
+  const keyPasses =
+    position === "MID" ? Math.floor(Math.random() * 4) :
+    position === "FWD" ? Math.floor(Math.random() * 3) :
+    position === "DEF" ? Math.floor(Math.random() * 1) : 0
+  const dribblesCompleted =
+    position === "FWD" ? Math.floor(Math.random() * 4) :
+    position === "MID" ? Math.floor(Math.random() * 3) :
+    position === "DEF" ? Math.floor(Math.random() * 1) : 0
+  const shotsOnTarget =
+    position === "FWD" ? Math.floor(Math.random() * 4) :
+    position === "MID" ? Math.floor(Math.random() * 2) : 0
+
+  const passCompletionPct = 65 + Math.floor(Math.random() * 30)  // 65-94
+
   return {
     playerId, matchId, position,
     minutesPlayed: minutes,
     goals, assists,
-    yellowCards: Math.random() < 0.15 ? 1 : 0,
-    redCards: Math.random() < 0.02 ? 1 : 0,
-    ownGoals: Math.random() < 0.02 ? 1 : 0,
+    yellowCards, redCards, ownGoals,
     cleanSheet,
-    saves: position === "GK" ? Math.floor(Math.random() * 6) + 1 : 0,
-    goalsConceded: position === "GK" ? teamConceded : 0,
-    penaltySaves: position === "GK" && Math.random() < 0.1 ? 1 : 0,
-    tacklesWon: position === "DEF" ? Math.floor(Math.random() * 5) : position === "MID" ? Math.floor(Math.random() * 3) : 0,
-    interceptions: position === "DEF" ? Math.floor(Math.random() * 4) : position === "MID" ? Math.floor(Math.random() * 2) : 0,
-    blocks: position === "DEF" ? Math.floor(Math.random() * 3) : 0,
-    clearances: position === "DEF" ? Math.floor(Math.random() * 6) : 0,
-    chancesCreated: position === "MID" ? Math.floor(Math.random() * 4) : position === "FWD" ? Math.floor(Math.random() * 2) : 0,
-    keyPasses: position === "MID" ? Math.floor(Math.random() * 3) : 0,
-    throughBalls: position === "MID" ? Math.floor(Math.random() * 2) : 0,
-    dribblesCompleted: position === "FWD" ? Math.floor(Math.random() * 4) : position === "MID" ? Math.floor(Math.random() * 3) : 0,
-    passCompletionPct: 70 + Math.floor(Math.random() * 25),
-    shotsOnTarget: position === "FWD" ? Math.floor(Math.random() * 4) : position === "MID" ? Math.floor(Math.random() * 2) : 0,
-    bigChancesMissed: position === "FWD" ? (Math.random() < 0.2 ? 1 : 0) : 0,
-    dribbledPast: position === "DEF" ? Math.floor(Math.random() * 3) : 0,
-    errorsLeadingToGoal: Math.random() < 0.03 ? 1 : 0,
-    manOfTheMatch: false,
+    saves, goalsConceded, penaltySaves,
+    tacklesWon, interceptions, blocks,
+    // ---- Opta-only fields: not in API-Football paid tier, and
+    // ---- the post-overhaul scorers don't read them. Generator
+    // ---- leaves them at 0 so the synthetic data mirrors what
+    // ---- the live provider will produce on real WC fixtures.
+    clearances: 0,
+    chancesCreated: 0,    // keyPasses absorbs the role in MID/FWD scoring
+    keyPasses,
+    throughBalls: 0,
+    dribblesCompleted,
+    passCompletionPct,
+    shotsOnTarget,
+    bigChancesMissed: 0,
+    dribbledPast: 0,
+    errorsLeadingToGoal: 0,
+    manOfTheMatch: false,  // set later at match scope
     goalsInBox: 0,
     goalsOutsideBox: 0,
     freekickGoals: 0,
-    penaltyGoals: 0,
+    penaltyGoals,
     bigChancesCreated: 0,
     goalLineClearances: 0,
   }
 }
 
-function emptyStats(playerId: string, matchId: string, position: Position): RawMatchStats {
-  return {
-    playerId, matchId, position,
-    minutesPlayed: 0,
-    goals: 0, assists: 0, yellowCards: 0, redCards: 0, ownGoals: 0,
-    cleanSheet: false, saves: 0, goalsConceded: 0, penaltySaves: 0,
-    tacklesWon: 0, interceptions: 0, blocks: 0, clearances: 0,
-    chancesCreated: 0, keyPasses: 0, throughBalls: 0, dribblesCompleted: 0,
-    passCompletionPct: 0, shotsOnTarget: 0, bigChancesMissed: 0,
-    dribbledPast: 0, errorsLeadingToGoal: 0, manOfTheMatch: false,
-    goalsInBox: 0, goalsOutsideBox: 0, freekickGoals: 0, penaltyGoals: 0,
-    bigChancesCreated: 0, goalLineClearances: 0,
-  }
-}
+// ============================================================
+// Match generator
+// ============================================================
 
-/** Generate one practice match between two teams. Picks the actual
- *  player roster for each team from ALL_PLAYERS (so practice scores
- *  flow back to user-owned cards) and synthesises per-player stats. */
-function generatePracticeMatch(home: string, away: string, slot: number, round: number): PracticeMatch {
+/** Generate a single match (team rosters, stats, scoreline).
+ *
+ *  For knockouts: scores are forced apart by tacking on a synthetic
+ *  shootout when regulation ends level. The shootout score is
+ *  written to the home/away_shootout_score columns; goals stay at
+ *  the regulation tally. */
+export function generateMatch(input: {
+  home: string
+  away: string
+  matchday: number
+  groupLetter: GroupLetter | null
+  knockoutStage: KnockoutStageLabel | null
+  kickoffUtc: Date
+}): PracticeMatchData {
+  const { home, away, matchday, groupLetter, knockoutStage, kickoffUtc } = input
   const homeGoals = randomScore()
   const awayGoals = randomScore()
-  const matchId = `practice-s${slot}-${home}-${away}`
-  const homePlayers = getTeamPlayers(home)
-  const awayPlayers = getTeamPlayers(away)
+
+  let homeShootoutScore: number | null = null
+  let awayShootoutScore: number | null = null
+  if (knockoutStage && homeGoals === awayGoals) {
+    // Penalty shootout: scores between 3-3 and 6-5 are realistic.
+    homeShootoutScore = Math.floor(Math.random() * 3) + 3
+    awayShootoutScore = Math.floor(Math.random() * 3) + 3
+    while (homeShootoutScore === awayShootoutScore) {
+      awayShootoutScore = Math.floor(Math.random() * 3) + 3
+    }
+  }
+
+  const matchId = `practice-md${matchday}-${home}-${away}`
+  const homePlayers = pickStarters(home, matchday)
+  const awayPlayers = pickStarters(away, matchday)
+
   const playerStats: PracticePlayerStats[] = []
   for (const p of homePlayers) {
     const stats = generatePlayerStats(p.id, matchId, p.position, homeGoals, awayGoals)
-    playerStats.push({ playerId: p.id, position: p.position, stats, points: calculateMatchPoints(stats), opponentTla: away })
+    playerStats.push({
+      playerId: p.id, position: p.position, stats,
+      points: calculateMatchPoints(stats),
+      opponentTla: away,
+    })
   }
   for (const p of awayPlayers) {
     const stats = generatePlayerStats(p.id, matchId, p.position, awayGoals, homeGoals)
-    playerStats.push({ playerId: p.id, position: p.position, stats, points: calculateMatchPoints(stats), opponentTla: home })
+    playerStats.push({
+      playerId: p.id, position: p.position, stats,
+      points: calculateMatchPoints(stats),
+      opponentTla: home,
+    })
   }
-  // Assign MOTM to the highest-points outfield player in the match.
+
+  // MOTM = highest Vicente's points in the match. The scoring engine
+  // no longer counts MOTM as a bonus, but composite cards / news
+  // strip / player detail still surface the flag if it's set.
   if (playerStats.length > 0) {
     let topIdx = 0
     let topPts = -Infinity
@@ -218,20 +459,64 @@ function generatePracticeMatch(home: string, away: string, slot: number, round: 
       if (playerStats[i].points > topPts) { topPts = playerStats[i].points; topIdx = i }
     }
     playerStats[topIdx].stats.manOfTheMatch = true
-    playerStats[topIdx].points = calculateMatchPoints(playerStats[topIdx].stats)
   }
-  return { id: matchId, slot, round, homeTeam: home, awayTeam: away, homeGoals, awayGoals, playerStats }
+
+  return {
+    id: matchId,
+    matchday,
+    stage: groupLetter ? "group" : "knockout",
+    groupLetter,
+    knockoutStage,
+    home, away,
+    homeGoals, awayGoals,
+    homeShootoutScore, awayShootoutScore,
+    kickoffUtc,
+    playerStats,
+  }
 }
 
-/** Generate the 12 matches for a given slot. Stable pairings (cyclic
- *  round-robin) but random per-match scores + per-player stats — so
- *  each cron tick produces different content even if the slot index
- *  is the same. (Idempotency at the cron level is enforced via the
- *  `last_advanced_matchday` watermark, so this is only called once
- *  per slot in practice.) */
-export function generatePracticeSlot(slotIndex: number): PracticeMatch[] {
-  if (slotIndex < 0 || slotIndex >= TOTAL_PRACTICE_SLOTS) return []
-  const round = Math.floor(slotIndex / SLOTS_PER_ROUND)
-  const pairs = pairingsForSlot(slotIndex)
-  return pairs.map(([home, away]) => generatePracticeMatch(home, away, slotIndex, round))
+// ============================================================
+// Convenience: matchday-level generation
+// ============================================================
+
+/** Generate every match for a given GROUP matchday (1, 2 or 3).
+ *  Returns 24 PracticeMatchData entries with kickoff timestamps
+ *  filled in by the caller via kickoffByIndex. */
+export function generateGroupMatchday(
+  matchday: 1 | 2 | 3,
+  kickoffByIndex: Date[],
+): PracticeMatchData[] {
+  const pairs = WC26_GROUP_FIXTURES.filter((f) => f.matchday === matchday)
+  if (kickoffByIndex.length < pairs.length) {
+    throw new Error(`generateGroupMatchday(${matchday}): need ${pairs.length} kickoffs, got ${kickoffByIndex.length}`)
+  }
+  return pairs.map((f, i) => generateMatch({
+    home: f.home,
+    away: f.away,
+    matchday,
+    groupLetter: f.group,
+    knockoutStage: null,
+    kickoffUtc: kickoffByIndex[i],
+  }))
+}
+
+/** Generate the matches for a KO matchday given the pairings and
+ *  kickoff timestamps. Pairings come from buildR32Pairings /
+ *  buildNextRoundPairings / build3rdPlacePairing. */
+export function generateKnockoutMatchday(
+  matchday: number,
+  pairings: KnockoutPairing[],
+  kickoffByIndex: Date[],
+): PracticeMatchData[] {
+  if (kickoffByIndex.length < pairings.length) {
+    throw new Error(`generateKnockoutMatchday(${matchday}): need ${pairings.length} kickoffs, got ${kickoffByIndex.length}`)
+  }
+  return pairings.map((p, i) => generateMatch({
+    home: p.home,
+    away: p.away,
+    matchday,
+    groupLetter: null,
+    knockoutStage: p.stage,
+    kickoffUtc: kickoffByIndex[i],
+  }))
 }

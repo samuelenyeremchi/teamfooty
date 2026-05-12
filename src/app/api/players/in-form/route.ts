@@ -18,6 +18,7 @@
 
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
+import { enforceRateLimit } from "@/lib/rate-limit"
 import { logger } from "@/lib/logger"
 
 export const dynamic = "force-dynamic"
@@ -30,6 +31,9 @@ interface MatchScoreRow {
 }
 
 export async function GET(req: NextRequest) {
+  const rl = await enforceRateLimit(req, "read")
+  if (rl) return rl
+
   const limit = Math.min(Math.max(Number(req.nextUrl.searchParams.get("limit")) || 10, 1), 50)
 
   const db = getServiceClient()

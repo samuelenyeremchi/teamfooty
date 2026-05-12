@@ -28,6 +28,7 @@
 
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
+import { enforceRateLimit } from "@/lib/rate-limit"
 import { logger } from "@/lib/logger"
 
 export const dynamic = "force-dynamic"
@@ -63,6 +64,9 @@ function valueFor(axis: Axis, row: MatchScoreRow): number {
 }
 
 export async function GET(req: NextRequest) {
+  const rl = await enforceRateLimit(req, "read")
+  if (rl) return rl
+
   const sp = req.nextUrl.searchParams
   const axisParam = (sp.get("axis") ?? "goals") as Axis
   if (!VALID_AXES.includes(axisParam)) {

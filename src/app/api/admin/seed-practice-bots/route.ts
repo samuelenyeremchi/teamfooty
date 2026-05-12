@@ -15,11 +15,15 @@
 // Idempotent on user-id collision; pass ?force=1 to wipe + reseed
 // (drops bot users + all their cards/squads/picks via cascade).
 //
-// Auth: ADMIN_SECRET header or ?secret= query param.
+// Auth: `x-admin-secret` header or `?secret=` query param, matching
+// ADMIN_API_SECRET (preferred) or CRON_SECRET (legacy). Uses the
+// canonical isAdminSecretValid helper so this route stays in lockstep
+// with every other /api/admin/* endpoint.
 
 import "server-only"
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
+import { isAdminSecretValid } from "@/lib/admin-auth"
 import { logger } from "@/lib/logger"
 import { generatePack } from "@/lib/pack-generator"
 import { pickBestForComp } from "@/lib/competition-heuristic"
@@ -30,12 +34,10 @@ import { randomUUID } from "node:crypto"
 export const maxDuration = 300
 
 function authorize(req: NextRequest): boolean {
-  const adminSecret = process.env.ADMIN_SECRET
-  if (!adminSecret) return false
   const header = req.headers.get("x-admin-secret")
-  if (header === adminSecret) return true
+  if (isAdminSecretValid(header)) return true
   const qs = req.nextUrl.searchParams.get("secret")
-  if (qs && qs === adminSecret) return true
+  if (isAdminSecretValid(qs)) return true
   return false
 }
 

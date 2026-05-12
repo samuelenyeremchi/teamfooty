@@ -350,8 +350,11 @@ export class ApiFootballProvider implements MatchDataProvider {
       }
     }
 
-    // MOTM = highest-rated player in the match. API-Football doesn't
-    // expose an explicit MOTM flag, so we derive from rating.
+    // MOTM derived from highest API-Football per-match rating. The
+    // scoring engine no longer reads this flag (MOTM bonus dropped —
+    // see scoring.ts) but the field stays populated so the DB column
+    // and downstream ledger increments remain coherent if a future
+    // admin tool wires real FIFA MOTM and revives the bonus.
     if (ratingByPlayerId.size > 0) {
       let topPlayerId: string | null = null
       let topRating = 0

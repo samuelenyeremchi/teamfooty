@@ -346,7 +346,7 @@ async function insertMatchScore(
 // played (minutes_played > 0). MOTM and knockout-stamp don't gate on
 // minutes since a benched MOTM is impossible and the qualification
 // stamp is squad-team-level, not minutes-level.
-async function updateLedgerForMatch(
+export async function updateLedgerForMatch(
   playerId: string,
   matchId: string,
   points: number,
@@ -473,7 +473,7 @@ async function updateLedgerForMatch(
 // Update ALL user scores based on their squad + match_scores.
 // Scoped to the WC 2026 competition — S26/27 will iterate per competition
 // and call this per scope instead of a single flat sweep.
-async function updateAllUserScores() {
+export async function updateAllUserScores() {
   if (!getDB()) return
 
   // Only squads in the WC 2026 competition score against WC match data.

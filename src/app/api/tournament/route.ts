@@ -39,9 +39,10 @@ export async function GET(req: NextRequest) {
   const bundle = getActiveTournament()
   const baseStandings = getStandings()
 
-  // ---- Active practice run discovery ----
+  // ---- Active practice run + tournament_state discovery ----
   const db = getServiceClient() ?? getAnonClient()
   const runMeta = await fetchActivePracticeRun(db)
+  const stateMeta = await fetchTournamentState(db, runMeta ? "wc2026-practice" : "wc2026")
   const practiceMatches = await fetchPracticeMatches(db)
 
   // ---- Merge practice matches into the bundle ----
@@ -56,8 +57,14 @@ export async function GET(req: NextRequest) {
   // ---- Build a basic knockout bracket from practice_matches ----
   const bracket = buildBracketFromPracticeMatches(practiceMatches)
 
-  // ---- Tournament label override (PRACTICE 1 / PRACTICE 2) ----
-  const tournament = applyPracticeLabel(bundle.tournament, runMeta?.label)
+  // ---- Tournament header override during practice ----
+  // When a practice run is active, swap the bundle's WC '26 metadata
+  // (name / dates / phase) for the practice run's. Without this the
+  // Fixtures page shows "Jun 11 - Jul 19" + phase "pre" during the
+  // May practice window — confusing because the label already reads
+  // "PRACTICE 1". Once practice ends, run row stays in DB but
+  // is_active=false; we fall back to the bundle's real-WC metadata.
+  const tournament = applyPracticeOverlay(bundle.tournament, runMeta, stateMeta)
 
   return NextResponse.json(
     {
@@ -83,6 +90,8 @@ export async function GET(req: NextRequest) {
 interface PracticeRunMeta {
   id: string
   label: string
+  startedAt: string | null
+  endsAt: string | null
 }
 
 async function fetchActivePracticeRun(
@@ -91,11 +100,54 @@ async function fetchActivePracticeRun(
   if (!db) return null
   const { data } = await db
     .from("practice_runs")
-    .select("id, label")
+    .select("id, label, started_at, ends_at")
     .eq("is_active", true)
     .maybeSingle()
   if (!data) return null
-  return { id: data.id as string, label: data.label as string }
+  return {
+    id: data.id as string,
+    label: data.label as string,
+    startedAt: (data.started_at as string | null) ?? null,
+    endsAt: (data.ends_at as string | null) ?? null,
+  }
+}
+
+// ---- tournament_state read ----
+//
+// Powers the Fixtures phase chip + countdown logic. Returns the
+// phase string from the DB (pre-start / group / ro32 / ro16 / qf /
+// sf / final / complete). Caller picks which row id to read based
+// on whether a practice run is active.
+
+import type { TournamentStatePhase } from "@/types/fixtures"
+
+const VALID_PHASES: TournamentStatePhase[] = [
+  "pre-start", "group", "ro32", "ro16", "qf", "sf", "final", "complete",
+]
+
+interface TournamentStateMeta {
+  phase: TournamentStatePhase
+}
+
+async function fetchTournamentState(
+  db: ReturnType<typeof getServiceClient>,
+  id: string,
+): Promise<TournamentStateMeta | null> {
+  if (!db) return null
+  const { data } = await db
+    .from("tournament_state")
+    .select("phase")
+    .eq("id", id)
+    .maybeSingle()
+  if (!data) return null
+  const raw = data.phase as string | null
+  // Defensive coerce — if DB carries an unexpected value, fall back
+  // to pre-start rather than letting it leak through and break the
+  // Tournament shape's enum.
+  const phase: TournamentStatePhase = VALID_PHASES.includes(raw as TournamentStatePhase)
+    ? (raw as TournamentStatePhase)
+    : "pre-start"
+  return { phase }
 }
 
 // ============================================================
@@ -257,20 +309,60 @@ function buildBracketFromPracticeMatches(rows: PracticeMatchRow[]): KnockoutNode
 }
 
 // ============================================================
-// Tournament label override
+// Tournament header overlay (label / dates / phase / countdown)
 // ============================================================
+//
+// When a practice run is active, swap the bundle's WC '26 metadata
+// for the practice run's. Specifically:
+//   - name / shortName → "WC '26 Practice 1" derived from the
+//     practice_runs.label "Pre-WC 2026 Practice T1"
+//   - startDate / endDate → practice_runs.started_at / ends_at
+//     (T1 runs May 16-24, not the bundle's Jun 11 - Jul 19)
+//   - phase → tournament_state.phase for the wc2026-practice row
+//     (pre-start / group / ro32 / ... / complete), so the chip
+//     stays accurate as the practice cron advances matchdays
+//   - nextKickoffAt → practice_runs.started_at when in future,
+//     null once practice MD1 has fired (then matches drive the UI)
+//
+// When NO practice run is active, fall back to the bundle's real-
+// WC metadata + the wc2026 tournament_state phase.
 
-function applyPracticeLabel(tournament: Tournament, label?: string): Tournament {
-  if (!label) return tournament
-  // practice_runs.label is the operator's plain-text run name (e.g.
-  // "Pre-WC 2026 Practice T1"). Surface a clean derivation: keep
-  // "WC '26 PRACTICE" prefix + append run number when found.
-  const runNumber = extractRunNumber(label)
+function applyPracticeOverlay(
+  tournament: Tournament,
+  run: PracticeRunMeta | null,
+  state: TournamentStateMeta | null,
+): Tournament {
+  const phase = state?.phase ?? tournament.phase
+
+  if (!run) {
+    return { ...tournament, phase, nextKickoffAt: null }
+  }
+
+  const runNumber = extractRunNumber(run.label)
   const suffix = runNumber ? ` ${runNumber}` : ""
+
+  const startDate = run.startedAt
+    ? run.startedAt.slice(0, 10)
+    : tournament.startDate
+  const endDate = run.endsAt
+    ? run.endsAt.slice(0, 10)
+    : tournament.endDate
+
+  // Countdown anchor: practice MD1 first kickoff (= started_at).
+  // null once it's in the past — at that point the Fixtures page
+  // shows live matches instead of a countdown.
+  const nextKickoffAt = run.startedAt && new Date(run.startedAt).getTime() > Date.now()
+    ? run.startedAt
+    : null
+
   return {
     ...tournament,
     name: `WC '26 Practice${suffix}`,
     shortName: `WC '26 PRACTICE${suffix}`,
+    startDate,
+    endDate,
+    phase,
+    nextKickoffAt,
   }
 }
 

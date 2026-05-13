@@ -51,11 +51,13 @@ export default function AppLayout({
       <Navbar />
 
       {/* Top bar clearance on mobile only (52px). Bottom tab bar clearance
-          on mobile only (90px including iOS safe-area). Desktop has no
+          matches the navbar's intrinsic height (56px tabs + dynamic
+          env(safe-area-inset-bottom)) so Android collapses to 56px
+          while iOS keeps its home-indicator buffer. Desktop has no
           top/bottom chrome — the sidebar alone governs horizontal layout. */}
       <main
         id="main-content"
-        className="flex-1 min-w-0 pt-[52px] md:pt-0 pb-[90px] md:pb-0"
+        className="flex-1 min-w-0 pt-[52px] md:pt-0 pb-[calc(56px+env(safe-area-inset-bottom))] md:pb-0"
       >
         {/* Sticky persistent lock countdown — renders only when within
             the visibility window (T-48h before MD1 + between rounds).

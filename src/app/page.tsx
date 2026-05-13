@@ -30,7 +30,7 @@ function HomeContent() {
         <OnboardingGate />
         <Sidebar />
         <Navbar />
-        <main id="main-content" className="flex-1 min-w-0 pt-[52px] md:pt-0 pb-[90px] md:pb-0">
+        <main id="main-content" className="flex-1 min-w-0 pt-[52px] md:pt-0 pb-[calc(56px+env(safe-area-inset-bottom))] md:pb-0">
           <Dashboard />
         </main>
       </div>

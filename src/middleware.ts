@@ -1,20 +1,25 @@
-// Request ID middleware + body-size cap.
+// Edge middleware: geofence + request-ID + body-size cap.
 //
-// Generates a short request correlation ID and attaches it to both the
-// upstream request headers (so route handlers can read it) and the
-// response headers (so support/observability tools can echo it back).
+// Three responsibilities, executed in order:
 //
-// An incoming `x-request-id` header is preserved — lets upstream
-// proxies or clients propagate their own trace IDs.
+//   1. Geofence — reject requests from jurisdictions where active
+//      enforcement makes operating risky (UK GC, French ANJ,
+//      German GlüNeuRStV, Dutch KSA), US states with DFS bans, and
+//      UN/EU/US/UK sanctions regions. Policy lives in
+//      lib/geo-block.ts so the ToS list and the runtime check
+//      can't drift. Blocked requests get redirected to /restricted
+//      with a small disclosure page.
 //
-// Also rejects oversized POST/PUT/PATCH bodies before any route handler
-// parses them. TeamFooty's actual route bodies top out around ~5KB
-// (squad saves, picks); 100KB is a generous ceiling that blocks
-// abusive payloads (someone trying to hand a 4MB JSON to a serverless
-// function to burn through the function-second budget) without
-// touching real traffic.
+//   2. Request correlation ID — generated (or preserved from
+//      x-request-id) and forwarded to route handlers + response
+//      headers for support/observability.
+//
+//   3. Body-size cap — header-only check on POST/PUT/PATCH. Real
+//      payloads top out around 5KB; 100KB blocks abuse without
+//      touching real traffic.
 
 import { NextRequest, NextResponse } from "next/server"
+import { geoPolicy, isExemptPath } from "@/lib/geo-block"
 
 const MAX_BODY_BYTES = 100 * 1024 // 100 KB
 
@@ -22,10 +27,46 @@ export function middleware(request: NextRequest) {
   const existing = request.headers.get("x-request-id")
   const requestId = existing && existing.length <= 64 ? existing : crypto.randomUUID()
 
-  // Body-size cap — header-only check (no body read). Edge runtime
-  // can't safely read + replay the body, so we trust content-length;
-  // chunked requests without the header bypass this and are caught
-  // by Vercel's platform default (4.5MB) instead.
+  // --- Geofence -------------------------------------------------
+  // Vercel sets x-vercel-ip-country and x-vercel-ip-country-region
+  // on every request. We trust those at the edge — spoofing them
+  // requires controlling our infrastructure. Local dev doesn't
+  // populate these, so the check is a no-op locally.
+  const country = request.headers.get("x-vercel-ip-country")
+  const region = request.headers.get("x-vercel-ip-country-region")
+  const pathname = request.nextUrl.pathname
+
+  if (!isExemptPath(pathname)) {
+    const policy = geoPolicy(country, region)
+    if (policy.blocked) {
+      // Browser navigations → redirect to /restricted page (so the
+      // user sees a disclosure, not a JSON blob). API calls get a
+      // JSON 451 so client code can show its own surface.
+      const isApi = pathname.startsWith("/api/")
+      if (isApi) {
+        return NextResponse.json(
+          {
+            error: "Service unavailable in your region",
+            code: "GEO_BLOCKED",
+            reason: policy.reason,
+          },
+          {
+            status: 451,
+            headers: { "x-request-id": requestId },
+          },
+        )
+      }
+      const restrictedUrl = new URL("/restricted", request.url)
+      if (policy.reason) restrictedUrl.searchParams.set("r", policy.reason)
+      return NextResponse.redirect(restrictedUrl, { status: 307 })
+    }
+  }
+
+  // --- Body-size cap -------------------------------------------
+  // Header-only check (no body read). Edge runtime can't safely
+  // read + replay the body, so we trust content-length; chunked
+  // requests without the header bypass this and are caught by
+  // Vercel's platform default (4.5MB) instead.
   const method = request.method
   if (method === "POST" || method === "PUT" || method === "PATCH") {
     const lenHeader = request.headers.get("content-length")
@@ -41,7 +82,7 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  // Forward the id to the route handler by cloning headers and re-emitting.
+  // --- Request ID ----------------------------------------------
   const requestHeaders = new Headers(request.headers)
   requestHeaders.set("x-request-id", requestId)
 

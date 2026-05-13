@@ -9,11 +9,10 @@ import { ForgeTab } from "@/components/profile/forge-tab"
 import { PortfolioBlock } from "@/components/profile/portfolio-block"
 import { ProfileCompMosaic } from "@/components/profile/comp-mosaic"
 import { EarningsSection } from "@/components/profile/earnings-section"
-import { PackOpening } from "@/components/pack/pack-opening"
 import { Button } from "@/components/ui/button"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Suspense, useState, useEffect } from "react"
-import { PlayerCard, Pack } from "@/types"
+import { PlayerCard } from "@/types"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { cn } from "@/lib/utils"
 import { ShareProfileButton } from "@/components/profile/share-profile-button"
@@ -35,55 +34,8 @@ function ProfilePageInner() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { isAuthenticated, login, isDemoMode } = useAuth()
-  const { hasClaimed, cards, squad, userPoints, userId, isSyncing, claimPack, openPack, currentPack } = useAppStore()
+  const { hasClaimed, cards, squad, userPoints, userId } = useAppStore()
   const [selectedCard, setSelectedCard] = useState<PlayerCard | null>(null)
-
-  // Pack opening state (merged from pack page)
-  const [showOpening, setShowOpening] = useState(false)
-  const [localPack, setLocalPack] = useState<Pack | null>(currentPack)
-  const [claiming, setClaiming] = useState(false)
-  const [mintStatus, setMintStatus] = useState<string | null>(null)
-
-  const handleClaim = async () => {
-    if (!isAuthenticated) { login(); return }
-    setClaiming(true)
-    setMintStatus("Generating your pack...")
-    try {
-      // If userId is still null (auth sync may not have finished), wait briefly and retry
-      if (!useAppStore.getState().userId) {
-        setMintStatus("Setting up your account...")
-        // Wait up to 5 seconds for auth sync to complete
-        for (let i = 0; i < 10; i++) {
-          await new Promise((r) => setTimeout(r, 500))
-          if (useAppStore.getState().userId) break
-        }
-      }
-      const result = await claimPack(authFetch)
-      if (result.success && result.pack) {
-        setLocalPack(result.pack)
-        setMintStatus(null)
-        setShowOpening(true)
-      } else {
-        setMintStatus(`Failed: ${result.error || "Unknown error"}`)
-        setTimeout(() => setMintStatus(null), 5000)
-      }
-    } catch (err) {
-      setMintStatus(`Error: ${err instanceof Error ? err.message : String(err)}`)
-      setTimeout(() => setMintStatus(null), 5000)
-    } finally {
-      setClaiming(false)
-    }
-  }
-
-  const handleOpenComplete = () => {
-    openPack()
-    setShowOpening(false)
-    setMintStatus(null)
-    // Mobile QA: the "Build Your Team" CTA in pack-opening is the pack's
-    // natural next step; staying on /profile made the button look broken.
-    // Route to /team so the click actually takes the user somewhere.
-    router.push("/team")
-  }
   const authFetch = useAuthFetch()
 
   const [balanceLoading, setBalanceLoading] = useState(true)
@@ -144,11 +96,7 @@ function ProfilePageInner() {
   }, [tabFromUrl])
 
   // Burn state moved into <ForgeTab/> — see src/components/profile/forge-tab.tsx
-
-  // Pack opening animation overlay
-  if (showOpening && localPack) {
-    return <PackOpening pack={localPack} onComplete={handleOpenComplete} />
-  }
+  // Pack claiming + opening lives on /shop now (single canonical surface).
 
   if (!isAuthenticated) {
     return (
@@ -296,9 +244,9 @@ function ProfilePageInner() {
       {/* To Do List */}
       <ProfileTodoList userId={userId} cards={cards} squad={squad} hasClaimed={hasClaimed} authFetch={authFetch} />
 
-      {/* Get started CTA — claim pack inline. Header stays in-card; the
-          redundant "one free per user" tagline + emoji were cut in the
-          Day 10 mobile pass. Pull-rate callouts give enough texture. */}
+      {/* Get started CTA — pack acquisition lives on /shop. Profile is
+          purely an inventory + identity surface; everything that smells
+          like "buy" or "claim" routes to the shop. */}
       {!hasClaimed && (
         <div className="bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/30 rounded-lg p-6 mb-8 text-center">
           <h3 className="text-xl font-black text-foreground mb-1">Claim your free pack</h3>
@@ -308,9 +256,8 @@ function ProfilePageInner() {
             <span className="text-purple-400 font-bold">8% Elite</span>
             <span className="text-blue-400 font-bold">25% First Team</span>
           </div>
-          {mintStatus && <p className="text-primary text-sm mb-3 animate-pulse">{mintStatus}</p>}
-          <Button onClick={handleClaim} disabled={claiming || isSyncing} size="lg">
-            {isSyncing ? "Setting up..." : claiming ? "Generating..." : "Claim pack"}
+          <Button onClick={() => router.push("/shop")} size="lg">
+            Go to Shop
           </Button>
         </div>
       )}

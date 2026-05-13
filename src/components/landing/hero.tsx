@@ -40,7 +40,7 @@ export function Hero() {
         {/* CTA buttons — sentence case across the board, primary CTA
             carries the pack-claim intent. */}
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mb-12">
-          <Link href="/profile">
+          <Link href="/shop">
             <Button size="lg" className="w-full sm:w-auto">
               Claim your free pack
             </Button>

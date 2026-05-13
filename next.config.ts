@@ -1,5 +1,15 @@
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+// Absolute path to this config file's directory. Used to pin
+// `turbopack.root` below — without it, Turbopack walks the
+// filesystem looking for the nearest lockfile and can latch onto
+// a stray `package-lock.json` in a parent dir (e.g. ~/), at which
+// point CSS resolution breaks because `tailwindcss` only exists
+// inside *this* project's node_modules.
+const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 
 // ---- Content-Security-Policy ----
 //
@@ -55,6 +65,13 @@ const securityHeaders = [
 ]
 
 const nextConfig: NextConfig = {
+  // Pin Turbopack's workspace root to this file's directory so a
+  // stray lockfile higher up in the filesystem (~/package-lock.json
+  // on a dev machine, monorepo parents, etc.) can't hijack module
+  // resolution and break `tailwindcss` / other CSS-side imports.
+  turbopack: {
+    root: projectRoot,
+  },
   async headers() {
     return [
       {

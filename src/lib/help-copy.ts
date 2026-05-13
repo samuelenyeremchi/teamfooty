@@ -97,6 +97,17 @@ const HELP_COPY: Record<string, HelpContent> = {
       "Recent sales tick as the marketplace fuels each comp's pool.",
     ],
   },
+  "how-to-play": {
+    title: "How to play",
+    intro: "Three-part overview of the TeamFooty economy.",
+    bullets: [
+      "Build & compete — claim a starter pack, build a squad across six competitions, score from real-match performance.",
+      "Earn $TF — closed-loop in-game currency. Daily streak, achievements, season rewards, Forge fortune.",
+      "Trade & cash out — Marketplace is user-to-user; operator takes 5% fee. Cards sell for USDC on Base.",
+      "Operator never pays cash for outcomes — that's the entire structural point.",
+    ],
+    link: { label: "Full game rules →", href: "/rules" },
+  },
   shop: {
     title: "Shop",
     intro: "Pack acquisition lives here. Free starter pack today; paid boosters launch Aug 22 with the 26/27 club season.",

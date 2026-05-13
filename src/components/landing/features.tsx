@@ -111,16 +111,18 @@ export function Features() {
           </div>
         </div>
 
-        {/* Per-comp prize pools — design spec round 4 §"Landing".
-            Each comp has its own prize pool, fed by 5% of every cash
-            trade (the marketplace charges 6% total: 5% to the pool,
-            1% platform). test-USDC during WC; real cash from S26/27. */}
+        {/* Per-comp $TF rewards pools. Each comp has its own pool, fed
+            by 5% of every cash marketplace trade converted at 777 $TF
+            per $1 USD. Distributed in $TF + exclusive non-tradable
+            cards to top finishers at season-end. Operator never pays
+            cash for outcomes — collectors realize cash value
+            user-to-user via the secondary marketplace. */}
         <div className="mt-20">
           <h3 className="font-display text-2xl sm:text-3xl font-bold text-foreground text-center mb-3 tracking-tight">
-            Prize pools
+            Rewards pools
           </h3>
           <p className="text-muted text-sm text-center max-w-md mx-auto mb-8">
-            Each competition has its own pool, fed by 5% of every cash trade. test-USDC payouts plus guaranteed packs and cards ahead of the 26/27 season.
+            Each competition has its own $TF rewards pool, fed by 5% of every cash marketplace trade. Top finishers split the pool plus exclusive limited cards at season-end.
           </p>
           <div className="max-w-md mx-auto bg-card border border-card-border rounded-lg overflow-hidden divide-y divide-card-border">
             {ACTIVE_COMPETITIONS.map((comp) => (
@@ -129,12 +131,12 @@ export function Features() {
                 className="flex items-center justify-between px-4 py-3"
               >
                 <span className="text-foreground text-sm font-semibold">{comp.name}</span>
-                <span className="serif tab text-text-secondary">$—</span>
+                <span className="serif tab text-text-secondary">— $TF</span>
               </div>
             ))}
           </div>
           <p className="text-muted text-xs text-center mt-4">
-            Real cash launches Season 26/27.
+            $TF is in-game currency (777 $TF = $1 store credit). Cards trade openly on the marketplace.
           </p>
         </div>
       </div>

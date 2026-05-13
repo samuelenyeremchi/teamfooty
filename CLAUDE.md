@@ -1,22 +1,23 @@
 @AGENTS.md
 
-# TeamFooty: World Cup 2026
+# TeamFooty
 
-> Fantasy football with tradeable player cards on Base L2.
-> Claim free packs. Build squads. Compete for exclusive cards.
+> Year-round fantasy football with tradeable player cards on Base L2.
+> Build squads across six competitions. Trade for fit. Forge upgrades.
 
 ## Project Summary
 
-TeamFooty is a fantasy football game for the 2026 FIFA World Cup (June 11 - July 19, 2026). Users claim free packs of 11 player cards, build squads of 8 starters in 1-3-3-1 formation, earn fantasy points from real match performance, and trade/barter cards on a marketplace.
+TeamFooty is a year-round fantasy football game. Users claim free packs of 11 player cards, build squads across six concurrent competitions (one lineup comp + five stat comps), earn fantasy points from real match performance, and trade/barter/forge cards on a built-in marketplace.
 
-**WC 2026 is "Season Zero" — non-cash.** Rewards are exclusive packs + guaranteed Elite cards, not money. Starting with the 2026/27 club season the Season Pool begins paying out cash to top performers (50% of marketplace fees). The $ value visible in-app during WC is a **preview** of the S26/27 mechanic — it accumulates but pays out in cards only.
+**$TF closed-loop currency.** All competition rewards are paid in $TF — a non-tradable, non-withdrawable in-game currency. 777 $TF = $1 USD display rate inside the in-app Store only (never redeemable for fiat through the operator). Users realize cash value the same way Topps / Panini / eBay-style collectors always have: by listing their pack-pulled cards on the open marketplace, where other users pay USD/USDC. The operator (TeamFooty) takes a 5% marketplace fee. **No operator-to-user fiat payouts anywhere in the loop.** This regulatory posture mirrors MFL on Flow ($3M+ ARR with 2 founders, unfunded) and sidesteps the operator-pays-cash-for-outcomes structure that UK GC is prosecuting Sorare over.
 
-**Fun over commerce.** Core loop is squad-building, spotting undervalued players, barter craft, and leaderboard competition (especially in private leagues). Marketplace fees fund the pool, not the point.
+**Fun over commerce.** Core loop is squad-building, spotting undervalued players, barter craft, Forge combines, and leaderboard competition (especially in private leagues). Marketplace fees fund the $TF rewards pool, not the point.
 
-5% fee on cash trades. 0% fee on barters. Cards are on-chain (Base L2 Sepolia for WC 2026, ERC-1155) but the UX hides all crypto — wallets via Privy, gas sponsored.
+5% fee on cash trades funds per-comp $TF rewards pools (fees × 777 = $TF accrued). 0% fee on barters. Cards are on-chain (Base L2, ERC-1155) but the UX hides all crypto — wallets via Privy, gas sponsored.
 
-**Launch target:** Late May 2026 (1-2 weeks before kickoff)
-**Build window:** April 7 - May 5, 2026 (4 weeks) + buffer to May 12-19
+**Launch target:** August 22, 2026 (Premier League kickoff — uninterrupted 10-month European club season runway through May 2027 PL finale + June UCL final, no mid-season AFCON disruption since AFCON 2027 runs summer 2027 post-season).
+
+**Why not WC 2026 launch:** 38-day window dominated by FIFA Rivals (Mythical Games, official FIFA license), EA FC International Cup, Panini (cultural moat), and FIFA Fantasy. Unlicensed silhouette product can't compete on emotional pull during the tournament. Better to soft-launch invite-only during WC for testing, real public launch Aug 22.
 
 ## Tech Stack
 
@@ -28,7 +29,8 @@ TeamFooty is a fantasy football game for the 2026 FIFA World Cup (June 11 - July
 | Auth + Wallets | Privy (embedded wallets, email/Google/Apple sign-in) |
 | Blockchain | Base Sepolia (ERC-1155), minting via viem |
 | Database | Supabase (Postgres + RPC transactions) |
-| Marketplace | Built-in (buy/sell/offers/barter — 5% fee funds prize pool) |
+| Marketplace | Built-in (buy/sell/offers/barter — 5% fee funds $TF rewards pool) |
+| In-game currency | $TF (closed-loop, non-tradable, non-withdrawable, 777:1 USD display peg) |
 | Sports Data | football-data.org (free tier — goals/assists/cards; other stats estimated) |
 | Hosting | Vercel |
 
@@ -77,24 +79,32 @@ src/
 
 ## Key Design Decisions
 
-1. **Built-in marketplace** — Custom marketplace with buy/sell/offers/barter. 5% fee on trades funds the prize pool. Cards can also be traded on OpenSea once minted on-chain (auto-indexed by OpenSea).
-2. **ERC-1155 not ERC-721** — Multiple copies of same player = 1155 is cleaner. Use thirdweb for contract deployment (pre-audited, free).
-3. **Privy for invisible crypto** — Users never see wallet addresses. Email/Google/Apple sign-in. Gas sponsored via Base Paymaster.
-4. **Supabase over custom backend** — Postgres + realtime subscriptions for live leaderboard/scoring. No custom WebSocket infra needed.
-5. **Card art Option A** — Template-based cards with silhouettes for MVP. Upgrade to AI-generated portraits post-launch.
-6. **Fixed 1-3-3-1 formation** — No formation flexibility. Simplifies game design. Defenders only in DEF slots, etc.
-7. **Captain = 1.5x points** — Simple high-impact strategic decision.
-8. **Weighted scoring** — Group stage 35%, Knockout 65%. Knockouts matter more.
+1. **$TF closed-loop currency** — Competition rewards paid in $TF, never fiat. $TF is non-tradable, non-withdrawable, only spendable in the in-app Store (packs, Forge tickets, tournament entries). 777 $TF = $1 USD store display rate. Users realize cash value by listing pack-pulled cards on the secondary marketplace (user-to-user), with TeamFooty taking 5% marketplace fee. This is the MFL-on-Flow regulatory shape — operator never pays cash for outcomes.
+2. **No token, ever** — $TF is not a token, not a coin, not on-chain. It's a server-side ledger entry. The collapse of FUN (Football.Fun, -60% from ATH in 4 months), MYTH (FIFA Rivals, -91-96% YoY), and FEVR (RealFevr, effectively dead) is the empirical evidence. MFL has no token and is the one quiet success.
+3. **Built-in marketplace** — Custom marketplace with buy/sell/offers/barter. 5% fee on cash trades funds per-comp $TF rewards pools (at 777:1). Barters 0% fee. Cards auto-indexed on OpenSea once minted on-chain.
+4. **ERC-1155 not ERC-721** — Multiple copies of same player = 1155 is cleaner. Use thirdweb for contract deployment (pre-audited, free).
+5. **Privy for invisible crypto** — Users never see wallet addresses. Email/Google/Apple sign-in. Gas sponsored via Base Paymaster. Dapper-style KYC trigger on first marketplace withdrawal above threshold.
+6. **Supabase over custom backend** — Postgres + realtime subscriptions for live leaderboard/scoring. No custom WebSocket infra needed.
+7. **Card art** — AI-generated portraits + generated names + generic kits + real flags (MFL's recipe). Silhouettes only on placeholder/coming-soon SKUs. Real player likeness avoided to sidestep FIFPRO / league licensing.
+8. **Forge tickets as TF sinks** — Wood/Bronze/Silver tickets (1,554 / 11,655 / 77,700 $TF) match Squad/First-Team/Elite weights in the existing combine logic. Tickets are combine-only (never standalone-redeemable for a specific card), preserving chance-based outcomes throughout the TF → asset transformation chain.
+9. **Fixed 1-3-3-1 formation** — No formation flexibility. Simplifies game design. Defenders only in DEF slots, etc.
+10. **Captain = 1.5x points** — Simple high-impact strategic decision.
+11. **Weighted scoring** — During tournament play, knockouts > group stage. Adjustable per-comp.
+12. **Geofencing from day one** — UK, France, Germany, Netherlands blocked at IP level (active enforcement on real-world-fantasy-with-cards under broad pool-betting theory). US DFS-restrictive states (NY, WA, ID, MT, HI) blocked. Sanctions list applies (Cuba/Iran/NK/Syria/Russia/Belarus).
 
 ## Game Rules Quick Reference
 
-- 1 free pack per user (11 cards, auto-opens after 2 hours)
+- 1 free starter pack per user (11 cards). Paid packs (Booster $9.99, Premium $49.99) ship for Aug 22 2026 launch.
 - Max 22 cards per user (prevents hoarding)
-- Squad: 8 starters + 3 bench, only starters earn points
+- Squad: 8 starters + 3 bench across 6 competitions, only starters earn points
 - Captain earns 1.5x points
-- 5% marketplace fee → 50% to prize pool, 50% platform revenue
-- Prize pool: 10% after group stage, 90% after final
-- Post-group burn mechanic: burn eliminated team cards → get knockout team cards
+- 5% marketplace fee on cash trades. **All of it** converts to $TF at the 777:1 rate and accrues to per-comp rewards pools. (Platform revenue is the fee itself measured in USD; routing it to the pool is the regulatory shield — operator never holds cash earmarked as prize money.)
+- 0% fee on barters (card-for-card swaps)
+- Rewards distributed at season-end in $TF + exclusive non-tradable cards. No fiat payouts ever.
+- $TF earn surfaces: daily sign-in streak (100 → 2000 $TF curve over 30 days), achievements (one-time + repeatable, see migration 069 seeded catalog), competition leaders (top finishers split per-comp pool), tournament placements, Forge fortune (random bonus drops on burns).
+- $TF spend surfaces: packs (in Store at USD price OR $TF price), Forge tickets (Wood 1,554 / Bronze 11,655 / Silver 77,700), tournament entry fees.
+- Forge tickets are combine-only inputs (no standalone redemption). Wood=1, Bronze=3, Silver=8 weight (matches Squad/FT/Elite card weights in `src/app/api/burn/route.ts:17`). No World-Class ticket — Forge combine logic already blocks WC inputs.
+- Post-group burn mechanic still active during tournament play: burn eliminated team cards → chance at advancing-team cards.
 
 ## Scoring System
 

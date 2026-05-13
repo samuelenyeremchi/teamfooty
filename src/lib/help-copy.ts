@@ -27,13 +27,25 @@ const HELP_COPY: Record<string, HelpContent> = {
   },
   profile: {
     title: "Profile",
-    intro: "Your card collection, $TF balance, and per-comp stats.",
+    intro: "Your progression hub — $TF balance, streak, achievements, and per-comp standings.",
     bullets: [
-      "Card Portfolio = floor value of your owned cards at marketplace prices (real money — sell cards to realise it).",
-      "$TF Balance = in-game currency. 777 $TF ≈ $1 store credit. Spendable on packs, Forge tickets, tournament entries.",
+      "$TF Balance = in-game currency. Earned via daily streak, achievements, and season rewards.",
+      "Streak — sign in daily to extend; rewards ramp from 100 $TF on day 1 to 2,000 at day 30+.",
+      "Achievements unlock as you play — first pack, first squad, streak milestones, competition wins, etc.",
       "Toggle the comp dropdown to see your points, rank, and pool share per competition.",
-      "Combine cards in the Forge tab. Burn for a chance at a higher rank.",
+      "Cards + Forge live on the Cards tab now — this surface is identity and progression.",
     ],
+  },
+  cards: {
+    title: "Cards",
+    intro: "Your card collection and the Forge.",
+    bullets: [
+      "Card Portfolio = floor value of your owned cards at marketplace prices (real money — sell cards on the marketplace to realise it).",
+      "Cash = USDC trading balance for buying cards from other users. Deposit / Withdraw ship with Season 26/27.",
+      "Forge tab: combine 2-10 cards (or Forge tickets) for a chance at a higher-rank card. Burn down for guaranteed lower-rank pulls.",
+      "Forge tickets — Wood / Bronze / Silver — bought with $TF from the Shop, slot into combines as virtual cards.",
+    ],
+    link: { label: "Marketplace →", href: "/marketplace" },
   },
   team: {
     title: "Pick your squad",

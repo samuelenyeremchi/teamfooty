@@ -26,6 +26,7 @@ import {
   User as UserIcon,
   Trophy,
   Flame,
+  Layers,
   BookOpen,
   Phone,
   MessageSquare,
@@ -42,21 +43,27 @@ import { Button } from "./button"
 import { ThemeToggle } from "./theme-toggle"
 import { UserAvatar } from "./user-avatar"
 
+// Primary nav (top group on both desktop rail + mobile drawer).
+// Cards joined this group post-IA-pivot because asset management
+// is a high-frequency action — alongside Home / Market / Team /
+// Fixtures, not buried with the account-level YOU group.
 const primaryNav: { href: string; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
   { href: "/",            label: "Home",     Icon: HomeIcon },
   { href: "/marketplace", label: "Market",   Icon: Store },
   { href: "/team",        label: "Team",     Icon: FootballPitchIcon },
+  { href: "/cards",       label: "Cards",    Icon: Layers },
   { href: "/fixtures",    label: "Fixtures", Icon: CalendarDays },
 ]
 
-// Shop sits between Ranks and Forge — pack acquisition is a discrete
-// account-level surface, sibling to Profile / Ranks / Forge rather than
-// a primary-nav surface like Market or Team.
+// YOU group — account-level surfaces. Forge deep-links to
+// /cards?tab=forge (Forge no longer lives on /profile post-IA-
+// pivot; it followed Cards out). Profile is the progression hub
+// — achievements, streaks, rewards.
 const youNav: { href: string; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
-  { href: "/profile",           label: "Profile", Icon: UserIcon },
-  { href: "/leaderboard",       label: "Ranks",   Icon: Trophy },
-  { href: "/shop",              label: "Shop",    Icon: ShoppingBag },
-  { href: "/profile?tab=forge", label: "Forge",   Icon: Flame },
+  { href: "/profile",         label: "Profile", Icon: UserIcon },
+  { href: "/leaderboard",     label: "Ranks",   Icon: Trophy },
+  { href: "/shop",            label: "Shop",    Icon: ShoppingBag },
+  { href: "/cards?tab=forge", label: "Forge",   Icon: Flame },
 ]
 
 // Support + Feedback open a pre-filled mailto with the user's id +

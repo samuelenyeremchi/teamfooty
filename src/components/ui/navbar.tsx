@@ -13,7 +13,7 @@ import {
   Home as HomeIcon,
   Store,
   CalendarDays,
-  User as UserIcon,
+  Layers,
 } from "lucide-react"
 import { FootballPitchIcon } from "./icons/football-pitch"
 import { cn } from "@/lib/utils"
@@ -25,12 +25,17 @@ import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
 import { helpKeyForPathname } from "@/lib/help-key-for-pathname"
 
+// Mobile bottom-nav tabs. Five-tab cap matches the iOS / Android
+// sweet spot — anything beyond five gets cramped. Profile is no
+// longer in the bottom nav (post-IA-pivot it lives behind the
+// avatar tap → drawer); the slot it freed up is now Cards
+// (collection + Forge — your asset-management surface).
 const navItems: { href: string; label: string; Icon: React.ComponentType<{ className?: string; strokeWidth?: number }> }[] = [
   { href: "/",            label: "Home",     Icon: HomeIcon },
   { href: "/marketplace", label: "Market",   Icon: Store },
   { href: "/team",        label: "Team",     Icon: FootballPitchIcon },
   { href: "/fixtures",    label: "Fixtures", Icon: CalendarDays },
-  { href: "/profile",     label: "You",      Icon: UserIcon },
+  { href: "/cards",       label: "Cards",    Icon: Layers },
 ]
 
 export function Navbar() {

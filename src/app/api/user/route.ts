@@ -130,7 +130,7 @@ export async function POST(req: NextRequest) {
     // "user doesn't exist yet" here, not throw on empty.
     const { data: existing, error: selectErr } = await db
       .from("users")
-      .select("id, has_claimed_pack, display_name, avatar_url, total_points, group_stage_points, knockout_points, weighted_score, onboarding_completed_at, age_confirmed_at, tos_accepted_at")
+      .select("id, has_claimed_pack, display_name, avatar_url, total_points, group_stage_points, knockout_points, weighted_score, onboarding_completed_at, age_confirmed_at, tos_accepted_at, tf_balance")
       .eq("privy_id", privyId)
       .maybeSingle()
 
@@ -180,6 +180,10 @@ export async function POST(req: NextRequest) {
           knockout: existing.knockout_points,
           weighted: existing.weighted_score,
         },
+        // $TF in-game currency balance. Inlined here so auth-sync
+        // hydrates it on the same round-trip as everything else.
+        // Falls back to 0 for users predating migration 069.
+        tfBalance: Number(existing.tf_balance ?? 0),
       })
     }
 
@@ -215,6 +219,9 @@ export async function POST(req: NextRequest) {
       hasClaimed: false,
       onboardingCompleted: false,
       points: { total: 0, group: 0, knockout: 0, weighted: 0 },
+      // New users start with 0 $TF; first_signin achievement claim
+      // (sprint 3) credits them at sign-in.
+      tfBalance: 0,
     })
   } catch (err) {
     // Fallback for truly unexpected errors. Most expected error paths

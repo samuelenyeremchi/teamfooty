@@ -8,7 +8,8 @@ import { calculateSquadStrength } from "@/lib/scoring"
 import { getStarterSlotKeys } from "@/lib/formations"
 import { SeasonZeroBadge } from "@/components/ui/season-zero-badge"
 import type { PlayerCard } from "@/types"
-import { cn, formatCurrency } from "@/lib/utils"
+import { cn } from "@/lib/utils"
+import { TF_PER_USD, formatTf } from "@/lib/tf-display"
 
 interface CompSlideData {
   prizePool: number
@@ -216,7 +217,12 @@ function CompSlide({
         </div>
 
         <div className="border-t border-border-subtle pt-3 md:pt-4 grid grid-cols-2 gap-3">
-          <SlideStat label="Prize Pool" value={data ? formatCurrency(data.prizePool) : "—"} large />
+          {/* Rewards pool denominated in $TF (closed-loop in-game
+              currency). Underlying API field `prizePool` is the USD
+              accrual of marketplace fees; we display it in $TF via
+              the 777:1 display peg so users see the unit they'll
+              actually receive at season-end. */}
+          <SlideStat label="Rewards Pool" value={data ? formatTf(data.prizePool * TF_PER_USD, { compact: true }) : "—"} large />
           <SlideStat label="Active Mgrs" value={data && data.activeManagers > 0 ? data.activeManagers.toLocaleString() : "—"} large />
         </div>
         <div className="mt-2">

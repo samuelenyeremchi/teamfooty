@@ -17,7 +17,7 @@
 // Settings page.
 
 import { usePathname } from "next/navigation"
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 import { GuardedLink } from "./guarded-link"
 import {
   Home as HomeIcon,
@@ -26,33 +26,44 @@ import {
   User as UserIcon,
   Trophy,
   Flame,
+  Layers,
   BookOpen,
   Phone,
   MessageSquare,
   Settings as SettingsIcon,
-  X as XIcon,
+  ShoppingBag,
   LogOut,
 } from "lucide-react"
 import { FootballPitchIcon } from "./icons/football-pitch"
-import { cn, formatCurrency } from "@/lib/utils"
+import { cn } from "@/lib/utils"
 import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
-import { useDrawerPortfolio } from "@/lib/use-drawer-portfolio"
+import { formatTf } from "@/lib/tf-display"
 import { Button } from "./button"
 import { ThemeToggle } from "./theme-toggle"
 import { UserAvatar } from "./user-avatar"
 
+// Primary nav (top group on both desktop rail + mobile drawer).
+// Cards joined this group post-IA-pivot because asset management
+// is a high-frequency action — alongside Home / Market / Team /
+// Fixtures, not buried with the account-level YOU group.
 const primaryNav: { href: string; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
   { href: "/",            label: "Home",     Icon: HomeIcon },
   { href: "/marketplace", label: "Market",   Icon: Store },
   { href: "/team",        label: "Team",     Icon: FootballPitchIcon },
+  { href: "/cards",       label: "Cards",    Icon: Layers },
   { href: "/fixtures",    label: "Fixtures", Icon: CalendarDays },
 ]
 
+// YOU group — account-level surfaces. Forge deep-links to
+// /cards?tab=forge (Forge no longer lives on /profile post-IA-
+// pivot; it followed Cards out). Profile is the progression hub
+// — achievements, streaks, rewards.
 const youNav: { href: string; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
-  { href: "/profile",           label: "Profile", Icon: UserIcon },
-  { href: "/leaderboard",       label: "Ranks",   Icon: Trophy },
-  { href: "/profile?tab=forge", label: "Forge",   Icon: Flame },
+  { href: "/profile",         label: "Profile", Icon: UserIcon },
+  { href: "/leaderboard",     label: "Ranks",   Icon: Trophy },
+  { href: "/shop",            label: "Shop",    Icon: ShoppingBag },
+  { href: "/cards?tab=forge", label: "Forge",   Icon: Flame },
 ]
 
 // Support + Feedback open a pre-filled mailto with the user's id +
@@ -102,18 +113,30 @@ function SidebarBody({ surface }: SidebarBodyProps) {
   const { isAuthenticated, displayName, login, logout } = useAuth()
   const avatarUrl = useAppStore((s) => s.avatarUrl)
   const userId = useAppStore((s) => s.userId)
-  const portfolio = useDrawerPortfolio()
+  const tfBalance = useAppStore((s) => s.tfBalance)
 
   return (
     <>
       {isAuthenticated && (
+        // Avatar + display name row doubles as a "go to profile" link
+        // (Twitter/X-style header tap). Single $TF readout on the
+        // right — the sidebar is the at-a-glance "is my account
+        // alive?" surface, and the closed-loop currency is the
+        // primary signal there. Card portfolio + cash live on the
+        // profile, where the full three-cell breakdown gets the
+        // breathing room it needs.
         <div className="flex items-center gap-2.5 px-1">
-          <UserAvatar src={avatarUrl} name={displayName} size="sm" />
-          <span className="text-[13px] font-semibold text-text-primary truncate flex-1 min-w-0">
-            {displayName}
-          </span>
+          <GuardedLink
+            href="/profile"
+            className="flex items-center gap-2.5 flex-1 min-w-0 -m-1 p-1 rounded-md hover:bg-foreground/5 transition-colors"
+          >
+            <UserAvatar src={avatarUrl} name={displayName} size="sm" />
+            <span className="text-[13px] font-semibold text-text-primary truncate min-w-0">
+              {displayName}
+            </span>
+          </GuardedLink>
           <span className="mono tab text-[13px] text-primary shrink-0">
-            {portfolio ? formatCurrency(portfolio.total) : "—"}
+            {tfBalance != null ? formatTf(tfBalance, { compact: true }) : "—"}
           </span>
         </div>
       )}
@@ -221,10 +244,42 @@ function SidebarBody({ surface }: SidebarBodyProps) {
   )
 }
 
+// Minimum rightward drag (px) before a touch counts as a "swipe to
+// close" intent. Anything below this threshold is treated as a tap or
+// vertical scroll and the drawer stays open.
+const SWIPE_CLOSE_THRESHOLD = 60
+
 export function Sidebar() {
   const pathname = usePathname()
   const sidebarOpen = useAppStore((s) => s.sidebarOpen)
   const setSidebarOpen = useAppStore((s) => s.setSidebarOpen)
+
+  // Swipe-to-close gesture state. The drawer slides in from the right
+  // edge, so the closing motion is a rightward swipe — start X is
+  // recorded on touchstart and compared against the end X on
+  // touchend. Vertical scrolling is preserved (we never preventDefault
+  // on touchmove and we ignore swipes whose Y delta dominates X).
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null)
+  const onTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0]
+    if (!t) return
+    touchStartRef.current = { x: t.clientX, y: t.clientY }
+  }
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const start = touchStartRef.current
+    touchStartRef.current = null
+    if (!start) return
+    const end = e.changedTouches[0]
+    if (!end) return
+    const dx = end.clientX - start.x
+    const dy = Math.abs(end.clientY - start.y)
+    // Rightward swipe with horizontal dominance only — keeps vertical
+    // scrolls inside the drawer (long nav lists) from accidentally
+    // closing it.
+    if (dx > SWIPE_CLOSE_THRESHOLD && dx > dy * 1.5) {
+      setSidebarOpen(false)
+    }
+  }
 
   useEffect(() => {
     setSidebarOpen(false)
@@ -260,7 +315,12 @@ export function Sidebar() {
         <SidebarBody surface="desktop" />
       </aside>
 
-      {/* Mobile right-edge drawer. */}
+      {/* Mobile right-edge drawer. Close affordances:
+            - tap the dim overlay (the untouched left portion of the screen)
+            - swipe right anywhere on the drawer body
+            - press Escape (keyboard users / external input)
+            The dedicated X button has been removed — it ate header space
+            and duplicated affordances that already exist. */}
       {sidebarOpen && (
         <div
           className="md:hidden fixed inset-0 z-40 bg-black/70 backdrop-blur-sm"
@@ -278,17 +338,9 @@ export function Sidebar() {
           sidebarOpen ? "translate-x-0" : "translate-x-full",
         )}
         aria-label="Account menu"
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
       >
-        <div className="flex justify-end -mb-2">
-          <button
-            type="button"
-            onClick={() => setSidebarOpen(false)}
-            aria-label="Close menu"
-            className="w-9 h-9 -mr-1 flex items-center justify-center rounded-md text-muted hover:text-text-primary hover:bg-foreground/5"
-          >
-            <XIcon className="w-5 h-5" strokeWidth={2} />
-          </button>
-        </div>
         <SidebarBody surface="mobile" />
       </aside>
     </>

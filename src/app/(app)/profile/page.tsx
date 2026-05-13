@@ -1,28 +1,42 @@
 "use client"
 
+// /profile — the user's progression hub.
+//
+// Post-IA-pivot, Profile is *identity + progression*, not asset
+// inventory. Cards and Forge moved to /cards; what stays here:
+//
+//   1. Identity bar — avatar, display name, share button.
+//   2. TfBalanceBlock — $TF balance + streak position + achievements
+//      count. The "what have you earned" pane.
+//   3. ProfileCompMosaic — per-comp standings (Points / Cards / Pool /
+//      Tier), comp dropdown drives the figures.
+//   4. StreakDetail — milestone preview rail (Day 3/7/14/21/30 with
+//      $TF rewards).
+//   5. AchievementsGallery — unlocked vs locked tiles from the
+//      seeded catalog.
+//   6. EarningsSection — settlements history.
+//   7. RewardsTab — sealed reward packs (top-N tournament finishes).
+//
+// The legacy `?tab=forge` and `?tab=rewards` query params are
+// still honoured: `?tab=forge` redirects to /cards?tab=forge so
+// sidebar deep-links keep working without a 404; `?tab=rewards`
+// scrolls to the Rewards section.
+
 import { useAppStore } from "@/lib/store"
 import { useAuth } from "@/lib/auth"
-import { PlayerCardComponent } from "@/components/ui/player-card"
-import { CompositeCardModal } from "@/components/ui/composite-card-modal"
 import { RewardsTab } from "@/components/profile/rewards-tab"
-import { ForgeTab } from "@/components/profile/forge-tab"
-import { PortfolioBlock } from "@/components/profile/portfolio-block"
 import { ProfileCompMosaic } from "@/components/profile/comp-mosaic"
 import { EarningsSection } from "@/components/profile/earnings-section"
-import { PackOpening } from "@/components/pack/pack-opening"
+import { AchievementsGallery } from "@/components/profile/achievements-gallery"
+import { StreakDetail } from "@/components/profile/streak-detail"
+import { TfBalanceBlock } from "@/components/wallet/tf-balance-block"
 import { Button } from "@/components/ui/button"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Suspense, useState, useEffect } from "react"
-import { PlayerCard, Pack } from "@/types"
-import { useAuthFetch } from "@/lib/auth-fetch"
-import { cn } from "@/lib/utils"
+import { Suspense, useEffect } from "react"
 import { ShareProfileButton } from "@/components/profile/share-profile-button"
-import { ReferralPanel } from "@/components/profile/referral-panel"
 import { getStarterSlotKeys } from "@/lib/formations"
+import { UserAvatar } from "@/components/ui/user-avatar"
 
-// Exported wrapper — useSearchParams() needs a Suspense boundary for
-// Next.js to prerender correctly. The inner component contains all the
-// page logic so Suspense only surrounds the search-params read.
 export default function ProfilePage() {
   return (
     <Suspense fallback={null}>
@@ -34,151 +48,42 @@ export default function ProfilePage() {
 function ProfilePageInner() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { isAuthenticated, login, isDemoMode } = useAuth()
-  const { hasClaimed, cards, squad, userPoints, userId, isSyncing, claimPack, openPack, currentPack } = useAppStore()
-  const [selectedCard, setSelectedCard] = useState<PlayerCard | null>(null)
+  const { isAuthenticated, login, isDemoMode, displayName } = useAuth()
+  const { hasClaimed, cards, squad, userPoints, userId, avatarUrl } = useAppStore()
 
-  // Pack opening state (merged from pack page)
-  const [showOpening, setShowOpening] = useState(false)
-  const [localPack, setLocalPack] = useState<Pack | null>(currentPack)
-  const [claiming, setClaiming] = useState(false)
-  const [mintStatus, setMintStatus] = useState<string | null>(null)
-
-  const handleClaim = async () => {
-    if (!isAuthenticated) { login(); return }
-    setClaiming(true)
-    setMintStatus("Generating your pack...")
-    try {
-      // If userId is still null (auth sync may not have finished), wait briefly and retry
-      if (!useAppStore.getState().userId) {
-        setMintStatus("Setting up your account...")
-        // Wait up to 5 seconds for auth sync to complete
-        for (let i = 0; i < 10; i++) {
-          await new Promise((r) => setTimeout(r, 500))
-          if (useAppStore.getState().userId) break
-        }
-      }
-      const result = await claimPack(authFetch)
-      if (result.success && result.pack) {
-        setLocalPack(result.pack)
-        setMintStatus(null)
-        setShowOpening(true)
-      } else {
-        setMintStatus(`Failed: ${result.error || "Unknown error"}`)
-        setTimeout(() => setMintStatus(null), 5000)
-      }
-    } catch (err) {
-      setMintStatus(`Error: ${err instanceof Error ? err.message : String(err)}`)
-      setTimeout(() => setMintStatus(null), 5000)
-    } finally {
-      setClaiming(false)
+  // Back-compat: any deep-link to /profile?tab=forge from older
+  // surfaces (sidebar nav before the swap, notification deep-links,
+  // bookmarks) should land on /cards now. Replace the URL so the
+  // user sees their forge state on the new route without a flash
+  // of profile content.
+  useEffect(() => {
+    if (searchParams.get("tab") === "forge") {
+      router.replace("/cards?tab=forge")
     }
-  }
-
-  const handleOpenComplete = () => {
-    openPack()
-    setShowOpening(false)
-    setMintStatus(null)
-    // Mobile QA: the "Build Your Team" CTA in pack-opening is the pack's
-    // natural next step; staying on /profile made the button look broken.
-    // Route to /team so the click actually takes the user somewhere.
-    router.push("/team")
-  }
-  const authFetch = useAuthFetch()
-
-  const [balanceLoading, setBalanceLoading] = useState(true)
-  const [claimingFaucet, setClaimingFaucet] = useState(false)
-  const [faucetClaimed, setFaucetClaimed] = useState(false)
-  const [faucetMsg, setFaucetMsg] = useState<string | null>(null)
-
-
-  // Fetch balance (auth required)
-  useEffect(() => {
-    if (!userId) { setBalanceLoading(false); return }
-    setBalanceLoading(true)
-    authFetch(`/api/balance?userId=${userId}`)
-      .then((r) => r.json())
-      .then((d) => {
-        // balance value not surfaced anywhere yet; only the loading state matters
-        setFaucetClaimed(Boolean(d.faucetClaimed))
-      })
-      .catch(() => {})
-      .finally(() => setBalanceLoading(false))
-  }, [userId, authFetch])
-
-  const handleClaimFaucet = async () => {
-    if (!userId || faucetClaimed) return
-    setClaimingFaucet(true)
-    setFaucetMsg(null)
-    try {
-      const res = await authFetch("/api/balance", {
-        method: "POST",
-        body: JSON.stringify({ action: "faucet", userId }),
-      })
-      const data = await res.json()
-      if (data.success) {
-        
-        setFaucetClaimed(true)
-        setFaucetMsg("$100 claimed! (one-time Season Zero grant)")
-      } else {
-        setFaucetMsg(data.error || "Failed to claim")
-      }
-    } catch { setFaucetMsg("Network error") }
-    setClaimingFaucet(false)
-    setTimeout(() => setFaucetMsg(null), 3000)
-  }
-
-  // Tab is driven off ?tab=forge|rewards so the sidebar "Card Forge"
-  // link, the /burn redirect, and the reward_queued notification deep
-  // link all land on the right tab. useSearchParams is reactive —
-  // /profile → /profile?tab=rewards updates the URL without
-  // remounting, and this hook picks the change up so the tab
-  // switches in place.
-  const tabFromUrl: "collection" | "rewards" | "forge" =
-    searchParams.get("tab") === "forge" ? "forge" :
-    searchParams.get("tab") === "rewards" ? "rewards" :
-    "collection"
-  const [profileTab, setProfileTab] = useState<"collection" | "rewards" | "forge">(tabFromUrl)
-  useEffect(() => {
-    setProfileTab(tabFromUrl)
-  }, [tabFromUrl])
-
-  // Burn state moved into <ForgeTab/> — see src/components/profile/forge-tab.tsx
-
-  // Pack opening animation overlay
-  if (showOpening && localPack) {
-    return <PackOpening pack={localPack} onComplete={handleOpenComplete} />
-  }
+  }, [searchParams, router])
 
   if (!isAuthenticated) {
     return (
       <div className="max-w-2xl mx-auto p-4 pt-20 text-center">
         <div className="text-6xl mb-6">&#128100;</div>
         <h2 className="text-3xl font-black text-foreground mb-4">Sign in</h2>
-        <p className="text-muted mb-8">Sign in to view your profile, cards, and stats.</p>
+        <p className="text-muted mb-8">Sign in to view your profile, achievements, and rewards.</p>
         <Button size="lg" onClick={login}>Sign in</Button>
       </div>
     )
   }
 
-  const starterSlots = getStarterSlotKeys(squad.formationId as string || "1-3-3-1")
+  const starterSlots = getStarterSlotKeys((squad.formationId as string) || "1-3-3-1")
   const squadAny = squad as Record<string, unknown>
-  const startersAssigned = starterSlots.filter((s) => squadAny[s] !== null && squadAny[s] !== undefined).length
-  const benchSlots = squad.bench as (string | null)[] || []
+  const startersAssigned = starterSlots.filter((s) => squadAny[s] != null).length
+  const benchSlots = (squad.bench as (string | null)[]) || []
   const benchFilled = benchSlots.filter(Boolean).length
-  const worldClassCount = cards.filter((c) => c.player.rank === "world-class").length
-  const eliteCount = cards.filter((c) => c.player.rank === "elite").length
-  const firstTeamCount = cards.filter((c) => c.player.rank === "first-team").length
-  const squadPlayerCount = cards.filter((c) => c.player.rank === "squad-player").length
 
   return (
     <>
-      {/* ---- Profile top — Portfolio + comp-aware stats ---------------
-          Per design spec round 2: scrap profile-image + name header.
-          Portfolio + Cash elevated to top. Comp dropdown drives the
-          stats block below — Points / Cards / Pool / Tier swap based
-          on selected comp. Cards stays global (count is comp-agnostic);
-          everything else scopes per-comp. */}
+      {/* Identity bar + progression strip. Same hero background
+          treatment the pre-pivot Profile had, repurposed for the
+          progression-focused content. */}
       <div
         className="px-5 md:px-10 pt-5 md:pt-6 pb-6 border-b border-border-subtle"
         style={{
@@ -189,20 +94,24 @@ function ProfilePageInner() {
           `,
         }}
       >
-        {/* No username header. Demo-mode chip is the only header text;
-            share affordance moved into the Collection tab so the page
-            top stays clean. */}
-        {isDemoMode && (
-          <div className="mb-2 eyebrow">Demo mode</div>
-        )}
+        {/* Identity row — avatar, display name, share button.
+            Replaces the implicit "you're on your own profile"
+            inference with an explicit small header. */}
+        <div className="flex items-center gap-3 mb-5">
+          <UserAvatar src={avatarUrl} name={displayName} size="md" />
+          <div className="flex-1 min-w-0">
+            <p className="font-display text-xl md:text-2xl text-text-primary tracking-tight truncate">
+              {displayName ?? "Manager"}
+            </p>
+            {isDemoMode && <p className="eyebrow mt-0.5">Demo mode</p>}
+          </div>
+          <ShareProfileButton userId={userId} />
+        </div>
 
-        {/* Portfolio block — first thing on the page. Renders
-            Portfolio total + Cash side-by-side. */}
-        <PortfolioBlock />
+        {/* Progression strip — $TF balance + streak + achievements. */}
+        <TfBalanceBlock />
 
-        {/* Comp toggle — drives the stats mosaic below. Cards count
-            stays global (inventory size doesn't scope per-comp);
-            Points / Pool / Tier read from the selected comp. */}
+        {/* Per-comp standings mosaic — Points / Cards / Pool / Tier. */}
         <div className="mt-5 md:mt-7">
           <ProfileCompMosaic
             cards={cards}
@@ -211,216 +120,47 @@ function ProfilePageInner() {
             userPoints={userPoints}
           />
         </div>
+      </div>
 
-        {/* Tier card removed — Tier now lives inside ProfileCompMosaic
-            as one of the 4 cells, comp-aware. Mobile-only redundant
-            tile dropped per design spec round 2.
+      <div className="px-5 md:px-10 pt-6 pb-16 space-y-6 md:space-y-8">
 
-            Below: legacy stub kept until ProfileCompMosaic is verified
-            in production. Gated `false` so it doesn't render. */}
-        {false && (
-        <div
-          className="md:hidden mt-5 rounded-lg border p-4"
-          style={{
-            background: "linear-gradient(180deg, rgba(34,197,94,0.1) 0%, var(--surface-raised) 60%)",
-            borderColor: "rgba(34,197,94,0.2)",
-          }}
-        >
-          <div className="flex items-baseline justify-between">
-            <div>
-              <div className="eyebrow" style={{ color: "var(--brand)" }}>
-                Season Pool · Your tier
-              </div>
-              <h3 className="font-display text-[18px] mt-1 leading-tight">
-                Tier III · 2 Elite cards
-              </h3>
-            </div>
-            <span
-              className="mono text-[11px] font-medium px-2 py-0.5 rounded-full"
-              style={{
-                background: "var(--brand-soft)",
-                color: "var(--brand)",
-                letterSpacing: "0.04em",
-              }}
-            >
-              TOP 12%
-            </span>
-          </div>
-          <div className="mt-3.5">
-            <div
-              className="w-full h-1.5 rounded-[3px] overflow-hidden"
-              style={{ background: "var(--surface-elevated)" }}
-            >
-              <div
-                className="h-full"
-                style={{
-                  width: "68%",
-                  background: "linear-gradient(90deg, var(--brand) 0%, var(--rank-worldclass) 100%)",
-                }}
-              />
-            </div>
-            <div className="flex items-baseline justify-between mt-2">
-              <span className="mono text-[10px] text-muted tracking-[0.06em]">
-                68% TO TIER II
-              </span>
-              <span className="mono text-[10px] text-text-secondary">
-                Needs · 356 pts
-              </span>
-            </div>
-          </div>
-        </div>
-        )}
-
-        {/* Faucet + demo banner — kept below the mosaic so the hero itself
-            stays clean; faucet is a one-time onboarding action. */}
-        {!balanceLoading && !faucetClaimed && (
-          <div className="mt-4 flex items-center gap-3">
-            <Button size="sm" variant="outline" onClick={handleClaimFaucet} disabled={claimingFaucet}>
-              {claimingFaucet ? "Claiming..." : "Claim $100 faucet"}
+        {/* Empty-state nudge for users with no cards yet — they're
+            on Profile but haven't started playing. Route them to
+            Shop to claim. */}
+        {!hasClaimed && (
+          <div className="bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/30 rounded-lg p-6 text-center">
+            <h3 className="text-xl font-black text-foreground mb-1">Start playing</h3>
+            <p className="text-muted text-sm mb-4">Claim your free pack to unlock achievements and start earning $TF.</p>
+            <Button onClick={() => router.push("/shop")} size="lg">
+              Go to Shop
             </Button>
-            {faucetMsg && <p className="text-primary text-xs">{faucetMsg}</p>}
           </div>
         )}
-      </div>
 
-    <div className="px-5 md:px-10 pt-6 pb-16">
+        {/* Streak detail + Achievements gallery. The two progression
+            surfaces that didn't exist pre-pivot. */}
+        <StreakDetail />
+        <AchievementsGallery />
 
-      {/* Earnings — settlement payout history. Lifted above the To Do
-          list so the headline number is the first thing past the
-          standing block. Empty pre-tournament; populates as
-          group / final settle. */}
-      <div className="mb-7">
+        {/* Earnings — settlement payout history (in $TF). Empty
+            pre-tournament; populates as comps settle. */}
         <EarningsSection />
-      </div>
 
-      {/* To Do List */}
-      <ProfileTodoList userId={userId} cards={cards} squad={squad} hasClaimed={hasClaimed} authFetch={authFetch} />
-
-      {/* Get started CTA — claim pack inline. Header stays in-card; the
-          redundant "one free per user" tagline + emoji were cut in the
-          Day 10 mobile pass. Pull-rate callouts give enough texture. */}
-      {!hasClaimed && (
-        <div className="bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/30 rounded-lg p-6 mb-8 text-center">
-          <h3 className="text-xl font-black text-foreground mb-1">Claim your free pack</h3>
-          <p className="text-muted text-sm mb-4">11 random player cards — enough to build a full team.</p>
-          <div className="flex justify-center gap-4 text-xs text-muted mb-4">
-            <span className="text-yellow-400 font-bold">2% World Class</span>
-            <span className="text-purple-400 font-bold">8% Elite</span>
-            <span className="text-blue-400 font-bold">25% First Team</span>
-          </div>
-          {mintStatus && <p className="text-primary text-sm mb-3 animate-pulse">{mintStatus}</p>}
-          <Button onClick={handleClaim} disabled={claiming || isSyncing} size="lg">
-            {isSyncing ? "Setting up..." : claiming ? "Generating..." : "Claim pack"}
-          </Button>
-        </div>
-      )}
-
-      {/* Tab switcher — Collection / Forge / Rewards. Forge sits in
-          the middle because it's the always-on inventory action;
-          Rewards is end-of-tournament content that's empty most of
-          the year, so trailing position avoids it pulling attention
-          when there's nothing to claim. */}
-      {cards.length > 0 && (
-        <div className="flex gap-1 bg-card border border-card-border rounded-md p-1 mb-6">
-          <button onClick={() => setProfileTab("collection")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", profileTab === "collection" ? "bg-primary text-brand-foreground" : "text-muted hover:text-foreground")}>
-            Collection
-          </button>
-          <button onClick={() => setProfileTab("forge")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", profileTab === "forge" ? "bg-red-600 text-foreground" : "text-muted hover:text-foreground")}>
-            Forge
-          </button>
-          <button onClick={() => setProfileTab("rewards")} className={cn("flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all", profileTab === "rewards" ? "bg-primary text-brand-foreground" : "text-muted hover:text-foreground")}>
+        {/* Rewards — sealed packs from finished tournaments. Empty
+            until distribute-prizes runs after a tournament final;
+            claimed packs land here and stay sealed until next
+            season's kickoff. */}
+        <section className="bg-card border border-card-border rounded-lg p-5 md:p-6">
+          <h2 className="font-display text-xl md:text-2xl text-text-primary tracking-tight mb-3">
             Rewards
-          </button>
-        </div>
-      )}
-
-      {/* Collection tab */}
-      {profileTab === "collection" && cards.length > 0 && (
-        <div className="mb-8">
-          {/* Heading row: rank-count chips on the left, Share on the
-              right. The "Your Collection" title was dropped — the
-              cards grid below makes the surface obvious, so the title
-              was just chrome eating real estate. */}
-          <div className="flex items-center justify-between mb-3 gap-2">
-            <div className="flex gap-1.5 text-[10px] sm:text-xs overflow-x-auto min-w-0">
-              {worldClassCount > 0 && (
-                <span className="bg-yellow-500/10 text-yellow-400 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg font-bold whitespace-nowrap">
-                  {worldClassCount} WC
-                </span>
-              )}
-              {eliteCount > 0 && (
-                <span className="bg-purple-500/10 text-purple-400 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg font-bold whitespace-nowrap">
-                  {eliteCount} Elite
-                </span>
-              )}
-              {firstTeamCount > 0 && (
-                <span className="bg-blue-500/10 text-blue-400 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg font-bold whitespace-nowrap">
-                  {firstTeamCount} FT
-                </span>
-              )}
-              {squadPlayerCount > 0 && (
-                <span className="bg-slate-500/10 text-slate-400 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg font-bold whitespace-nowrap">
-                  {squadPlayerCount} SP
-                </span>
-              )}
-            </div>
-            <ShareProfileButton userId={userId} />
-          </div>
-
-          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2 sm:gap-3">
-            {[...cards]
-              .sort((a, b) => {
-                const order = { "world-class": 0, "elite": 1, "first-team": 2, "squad-player": 3 }
-                return order[a.player.rank] - order[b.player.rank]
-              })
-              .map((card, i) => (
-                <div key={card.id} className="card-reveal" style={{ animationDelay: `${i * 60}ms` }}>
-                  <PlayerCardComponent
-                    player={card.player}
-                    card={card}
-                    size="sm"
-                    isCaptain={squad.captainCardId === card.id}
-                    showPrice={card.isListed && card.listPrice != null}
-                    price={card.listPrice ?? undefined}
-                    onClick={() => setSelectedCard(card)}
-                  />
-                </div>
-              ))}
-          </div>
-
-          {/* Invite panel sits below the collection grid — the user's
-              cards are the primary thing to see when landing on /profile;
-              the growth pitch is secondary, deferred until after they've
-              looked at what they own. */}
-          {hasClaimed && (
-            <div className="mt-6">
-              <ReferralPanel userId={userId} />
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Card Forge tab */}
-      {profileTab === "forge" && cards.length > 0 && (
-        <ForgeTab cards={cards} userId={userId} />
-      )}
-
-      {/* Rewards tab — sealed packs from finished tournaments. Empty
-          by default until distribute-prizes runs after WC '26 final;
-          claimed packs land here and stay sealed until S26/27 kickoff.
-          Replaces the legacy Trade tab — offer/barter notifications
-          now flow through the navbar bell (notification-bell.tsx). */}
-      {profileTab === "rewards" && cards.length > 0 && (
-        <div className="mb-8">
+          </h2>
           <RewardsTab />
-        </div>
-      )}
+        </section>
 
-      {/* Contextual "edit squad" CTA — only shows when the user has cards
-          but hasn't finished assigning starters. Market + Ranks are in the
-          global navbar; duplicating them here was clutter per Day 10 QA. */}
-      {cards.length > 0 && startersAssigned < 8 && (
-        <div className="mb-20 sm:mb-0">
+        {/* If the user has cards but hasn't completed their squad,
+            steer them to /team. Same nudge that lived on the old
+            profile. */}
+        {cards.length > 0 && startersAssigned < 8 && (
           <Button
             variant="secondary"
             className="w-full"
@@ -428,190 +168,8 @@ function ProfilePageInner() {
           >
             {startersAssigned > 0 ? "Finish your squad →" : "Build your squad →"}
           </Button>
-        </div>
-      )}
-
-      {/* Card detail modal */}
-      {selectedCard && (
-        <CompositeCardModal
-          card={selectedCard}
-          onClose={() => setSelectedCard(null)}
-        />
-      )}
-
+        )}
       </div>
     </>
   )
 }
-
-// Mosaic stat — one cell of the hero stat strip. Eyebrow label +
-// italic-serif tabular value + optional sub line. Tones: brand (green)
-// Formation slot derivation moved to @/lib/formations (getStarterSlotKeys)
-// so client + server share one source of truth and can't drift.
-
-type TodoItem = { id: string; title: string; desc: string; link: string; priority: "urgent" | "high" | "low" }
-
-function ProfileTodoList({ userId, cards, squad, hasClaimed, authFetch }: {
-  userId: string | null
-  cards: PlayerCard[]
-  squad: Record<string, unknown>
-  hasClaimed: boolean
-  authFetch: ReturnType<typeof useAuthFetch>
-}) {
-  const [todos, setTodos] = useState<TodoItem[]>([])
-
-  useEffect(() => {
-    async function check() {
-      const items: TodoItem[] = []
-
-      // 1. Claim pack
-      if (!hasClaimed) {
-        items.push({ id: "pack", title: "Claim Your Free Pack", desc: "Get 11 player cards to start playing", link: "/profile", priority: "high" })
-      }
-
-      if (cards.length > 0) {
-        const formationId = (squad.formationId as string) || "1-3-3-1"
-        const starterSlots = getStarterSlotKeys(formationId)
-        const emptyStarters = starterSlots.filter((s) => !squad[s])
-        const benchSlots = (squad.bench as (string | null)[]) || []
-        const benchFilled = benchSlots.filter(Boolean).length
-
-        // 2. Incomplete starters
-        if (emptyStarters.length > 0) {
-          items.push({
-            id: "squad", title: "Complete Your Starting Lineup",
-            desc: `${emptyStarters.length} of ${starterSlots.length} starter slots empty (${formationId})`,
-            link: "/team", priority: "high",
-          })
-        }
-
-        // 3. Select captain
-        if (!squad.captainCardId) {
-          items.push({ id: "captain", title: "Select a Captain", desc: "Your captain earns 1.5x points — pick wisely!", link: "/team", priority: "high" })
-        }
-
-        // 4. Bench incomplete
-        if (benchFilled < 3) {
-          items.push({
-            id: "bench", title: "Fill Your Bench",
-            desc: `${benchFilled}/3 bench slots filled — subs protect you from injuries`,
-            link: "/team", priority: "low",
-          })
-        }
-
-        // 5. Check if assigned squad cards are still owned
-        // (card might have been sold/burned but squad slot still references it)
-        const myCardIds = new Set(cards.map((c) => c.id))
-        const missingStarters = starterSlots.filter((s) => {
-          const cardId = squad[s] as string | null
-          return cardId && !myCardIds.has(cardId)
-        })
-        if (missingStarters.length > 0) {
-          items.push({
-            id: "missing-starter", title: "Replace Missing Starters",
-            desc: `${missingStarters.length} starter${missingStarters.length > 1 ? "s" : ""} no longer in your collection`,
-            link: "/team", priority: "urgent",
-          })
-        }
-
-        const missingBench = benchSlots.filter((id) => id && !myCardIds.has(id))
-        if (missingBench.length > 0) {
-          items.push({
-            id: "missing-bench", title: "Replace Missing Bench Players",
-            desc: `${missingBench.length} bench player${missingBench.length > 1 ? "s" : ""} no longer in your collection`,
-            link: "/team", priority: "urgent",
-          })
-        }
-      }
-
-      // 6. Check barter offers for missing cards OR unread barter notifications
-      if (userId && cards.length > 0) {
-        try {
-          const res = await authFetch("/api/barter", {
-            method: "POST",
-            body: JSON.stringify({ action: "get-open-barters", userId }),
-          })
-          const data = await res.json()
-          const myOffers = (data.offers || []).filter((o: { proposer_id: string }) => o.proposer_id === userId)
-          const myCardIds = new Set(cards.map((c) => c.id))
-          let staleCount = 0
-          for (const offer of myOffers) {
-            const offeredIds: string[] = offer.offered_card_ids || []
-            if (offeredIds.some((id) => !myCardIds.has(id))) staleCount++
-          }
-          if (staleCount > 0) {
-            items.push({
-              id: "barter", title: "Update Barter Offers",
-              desc: `${staleCount} offer${staleCount > 1 ? "s" : ""} reference cards you no longer own`,
-              link: "/marketplace", priority: "urgent",
-            })
-          }
-        } catch {
-          // Non-critical — barter check failed, skip this todo item
-        }
-
-        // Also check for unread barter update notifications (cards burned/sold from active offers)
-        try {
-          const notifRes = await authFetch("/api/notifications?" + new URLSearchParams({ userId }))
-          const notifData = await notifRes.json()
-          const unreadBarter = (notifData.notifications || []).filter(
-            (n: { type: string; read: boolean }) => n.type === "barter_update" && !n.read
-          )
-          if (unreadBarter.length > 0) {
-            const latestMsg = unreadBarter[0]?.message || "A card was removed from your barter offer"
-            items.push({
-              id: "barter-update", title: "Review Barter Offer",
-              desc: latestMsg,
-              link: "/marketplace?tab=barter", priority: "urgent",
-            })
-          }
-        } catch {
-          // Non-critical
-        }
-      }
-
-      setTodos(items)
-    }
-
-    check()
-  }, [userId, cards, squad, hasClaimed, authFetch])
-
-  if (todos.length === 0) return null
-
-  return (
-    <div className="bg-card border border-card-border rounded-lg p-5 mb-8">
-      <div className="flex items-center gap-2 mb-3">
-        <span className="text-lg">&#9745;</span>
-        <h3 className="text-lg font-bold text-foreground">To Do</h3>
-        <span className="bg-primary/10 text-primary text-xs font-bold px-2 py-0.5 rounded-full">{todos.length}</span>
-      </div>
-      <div className="space-y-2">
-        {todos.map((todo) => (
-          <a
-            key={todo.id}
-            href={todo.link}
-            className={cn(
-              "flex items-center justify-between rounded-xl px-4 py-3 transition-colors",
-              todo.priority === "urgent"
-                ? "bg-state-danger/10 border border-state-danger/20 hover:bg-state-danger/15"
-                : todo.priority === "low"
-                ? "bg-background/50 hover:bg-foreground/5"
-                : "bg-background hover:bg-foreground/5"
-            )}
-          >
-            <div>
-              <p className={cn("text-sm font-bold",
-                todo.priority === "urgent" ? "text-state-danger" : todo.priority === "low" ? "text-muted" : "text-foreground"
-              )}>
-                {todo.title}
-              </p>
-              <p className="text-muted text-xs">{todo.desc}</p>
-            </div>
-            <span className={cn("text-lg", todo.priority === "urgent" ? "text-state-danger" : "text-muted")}>&#8594;</span>
-          </a>
-        ))}
-      </div>
-    </div>
-  )
-}
-

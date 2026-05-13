@@ -18,7 +18,7 @@ export function Footer() {
               rule; in-page anchor + mailto stay plain <a> (no client-
               side route to prefetch). */}
           <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-muted">
-            <a href="#how-it-works" className="hover:text-foreground transition-colors">How it works</a>
+            <Link href="/how-to-play" className="hover:text-foreground transition-colors">How to play</Link>
             <Link href="/rules" className="hover:text-foreground transition-colors">Rules &amp; scoring</Link>
             <Link href="/marketplace" className="hover:text-foreground transition-colors">Marketplace</Link>
             <Link href="/leaderboard" className="hover:text-foreground transition-colors">Leaderboard</Link>

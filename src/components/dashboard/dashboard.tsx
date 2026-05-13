@@ -18,6 +18,7 @@ import { TodoBar } from "@/components/dashboard/todo-bar"
 import { HotNewsCarousel } from "@/components/dashboard/hot-news-carousel"
 import { CompetitionsCarousel } from "@/components/dashboard/competitions-carousel"
 import { OneThingCard } from "@/components/dashboard/one-thing-card"
+import { StreakChip } from "@/components/dashboard/streak-chip"
 import { CompDropdown } from "@/components/ui/comp-dropdown"
 import { ACTIVE_COMPETITIONS, DEFAULT_COMP_ID } from "@/lib/competitions-meta"
 import { ManagerCard, type ManagerCardData } from "@/components/dashboard/manager-card"
@@ -275,11 +276,15 @@ export function Dashboard() {
       {/* ---- Compact countdown header (replaces welcome-back band) -------
           Per design spec round 1: scrap the "Welcome back" headline, keep
           the countdown only. Same on mobile + desktop — the homepage's
-          headline weight has moved to the competitions carousel below. */}
+          headline weight has moved to the competitions carousel below.
+
+          Padding tightened on mobile (8px/10px) so the section sits
+          flush under the fixed top navbar; desktop keeps the airier
+          16px/18px breathing room because vertical real estate isn't
+          as tight there. */}
       <div
-        className="relative overflow-hidden border-b border-border-subtle"
+        className="relative overflow-hidden border-b border-border-subtle px-5 pt-2 pb-3 md:pt-4 md:pb-[18px]"
         style={{
-          padding: "16px 20px 18px",
           background: "var(--surface-base)",
         }}
       >
@@ -318,6 +323,12 @@ export function Dashboard() {
           All per the post-pivot spec. */}
       <CompetitionsCarousel />
 
+      {/* Daily streak chip — primary $TF earn surface. Sits above the
+          one-thing chip so the claim CTA is the first thing the user
+          sees on returning. Hides for signed-out users and shrinks
+          to a passive pill on days the user has already claimed. */}
+      <StreakChip />
+
       {/* ONE-THING chip — promotes the user's single most pressing
           pending action (claim → squad → captain) as a compact chip
           right above the secondary TodoBar. Hides once the user is
@@ -343,7 +354,7 @@ export function Dashboard() {
         {/* ---- Layout flow ----------------------------------------------
             Mobile / md: single column with the user-specified ordering
             (top → bottom): In form · Wunderkinds · Top rated · Your
-            collection · Recent sales · Quick actions · Prize Pool ·
+            collection · Recent sales · Quick actions · Rewards Pool ·
             (Signed-out CTA).
             lg+: two columns — content rails on the left, action /
             disclosure surfaces on the right. The right rail is fixed-
@@ -568,7 +579,7 @@ export function Dashboard() {
             {!isAuthenticated && (
               <section className="tf-card p-5">
                 <h3 className="font-display text-[22px] mb-1">Join the game</h3>
-                <p className="text-muted text-[14px] mb-3.5">Free during Season Zero. Claim your pack.</p>
+                <p className="text-muted text-[14px] mb-3.5">Free starter pack — one per account. 11 player cards across six competitions.</p>
                 <Button onClick={login} className="w-full">Sign in</Button>
               </section>
             )}
@@ -623,4 +634,3 @@ function Section({ title, subtitle, linkHref, linkText, children }: {
     </section>
   )
 }
-

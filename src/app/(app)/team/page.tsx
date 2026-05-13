@@ -143,7 +143,7 @@ export default function TeamPage() {
         <p className="text-muted mb-8">
           Claim your free pack first to get player cards, then come back to build your team.
         </p>
-        <Button size="lg" onClick={() => router.push("/profile")}>
+        <Button size="lg" onClick={() => router.push("/shop")}>
           Claim Free Pack
         </Button>
       </div>

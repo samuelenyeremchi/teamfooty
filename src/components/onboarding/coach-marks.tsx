@@ -47,8 +47,8 @@ const STEPS: Step[] = [
     Icon: Package,
     tint: "var(--brand)",
     title: "Claim your free pack",
-    body: "11 player cards, one per account during Season Zero. Your squad across all six competitions.",
-    cta: { label: "Claim my pack", href: "/profile" },
+    body: "11 player cards, one per account. The starting squad you'll build across all six competitions.",
+    cta: { label: "Claim my pack", href: "/shop" },
   },
   {
     Icon: UsersIcon,
@@ -67,8 +67,8 @@ const STEPS: Step[] = [
   {
     Icon: Trophy,
     tint: "var(--rank-worldclass)",
-    title: "Test-USDC payouts during WC",
-    body: "Prize pools pay out in test-USDC at the end of the tournament — 40% weighted to group stage, 60% to knockouts. Real cash arrives Season 26/27 with the same mechanic. Top performers also win guaranteed packs and Elite cards for next season.",
+    title: "Earn $TF, win cards",
+    body: "Top finishers in each comp split the season's $TF rewards pool plus Forge tickets and packs. $TF buys packs and tickets in the Store; your cash exit is selling cards on the open marketplace.",
     cta: { label: "See the rules", href: "/rules" },
   },
 ]

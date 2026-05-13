@@ -1,27 +1,33 @@
 "use client"
 
-// Profile Earnings sub-section. Lists every settlement the user has
-// received this season, grouped by stage. Per design spec round 4:
+// Profile Earnings sub-section. Lists every $TF settlement the user
+// has received this season, grouped by stage.
 //
 // EARNINGS THIS SEASON
-// $14.20 test-USDC across 6 settlements
+// 11,029 $TF across 6 settlements
 //
 // Group stage payouts:
-//   Vicente's Patience      Top 3% · #84      $4.50
-//   Cristiano's Verdict     Top 8% · #142     $2.50
+//   Vicente's Patience      Top 3% · #84      3,500 $TF
+//   Cristiano's Verdict     Top 8% · #142     1,940 $TF
 //   ...
-// GROUP STAGE TOTAL                          $14.20
+// GROUP STAGE TOTAL                          11,029 $TF
 //
 // Final stage payouts:
 //   (locked until final settles)
 //
 // Each row tappable → opens settlement detail modal.
+//
+// The underlying API serves USD-denominated `amountUsdc` field
+// because that's what the marketplace fee accrued in; we display
+// it in $TF (×777) per the regulatory shield. The "Usdc" suffix
+// in field names is legacy and will be renamed in a follow-up.
 
 import { useEffect, useState } from "react"
 import { useAppStore } from "@/lib/store"
 import { SettlementDetailModal, type SettlementDetail } from "./settlement-detail-modal"
 import { compAccent, DEFAULT_COMP_ID } from "@/lib/competitions-meta"
-import { cn, formatCurrency } from "@/lib/utils"
+import { cn } from "@/lib/utils"
+import { TF_PER_USD, formatTf } from "@/lib/tf-display"
 
 interface EarningsResponse {
   items: SettlementDetail[]
@@ -66,7 +72,7 @@ export function EarningsSection() {
         <div className="flex items-baseline justify-between gap-3">
           <p className="eyebrow eyebrow-acid">Earnings this season</p>
           <p className="serif tab text-xl text-text-primary">
-            {data ? formatCurrency(data.totals.season) : "$0.00"}
+            {data ? formatTf(Math.floor(data.totals.season * TF_PER_USD), { compact: true }) : "0 $TF"}
           </p>
         </div>
 
@@ -170,7 +176,7 @@ function StageBlock({
                   }
                 >
                   <span className={cn(item.amountUsdc > 0 ? "" : "text-muted")}>
-                    {item.amountUsdc > 0 ? formatCurrency(item.amountUsdc) : "—"}
+                    {item.amountUsdc > 0 ? formatTf(Math.floor(item.amountUsdc * TF_PER_USD)) : "—"}
                   </span>
                 </span>
               </button>
@@ -181,7 +187,7 @@ function StageBlock({
               {label.replace(" payouts", " total")}
             </p>
             <p className="serif tab text-text-primary">
-              {formatCurrency(total)}
+              {formatTf(Math.floor(total * TF_PER_USD), { compact: true })}
             </p>
           </div>
         </>

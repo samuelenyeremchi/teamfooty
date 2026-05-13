@@ -34,13 +34,13 @@ export function Hero() {
         </h1>
 
         <p className="text-lg sm:text-xl text-muted max-w-2xl mx-auto mb-8 leading-relaxed">
-          Claim your free pack of 11 players. Build a lineup to dominate or chase stats. Whatever path you choose, there will be fun and prizes.
+          Claim your free pack of 11 players. Build a lineup to dominate or chase stats. Earn $TF and exclusive cards across six competitions, then trade your collection on the open marketplace.
         </p>
 
         {/* CTA buttons — sentence case across the board, primary CTA
             carries the pack-claim intent. */}
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mb-12">
-          <Link href="/profile">
+          <Link href="/shop">
             <Button size="lg" className="w-full sm:w-auto">
               Claim your free pack
             </Button>

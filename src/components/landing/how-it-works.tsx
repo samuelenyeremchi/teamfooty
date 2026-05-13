@@ -17,7 +17,7 @@ const steps: Step[] = [
     number: "01",
     title: "Claim your free pack",
     description:
-      "Sign up and get 11 random player cards instantly — plus $100 in trading credit. One pack per user during Season Zero.",
+      "Sign up and get 11 random player cards instantly — plus a $TF starter grant for your first sign-in. One free starter pack per user.",
     Icon: Package,
   },
   {
@@ -31,14 +31,14 @@ const steps: Step[] = [
     number: "03",
     title: "Trade for fit",
     description:
-      "Buy, sell, barter — one marketplace serves all six competitions. 6% fee on cash trades funds each comp's pool. Barter is zero-fee.",
+      "Buy, sell, barter — one marketplace serves all six competitions. 5% fee on cash trades feeds each comp's $TF rewards pool. Barter is zero-fee.",
     Icon: Repeat,
   },
   {
     number: "04",
-    title: "Prize payouts",
+    title: "Earn $TF, win cards",
     description:
-      "Prizes go to the leaders of each comp. For Season Zero, guaranteed packs and cards will be won ahead of the 26/27 season. Managers also get to see how the prize pool will work with test-USDC payouts.",
+      "Top finishers in each comp split the season $TF rewards pool plus exclusive non-tradable cards. $TF buys packs, Forge tickets, and tournament entries. Cards you don't want sell on the open marketplace — that's your cash exit.",
     Icon: Trophy,
   },
 ]

@@ -22,6 +22,11 @@ interface AppState {
   // An ISO timestamp string means the user has accepted → terminal.
   termsAcceptedAt: string | null | undefined
   userPoints: { total: number; group: number; knockout: number; weighted: number }
+  /** $TF balance — closed-loop in-game currency. 777 $TF = $1 USD store
+   *  credit (display only — non-redeemable to fiat). Hydrated from
+   *  /api/tf on auth sync; updated in-place after every earn/spend
+   *  surface returns its result. Null = not yet hydrated. */
+  tfBalance: number | null
 
   // Cards
   cards: PlayerCard[]
@@ -71,6 +76,9 @@ interface AppState {
   saveSquad: (fetchFn?: (url: string, options?: RequestInit) => Promise<Response>) => Promise<{ success: boolean; error?: string }>
   setSquadDirty: (dirty: boolean) => void
   setPendingNavigationHref: (href: string | null) => void
+  /** Hydrate $TF balance from the server. Called on auth-sync and
+   *  after any earn/spend surface returns. */
+  setTfBalance: (balance: number | null) => void
 }
 
 export const useAppStore = create<AppState>()(
@@ -95,6 +103,10 @@ export const useAppStore = create<AppState>()(
       squadDirty: false,
       pendingNavigationHref: null,
       userPoints: { total: 0, group: 0, knockout: 0, weighted: 0 },
+      // $TF balance hydrates on first authed request; null = unknown.
+      // Intentionally NOT persisted via partialize — server is the
+      // source of truth, persisted client state would only desync.
+      tfBalance: null,
       cards: [],
       squad: {
         formationId: "1-3-3-1",
@@ -131,6 +143,7 @@ export const useAppStore = create<AppState>()(
           // doesn't flash the gate before the new user's status lands.
           termsAcceptedAt: undefined,
           userPoints: { total: 0, group: 0, knockout: 0, weighted: 0 },
+          tfBalance: null,
           cards: [],
           squad: {
             formationId: "1-3-3-1",
@@ -151,6 +164,10 @@ export const useAppStore = create<AppState>()(
 
       setSidebarOpen: (open) => {
         set({ sidebarOpen: open })
+      },
+
+      setTfBalance: (balance) => {
+        set({ tfBalance: balance })
       },
 
       claimPack: async (fetchFn) => {

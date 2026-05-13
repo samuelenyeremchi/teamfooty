@@ -155,12 +155,19 @@ export async function notifySettlementDelivered(opts: {
 }) {
   const { userId, compId, compName, stage, rank, totalEntries, amountUsdc, txHash } = opts
   const stageLabel = stage === "group" ? "Group stage" : "Final"
+  // Notification body denominates the reward in $TF (777 × USD
+  // accrual). The underlying `amountUsdc` field is the historical
+  // payout amount — kept on the payload for back-compat with any
+  // downstream notification handlers that already parse it, while
+  // the user-visible body string speaks $TF per the pivoted economy.
+  const tfAmount = Math.floor(amountUsdc * 777)
+  const tfFormatted = tfAmount.toLocaleString("en-US")
   await notifyUser(
     userId,
     "settlement_paid",
     `${stageLabel} settled · ${compName}`,
-    `You placed #${rank.toLocaleString()} of ${totalEntries.toLocaleString()} · earned $${amountUsdc.toFixed(2)} test-USDC`,
-    { compId, compName, stage, rank, totalEntries, amountUsdc, txHash },
+    `You placed #${rank.toLocaleString()} of ${totalEntries.toLocaleString()} · earned ${tfFormatted} $TF`,
+    { compId, compName, stage, rank, totalEntries, amountUsdc, tfAmount, txHash },
   )
 }
 

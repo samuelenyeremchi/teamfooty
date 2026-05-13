@@ -4,6 +4,7 @@ import { verifyAuth } from "@/lib/api-auth"
 import { enforceRateLimit } from "@/lib/rate-limit"
 import { logger } from "@/lib/logger"
 import { ALL_PLAYERS } from "@/data/players"
+import { grantAchievement } from "@/lib/achievements"
 import {
   getFormation,
   getStarterSlots,
@@ -154,6 +155,14 @@ export async function POST(req: NextRequest) {
       bench3_card_id: benchCardIds[2] || null,
       captain_card_id: captainCardId,
     }, { onConflict: "user_id,competition_id" })
+
+    // first_squad achievement: idempotent across all subsequent
+    // saves, so re-firing on every save is safe. Fires regardless
+    // of which comp's squad got saved — the achievement is "you
+    // built a squad at all", not "you finished all six."
+    await grantAchievement(userId, "first_squad").catch((err) => {
+      logger.warn("first_squad achievement grant failed", { userId, error: String(err) })
+    })
 
     return NextResponse.json({ success: true })
   } catch (err) {

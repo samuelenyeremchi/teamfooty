@@ -1,16 +1,25 @@
 "use client"
 
+// Cards-tab wallet strip: Card Portfolio (cards floor) + Cash (USDC
+// trading balance) side-by-side, with grayed Deposit/Withdraw
+// buttons under each. The two together represent the user's
+// real-money asset position on the platform — what they could
+// actually liquidate if they sold their cards on the marketplace
+// and pulled the cash out.
+//
+// Lives on /cards (post-IA-pivot) instead of /profile. $TF balance
+// is shown separately on /profile because $TF is a different
+// ledger (closed-loop in-game currency, not real-money) and
+// muddling them at the layout level would muddle the regulatory
+// framing.
+//
+// Mobile: two columns, action button below each cell.
+// Desktop: same two columns; gets more horizontal breathing room.
+
 import { useEffect, useState } from "react"
 import { ArrowDownToLine, ArrowUpFromLine } from "lucide-react"
 import { useAppStore } from "@/lib/store"
 import { cn } from "@/lib/utils"
-
-// Portfolio + Cash on the profile.
-//
-// One row — Portfolio anchored left, Cash flush to the right edge.
-// No divider between the two; they read as a header pair, not as a
-// 2-cell table. Deposit / Withdraw buttons sit beneath their value
-// (greyed during Season 0; they preview the S26/27 cash rail).
 
 interface PortfolioData {
   cardsFloor: number
@@ -18,7 +27,7 @@ interface PortfolioData {
   total: number
 }
 
-export function PortfolioBlock() {
+export function CardWalletBlock() {
   const { userId } = useAppStore()
   const [data, setData] = useState<PortfolioData | null>(null)
 
@@ -30,69 +39,73 @@ export function PortfolioBlock() {
       .then((d: PortfolioData) => {
         if (!cancelled) setData(d)
       })
-      .catch(() => {
-        // Non-fatal — block stays at "—" placeholders.
-      })
+      .catch(() => { /* non-fatal */ })
     return () => { cancelled = true }
   }, [userId])
 
   return (
-    <div className="mt-3 flex items-start justify-between gap-6">
-      <PortfolioCell
-        label="Portfolio"
-        value={data ? formatUsd(data.total) : null}
-        sub="cards floor + cash"
+    <div className="grid grid-cols-2 gap-3 md:gap-6">
+      <WalletCell
+        label="Card Portfolio"
+        value={data ? formatUsd(data.cardsFloor) : null}
+        sub="Floor value of owned cards"
+        accent
         action={{
           label: "Deposit",
           icon: <ArrowDownToLine className="w-3.5 h-3.5" strokeWidth={2} />,
           disabled: true,
-          disabledHint: "Deposits open in Season 1 (2026/27)",
+          disabledHint: "Cash deposits ship with Season 26/27",
         }}
-        accent
       />
-      <PortfolioCell
+      <WalletCell
         label="Cash"
         value={data ? formatUsd(data.cash) : null}
-        sub="test-USDC"
+        sub="USDC trading balance"
+        align="right"
         action={{
           label: "Withdraw",
           icon: <ArrowUpFromLine className="w-3.5 h-3.5" strokeWidth={2} />,
           disabled: true,
-          disabledHint: "Withdrawals open in Season 1 (2026/27)",
+          disabledHint: "Cash withdrawals ship with Season 26/27",
         }}
-        align="right"
       />
     </div>
   )
 }
 
-function PortfolioCell({
-  label, value, sub, action, accent, align,
+function WalletCell({
+  label, value, sub, accent, align, action,
 }: {
   label: string
   value: string | null
   sub: string
+  accent?: boolean
+  align?: "right"
   action: {
     label: string
     icon: React.ReactNode
     disabled: boolean
-    disabledHint: string
+    disabledHint?: string
   }
-  accent?: boolean
-  align?: "right"
 }) {
+  const alignment = align === "right" ? "items-end text-right" : ""
   return (
-    <div className={cn("flex flex-col gap-3", align === "right" && "items-end text-right")}>
-      <div>
-        <p className="mono text-[10px] text-muted tracking-widest uppercase">{label}</p>
+    <div className={cn("flex flex-col gap-3 min-w-0", alignment)}>
+      <div className="min-w-0">
+        <p className="mono text-[10px] text-muted tracking-widest uppercase truncate">{label}</p>
         {value != null ? (
-          <p className={cn("font-display tab text-2xl md:text-3xl leading-none mt-1", accent ? "text-primary" : "text-foreground")}>
+          <p
+            className={cn(
+              "font-display tab text-2xl md:text-3xl leading-none mt-1 truncate",
+              accent ? "text-primary" : "text-foreground",
+            )}
+          >
             {value}
           </p>
         ) : (
           <p className="font-display tab text-2xl md:text-3xl leading-none mt-1 text-muted/50">—</p>
         )}
-        <p className="mono text-[9px] text-muted/70 tracking-wider mt-1.5">{sub}</p>
+        <p className="mono text-[9px] text-muted/70 tracking-wider mt-1.5 truncate">{sub}</p>
       </div>
       <button
         type="button"
@@ -100,7 +113,7 @@ function PortfolioCell({
         title={action.disabled ? action.disabledHint : undefined}
         aria-disabled={action.disabled}
         className={cn(
-          "flex items-center justify-center gap-1.5 px-3 py-2 rounded-md text-xs font-semibold transition-colors",
+          "inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11px] font-semibold transition-colors w-fit",
           action.disabled
             ? "bg-card-border/40 text-muted/50 cursor-not-allowed"
             : "bg-primary text-primary-foreground hover:bg-brand-emphasis",

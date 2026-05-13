@@ -2,16 +2,16 @@ import { cn } from "@/lib/utils"
 import { PageHeader } from "@/components/ui/page-header"
 import { PositionScoring } from "@/components/rules/position-scoring"
 
-// /rules — post-pivot reframe (design spec round 6).
+// /rules — post-$TF-pivot reframe.
 //
-// Scope expanded from "Vicente's scoring + season-pool mechanics" to:
-//   - The Game (multi-use cards thesis + Season Zero vs S26/27)
+// Scope:
+//   - The Game (multi-use cards thesis, year-round + tournament play)
 //   - Six competitions (one section per comp + scoring table)
 //   - How it works (rounds, locks, pre-fill)
 //   - Cards & Packs
-//   - Payouts (test-USDC explainer + top-N curve + $1 floor)
-//   - Marketplace (6% fee split)
-//   - Burn / Combine / Replace
+//   - Payouts ($TF rewards pool, top-N curve, cards-as-cash-exit)
+//   - Marketplace (5% fee, all converts to $TF pool at 777:1)
+//   - Burn / Combine / Replace (incl. Forge tickets)
 //
 // TOC sidebar (sticky desktop, collapsed dropdown mobile) per design
 // spec round 6. Each section has an anchor id matching its slug so
@@ -33,7 +33,7 @@ export default function RulesPage() {
       <PageHeader
         breadcrumb="How the game works"
         title="Rules & scoring"
-        subtitle="One pack, six competitions, test-USDC payouts."
+        subtitle="One pack, six competitions, $TF rewards + cards."
       />
 
       <div className="px-5 md:px-10 pt-5 md:pt-6 pb-16 max-w-6xl mx-auto md:flex md:gap-8">
@@ -88,13 +88,16 @@ export default function RulesPage() {
             in Sergio&apos;s Gamble if he picks up enough cards. Trade for
             the players who fit how you want to win.
           </p>
-          <Subhead>Season Zero · World Cup 2026</Subhead>
+          <Subhead>$TF rewards · year-round</Subhead>
           <p className="text-sm text-text-secondary leading-relaxed">
-            Prize pool payouts for Season Zero are in <strong>test-USDC</strong>.
-            The system shows exactly how it will work when the app goes live
-            with real cash in the 26/27 season. However, leaders in the Season
-            Zero competitions will win <strong>guaranteed packs and cards</strong>{" "}
-            for the 26/27 season.
+            Season rewards are paid in <strong>$TF</strong> — a closed-loop
+            in-game currency, plus <strong>Forge tickets</strong>,{" "}
+            <strong>packs</strong>, and exclusive non-tradable cards. $TF
+            buys packs, Forge tickets, and tournament entries in the in-app
+            Store; it never converts back to fiat. The cash exit is the
+            secondary <strong>marketplace</strong> — list your pack-pulled
+            cards there and other users buy them in USDC on Base. The
+            operator never pays cash for outcomes.
           </p>
         </Section>
 
@@ -247,9 +250,10 @@ export default function RulesPage() {
         {/* CARDS & PACKS ----------------------------------------------- */}
         <Section id="cards-packs" title="Cards &amp; packs">
           <div className="grid grid-cols-2 gap-3 text-sm mb-2">
-            <Stat label="Starting pack" value="11 cards" />
-            <Stat label="Pulls per Season Zero" value="1 (free)" />
+            <Stat label="Starter pack" value="11 cards · free, 1 per account" />
+            <Stat label="Booster packs" value="$9.99 / $49.99" />
             <Stat label="Card cap" value="22 cards" />
+            <Stat label="Forge tickets" value="Wood 1,554 · Bronze 11,655 · Silver 77,700 $TF" />
           </div>
           <Subhead>Player ranks &amp; pull rates</Subhead>
           <div className="grid grid-cols-2 gap-2 text-sm">
@@ -261,15 +265,17 @@ export default function RulesPage() {
         </Section>
 
         {/* PAYOUTS ------------------------------------------------------ */}
-        <Section id="payouts" title="Payouts">
-          <Subhead>End-of-tournament payout</Subhead>
+        <Section id="payouts" title="Rewards">
+          <Subhead>End-of-season payout</Subhead>
           <p className="text-sm text-text-secondary leading-relaxed">
-            Prize pool payouts happen at the <strong>end of the tournament</strong>.
-            Performance is weighted: <strong>40% group stage, 60% knockouts</strong>.
-            Currency is <strong>test-USDC</strong> for Season Zero — real cash
-            arrives in Season 26/27 with the same mechanic. Leaders in each
-            Season Zero competition also win <strong>guaranteed packs and
-            cards</strong> ahead of the 26/27 season.
+            Rewards are paid out at the <strong>end of each season</strong>.
+            During tournament play (WC, UCL knockouts) performance is
+            weighted: <strong>40% group stage, 60% knockouts</strong>.
+            Rewards are denominated in <strong>$TF</strong> (in-game
+            currency) and accompanied by <strong>Forge tickets, packs,
+            and exclusive non-tradable cards</strong>. The operator never
+            pays cash for outcomes; you realise cash value by selling
+            pack-pulled and reward cards on the secondary marketplace.
           </p>
 
           <Subhead>How many places get paid (USDC)</Subhead>
@@ -316,16 +322,15 @@ export default function RulesPage() {
           <table className="w-full text-sm mt-1 border border-border-subtle rounded-md overflow-hidden">
             <thead className="bg-surface-elevated">
               <tr>
-                <th className="text-left px-3 py-2 text-text-primary text-xs font-semibold">Allocation</th>
+                <th className="text-left px-3 py-2 text-text-primary text-xs font-semibold">Item</th>
                 <th className="text-right px-3 py-2 text-text-primary text-xs font-semibold">% of trade</th>
               </tr>
             </thead>
             <tbody>
               {[
-                ["Platform revenue", "1.0%"],
-                ["Vicente's Patience pool", "1.5%"],
-                ["Each stat-comp pool (× 7)", "0.5%"],
-                ["Total fee on cash trades", "6.0%"],
+                ["Total fee on cash trades", "5.0%"],
+                ["Allocated to $TF rewards pools (× 777)", "5.0%"],
+                ["Barter (card-for-card) fee", "0%"],
               ].map(([a, b], i) => (
                 <tr key={i} className="border-t border-border-subtle">
                   <td className="px-3 py-2 text-text-secondary">{a}</td>
@@ -334,6 +339,9 @@ export default function RulesPage() {
               ))}
             </tbody>
           </table>
+          <p className="text-sm text-text-secondary leading-relaxed mt-3">
+            The full 5% USD fee converts to $TF at the 777:1 rate and feeds the per-competition rewards pools. Platform revenue is the fee measured in USD; routing the entire conversion to the $TF pool is the structural distinction that keeps the operator out of pool-betting territory — TeamFooty never holds cash earmarked as prize money.
+          </p>
           <p className="text-sm text-text-secondary leading-relaxed mt-3">
             <strong>Barters are zero-fee.</strong> Card-for-card trades pay
             nothing into platform or pools — pure craft.

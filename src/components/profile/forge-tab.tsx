@@ -18,7 +18,9 @@
 // cards directly into the app store so the underlying inventory
 // stays in sync without a page reload.
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import Link from "next/link"
+import { Flame } from "lucide-react"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { useAppStore } from "@/lib/store"
 import { refreshUserCards } from "@/lib/marketplace"
@@ -26,6 +28,8 @@ import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { type PlayerCard, type PlayerRank, RANK_LABELS } from "@/types"
+import { TICKET_WEIGHT, type TicketTier } from "@/lib/tf-display"
+import { TicketArt } from "@/components/shop/ticket-art"
 
 type BurnMode = "upward" | "downward" | "retirement"
 
@@ -48,6 +52,44 @@ export function ForgeTab({ cards, userId }: ForgeTabProps) {
   const [burnError, setBurnError] = useState<string | null>(null)
   const [burnConfirm, setBurnConfirm] = useState(false)
 
+  // Forge ticket inventory + the combine-input picker counts.
+  // Tickets are only meaningful in upward combine — downward and
+  // retirement modes ignore them.
+  const [ticketInventory, setTicketInventory] = useState<Record<TicketTier, number>>({ wood: 0, bronze: 0, silver: 0 })
+  const [ticketsUsed, setTicketsUsed] = useState<Record<TicketTier, number>>({ wood: 0, bronze: 0, silver: 0 })
+
+  useEffect(() => {
+    if (!userId) return
+    let cancelled = false
+    fetch(`/api/tf/tickets?userId=${encodeURIComponent(userId)}`)
+      .then((r) => r.json())
+      .then((d: { inventory?: Record<TicketTier, number> }) => {
+        if (!cancelled && d?.inventory) setTicketInventory(d.inventory)
+      })
+      .catch(() => { /* non-fatal; picker just shows 0s */ })
+    return () => { cancelled = true }
+  }, [userId])
+
+  const ticketsTotal = ticketsUsed.wood + ticketsUsed.bronze + ticketsUsed.silver
+
+  const adjustTicketUsage = (tier: TicketTier, delta: number) => {
+    setTicketsUsed((prev) => {
+      const next = { ...prev }
+      const wanted = next[tier] + delta
+      // Clamp: can't go below 0, can't exceed inventory, can't push
+      // total inputs above the 10-input combine cap.
+      const totalAfter = ticketsTotal - prev[tier] + Math.max(0, wanted)
+      const headroomFromInventory = ticketInventory[tier]
+      const headroomFromCap = 10 - burnSelected.size - (ticketsTotal - prev[tier])
+      const clamped = Math.max(0, Math.min(wanted, headroomFromInventory, headroomFromCap < 0 ? 0 : headroomFromCap))
+      next[tier] = clamped
+      // Re-read totalAfter against clamped value (might have been
+      // constrained by either headroom).
+      void totalAfter
+      return next
+    })
+  }
+
   const toggleBurnCard = (id: string) => {
     // Downward (Burn) and Retirement (Replace) are single-select.
     // Clicking a new card replaces the current selection instead of
@@ -68,8 +110,15 @@ export function ForgeTab({ cards, userId }: ForgeTabProps) {
   const burnSelectedRank = burnSelectedCards[0]?.player.rank || null
 
   const canBurn = (): boolean => {
+    if (burnMode === "upward") {
+      // Cards + tickets (any mix). World-Class cards still blocked
+      // (tickets can't be World-Class — there's no Silver+ tier).
+      const total = burnSelected.size + ticketsTotal
+      if (total < 2 || total > 10) return false
+      if (burnSelectedCards.some((c) => c.player.rank === "world-class")) return false
+      return true
+    }
     if (burnSelected.size === 0) return false
-    if (burnMode === "upward") return burnSelected.size >= 2 && burnSelected.size <= 10 && !burnSelectedCards.some((c) => c.player.rank === "world-class")
     if (burnMode === "downward") return burnSelected.size === 1 && burnSelectedRank !== "squad-player"
     if (burnMode === "retirement") return burnSelected.size === 1
     return false
@@ -89,15 +138,41 @@ export function ForgeTab({ cards, userId }: ForgeTabProps) {
     setBurnResult(null)
     setBurnConfirm(false)
     try {
-      const res = await authFetch("/api/burn", { method: "POST", body: JSON.stringify({ action: burnMode, userId, cardIds: [...burnSelected] }) })
+      // Tickets only matter for the upward combine; the other two
+      // modes ignore the field and the schema rejects it.
+      const payload: Record<string, unknown> = {
+        action: burnMode,
+        userId,
+        cardIds: [...burnSelected],
+      }
+      if (burnMode === "upward" && ticketsTotal > 0) {
+        const t: Partial<Record<TicketTier, number>> = {}
+        if (ticketsUsed.wood > 0) t.wood = ticketsUsed.wood
+        if (ticketsUsed.bronze > 0) t.bronze = ticketsUsed.bronze
+        if (ticketsUsed.silver > 0) t.silver = ticketsUsed.silver
+        payload.tickets = t
+      }
+      const res = await authFetch("/api/burn", { method: "POST", body: JSON.stringify(payload) })
       const data = await res.json()
       if (data.success) {
         setBurnResult(data)
         setBurnSelected(new Set())
+        setTicketsUsed({ wood: 0, bronze: 0, silver: 0 })
         // Wait a moment for DB to commit, then refresh
         await new Promise((r) => setTimeout(r, 300))
         const fresh = await refreshUserCards(userId)
         useAppStore.setState({ cards: fresh })
+        // Pull the latest ticket inventory too — server consumed
+        // some on a ticketful combine. Skip when this was an
+        // all-card combine to save a roundtrip.
+        if (burnMode === "upward" && ticketsTotal > 0) {
+          fetch(`/api/tf/tickets?userId=${encodeURIComponent(userId)}`)
+            .then((r) => r.json())
+            .then((d: { inventory?: Record<TicketTier, number> }) => {
+              if (d?.inventory) setTicketInventory(d.inventory)
+            })
+            .catch(() => { /* non-fatal */ })
+        }
       } else {
         setBurnError(data.error || "Burn failed")
       }
@@ -186,6 +261,103 @@ export function ForgeTab({ cards, userId }: ForgeTabProps) {
       )}
       {burnError && <div className="bg-state-danger/10 border border-state-danger/20 rounded-xl p-3 mb-4 text-center"><p className="text-state-danger text-sm">{burnError}</p></div>}
 
+      {/* Forge tickets — only meaningful in upward combine. Inventory
+          is fetched on mount; the picker lets the user dial in
+          ticket counts that count toward the 2-10 input cap and
+          add to total weight (Wood=1 / Bronze=3 / Silver=8). Tickets
+          are TF-purchased substitutes for owned cards — combine
+          outcome remains chance-based regardless of whether the
+          inputs are cards, tickets, or a mix. */}
+      {burnMode === "upward" && (
+        <div className="mb-4 bg-card border border-card-border rounded-lg p-4">
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <p className="mono uppercase text-[10px] tracking-[0.14em] text-primary font-semibold inline-flex items-center gap-1.5">
+                <Flame className="w-3 h-3" strokeWidth={2.4} aria-hidden />
+                Forge tickets
+              </p>
+              <p className="text-muted text-[11px] mt-0.5">
+                Optional combine inputs — TF-purchased substitutes for cards
+              </p>
+            </div>
+            <Link
+              href="/shop"
+              className="mono uppercase text-[10px] tracking-[0.14em] text-primary hover:text-brand-emphasis"
+            >
+              Buy in Shop →
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            {(["wood", "bronze", "silver"] as TicketTier[]).map((tier) => {
+              const owned = ticketInventory[tier] ?? 0
+              const used = ticketsUsed[tier]
+              const headroomFromCap = 10 - burnSelected.size - ticketsTotal
+              const canIncrement = used < owned && headroomFromCap > 0
+              return (
+                <div
+                  key={tier}
+                  className={cn(
+                    "flex flex-col items-center gap-2 p-2 rounded-md border",
+                    used > 0 ? "border-primary/50 bg-primary/5" : "border-card-border",
+                  )}
+                >
+                  <TicketArt tier={tier} className="w-12" />
+                  <div className="text-center">
+                    <p className="mono uppercase text-[9px] tracking-[0.14em] text-muted">
+                      Weight {TICKET_WEIGHT[tier]}
+                    </p>
+                    <p className="mono tab text-[11px] text-foreground/90">
+                      {used} / {owned}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={used === 0}
+                      onClick={() => adjustTicketUsage(tier, -1)}
+                      className={cn(
+                        "w-6 h-6 rounded text-sm font-bold transition-colors",
+                        used === 0
+                          ? "bg-card-border/40 text-muted/40 cursor-not-allowed"
+                          : "bg-card-border text-foreground hover:bg-card-border/80",
+                      )}
+                      aria-label={`Remove one ${tier} ticket`}
+                    >
+                      −
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!canIncrement}
+                      onClick={() => adjustTicketUsage(tier, 1)}
+                      className={cn(
+                        "w-6 h-6 rounded text-sm font-bold transition-colors",
+                        canIncrement
+                          ? "bg-primary text-primary-foreground hover:bg-brand-emphasis"
+                          : "bg-card-border/40 text-muted/40 cursor-not-allowed",
+                      )}
+                      aria-label={`Add one ${tier} ticket`}
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+
+          {ticketInventory.wood + ticketInventory.bronze + ticketInventory.silver === 0 && (
+            <p className="text-muted text-[11px] mt-3 text-center">
+              You don&rsquo;t own any tickets yet. Earn $TF and pick some up in the{" "}
+              <Link href="/shop" className="underline decoration-dotted hover:text-foreground">
+                Shop
+              </Link>
+              .
+            </p>
+          )}
+        </div>
+      )}
+
       {/* Confirmation modal */}
       {burnConfirm && (
         <div className="bg-state-danger/10 border border-state-danger/30 rounded-lg p-5 mb-4">
@@ -216,15 +388,15 @@ export function ForgeTab({ cards, userId }: ForgeTabProps) {
       <p className="flex items-baseline gap-2 mb-3">
         <span className={cn(
           "font-display tab text-3xl leading-none",
-          burnSelected.size > 0 ? "text-primary" : "text-foreground/85",
+          burnSelected.size + (burnMode === "upward" ? ticketsTotal : 0) > 0 ? "text-primary" : "text-foreground/85",
         )}>
-          {burnSelected.size}
+          {burnSelected.size + (burnMode === "upward" ? ticketsTotal : 0)}
         </span>
         <span className="font-display tab text-3xl leading-none text-muted/40">
           /{burnMode === "upward" ? 10 : 1}
         </span>
         <span className="mono uppercase text-[10px] text-muted tracking-widest">
-          selected
+          {burnMode === "upward" ? "inputs" : "selected"}
         </span>
       </p>
       <div className="flex flex-wrap gap-3 mb-4">

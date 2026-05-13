@@ -30,6 +30,7 @@ import { useAuthFetch } from "@/lib/auth-fetch"
 import { Pack } from "@/types"
 import { PackOpening } from "@/components/pack/pack-opening"
 import { PackSection } from "@/components/shop/pack-section"
+import { TicketSection } from "@/components/shop/ticket-section"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
 
@@ -176,6 +177,13 @@ export default function ShopPage() {
           state="locked"
           variant="clear"
         />
+
+        {/* ---- 4. Forge tickets — TF-priced SKU row -------------------
+            Three tiers (Wood/Bronze/Silver) slotting into Forge
+            combines as virtual cards. The only product in the shop
+            denominated in $TF rather than USD — sits as its own
+            section so it reads as a distinct economy step. */}
+        <TicketSection />
       </div>
     </>
   )

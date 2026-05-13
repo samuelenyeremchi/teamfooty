@@ -57,19 +57,26 @@ export function StreakChip() {
   const [recentClaim, setRecentClaim] = useState<ClaimResponse | null>(null)
 
   // Initial peek — fetches current streak state without claiming.
+  // Uses authFetch (not plain fetch) because the streak endpoint is
+  // auth-gated; plain fetch would 401 in production where Privy is
+  // configured.
   useEffect(() => {
     if (!isAuthenticated || !userId) return
     let cancelled = false
-    fetch(`/api/tf/streak?userId=${encodeURIComponent(userId)}`)
+    authFetch(`/api/tf/streak?userId=${encodeURIComponent(userId)}`)
       .then((r) => r.json())
       .then((d: StreakState) => {
-        if (!cancelled) setState(d)
+        // Guard against error-shape responses ({ error: "..." } from
+        // 401/500). The state machine downstream assumes
+        // currentStreak is a number; an error object's missing field
+        // would render "Day undefined".
+        if (!cancelled && typeof d?.currentStreak === "number") setState(d)
       })
       .catch(() => {
         // Non-fatal — the chip just doesn't render.
       })
     return () => { cancelled = true }
-  }, [userId, isAuthenticated])
+  }, [userId, isAuthenticated, authFetch])
 
   const handleClaim = useCallback(async () => {
     if (!userId || claiming) return

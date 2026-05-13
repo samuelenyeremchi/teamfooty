@@ -33,23 +33,32 @@ interface AchievementsResp {
   totalCount?: number
 }
 
+const STREAK_DENOMINATOR = 30 // matches STREAK_MAX_DAY in tf-display.ts
+
 export function TfBalanceBlock() {
   const { userId, tfBalance } = useAppStore()
   const authFetch = useAuthFetch()
   const [streak, setStreak] = useState<StreakState | null>(null)
   const [unlockedCount, setUnlockedCount] = useState<number | null>(null)
+  const [totalCount, setTotalCount] = useState<number>(12)
 
   useEffect(() => {
     if (!userId) return
     let cancelled = false
-    fetch(`/api/tf/streak?userId=${encodeURIComponent(userId)}`)
+    // authFetch (not plain fetch) — the streak endpoint is
+    // auth-gated; plain fetch 401s in production and the cell
+    // would render "Day undefined" off the error response.
+    authFetch(`/api/tf/streak?userId=${encodeURIComponent(userId)}`)
       .then((r) => r.json())
       .then((d: StreakState) => {
-        if (!cancelled) setStreak(d)
+        // Defensive: only accept payloads that look like StreakState.
+        // Error responses ({ error: "..." }) are truthy objects whose
+        // currentStreak field is undefined — rendering "Day undefined".
+        if (!cancelled && typeof d?.currentStreak === "number") setStreak(d)
       })
       .catch(() => { /* non-fatal */ })
     return () => { cancelled = true }
-  }, [userId])
+  }, [userId, authFetch])
 
   useEffect(() => {
     if (!userId) return
@@ -60,10 +69,23 @@ export function TfBalanceBlock() {
         if (cancelled) return
         if (typeof d.unlockedCount === "number") setUnlockedCount(d.unlockedCount)
         else if (Array.isArray(d.achievements)) setUnlockedCount(d.achievements.length)
+        if (typeof d.totalCount === "number" && d.totalCount > 0) setTotalCount(d.totalCount)
       })
       .catch(() => { /* non-fatal */ })
     return () => { cancelled = true }
   }, [userId, authFetch])
+
+  // Streak value — uses the same "X / Y" format as the achievements
+  // cell so the strip reads consistently. Day 0 shown as "0 / 30" so
+  // new users see the cap upfront. Loading state stays as "—".
+  const streakValue = streak
+    ? `${streak.currentStreak} / ${STREAK_DENOMINATOR}`
+    : "—"
+  const streakSub = streak?.longestStreak
+    ? `Best · ${streak.longestStreak}d`
+    : streak
+      ? "Sign in daily"
+      : "Sign in daily"
 
   return (
     <div className="grid grid-cols-3 gap-3 md:gap-6">
@@ -77,13 +99,13 @@ export function TfBalanceBlock() {
       />
       <Cell
         label="Streak"
-        value={streak ? `Day ${streak.currentStreak}` : "—"}
-        sub={streak?.longestStreak ? `Best · ${streak.longestStreak}d` : "Sign in daily"}
+        value={streakValue}
+        sub={streakSub}
         Icon={Flame}
       />
       <Cell
         label="Achievements"
-        value={unlockedCount != null ? `${unlockedCount} / 12` : "—"}
+        value={unlockedCount != null ? `${unlockedCount} / ${totalCount}` : "—"}
         sub="Unlocked"
         Icon={Award}
         align="right"

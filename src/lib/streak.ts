@@ -21,7 +21,6 @@
 import "server-only"
 
 import { getServiceClient } from "./supabase-server"
-import { creditTf } from "./tf-currency"
 import { STREAK_REWARDS, STREAK_MAX_DAY, STREAK_REWARD_AT_CAP } from "./tf-display"
 import { maybeGrantStreakMilestone, type GrantResult } from "./achievements"
 import { logger } from "./logger"
@@ -177,94 +176,52 @@ export async function claimStreak(userId: string): Promise<ClaimResult> {
     return { success: false, claimed: false, tfReward: 0, newStreakLength: 0, error: "Service client unavailable" }
   }
 
-  // Read current state. We need it both for the decision (extend vs
-  // reset) and for the idempotency check (already claimed today).
-  const { data: existing, error: readErr } = await db
-    .from("daily_streak")
-    .select("current_streak, longest_streak, last_claim_at, total_claims")
-    .eq("user_id", userId)
-    .maybeSingle()
+  // Atomic claim via the claim_streak Postgres RPC (migration 070).
+  // Single transaction wraps the read-decide-write-credit chain so
+  // concurrent claim attempts can't double-credit. The RPC returns
+  // a JSON payload with shape:
+  //   { claimed: bool, tfReward: bigint, newStreakLength: int,
+  //     newBalance: bigint }
+  const { data, error } = await db.rpc("claim_streak", { p_user_id: userId })
 
-  if (readErr) {
-    return { success: false, claimed: false, tfReward: 0, newStreakLength: 0, error: readErr.message }
-  }
-
-  const now = new Date()
-  const lastClaimAt = existing?.last_claim_at as string | null | undefined
-
-  if (lastClaimAt) {
-    const lastDate = new Date(lastClaimAt)
-    if (isSameUtcDay(lastDate, now)) {
-      // Idempotent — already claimed today. Return current state
-      // without crediting anything.
-      return {
-        success: true,
-        claimed: false,
-        tfReward: 0,
-        newStreakLength: Number(existing?.current_streak ?? 0),
-      }
+  if (error) {
+    if (/user_not_found/i.test(error.message)) {
+      return { success: false, claimed: false, tfReward: 0, newStreakLength: 0, error: "User not found" }
     }
+    logger.warn("claim_streak rpc failed", { error: error.message, userId })
+    return { success: false, claimed: false, tfReward: 0, newStreakLength: 0, error: error.message }
   }
 
-  // Compute new streak position.
-  const extending = lastClaimAt ? isNextUtcDay(new Date(lastClaimAt), now) : false
-  const previousStreak = Number(existing?.current_streak ?? 0)
-  const newStreakLength = extending ? previousStreak + 1 : 1
-  const longestStreak = Math.max(Number(existing?.longest_streak ?? 0), newStreakLength)
-  const totalClaims = Number(existing?.total_claims ?? 0) + 1
-  const tfReward = rewardForStreakDay(newStreakLength)
-
-  // Upsert the streak row. PK is user_id so this either inserts the
-  // first row or updates the existing one in place.
-  const { error: upsertErr } = await db.from("daily_streak").upsert(
-    {
-      user_id: userId,
-      current_streak: newStreakLength,
-      longest_streak: longestStreak,
-      last_claim_at: now.toISOString(),
-      total_claims: totalClaims,
-      updated_at: now.toISOString(),
-    },
-    { onConflict: "user_id" },
-  )
-
-  if (upsertErr) {
-    logger.warn("streak upsert failed", { error: upsertErr.message, userId })
-    return { success: false, claimed: false, tfReward: 0, newStreakLength: 0, error: upsertErr.message }
+  const payload = (data ?? {}) as {
+    claimed?: boolean
+    tfReward?: number
+    newStreakLength?: number
+    newBalance?: number
   }
 
-  // Credit the $TF reward. Reason tag carries the streak day so the
-  // ledger is forensically clear.
-  const credit = await creditTf(
-    userId,
-    tfReward,
-    `daily_streak:d${newStreakLength}`,
-    { streakDay: newStreakLength, totalClaims },
-  )
-  if (!credit.success) {
-    logger.error("streak credited row but TF credit failed", {
-      userId, newStreakLength, tfReward, error: credit.error,
-    })
+  // Same-UTC-day idempotent re-call returns claimed=false. Nothing
+  // crediting; nothing further to grant.
+  if (!payload.claimed) {
     return {
-      success: false,
-      claimed: true,
-      tfReward,
-      newStreakLength,
-      error: credit.error,
+      success: true,
+      claimed: false,
+      tfReward: 0,
+      newStreakLength: Number(payload.newStreakLength ?? 0),
     }
   }
 
-  // Cross any streak milestone achievement (d3 / d7 / d14 / d30).
-  // grantAchievement is idempotent so re-crossings on the same day
-  // are no-ops.
+  // New claim landed. Cross any streak milestone achievement
+  // (d3 / d7 / d14 / d30). grantAchievement is idempotent so
+  // re-crossings on the same day are no-ops.
+  const newStreakLength = Number(payload.newStreakLength ?? 0)
   const milestone = await maybeGrantStreakMilestone(userId, newStreakLength)
 
   return {
     success: true,
     claimed: true,
-    tfReward,
+    tfReward: Number(payload.tfReward ?? 0),
     newStreakLength,
-    newBalance: credit.newBalance,
+    newBalance: Number(payload.newBalance ?? 0),
     achievement: milestone,
   }
 }

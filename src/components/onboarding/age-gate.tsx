@@ -103,7 +103,7 @@ export function AgeGate() {
           checked={ageOk}
           onChange={setAgeOk}
           title="I am 18 years or older"
-          sub="Required to play. You confirm here; we don't verify ID during Season Zero."
+          sub="Required to play. You self-confirm here; we verify on cash withdrawal via Privy KYC."
         />
 
         <div className="h-2.5" />
@@ -111,14 +111,13 @@ export function AgeGate() {
         <CheckTile
           checked={tosOk}
           onChange={setTosOk}
-          title="Season Zero is free-to-play"
+          title="No cash prizes from the operator"
           sub={
             <>
-              Rewards are exclusive packs + guaranteed Elite cards —{" "}
-              <span className="text-text-primary font-medium">no cash prizes</span>{" "}
-              during the World Cup. The $ value shown in-app is a preview of the
-              2026/27 club-season mechanic; nothing pays out in cash during WC
-              2026.
+              Rewards are paid in <span className="text-text-primary font-medium">$TF</span>{" "}
+              — closed-loop in-game currency — plus Forge tickets and packs. The
+              operator never pays cash for competition outcomes; you realise cash
+              value by selling cards on the open marketplace.
             </>
           }
         />

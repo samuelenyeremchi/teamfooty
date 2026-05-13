@@ -13,6 +13,7 @@
 import { useEffect, useState } from "react"
 import { Flame } from "lucide-react"
 import { useAppStore } from "@/lib/store"
+import { useAuthFetch } from "@/lib/auth-fetch"
 import { formatTf, STREAK_REWARDS, STREAK_MAX_DAY, STREAK_REWARD_AT_CAP } from "@/lib/tf-display"
 import { cn } from "@/lib/utils"
 
@@ -29,19 +30,22 @@ const MILESTONES = [3, 7, 14, 21, 30]
 
 export function StreakDetail() {
   const { userId } = useAppStore()
+  const authFetch = useAuthFetch()
   const [state, setState] = useState<StreakState | null>(null)
 
   useEffect(() => {
     if (!userId) return
     let cancelled = false
-    fetch(`/api/tf/streak?userId=${encodeURIComponent(userId)}`)
+    authFetch(`/api/tf/streak?userId=${encodeURIComponent(userId)}`)
       .then((r) => r.json())
       .then((d: StreakState) => {
-        if (!cancelled) setState(d)
+        // Guard against 401/error payloads that would render
+        // currentStreak as undefined downstream.
+        if (!cancelled && typeof d?.currentStreak === "number") setState(d)
       })
       .catch(() => { /* non-fatal */ })
     return () => { cancelled = true }
-  }, [userId])
+  }, [userId, authFetch])
 
   if (!state) return null
 

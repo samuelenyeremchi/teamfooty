@@ -127,7 +127,7 @@ export function TicketSection() {
         </h2>
         <p className="text-text-secondary text-sm leading-relaxed mt-2 max-w-xl">
           Tickets act as virtual cards inside Forge combines, matching their tier&rsquo;s weight. Use them as substitutes when you don&rsquo;t have enough cards of a given rank — combine outcome is still chance-based (
-          <Link href="/profile?tab=forge" className="underline decoration-dotted underline-offset-2 hover:text-text-primary">
+          <Link href="/cards?tab=forge" className="underline decoration-dotted underline-offset-2 hover:text-text-primary">
             see Forge
           </Link>
           ).

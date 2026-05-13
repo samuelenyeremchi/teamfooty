@@ -29,7 +29,7 @@ export function QuickActions({ startersAssigned }: { startersAssigned: number })
           sub="Find undervalued picks"
         />
         <QuickAction
-          href="/profile?tab=forge"
+          href="/cards?tab=forge"
           icon={<Flame className="w-4 h-4" />}
           label="Forge cards"
           sub="Upgrade N → 1"

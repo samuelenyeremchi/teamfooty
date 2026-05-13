@@ -5,6 +5,7 @@ import { enforceRateLimit } from "@/lib/rate-limit"
 import { logger } from "@/lib/logger"
 import { errorResponse, supabaseErrorResponse } from "@/lib/api-errors"
 import { userPatchSchema, userPostSchema, parseBody } from "@/lib/api-schemas"
+import { grantAchievement } from "@/lib/achievements"
 
 // PATCH /api/user — update display name (auth required)
 export async function PATCH(req: NextRequest) {
@@ -213,15 +214,32 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    // First-sign-in achievement — grants 500 $TF and writes a row to
+    // user_achievements. Idempotent: re-running on an existing row
+    // is a no-op (unique index on user_id + achievement_id). Fire
+    // here (inside the user-row creation block) so the credit only
+    // ever happens on the actual first creation event.
+    const firstSignin = await grantAchievement(newUser.id, "first_signin")
+    const startingTfBalance = firstSignin.granted ? (firstSignin.newBalance ?? 0) : 0
+
     return NextResponse.json({
       userId: newUser.id,
       avatarUrl: newUser.avatar_url ?? null,
       hasClaimed: false,
       onboardingCompleted: false,
       points: { total: 0, group: 0, knockout: 0, weighted: 0 },
-      // New users start with 0 $TF; first_signin achievement claim
-      // (sprint 3) credits them at sign-in.
-      tfBalance: 0,
+      tfBalance: startingTfBalance,
+      // Surface the new-user achievement so the client can fire an
+      // unlock toast immediately on signup. Existing users hitting
+      // the upsert branch above won't get this field (or get
+      // granted=false), so the toast UI keys off newlyGranted.
+      newAchievement: firstSignin.granted
+        ? {
+            id: firstSignin.achievement?.id,
+            title: firstSignin.achievement?.title,
+            tfReward: firstSignin.tfReward,
+          }
+        : null,
     })
   } catch (err) {
     // Fallback for truly unexpected errors. Most expected error paths

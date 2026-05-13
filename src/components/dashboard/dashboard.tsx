@@ -18,6 +18,7 @@ import { TodoBar } from "@/components/dashboard/todo-bar"
 import { HotNewsCarousel } from "@/components/dashboard/hot-news-carousel"
 import { CompetitionsCarousel } from "@/components/dashboard/competitions-carousel"
 import { OneThingCard } from "@/components/dashboard/one-thing-card"
+import { StreakChip } from "@/components/dashboard/streak-chip"
 import { CompDropdown } from "@/components/ui/comp-dropdown"
 import { ACTIVE_COMPETITIONS, DEFAULT_COMP_ID } from "@/lib/competitions-meta"
 import { ManagerCard, type ManagerCardData } from "@/components/dashboard/manager-card"
@@ -321,6 +322,12 @@ export function Dashboard() {
           alongside Your Pts + Rank. Drops Best Performance and View
           All per the post-pivot spec. */}
       <CompetitionsCarousel />
+
+      {/* Daily streak chip — primary $TF earn surface. Sits above the
+          one-thing chip so the claim CTA is the first thing the user
+          sees on returning. Hides for signed-out users and shrinks
+          to a passive pill on days the user has already claimed. */}
+      <StreakChip />
 
       {/* ONE-THING chip — promotes the user's single most pressing
           pending action (claim → squad → captain) as a compact chip

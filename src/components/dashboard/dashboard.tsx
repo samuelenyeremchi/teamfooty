@@ -275,11 +275,15 @@ export function Dashboard() {
       {/* ---- Compact countdown header (replaces welcome-back band) -------
           Per design spec round 1: scrap the "Welcome back" headline, keep
           the countdown only. Same on mobile + desktop — the homepage's
-          headline weight has moved to the competitions carousel below. */}
+          headline weight has moved to the competitions carousel below.
+
+          Padding tightened on mobile (8px/10px) so the section sits
+          flush under the fixed top navbar; desktop keeps the airier
+          16px/18px breathing room because vertical real estate isn't
+          as tight there. */}
       <div
-        className="relative overflow-hidden border-b border-border-subtle"
+        className="relative overflow-hidden border-b border-border-subtle px-5 pt-2 pb-3 md:pt-4 md:pb-[18px]"
         style={{
-          padding: "16px 20px 18px",
           background: "var(--surface-base)",
         }}
       >
@@ -623,4 +627,3 @@ function Section({ title, subtitle, linkHref, linkText, children }: {
     </section>
   )
 }
-

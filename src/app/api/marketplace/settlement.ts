@@ -206,17 +206,23 @@ async function settleTrade(db: SupabaseClient, buyerId: string, sellerId: string
     logger.warn("settleTrade: rewards-pool address unset, skipping pool fee leg", { prizeShare })
   }
 
-  // ── Leg 3: platform-treasury share (1% of price). Same pattern:
-  //          graceful skip if PLATFORM_TREASURY_ADDRESS isn't configured. ──
-  const treasuryAddress = process.env.PLATFORM_TREASURY_ADDRESS
-  if (treasuryAddress && treasuryAddress.startsWith("0x") && platformShare > 0) {
-    const treasuryLeg = await transferMockUsdc(buyerWallet, treasuryAddress, platformShare, { noWait: true })
-    if (treasuryLeg.txHash) txHashes.push(treasuryLeg.txHash)
-    if (!treasuryLeg.success) {
-      errors.push(`treasury: ${treasuryLeg.error ?? "failed"}`)
+  // ── Leg 3: platform-treasury share. Currently a no-op since
+  //          REWARDS_FEE_SHARE = 1 (all of the 5% fee goes to the
+  //          rewards pool). The leg is kept in place for
+  //          reversibility but the platformShare = 0 path
+  //          intentionally skips silently — no warn-log noise on
+  //          every trade.
+  if (platformShare > 0) {
+    const treasuryAddress = process.env.PLATFORM_TREASURY_ADDRESS
+    if (treasuryAddress && treasuryAddress.startsWith("0x")) {
+      const treasuryLeg = await transferMockUsdc(buyerWallet, treasuryAddress, platformShare, { noWait: true })
+      if (treasuryLeg.txHash) txHashes.push(treasuryLeg.txHash)
+      if (!treasuryLeg.success) {
+        errors.push(`treasury: ${treasuryLeg.error ?? "failed"}`)
+      }
+    } else {
+      logger.warn("settleTrade: PLATFORM_TREASURY_ADDRESS unset, skipping treasury fee leg", { platformShare })
     }
-  } else {
-    logger.warn("settleTrade: PLATFORM_TREASURY_ADDRESS unset, skipping treasury fee leg", { platformShare })
   }
 
   // The trade is "successful" if the seller leg landed. Fee-leg

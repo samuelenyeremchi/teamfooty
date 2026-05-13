@@ -1,7 +1,7 @@
 // Geofence policy — single source of truth for which jurisdictions
-// can access the Service. Imported by middleware.ts (edge runtime)
-// for IP-based blocks at request time and surfaced in the ToS so
-// the user-facing list and the runtime check can't drift.
+// can access the Service. Imported by proxy.ts (edge runtime) for
+// IP-based blocks at request time and surfaced in the ToS so the
+// user-facing list and the runtime check can't drift.
 //
 // Three buckets of restrictions:
 //

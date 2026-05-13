@@ -21,7 +21,6 @@
 import "server-only"
 
 import { getServiceClient } from "./supabase-server"
-import { debitTf } from "./tf-currency"
 import { TICKET_PRICES, type TicketTier } from "./tf-display"
 import { logger } from "./logger"
 
@@ -80,18 +79,11 @@ export async function getTicketInventory(userId: string): Promise<TicketInventor
 /**
  * Spend $TF to mint N tickets of a given tier.
  *
- * Sequence:
- *   1. Compute cost = TICKET_PRICES[tier] × quantity
- *   2. Debit $TF via debitTf (atomic, raises on overdraw)
- *   3. Upsert forge_tickets row (PK is user_id + tier, increment
- *      quantity by N)
- *
- * If step 3 fails after step 2, we log loudly — TF is debited but
- * tickets aren't credited. A reconcile script can detect this by
- * matching tf_transactions reason='forge_ticket:*' against
- * forge_tickets quantity deltas. Atomic across both is left for a
- * follow-up Postgres function (similar to tf_apply); for launch
- * volumes the gap is small and the visibility is good.
+ * Atomic via the purchase_tickets Postgres RPC (migration 070).
+ * Single transaction wraps the debit + ledger insert + inventory
+ * upsert so concurrent same-tier purchases can't lose updates.
+ * Raises "insufficient $TF" via the users.tf_balance CHECK
+ * constraint when the user can't afford.
  */
 export async function purchaseTickets(
   userId: string,
@@ -102,8 +94,6 @@ export async function purchaseTickets(
     return { success: false, error: "Quantity must be a positive integer" }
   }
   if (quantity > 100) {
-    // Defensive cap. No legitimate UX path asks for 100+ tickets in
-    // a single transaction; bulk purchases are friction by design.
     return { success: false, error: "Max 100 tickets per purchase" }
   }
   if (!(tier in TICKET_PRICES)) {
@@ -114,85 +104,54 @@ export async function purchaseTickets(
   if (!db) return { success: false, error: "Service client unavailable" }
 
   const unitPrice = TICKET_PRICES[tier]
-  const totalCost = unitPrice * quantity
 
-  // Debit first — if the user doesn't have the $TF, we never touch
-  // the inventory.
-  const debit = await debitTf(
-    userId,
-    totalCost,
-    `forge_ticket:${tier}`,
-    { tier, quantity, unitPrice },
-  )
-  if (!debit.success) {
-    return {
-      success: false,
-      insufficient: debit.insufficient,
-      error: debit.error,
+  const { data, error } = await db.rpc("purchase_tickets", {
+    p_user_id: userId,
+    p_tier: tier,
+    p_quantity: quantity,
+    p_unit_price: unitPrice,
+  })
+
+  if (error) {
+    // CHECK (tf_balance >= 0) violation → user couldn't afford.
+    if (/tf_balance|violates check constraint|new row.*violates/i.test(error.message)) {
+      return { success: false, insufficient: true, error: "Insufficient $TF balance" }
     }
+    if (/user_not_found/i.test(error.message)) {
+      return { success: false, error: "User not found" }
+    }
+    if (/invalid_quantity|invalid_tier/i.test(error.message)) {
+      return { success: false, error: "Invalid purchase parameters" }
+    }
+    logger.warn("purchase_tickets rpc failed", { error: error.message, userId, tier, quantity })
+    return { success: false, error: error.message }
   }
 
-  // Upsert the inventory row. PK = (user_id, tier). We add the
-  // quantity to existing — for the very first purchase the row
-  // doesn't exist yet so we have to read-then-write because
-  // supabase-js doesn't expose `column = column + N` cleanly.
-  // For launch scale this is fine; revisit with an RPC if write
-  // contention becomes a real concern.
-  const { data: existing } = await db
-    .from("forge_tickets")
-    .select("quantity")
-    .eq("user_id", userId)
-    .eq("tier", tier)
-    .maybeSingle()
+  const payload = (data ?? {}) as { newBalance?: number; tier?: string; newQuantity?: number }
 
-  const existingQty = Number(existing?.quantity ?? 0)
-  const newQty = existingQty + quantity
-
-  const { error: upsertErr } = await db.from("forge_tickets").upsert(
-    {
-      user_id: userId,
-      tier,
-      quantity: newQty,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "user_id,tier" },
-  )
-
-  if (upsertErr) {
-    logger.error("forge ticket upsert failed AFTER tf debit", {
-      userId, tier, quantity, totalCost, error: upsertErr.message,
-    })
-    return {
-      success: false,
-      error: "Inventory write failed; $TF was debited. Contact support.",
-      newBalance: debit.newBalance,
-    }
-  }
-
-  // Read full inventory so the response carries the entire current
-  // state — saves the client a follow-up GET to refresh the shop UI.
+  // Build the full inventory snapshot for the response so the
+  // client can update without a follow-up GET. The RPC only
+  // returns the touched tier's new quantity, so we read the
+  // other two from a separate select.
   const inventory = await getTicketInventory(userId)
 
   return {
     success: true,
-    newBalance: debit.newBalance,
+    newBalance: Number(payload.newBalance ?? 0),
     inventory,
   }
 }
 
 // ---------------------------------------------------------------------------
-// Consume — used by /api/burn when a combine includes tickets
+// Consume — called by /api/burn when a combine includes tickets
 // ---------------------------------------------------------------------------
 
 /**
- * Atomically decrement the ticket counts for a user. Called by
- * /api/burn after a successful Forge combine that consumed tickets
- * as inputs. Returns the new inventory or an error if any tier
- * doesn't have enough to consume.
- *
- * Not part of the launch shop flow but here for the burn API to
- * import once the combine logic accepts ticket inputs (next chunk
- * of Sprint 4).
+ * Atomically decrement the ticket counts for a user. Wraps the
+ * consume_tickets Postgres RPC (migration 070) which locks each
+ * involved row via SELECT … FOR UPDATE in sorted-key order to
+ * prevent both lost-update races and deadlocks across concurrent
+ * combines.
  */
 export async function consumeTickets(
   userId: string,
@@ -201,34 +160,35 @@ export async function consumeTickets(
   const db = getServiceClient()
   if (!db) return { success: false, error: "Service client unavailable" }
 
-  const inventory = await getTicketInventory(userId)
+  // Build the JSONB-friendly payload. Skip zero/missing tiers so
+  // the RPC doesn't lock rows it won't touch.
+  const payload: Record<string, number> = {}
   for (const [tier, n] of Object.entries(consume) as Array<[TicketTier, number]>) {
-    if ((inventory[tier] ?? 0) < n) {
+    if (n && n > 0) payload[tier] = n
+  }
+  if (Object.keys(payload).length === 0) {
+    // Nothing to consume — return current inventory.
+    return { success: true, inventory: await getTicketInventory(userId) }
+  }
+
+  const { error } = await db.rpc("consume_tickets", {
+    p_user_id: userId,
+    p_consume: payload,
+  })
+
+  if (error) {
+    if (/insufficient_tickets:(\w+)/i.test(error.message)) {
+      const m = error.message.match(/insufficient_tickets:(\w+)/i)
+      const tier = m?.[1] ?? "tickets"
       return { success: false, error: `Not enough ${tier} tickets` }
     }
-  }
-
-  // Apply all decrements. We do them sequentially to keep the
-  // logic simple; a small loop of upserts is fine for the 1-3 tier
-  // rows touched per combine.
-  for (const [tier, n] of Object.entries(consume) as Array<[TicketTier, number]>) {
-    if (!n) continue
-    const newQty = inventory[tier] - n
-    const { error } = await db.from("forge_tickets").upsert(
-      {
-        user_id: userId,
-        tier,
-        quantity: newQty,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "user_id,tier" },
-    )
-    if (error) {
-      logger.error("ticket consume upsert failed", { userId, tier, n, error: error.message })
-      return { success: false, error: "Inventory write failed" }
+    if (/invalid_tier/i.test(error.message)) {
+      return { success: false, error: "Invalid ticket tier" }
     }
-    inventory[tier] = newQty
+    logger.error("consume_tickets rpc failed", { userId, payload, error: error.message })
+    return { success: false, error: "Inventory write failed" }
   }
 
+  const inventory = await getTicketInventory(userId)
   return { success: true, inventory }
 }

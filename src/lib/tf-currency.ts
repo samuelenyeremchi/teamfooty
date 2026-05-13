@@ -128,15 +128,11 @@ export async function getTfHistory(
 // Write — credit (earn) + debit (spend)
 // ---------------------------------------------------------------------------
 //
-// Both write atomically: ledger row + balance update happen in a
-// single transaction so the running aggregate (users.tf_balance) can
-// never drift from the sum of the ledger entries. Implemented via
-// Supabase RPC `tf_apply` (defined below — emit alongside the
-// migration when ready to ship).
-//
-// Until the RPC lands, we use an optimistic select-then-update pattern
-// inside a single statement via raw SQL. Acceptable for launch
-// volumes; revisit if write contention becomes a real concern.
+// Both write atomically via the tf_apply Postgres RPC (migration
+// 069): ledger row + balance update happen in a single Postgres
+// transaction so the running aggregate (users.tf_balance) can
+// never drift from the sum of the ledger entries, and concurrent
+// credits/debits can't lose updates.
 
 export async function creditTf(
   userId: string,

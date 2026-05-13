@@ -11,6 +11,7 @@ export function helpKeyForPathname(pathname: string | null | undefined): string 
   if (pathname.startsWith("/rules")) return "rules"
   if (pathname.startsWith("/burn")) return "forge"
   if (pathname.startsWith("/shop")) return "shop"
+  if (pathname.startsWith("/how-to-play")) return "how-to-play"
   if (pathname.startsWith("/settings")) return "profile"
   return "home"
 }

@@ -1,4 +1,9 @@
-// Edge middleware: geofence + request-ID + body-size cap.
+// Edge proxy: geofence + request-ID + body-size cap.
+//
+// File is named `proxy.ts` per the Next 16 file-convention rename
+// (`middleware.ts` was deprecated in 16.x). Export name + signature
+// unchanged. The edge runtime invokes this on every request matched
+// by the `config.matcher` regex below.
 //
 // Three responsibilities, executed in order:
 //
@@ -23,7 +28,7 @@ import { geoPolicy, isExemptPath } from "@/lib/geo-block"
 
 const MAX_BODY_BYTES = 100 * 1024 // 100 KB
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const existing = request.headers.get("x-request-id")
   const requestId = existing && existing.length <= 64 ? existing : crypto.randomUUID()
 

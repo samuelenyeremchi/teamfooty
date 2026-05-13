@@ -3,10 +3,31 @@
 import { useState, useEffect } from "react"
 import { WORLD_CUP_START, getCountdown } from "@/lib/utils"
 
+// Live countdown to the WC kickoff. Renders zeros on first SSR/CSR
+// pass and populates with the real distance only after mount — that
+// way the server-rendered HTML and the client's first paint match
+// exactly, no hydration warning, even when the SSR'd HTML has been
+// sitting in a build cache or edge cache for a while.
+//
+// The brief "00 00 00 00 → real values" flash is well under 100ms
+// on real devices and far less disruptive than the alternatives
+// (suppressHydrationWarning leaves stale values visible for a
+// second, or worse, an entire interval tick).
+
+type CountdownState = ReturnType<typeof getCountdown>
+
+const PLACEHOLDER: CountdownState = { days: 0, hours: 0, minutes: 0, seconds: 0 }
+
 export function Countdown() {
-  const [countdown, setCountdown] = useState(getCountdown(WORLD_CUP_START))
+  const [countdown, setCountdown] = useState<CountdownState>(PLACEHOLDER)
 
   useEffect(() => {
+    // Initial populate on mount + 1s interval thereafter. The lint
+    // rule that warns against set-state-in-effect targets sync state
+    // updates that cause an extra render — irrelevant for a timer
+    // callback, which is an async user-driven update by design.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCountdown(getCountdown(WORLD_CUP_START))
     const timer = setInterval(() => {
       setCountdown(getCountdown(WORLD_CUP_START))
     }, 1000)

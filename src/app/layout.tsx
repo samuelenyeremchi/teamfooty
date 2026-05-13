@@ -75,7 +75,16 @@ export default function RootLayout({
   return (
     // No hard-coded `dark` class; the boot script flips data-theme
     // based on the stored choice / prefers-color-scheme before paint.
-    <html lang="en" className={`h-full antialiased ${inter.variable} ${anton.variable} ${jetbrainsMono.variable}`}>
+    // `suppressHydrationWarning` is required because that inline boot
+    // script sets `data-theme` on this element BEFORE React hydrates —
+    // React's own snapshot of the SSR'd `<html>` doesn't carry the
+    // attribute, so without the suppression directive every page logs
+    // a hydration mismatch on the html node.
+    <html
+      lang="en"
+      className={`h-full antialiased ${inter.variable} ${anton.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         {/* Runs synchronously before React hydrates — eliminates the
             flash of the wrong theme. Content is a tiny IIFE defined in

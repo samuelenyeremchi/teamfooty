@@ -24,6 +24,7 @@ import { ConfirmModal } from "@/components/ui/confirm-modal"
 import { ActivityFeed } from "./activity-feed"
 import { StatStripCell } from "./stat-strip-cell"
 import { SeasonZeroBadge } from "@/components/ui/season-zero-badge"
+import { TF_PER_USD, formatTf } from "@/lib/tf-display"
 import { OfferDetailModal } from "./offer-detail-modal"
 import { BarterCarousel, type BarterOffer } from "./barter-carousel"
 import { MyCardsTab } from "./my-cards-tab"
@@ -315,7 +316,12 @@ export function Marketplace({ previewMode }: { previewMode?: MarketplacePreviewM
         <div className="grid grid-cols-3 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden">
           <StatStripCell
             label="Season Pool"
-            value={`$${stats.prizePool > 0 ? stats.prizePool.toFixed(0) : prizePoolBalance}`}
+            value={formatTf(
+              Math.floor(
+                (stats.prizePool > 0 ? stats.prizePool : Number(prizePoolBalance) || 0) * TF_PER_USD,
+              ),
+              { compact: true },
+            )}
             tone="brand"
           />
           <StatStripCell label="24hr Vol" value={totalVolumeFormatted} />

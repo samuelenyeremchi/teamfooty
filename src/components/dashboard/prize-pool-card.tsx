@@ -31,7 +31,7 @@ export function PrizePoolCard({ prizePool }: { prizePool: number | string }) {
         <SeasonZeroBadge size="xs" />
       </div>
       <p className="text-[14px] text-muted mt-2.5 leading-snug">
-        5% of every marketplace trade converts to $TF at the 777:1 rate and feeds the pool. Top finishers split it at season-end, plus exclusive non-tradable cards.
+        5% of every marketplace trade converts to $TF at the 777:1 rate and feeds the pool. Top finishers split it at season-end, plus Forge tickets and packs.
       </p>
       <div className="mt-4 pt-4 border-t border-border-subtle">
         <div className="flex justify-between items-baseline">
@@ -40,7 +40,7 @@ export function PrizePoolCard({ prizePool }: { prizePool: number | string }) {
         </div>
         <div className="flex justify-between items-baseline mt-2.5">
           <span className="text-[12px] text-muted">Top 10%</span>
-          <span className="mono tab text-[14px] text-primary">$TF + cards</span>
+          <span className="mono tab text-[14px] text-primary">$TF + tickets + packs</span>
         </div>
       </div>
     </section>

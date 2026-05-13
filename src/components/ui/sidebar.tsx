@@ -34,10 +34,9 @@ import {
   LogOut,
 } from "lucide-react"
 import { FootballPitchIcon } from "./icons/football-pitch"
-import { cn, formatCurrency } from "@/lib/utils"
+import { cn } from "@/lib/utils"
 import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
-import { useDrawerPortfolio } from "@/lib/use-drawer-portfolio"
 import { formatTf } from "@/lib/tf-display"
 import { Button } from "./button"
 import { ThemeToggle } from "./theme-toggle"
@@ -108,16 +107,17 @@ function SidebarBody({ surface }: SidebarBodyProps) {
   const avatarUrl = useAppStore((s) => s.avatarUrl)
   const userId = useAppStore((s) => s.userId)
   const tfBalance = useAppStore((s) => s.tfBalance)
-  const portfolio = useDrawerPortfolio()
 
   return (
     <>
       {isAuthenticated && (
         // Avatar + display name row doubles as a "go to profile" link
-        // (Twitter/X-style header tap). Two readouts stacked on the
-        // right: card portfolio in USD (top, real cash exit value)
-        // and $TF balance (bottom, in-game currency). Tapping the
-        // numbers isn't part of the link target — same pattern as X.
+        // (Twitter/X-style header tap). Single $TF readout on the
+        // right — the sidebar is the at-a-glance "is my account
+        // alive?" surface, and the closed-loop currency is the
+        // primary signal there. Card portfolio + cash live on the
+        // profile, where the full three-cell breakdown gets the
+        // breathing room it needs.
         <div className="flex items-center gap-2.5 px-1">
           <GuardedLink
             href="/profile"
@@ -128,14 +128,9 @@ function SidebarBody({ surface }: SidebarBodyProps) {
               {displayName}
             </span>
           </GuardedLink>
-          <div className="flex flex-col items-end shrink-0 leading-tight">
-            <span className="mono tab text-[13px] text-primary">
-              {portfolio ? formatCurrency(portfolio.total) : "—"}
-            </span>
-            <span className="mono tab text-[11px] text-text-secondary">
-              {tfBalance != null ? formatTf(tfBalance, { compact: true }) : "—"}
-            </span>
-          </div>
+          <span className="mono tab text-[13px] text-primary shrink-0">
+            {tfBalance != null ? formatTf(tfBalance, { compact: true }) : "—"}
+          </span>
         </div>
       )}
 

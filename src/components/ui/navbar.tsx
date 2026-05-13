@@ -83,8 +83,13 @@ export function Navbar() {
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-border-subtle"
         style={{
           background: "var(--surface-base)",
-          height: 90,
-          paddingBottom: 34,
+          // Tab row is a fixed 56px; the bottom padding tracks the
+          // device's safe-area inset so iOS gets a ~34px home-
+          // indicator buffer while Android (no inset) renders flush
+          // to the screen edge. Previously hardcoded to 90px / 34px,
+          // which left a visible dead band on Android.
+          height: "calc(56px + env(safe-area-inset-bottom))",
+          paddingBottom: "env(safe-area-inset-bottom)",
           paddingTop: 0,
         }}
       >

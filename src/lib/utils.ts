@@ -97,15 +97,23 @@ export function formatRelativeExpiry(iso: string | null | undefined): string | n
 export const WORLD_CUP_START = new Date("2026-06-11T19:00:00Z")
 
 // Game balance constants
-export const FAUCET_AMOUNT = 100 // $100 test-USDC — one-time per user for Season Zero
+export const FAUCET_AMOUNT = 100 // $100 trading credit — one-time per user during onboarding
 export const MAX_CARDS_PER_USER = 30
 
-// Marketplace fee — 6% per cash trade. The 6% splits 1% (platform
-// wallet) + 5% (rewards pool) on every settled trade. Rewards pool
-// then splits per-comp at end-of-cycle via settleCycle() — see
-// docs/REWARDS_POOL.md for the cycle/split design.
-export const MARKETPLACE_FEE_RATE = 0.06
-export const REWARDS_FEE_SHARE  = 5 / 6   // 5% of price (83.3̄% of fee)
+// Marketplace fee — 5% per cash trade. The entire 5% accrues to the
+// per-competition $TF rewards pool at the 777:1 USD→$TF rate (see
+// CLAUDE.md and /rules). No portion is routed separately to a
+// "platform" wallet — keeping the operator out of pool-betting
+// territory requires the fee be earmarked entirely for the rewards
+// mechanism. Operator revenue is the fee itself, denominated in
+// USD, which then converts to closed-loop $TF for distribution.
+//
+// REWARDS_FEE_SHARE is left at 1.0 (100%) so settlement.ts paths
+// don't need to special-case "no platform leg" — keeping the
+// constant in place keeps the math obvious and reversible if we
+// ever want to split fees again.
+export const MARKETPLACE_FEE_RATE = 0.05
+export const REWARDS_FEE_SHARE  = 1
 
 // Leaderboard weighting — group stage vs knockout. WC has a single
 // settlement cycle at end-of-final; weights sum to 1.0 and apply to

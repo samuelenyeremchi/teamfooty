@@ -64,7 +64,7 @@ const VARIANT_SRC: Record<PackVariant, string> = {
 
 const VARIANT_ALT: Record<PackVariant, string> = {
   practice: "WC '26 practice pack — 11 player cards",
-  newsprint: "Season Zero starter pack — 11 player cards",
+  newsprint: "Newsprint starter pack — 11 player cards",
   knockout: "Knockout drop pack — 11 player cards",
   gold: "WC winners pack — sealed until next season's kickoff",
   clear: "Coming-soon pack — design TBA",

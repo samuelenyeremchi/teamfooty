@@ -9,6 +9,7 @@ import { mintCardsForUser } from "@/lib/chain"
 import { areContractsDeployed } from "@/lib/contracts"
 import { logger } from "@/lib/logger"
 import { errorResponse, supabaseErrorResponse } from "@/lib/api-errors"
+import { grantAchievement } from "@/lib/achievements"
 
 // Deterministic token ID from player ID (must match mint API + register-players logic)
 function playerIdToTokenId(playerId: string): number {
@@ -208,6 +209,31 @@ export async function POST(req: NextRequest) {
           }
         }
       }
+    }
+
+    // First-pack achievement. Idempotent: subsequent pack claims
+    // (after the eventual cap-reset re-grant in S26/27) won't
+    // re-credit. Collection-size milestones fire from /api/cards
+    // post-mint, not here.
+    await grantAchievement(userId, "first_pack").catch((err) => {
+      logger.warn("first_pack achievement grant failed", { userId, error: String(err) })
+    })
+
+    // Collection-size achievements — if this user now owns ≥ 10 or
+    // ≥ 22 cards, fire the milestone. Idempotent at the achievements
+    // ledger level; running on every pack claim is fine.
+    const ownedCount = insertedCards.length // the pack just inserted
+    // Add their previously-owned count to the new pack's contribution.
+    const { count: existingCount } = await db
+      .from("player_cards")
+      .select("id", { count: "exact", head: true })
+      .eq("owner_id", userId)
+    const totalOwned = Number(existingCount ?? ownedCount)
+    if (totalOwned >= 10) {
+      await grantAchievement(userId, "collection_10").catch(() => { /* noop */ })
+    }
+    if (totalOwned >= 22) {
+      await grantAchievement(userId, "collection_22").catch(() => { /* noop */ })
     }
 
     return NextResponse.json({

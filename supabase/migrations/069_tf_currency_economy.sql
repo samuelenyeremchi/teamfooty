@@ -117,6 +117,13 @@ CREATE TABLE IF NOT EXISTS user_achievements (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   achievement_id TEXT NOT NULL REFERENCES achievements(id),
+  /** Discriminator for repeatable achievements (e.g. "2026-W19" for a
+   *  weekly repeatable, "2026-05-13" for a daily one). Empty string
+   *  for one-time achievements — the empty default + unique index
+   *  enforces "one row per user per achievement" without needing a
+   *  partial index (Postgres doesn't allow subqueries in partial
+   *  index predicates, which is what blocked the original design). */
+  period_key TEXT NOT NULL DEFAULT '',
   unlocked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   /** TRUE once the user has claimed the $TF reward into their balance.
       We split unlock and claim so the UI can show "you earned this"
@@ -125,13 +132,29 @@ CREATE TABLE IF NOT EXISTS user_achievements (
   claimed_at TIMESTAMPTZ
 );
 
--- One-time achievements: enforced via partial unique index for is_repeatable=false.
--- Repeatable achievements: multiple rows allowed.
+-- Defensive: if user_achievements was created by an earlier partial
+-- run of this migration (before period_key was added), back-fill the
+-- column so the unique index below can be created cleanly. Cheap +
+-- idempotent — does nothing if the column already exists.
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+     WHERE table_name = 'user_achievements' AND column_name = 'period_key'
+  ) THEN
+    ALTER TABLE user_achievements
+      ADD COLUMN period_key TEXT NOT NULL DEFAULT '';
+  END IF;
+END $$;
+
+-- Uniqueness covers both shapes:
+--   one-time:    (user_id, achievement_id, '') — single row possible
+--   repeatable:  (user_id, achievement_id, 'period-key') — one row per period
+-- API layer is responsible for setting period_key correctly when
+-- granting an achievement; for the current launch all 12 seeded
+-- achievements are one-time, so period_key always stays ''.
 CREATE UNIQUE INDEX IF NOT EXISTS idx_user_achievements_unique
-  ON user_achievements(user_id, achievement_id)
-  WHERE achievement_id IN (
-    SELECT id FROM achievements WHERE is_repeatable = FALSE
-  );
+  ON user_achievements(user_id, achievement_id, period_key);
 
 CREATE INDEX IF NOT EXISTS idx_user_achievements_user
   ON user_achievements(user_id, unlocked_at DESC);

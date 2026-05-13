@@ -97,6 +97,17 @@ const HELP_COPY: Record<string, HelpContent> = {
       "Recent sales tick as the marketplace fuels each comp's pool.",
     ],
   },
+  shop: {
+    title: "Shop",
+    intro: "Pack acquisition lives here — free claims today, paid packs from Season 26/27.",
+    bullets: [
+      "Starter Pack: 11 player cards, free during Season Zero (one per account). Resets to a paid product at S26/27 launch.",
+      "Europe Booster: UCL pack drop for the 2026/27 UEFA Champions League season. Locked until S26/27.",
+      "Transfer Booster: mid-season mini-pack tied to the European transfer windows. Locked until S26/27.",
+      "Marketplace handles ongoing trades; the shop only exists for these occasional drops.",
+    ],
+    link: { label: "Pack rules →", href: "/rules#cards-packs" },
+  },
   landing: {
     title: "What is TeamFooty?",
     intro: "Six ways to win the World Cup. Your cards. Your competitions. Free to play during Season Zero.",

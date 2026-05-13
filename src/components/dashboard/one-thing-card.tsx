@@ -37,7 +37,7 @@ export function OneThingCard() {
     ).length
 
     if (!hasClaimed) {
-      return { key: "claim", label: "Claim your free pack", cta: "Claim", href: "/profile" }
+      return { key: "claim", label: "Claim your free pack", cta: "Claim", href: "/shop" }
     }
     if (startersAssigned < starterSlots.length) {
       return {

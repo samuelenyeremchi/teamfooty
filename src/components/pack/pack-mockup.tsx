@@ -36,7 +36,7 @@
 
 import { cn } from "@/lib/utils"
 
-export type PackVariant = "practice" | "newsprint" | "knockout" | "gold"
+export type PackVariant = "practice" | "newsprint" | "knockout" | "gold" | "clear"
 
 interface PackMockupProps {
   /** When omitted, falls back to the default variant from
@@ -55,6 +55,11 @@ const VARIANT_SRC: Record<PackVariant, string> = {
   // /brand/purple_pack.png (or whatever name lands in public/brand).
   knockout: "/brand/cream_pack.png",
   gold: "/brand/gold_pack.png",
+  // Blank silhouette — used by the /shop "coming soon" locked
+  // sections (Europe Booster, Transfer Booster) so unreleased
+  // products read as generic pack-shaped slots without committing
+  // to a final design direction.
+  clear: "/brand/clear_pack.png",
 }
 
 const VARIANT_ALT: Record<PackVariant, string> = {
@@ -62,6 +67,7 @@ const VARIANT_ALT: Record<PackVariant, string> = {
   newsprint: "Season Zero starter pack — 11 player cards",
   knockout: "Knockout drop pack — 11 player cards",
   gold: "WC winners pack — sealed until next season's kickoff",
+  clear: "Coming-soon pack — design TBA",
 }
 
 /** Default pack variant for free pack claims. Operator-controlled via

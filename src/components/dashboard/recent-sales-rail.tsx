@@ -76,7 +76,7 @@ export function RecentSalesRail({ sales, loading, openingCardId, onClick }: Rece
         <EmptyState
           icon={<ShoppingCart />}
           title="No trades yet"
-          description="Be the first to buy or sell. Your listings power the Prize Pool."
+          description="Be the first to buy or sell. Your listings power the $TF Rewards Pool."
           size="sm"
         />
       )}

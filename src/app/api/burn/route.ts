@@ -11,6 +11,7 @@ import { TICKET_WEIGHT, type TicketTier } from "@/lib/tf-display"
 import { logger } from "@/lib/logger"
 import { errorResponse, supabaseErrorResponse } from "@/lib/api-errors"
 import { burnSchemas, parseBody } from "@/lib/api-schemas"
+import { grantAchievement } from "@/lib/achievements"
 
 // ============================================
 // COMBINE: Weight-based probability system
@@ -294,6 +295,28 @@ export async function POST(req: NextRequest) {
           input_card_ids: cardIds, output_card_ids: newCard ? [newCard.id] : [],
           input_ranks: inputRanks, output_ranks: [resultRank],
         })
+
+        // first_forge achievement — fires on the first successful
+        // combine. Idempotent ledger so retries don't re-credit.
+        await grantAchievement(userId, "first_forge").catch((err) => {
+          logger.warn("first_forge achievement grant failed", { userId, error: String(err) })
+        })
+
+        // Net card-count delta: deleted `cards.length`, minted 1.
+        // Re-check collection milestones after the burn since the
+        // count could now cross 10 or 22 down-or-up (rare upward,
+        // but the idempotent ledger means firing both is harmless).
+        const { count: postBurnCount } = await db
+          .from("player_cards")
+          .select("id", { count: "exact", head: true })
+          .eq("owner_id", userId)
+        const totalOwned = Number(postBurnCount ?? 0)
+        if (totalOwned >= 10) {
+          await grantAchievement(userId, "collection_10").catch(() => { /* noop */ })
+        }
+        if (totalOwned >= 22) {
+          await grantAchievement(userId, "collection_22").catch(() => { /* noop */ })
+        }
 
         return NextResponse.json({
           success: true,

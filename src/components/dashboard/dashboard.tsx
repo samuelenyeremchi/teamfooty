@@ -354,7 +354,7 @@ export function Dashboard() {
         {/* ---- Layout flow ----------------------------------------------
             Mobile / md: single column with the user-specified ordering
             (top → bottom): In form · Wunderkinds · Top rated · Your
-            collection · Recent sales · Quick actions · Prize Pool ·
+            collection · Recent sales · Quick actions · Rewards Pool ·
             (Signed-out CTA).
             lg+: two columns — content rails on the left, action /
             disclosure surfaces on the right. The right rail is fixed-
@@ -579,7 +579,7 @@ export function Dashboard() {
             {!isAuthenticated && (
               <section className="tf-card p-5">
                 <h3 className="font-display text-[22px] mb-1">Join the game</h3>
-                <p className="text-muted text-[14px] mb-3.5">Free during Season Zero. Claim your pack.</p>
+                <p className="text-muted text-[14px] mb-3.5">Free starter pack — one per account. 11 player cards across six competitions.</p>
                 <Button onClick={login} className="w-full">Sign in</Button>
               </section>
             )}

@@ -12,6 +12,7 @@ import { MARKETPLACE_FEE_RATE, REWARDS_FEE_SHARE } from "@/lib/utils"
 import { mintCardToUser, getPublicClient } from "@/lib/chain"
 import { CONTRACTS, areContractsDeployed } from "@/lib/contracts"
 import { settleTradeOnChain, recordTradeOnChainResult, type OnChainSettleResult } from "./settlement"
+import { grantAchievement } from "@/lib/achievements"
 
 // Allow up to 60s for on-chain operations (Vercel default is 10s)
 export const maxDuration = 60
@@ -114,8 +115,10 @@ export async function GET(_req: NextRequest) {
       }
     }).filter(Boolean)
 
-    // Sum trade volume + the two halves of the 6% fee (prize-pool share +
-    // platform-revenue share = platform_fee). Computing both here keeps
+    // Sum trade volume + the 5% fee (all of which accrues to the $TF
+    // rewards pool at the 777:1 rate). The `platform_fee` field on the
+    // trades row is the historical name for the full fee — kept for
+    // back-compat with existing reporting. Computing both here keeps
     // the GET handler self-contained even if the platform_revenue running-
     // total table hasn't been migrated in yet.
     const { data: tradeData } = await db.from("trades").select("price, platform_fee, prize_pool_contribution")
@@ -277,6 +280,14 @@ export async function POST(req: NextRequest) {
         await db.from("player_cards")
           .update({ is_listed: true, list_price: price, list_expires_at: expiresAt })
           .eq("id", cardId)
+
+        // first_marketplace achievement — fires the first time a
+        // user creates a listing. Idempotent ledger so subsequent
+        // listings don't re-credit.
+        await grantAchievement(userId, "first_marketplace").catch((err) => {
+          logger.warn("first_marketplace achievement grant failed", { userId, error: String(err) })
+        })
+
         return NextResponse.json({ success: true, expiresAt })
       }
 

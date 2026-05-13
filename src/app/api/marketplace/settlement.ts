@@ -6,10 +6,18 @@
 // chain catch up:
 //
 //   1. NFT leg   — transfer the ERC-1155 card seller → buyer
-//   2. USDC legs — split the buyer's testnet USDC three ways:
-//        • seller    (price - 6% fee)        ← 94% of price
-//        • pool      (6% fee × REWARDS_FEE_SHARE  = 5% of price)
-//        • treasury  (6% fee × PLATFORM_FEE_SHARE = 1% of price)
+//   2. USDC legs — split the buyer's testnet USDC two ways:
+//        • seller    (price - 5% fee)        ← 95% of price
+//        • pool      (5% fee × REWARDS_FEE_SHARE = 5% of price)
+//
+//      The "platform treasury" leg from the pre-pivot design is
+//      now a no-op (REWARDS_FEE_SHARE = 1, so platformShare = 0).
+//      Keeping the conditional in place but never paying anything
+//      so the code shape is reversible if we ever want to split
+//      fees again. Operator revenue is the fee itself measured in
+//      USD; the regulatory shield is that no portion of the fee is
+//      collected as "platform cash" — all of it converts to $TF
+//      and feeds the rewards pool. See CLAUDE.md.
 //
 // Both legs are retryable: settlement outcomes are written back onto the
 // trade row (on_chain_status / on_chain_tx_hashes / on_chain_error) so
@@ -127,10 +135,11 @@ async function mintDirectToBuyer(
   return { status: "error", detail: `${reason}; mint-to-buyer also failed: ${r.error}`, txHash: r.txHash, success: false }
 }
 
-// On-chain trade settlement: split the buyer's USDC three ways —
-//   (1) seller            gets price * 0.94
+// On-chain trade settlement: split the buyer's USDC —
+//   (1) seller            gets price * 0.95
 //   (2) rewards pool      gets price * MARKETPLACE_FEE_RATE * REWARDS_FEE_SHARE   (5%)
-//   (3) platform treasury gets price * MARKETPLACE_FEE_RATE * PLATFORM_FEE_SHARE  (1%)
+//   (3) platform treasury (legacy split — REWARDS_FEE_SHARE = 1 means platformShare = 0
+//                          and the leg is a no-op. Kept structurally for reversibility.)
 // All three legs use MockUSDC's `adminTransfer` (which is what
 // `transferMockUsdc` wraps) so we don't need the buyer to pre-approve
 // any contract — the testnet shortcut. In S26/27 with real USDC, the

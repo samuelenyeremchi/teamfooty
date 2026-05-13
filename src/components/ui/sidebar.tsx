@@ -38,6 +38,7 @@ import { cn, formatCurrency } from "@/lib/utils"
 import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
 import { useDrawerPortfolio } from "@/lib/use-drawer-portfolio"
+import { formatTf } from "@/lib/tf-display"
 import { Button } from "./button"
 import { ThemeToggle } from "./theme-toggle"
 import { UserAvatar } from "./user-avatar"
@@ -106,15 +107,17 @@ function SidebarBody({ surface }: SidebarBodyProps) {
   const { isAuthenticated, displayName, login, logout } = useAuth()
   const avatarUrl = useAppStore((s) => s.avatarUrl)
   const userId = useAppStore((s) => s.userId)
+  const tfBalance = useAppStore((s) => s.tfBalance)
   const portfolio = useDrawerPortfolio()
 
   return (
     <>
       {isAuthenticated && (
         // Avatar + display name row doubles as a "go to profile" link
-        // (Twitter/X-style header tap). Portfolio total stays on the
-        // right but isn't part of the link target — tapping the $ value
-        // doesn't navigate, just like X's profile header.
+        // (Twitter/X-style header tap). Two readouts stacked on the
+        // right: card portfolio in USD (top, real cash exit value)
+        // and $TF balance (bottom, in-game currency). Tapping the
+        // numbers isn't part of the link target — same pattern as X.
         <div className="flex items-center gap-2.5 px-1">
           <GuardedLink
             href="/profile"
@@ -125,9 +128,14 @@ function SidebarBody({ surface }: SidebarBodyProps) {
               {displayName}
             </span>
           </GuardedLink>
-          <span className="mono tab text-[13px] text-primary shrink-0">
-            {portfolio ? formatCurrency(portfolio.total) : "—"}
-          </span>
+          <div className="flex flex-col items-end shrink-0 leading-tight">
+            <span className="mono tab text-[13px] text-primary">
+              {portfolio ? formatCurrency(portfolio.total) : "—"}
+            </span>
+            <span className="mono tab text-[11px] text-text-secondary">
+              {tfBalance != null ? formatTf(tfBalance, { compact: true }) : "—"}
+            </span>
+          </div>
         </div>
       )}
 

@@ -1,16 +1,28 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { ArrowDownToLine, ArrowUpFromLine } from "lucide-react"
 import { useAppStore } from "@/lib/store"
 import { cn } from "@/lib/utils"
+import { formatTf } from "@/lib/tf-display"
 
-// Portfolio + Cash on the profile.
+// Profile header pair: Card Portfolio (USD) + $TF Balance.
 //
-// One row — Portfolio anchored left, Cash flush to the right edge.
-// No divider between the two; they read as a header pair, not as a
-// 2-cell table. Deposit / Withdraw buttons sit beneath their value
-// (greyed during Season 0; they preview the S26/27 cash rail).
+// One row. Card Portfolio anchored left = floor value of owned cards
+// at marketplace prices (real money — this is the cash-exit path
+// when users list cards for sale). $TF anchored right = in-game
+// currency earned through gameplay (closed-loop, not redeemable for
+// fiat through the operator).
+//
+// Two separate ledgers shown side by side because they are legally
+// distinct: card value is property the user owns and can sell;
+// $TF is store credit that lives inside the game. Combining them
+// into a single "Portfolio Total" would muddle the regulatory
+// framing we're explicitly relying on.
+//
+// No Deposit/Withdraw buttons. Those imply an operator-mediated
+// cash rail that doesn't exist in the pivoted model — cash exit is
+// user-to-user via the marketplace, surfaced inside the marketplace
+// UI itself rather than here.
 
 interface PortfolioData {
   cardsFloor: number
@@ -19,7 +31,7 @@ interface PortfolioData {
 }
 
 export function PortfolioBlock() {
-  const { userId } = useAppStore()
+  const { userId, tfBalance } = useAppStore()
   const [data, setData] = useState<PortfolioData | null>(null)
 
   useEffect(() => {
@@ -39,27 +51,15 @@ export function PortfolioBlock() {
   return (
     <div className="mt-3 flex items-start justify-between gap-6">
       <PortfolioCell
-        label="Portfolio"
-        value={data ? formatUsd(data.total) : null}
-        sub="cards floor + cash"
-        action={{
-          label: "Deposit",
-          icon: <ArrowDownToLine className="w-3.5 h-3.5" strokeWidth={2} />,
-          disabled: true,
-          disabledHint: "Deposits open in Season 1 (2026/27)",
-        }}
+        label="Card Portfolio"
+        value={data ? formatUsd(data.cardsFloor) : null}
+        sub="Floor value of owned cards"
         accent
       />
       <PortfolioCell
-        label="Cash"
-        value={data ? formatUsd(data.cash) : null}
-        sub="test-USDC"
-        action={{
-          label: "Withdraw",
-          icon: <ArrowUpFromLine className="w-3.5 h-3.5" strokeWidth={2} />,
-          disabled: true,
-          disabledHint: "Withdrawals open in Season 1 (2026/27)",
-        }}
+        label="$TF Balance"
+        value={tfBalance != null ? formatTf(tfBalance) : null}
+        sub="In-game currency · 777 $TF ≈ $1 store"
         align="right"
       />
     </div>
@@ -67,17 +67,11 @@ export function PortfolioBlock() {
 }
 
 function PortfolioCell({
-  label, value, sub, action, accent, align,
+  label, value, sub, accent, align,
 }: {
   label: string
   value: string | null
   sub: string
-  action: {
-    label: string
-    icon: React.ReactNode
-    disabled: boolean
-    disabledHint: string
-  }
   accent?: boolean
   align?: "right"
 }) {
@@ -94,21 +88,6 @@ function PortfolioCell({
         )}
         <p className="mono text-[9px] text-muted/70 tracking-wider mt-1.5">{sub}</p>
       </div>
-      <button
-        type="button"
-        disabled={action.disabled}
-        title={action.disabled ? action.disabledHint : undefined}
-        aria-disabled={action.disabled}
-        className={cn(
-          "flex items-center justify-center gap-1.5 px-3 py-2 rounded-md text-xs font-semibold transition-colors",
-          action.disabled
-            ? "bg-card-border/40 text-muted/50 cursor-not-allowed"
-            : "bg-primary text-primary-foreground hover:bg-brand-emphasis",
-        )}
-      >
-        {action.icon}
-        {action.label}
-      </button>
     </div>
   )
 }

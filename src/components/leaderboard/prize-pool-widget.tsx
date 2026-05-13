@@ -1,20 +1,22 @@
 "use client"
 
-// Per-competition prize pool widget.
+// Per-competition rewards pool widget.
 //
-// Renders the comp's accrued mock-USDC, paid-out total, and "Top N
-// paid" derived from active-user count. Used on /leaderboard and
-// (optionally) on the team-page comp summary card. Same component,
-// two render sizes ("full" / "compact").
+// Renders the comp's accrued $TF (5% USD marketplace fees × 777),
+// paid-out total, and "Top N paid" derived from active-user count.
+// Used on /leaderboard and (optionally) on the team-page comp
+// summary card. Same component, two render sizes ("full" /
+// "compact").
 //
 // Live-ish — reads from /api/competition-pool which serves the
-// trade-fee trigger's running total. Polled on a 30s interval to
-// catch new accrual; could be upgraded to Supabase realtime later
-// if the polling cost becomes meaningful.
+// trade-fee trigger's running total in USD. The widget converts to
+// $TF for display at the 777:1 peg. Polled on a 30s interval to
+// catch new accrual.
 
 import { useEffect, useState } from "react"
 import { SeasonZeroBadge } from "@/components/ui/season-zero-badge"
-import { cn, formatCurrency } from "@/lib/utils"
+import { cn } from "@/lib/utils"
+import { TF_PER_USD, formatTf } from "@/lib/tf-display"
 
 interface PoolData {
   accruedUsdc: number
@@ -108,7 +110,9 @@ export function PrizePoolWidget({ compId, size = "full", initialData, className 
     )
   }
 
-  const accrued = formatCurrency(data.accruedUsdc)
+  // Underlying field is USD accrued from 5% marketplace fees; convert
+  // to $TF for display at the closed-loop peg.
+  const accrued = formatTf(Math.floor(data.accruedUsdc * TF_PER_USD), { compact: true })
   const placesLabel = data.placesPaid > 0
     ? `Top ${data.placesPaid.toLocaleString()} paid`
     : "Pool seeding"
@@ -151,7 +155,7 @@ export function PrizePoolWidget({ compId, size = "full", initialData, className 
     >
       <div className="flex items-start justify-between gap-4">
         <div>
-          <div className="eyebrow eyebrow-acid">Prize Pool</div>
+          <div className="eyebrow eyebrow-acid">Rewards Pool</div>
           <div className="serif tab text-3xl md:text-4xl leading-none mt-1.5 text-text-primary">
             {accrued}
           </div>
@@ -159,7 +163,7 @@ export function PrizePoolWidget({ compId, size = "full", initialData, className 
             <SeasonZeroBadge size="xs" />
           </div>
           <p className="text-[11px] text-muted mt-2 leading-snug max-w-[42ch]">
-            Season Zero pays out in exclusive packs + Elite cards. Cash payouts begin in S26/27.
+            Distributed at season-end as $TF + exclusive non-tradable cards to top finishers. $TF buys packs, Forge tickets, and tournament entries.
           </p>
         </div>
       </div>

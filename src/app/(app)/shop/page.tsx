@@ -156,13 +156,16 @@ export default function ShopPage() {
           }
         />
 
-        {/* ---- 2. Europe Booster (locked) ---------------------------- */}
+        {/* ---- 2. Europe Booster (locked) ----------------------------
+            Uses the "clear" pack variant (blank silhouette) so the
+            unreleased product reads as a placeholder slot rather than
+            a finished design we haven't committed to yet. */}
         <PackSection
           eyebrow="Booster pack"
           title="Europe Booster"
           description="UCL pack for the 2026/27 UEFA Champions League season. Every player on every UCL club, weighted by rank."
           state="locked"
-          variant="practice"
+          variant="clear"
         />
 
         {/* ---- 3. Transfer Booster (locked) -------------------------- */}
@@ -171,7 +174,7 @@ export default function ShopPage() {
           title="Transfer Booster"
           description="Mid-season mini-pack drops during the European summer + January transfer windows. Refresh your squad with newly-signed players."
           state="locked"
-          variant="practice"
+          variant="clear"
         />
       </div>
     </>

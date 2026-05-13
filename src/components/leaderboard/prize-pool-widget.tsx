@@ -163,7 +163,7 @@ export function PrizePoolWidget({ compId, size = "full", initialData, className 
             <SeasonZeroBadge size="xs" />
           </div>
           <p className="text-[11px] text-muted mt-2 leading-snug max-w-[42ch]">
-            Distributed at season-end as $TF + exclusive non-tradable cards to top finishers. $TF buys packs, Forge tickets, and tournament entries.
+            Distributed at season-end as $TF + Forge tickets + packs to top finishers. $TF buys packs, Forge tickets, and tournament entries.
           </p>
         </div>
       </div>

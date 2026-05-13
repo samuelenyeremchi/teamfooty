@@ -16,7 +16,7 @@ import {
   DEFAULT_COMP_ID,
 } from "@/lib/competitions-meta"
 import { useAppStore } from "@/lib/store"
-import { formatCurrency } from "@/lib/utils"
+import { TF_PER_USD, formatTf } from "@/lib/tf-display"
 import type { PlayerCard } from "@/types"
 
 interface ProfileCompMosaicProps {
@@ -148,7 +148,11 @@ export function ProfileCompMosaic({ cards }: ProfileCompMosaicProps) {
         />
         <Cell
           label="Season Pool"
-          value={loading ? "…" : formatCurrency(snap?.poolUsdc ?? 0)}
+          value={
+            loading
+              ? "…"
+              : formatTf(Math.floor((snap?.poolUsdc ?? 0) * TF_PER_USD), { compact: true })
+          }
           sub={snap?.activeUsers ? `${snap.activeUsers.toLocaleString()} active` : "—"}
         />
         <Cell

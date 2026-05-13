@@ -122,7 +122,7 @@ export function Features() {
             Rewards pools
           </h3>
           <p className="text-muted text-sm text-center max-w-md mx-auto mb-8">
-            Each competition has its own $TF rewards pool, fed by 5% of every cash marketplace trade. Top finishers split the pool plus exclusive limited cards at season-end.
+            Each competition has its own $TF rewards pool, fed by 5% of every cash marketplace trade. Top finishers split the pool plus Forge tickets and packs at season-end.
           </p>
           <div className="max-w-md mx-auto bg-card border border-card-border rounded-lg overflow-hidden divide-y divide-card-border">
             {ACTIVE_COMPETITIONS.map((comp) => (

@@ -25,7 +25,6 @@ import {
   TICKET_PRICES,
   TICKET_WEIGHT,
   formatTf,
-  tfToUsdDisplay,
   type TicketTier,
 } from "@/lib/tf-display"
 import { Button } from "@/components/ui/button"
@@ -135,7 +134,25 @@ export function TicketSection() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 md:gap-5">
+      {/* Mobile: horizontal scroll-snap carousel — each tile is a
+          full-width snap target so swiping flicks between Wood /
+          Bronze / Silver with crisp positioning. On desktop the
+          same children render as a 3-column grid; the snap utilities
+          are no-ops without overflow.
+
+          The `-mx-5 md:mx-0 px-5 md:px-0` pair lets the mobile
+          scroll-track bleed to the screen edge so users can grab
+          either end during swipe, while the desktop grid stays
+          contained inside the section padding. */}
+      <div
+        className={cn(
+          "flex gap-4 md:gap-5 overflow-x-auto md:overflow-visible",
+          "snap-x snap-mandatory md:snap-none",
+          "-mx-5 md:mx-0 px-5 md:px-0 pb-2 md:pb-0",
+          "md:grid md:grid-cols-3",
+          "scrollbar-thin",
+        )}
+      >
         {TIERS.map((tier) => {
           const owned = inventory?.[tier] ?? 0
           const meta = TIER_META[tier]
@@ -149,6 +166,11 @@ export function TicketSection() {
               className={cn(
                 "flex flex-col items-center gap-3 p-4 rounded-md",
                 "border border-border-subtle bg-surface-base",
+                // Mobile: each tile is ~85vw of the viewport so the
+                // next tier peeks in as an affordance, scroll-snap
+                // locks position when the user releases.
+                "shrink-0 w-[80vw] max-w-[320px] md:w-auto md:max-w-none",
+                "snap-center md:snap-align-none",
               )}
             >
               <TicketArt tier={tier} className="w-32 md:w-36" />
@@ -159,11 +181,8 @@ export function TicketSection() {
                 <p className="mono uppercase text-[10px] tracking-[0.14em] text-muted mt-0.5">
                   Weight {TICKET_WEIGHT[tier]} · {meta.cardRank}
                 </p>
-                <p className="mono tab text-[13px] text-primary mt-2">
+                <p className="mono tab text-[14px] text-primary mt-3">
                   {formatTf(price)}
-                </p>
-                <p className="mono text-[9px] text-muted/70 tracking-wider">
-                  {tfToUsdDisplay(price)}
                 </p>
               </div>
 

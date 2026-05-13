@@ -10,7 +10,7 @@ import { mintMockUsdc } from "@/lib/chain"
 
 // GET /api/balance?userId=xxx — get own balance (auth required)
 // Returns { balance, faucetClaimed } so the UI can hide the faucet button
-// once the one-time Season Zero faucet has already been consumed.
+// once the one-time onboarding faucet has already been consumed.
 export async function GET(req: NextRequest) {
   const auth = await verifyAuth(req)
   if (!auth.authenticated) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "faucet") {
-      const description = `Season Zero one-time $${FAUCET_AMOUNT} faucet`
+      const description = `One-time $${FAUCET_AMOUNT} onboarding trading credit`
 
       // Preferred path: atomic RPC (migration 023). Both the transaction row
       // and the balance update happen in a single DB transaction, and the
@@ -95,7 +95,7 @@ export async function POST(req: NextRequest) {
         if (!result.success) {
           if (result.code === "ALREADY_CLAIMED") {
             return NextResponse.json(
-              { error: "Faucet already claimed. Season Zero grants $100 once per account.", code: "ALREADY_CLAIMED" },
+              { error: "Faucet already claimed. The onboarding trading credit is granted once per account.", code: "ALREADY_CLAIMED" },
               { status: 409 },
             )
           }
@@ -126,7 +126,7 @@ export async function POST(req: NextRequest) {
           // duplicate claim, which is exactly the protection we want.
           if (insertErr.code === "23505") {
             return NextResponse.json(
-              { error: "Faucet already claimed. Season Zero grants $100 once per account.", code: "ALREADY_CLAIMED" },
+              { error: "Faucet already claimed. The onboarding trading credit is granted once per account.", code: "ALREADY_CLAIMED" },
               { status: 409 },
             )
           }

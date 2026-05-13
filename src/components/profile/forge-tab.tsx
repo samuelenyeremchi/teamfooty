@@ -61,14 +61,15 @@ export function ForgeTab({ cards, userId }: ForgeTabProps) {
   useEffect(() => {
     if (!userId) return
     let cancelled = false
-    fetch(`/api/tf/tickets?userId=${encodeURIComponent(userId)}`)
+    // authFetch (not plain fetch) — tickets endpoint is auth-gated.
+    authFetch(`/api/tf/tickets?userId=${encodeURIComponent(userId)}`)
       .then((r) => r.json())
       .then((d: { inventory?: Record<TicketTier, number> }) => {
         if (!cancelled && d?.inventory) setTicketInventory(d.inventory)
       })
       .catch(() => { /* non-fatal; picker just shows 0s */ })
     return () => { cancelled = true }
-  }, [userId])
+  }, [userId, authFetch])
 
   const ticketsTotal = ticketsUsed.wood + ticketsUsed.bronze + ticketsUsed.silver
 
@@ -166,7 +167,7 @@ export function ForgeTab({ cards, userId }: ForgeTabProps) {
         // some on a ticketful combine. Skip when this was an
         // all-card combine to save a roundtrip.
         if (burnMode === "upward" && ticketsTotal > 0) {
-          fetch(`/api/tf/tickets?userId=${encodeURIComponent(userId)}`)
+          authFetch(`/api/tf/tickets?userId=${encodeURIComponent(userId)}`)
             .then((r) => r.json())
             .then((d: { inventory?: Record<TicketTier, number> }) => {
               if (d?.inventory) setTicketInventory(d.inventory)

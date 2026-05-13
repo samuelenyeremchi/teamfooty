@@ -63,23 +63,28 @@ export function TicketSection() {
   const [errorTier, setErrorTier] = useState<TicketTier | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
-  // Initial inventory fetch when authenticated.
+  // Initial inventory fetch when authenticated. authFetch (not
+  // plain fetch) — the tickets endpoint is auth-gated.
   useEffect(() => {
     if (!isAuthenticated || !userId) {
       setInventory(null)
       return
     }
     let cancelled = false
-    fetch(`/api/tf/tickets?userId=${encodeURIComponent(userId)}`)
+    authFetch(`/api/tf/tickets?userId=${encodeURIComponent(userId)}`)
       .then((r) => r.json())
       .then((d: InventoryResponse) => {
-        if (!cancelled) setInventory(d.inventory)
+        if (cancelled) return
+        // Defensive: error responses ({ error: "..." }) have no
+        // `inventory` field; fall back to a zero snapshot rather
+        // than letting undefined render as "× undefined owned".
+        setInventory(d?.inventory ?? { wood: 0, bronze: 0, silver: 0 })
       })
       .catch(() => {
         if (!cancelled) setInventory({ wood: 0, bronze: 0, silver: 0 })
       })
     return () => { cancelled = true }
-  }, [userId, isAuthenticated])
+  }, [userId, isAuthenticated, authFetch])
 
   const handleBuy = useCallback(async (tier: TicketTier) => {
     if (!userId || busy) return

@@ -1,30 +1,31 @@
-// Edge proxy: geofence + request-ID + body-size cap.
+// Edge proxy: request-ID + body-size cap.
 //
 // File is named `proxy.ts` per the Next 16 file-convention rename
 // (`middleware.ts` was deprecated in 16.x). Export name + signature
 // unchanged. The edge runtime invokes this on every request matched
 // by the `config.matcher` regex below.
 //
-// Three responsibilities, executed in order:
+// Two responsibilities, executed in order:
 //
-//   1. Geofence — reject requests from jurisdictions where active
-//      enforcement makes operating risky (UK GC, French ANJ,
-//      German GlüNeuRStV, Dutch KSA), US states with DFS bans, and
-//      UN/EU/US/UK sanctions regions. Policy lives in
-//      lib/geo-block.ts so the ToS list and the runtime check
-//      can't drift. Blocked requests get redirected to /restricted
-//      with a small disclosure page.
-//
-//   2. Request correlation ID — generated (or preserved from
+//   1. Request correlation ID — generated (or preserved from
 //      x-request-id) and forwarded to route handlers + response
 //      headers for support/observability.
 //
-//   3. Body-size cap — header-only check on POST/PUT/PATCH. Real
+//   2. Body-size cap — header-only check on POST/PUT/PATCH. Real
 //      payloads top out around 5KB; 100KB blocks abuse without
 //      touching real traffic.
+//
+// Geofencing was originally wired here (Sprint 5) but is currently
+// disabled — see the disabled-geofence section in proxy() below
+// for the re-enable path. lib/geo-block.ts and /restricted still
+// exist so the runtime check can be flipped back on without
+// rewiring anything.
 
 import { NextRequest, NextResponse } from "next/server"
-import { geoPolicy, isExemptPath } from "@/lib/geo-block"
+// Geofence imports left out while the edge-level block is disabled
+// (see the disabled-geofence section in proxy() below). When
+// re-enabling, restore:
+//   import { geoPolicy, isExemptPath } from "@/lib/geo-block"
 
 const MAX_BODY_BYTES = 100 * 1024 // 100 KB
 
@@ -32,40 +33,19 @@ export function proxy(request: NextRequest) {
   const existing = request.headers.get("x-request-id")
   const requestId = existing && existing.length <= 64 ? existing : crypto.randomUUID()
 
-  // --- Geofence -------------------------------------------------
-  // Vercel sets x-vercel-ip-country and x-vercel-ip-country-region
-  // on every request. We trust those at the edge — spoofing them
-  // requires controlling our infrastructure. Local dev doesn't
-  // populate these, so the check is a no-op locally.
-  const country = request.headers.get("x-vercel-ip-country")
-  const region = request.headers.get("x-vercel-ip-country-region")
-  const pathname = request.nextUrl.pathname
-
-  if (!isExemptPath(pathname)) {
-    const policy = geoPolicy(country, region)
-    if (policy.blocked) {
-      // Browser navigations → redirect to /restricted page (so the
-      // user sees a disclosure, not a JSON blob). API calls get a
-      // JSON 451 so client code can show its own surface.
-      const isApi = pathname.startsWith("/api/")
-      if (isApi) {
-        return NextResponse.json(
-          {
-            error: "Service unavailable in your region",
-            code: "GEO_BLOCKED",
-            reason: policy.reason,
-          },
-          {
-            status: 451,
-            headers: { "x-request-id": requestId },
-          },
-        )
-      }
-      const restrictedUrl = new URL("/restricted", request.url)
-      if (policy.reason) restrictedUrl.searchParams.set("r", policy.reason)
-      return NextResponse.redirect(restrictedUrl, { status: 307 })
-    }
-  }
+  // --- Geofence (disabled) -------------------------------------
+  // Edge-level country/region blocking was wired up in Sprint 5
+  // and is now intentionally bypassed. The policy module
+  // (lib/geo-block.ts) and the /restricted disclosure page stay
+  // in the tree — the ToS still enumerates the restricted-region
+  // list — but the runtime check is off. Re-enable by restoring
+  // the geoPolicy + isExemptPath branch below (also re-add the
+  // imports at the top of this file).
+  //
+  // Reasoning for the temporary disable: live signups + product
+  // testing benefit from no-friction access while the rest of
+  // the pivot stabilises. The structural disclaimers in the ToS
+  // remain in force.
 
   // --- Body-size cap -------------------------------------------
   // Header-only check (no body read). Edge runtime can't safely

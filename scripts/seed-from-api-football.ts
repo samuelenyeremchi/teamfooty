@@ -82,7 +82,7 @@ interface SeedPlayer {
   crossNationMatch?: boolean
 }
 
-// ---- API-Football types ---------------------------------------------
+// API-Football types
 
 interface SquadsResponse {
   response: Array<{
@@ -98,7 +98,7 @@ interface SquadsResponse {
   errors?: unknown[]
 }
 
-// ---- Kaggle CSV types ------------------------------------------------
+// Kaggle CSV types
 
 interface KagglePlayer {
   /** Display name. Prefer the "Name" column when present; for rovnez
@@ -120,7 +120,7 @@ interface KaggleSource {
   all: KagglePlayer[]
 }
 
-// ---- Position parsing ------------------------------------------------
+// Position parsing
 
 const SUB_TO_PRIMARY: Record<string, Position> = {
   GK: "GK",
@@ -160,7 +160,7 @@ function parseAltPositions(raw: string): string[] {
     .filter(Boolean)
 }
 
-// ---- Encoding repair -------------------------------------------------
+// Encoding repair
 
 /**
  * Detect + repair the classic UTF-8-decoded-as-Latin-1 mojibake
@@ -194,7 +194,7 @@ function decodeHtmlEntities(s: string): string {
     .replace(/&nbsp;/g, " ")
 }
 
-// ---- Name + nation normalization ------------------------------------
+// Name + nation normalization
 
 function normalize(s: string): string {
   return decodeHtmlEntities(fixMojibake(s))
@@ -234,7 +234,7 @@ function normalizeNation(s: string): string {
   return NATIONALITY_ALIASES[n] ?? n
 }
 
-// ---- Token matching --------------------------------------------------
+// Token matching
 
 function tokenLike(a: string, b: string): boolean {
   if (a === b) return true
@@ -304,7 +304,7 @@ const COMMON_SURNAMES = new Set([
   "muller", "schmidt", "schneider", "fischer", "weber",
 ])
 
-// ---- CSV parsing -----------------------------------------------------
+// CSV parsing
 
 function parseCSVRow(line: string): string[] {
   const out: string[] = []
@@ -489,7 +489,7 @@ function mergeSources(local: KaggleSource, rovnez: KaggleSource): KaggleSource {
   return { label: "merged", byNation, all: [...local.all, ...rovnez.all] }
 }
 
-// ---- Rank derivation -------------------------------------------------
+// Rank derivation
 
 function ratingToRank(r: number): PlayerRank {
   if (r >= 87) return "world-class"
@@ -498,7 +498,7 @@ function ratingToRank(r: number): PlayerRank {
   return "squad-player"
 }
 
-// ---- Short-name derivation -------------------------------------------
+// Short-name derivation
 
 const NAME_SUFFIXES = new Set(["jr", "jr.", "junior", "júnior", "sr", "sr.", "senior", "ii", "iii", "iv"])
 const SURNAME_PARTICLES = new Set([
@@ -549,7 +549,7 @@ function mapApiPosition(raw: string | null): Position {
   return "MID"
 }
 
-// ---- API call --------------------------------------------------------
+// API call
 
 async function fetchSquad(apiKey: string, teamId: number): Promise<SquadsResponse> {
   const res = await fetch(`${API_BASE}/players/squads?team=${teamId}`, {
@@ -559,7 +559,7 @@ async function fetchSquad(apiKey: string, teamId: number): Promise<SquadsRespons
   return (await res.json()) as SquadsResponse
 }
 
-// ---- Matching --------------------------------------------------------
+// Matching
 
 interface MatchResult {
   player: KagglePlayer
@@ -670,7 +670,7 @@ function matchSquadEntry(
   return null
 }
 
-// ---- Main ------------------------------------------------------------
+// Main
 
 async function main() {
   const apiKey = process.env.API_FOOTBALL_KEY

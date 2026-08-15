@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils"
 import { getPlayerMeta } from "@/data/player-meta"
 import { getBio, isBioCurated } from "@/data/player-bios"
 
-// ---------------- Shared types ----------------
+// Shared types
 
 export interface FloorStats {
   floor: number | null
@@ -34,7 +34,7 @@ export interface FloorStats {
 // re-exported from @/types so player-detail and this file share one
 // canonical contract. Imported as a type above; not redefined here.
 
-// ---------------- Shared helpers ----------------
+// Shared helpers
 
 // Stat values arrive as fractions from the scoring pipeline; we
 // always round to 1 decimal first. Integers render without a
@@ -167,7 +167,7 @@ function getCardStamps(card: PlayerCard): CardStamps {
   }
 }
 
-// ---------------- Slide 1: Face ----------------
+// Slide 1: Face
 // Just the card + identity line. The slab framing (header + footer)
 // lives at the modal level and persists across all slides; this slide
 // content only needs to render the card itself, not its frame.
@@ -188,7 +188,7 @@ export function FaceSlide({ card }: { card: PlayerCard }) {
   )
 }
 
-// ---------------- Slide 2: Bio + meta + floor ----------------
+// Slide 2: Bio + meta + floor
 // Bio narration → age/height/foot/kit strip → divider → floor price
 // (+ deep-link to /marketplace where transactions actually happen).
 // The single "Trade on marketplace" button replaces the inline list /
@@ -289,7 +289,7 @@ export function BioSlide({
   )
 }
 
-// ---------------- Slide 3: Positions ----------------
+// Slide 3: Positions
 // 12-dot pitch graphic showing the specific roles a player can fill.
 // Highlighted dots are coloured by their primary-position bucket
 // (GK=yellow, DEF=blue, MID=green, FWD=red). Non-highlighted dots
@@ -419,7 +419,7 @@ function defaultSubFromPrimary(p: Position): SubPosition {
   }
 }
 
-// ---------------- Slide 4: Key stats + ledger ----------------
+// Slide 4: Key stats + ledger
 // Numeric season stats (position-aware, aggregated from real
 // fixtures), total / last-round + captain projection, and the per-
 // card-instance "This card" ledger stamps. Attribute radar removed —

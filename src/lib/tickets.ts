@@ -44,9 +44,7 @@ export interface PurchaseResult {
 
 const EMPTY_INVENTORY: TicketInventory = { wood: 0, bronze: 0, silver: 0 }
 
-// ---------------------------------------------------------------------------
 // Read
-// ---------------------------------------------------------------------------
 
 export async function getTicketInventory(userId: string): Promise<TicketInventory> {
   const db = getServiceClient()
@@ -72,9 +70,7 @@ export async function getTicketInventory(userId: string): Promise<TicketInventor
   return inventory
 }
 
-// ---------------------------------------------------------------------------
 // Purchase
-// ---------------------------------------------------------------------------
 
 /**
  * Spend $TF to mint N tickets of a given tier.
@@ -142,9 +138,7 @@ export async function purchaseTickets(
   }
 }
 
-// ---------------------------------------------------------------------------
 // Consume — called by /api/burn when a combine includes tickets
-// ---------------------------------------------------------------------------
 
 /**
  * Atomically decrement the ticket counts for a user. Wraps the

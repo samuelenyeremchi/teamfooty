@@ -45,9 +45,7 @@ export {
   type TicketTier,
 } from "./tf-display"
 
-// ---------------------------------------------------------------------------
 // Types
-// ---------------------------------------------------------------------------
 
 export interface TfTransaction {
   id: string
@@ -74,9 +72,7 @@ export interface DebitResult {
   insufficient?: boolean
 }
 
-// ---------------------------------------------------------------------------
 // Read
-// ---------------------------------------------------------------------------
 
 export async function getTfBalance(userId: string): Promise<number> {
   const db = getServiceClient()
@@ -124,9 +120,7 @@ export async function getTfHistory(
   }))
 }
 
-// ---------------------------------------------------------------------------
 // Write — credit (earn) + debit (spend)
-// ---------------------------------------------------------------------------
 //
 // Both write atomically via the tf_apply Postgres RPC (migration
 // 069): ledger row + balance update happen in a single Postgres

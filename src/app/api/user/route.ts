@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
 
-    // ---- Branch: complete-onboarding ----
+    // Branch: complete-onboarding
     if (body?.action === "complete-onboarding") {
       const auth = await verifyAuth(req)
       if (!auth.authenticated) return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: 401 })
@@ -91,7 +91,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true })
     }
 
-    // ---- Branch: accept-terms ----
+    // Branch: accept-terms
     //
     // Stamps age_confirmed_at + tos_accepted_at after the user ticks both
     // checkboxes on the sign-up gate (migration 034). Idempotent — second
@@ -121,7 +121,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, acceptedAt: now })
     }
 
-    // ---- Default branch: resolve-or-create user ----
+    // Default branch: resolve-or-create user
     const v = parseBody(userPostSchema, body)
     if (v.error) return v.error
     const { privyId, displayName, walletAddress, avatarUrl } = v.data

@@ -75,9 +75,7 @@ interface PracticeRunRow {
   last_advanced_matchday: number
 }
 
-// ============================================================
 // Schedule resolution
-// ============================================================
 //
 // PRACTICE_T1_SCHEDULE is a template — the windowsUtc + matchCount
 // for each matchday are stable across runs; only the date shifts.
@@ -133,9 +131,7 @@ function nextMatchdayFirstKickoffIso(currentMatchday: number, currentDate: strin
   return firstKickoffTime(nextTemplate, nextDateStr).toISOString()
 }
 
-// ============================================================
 // Phase transitions
-// ============================================================
 
 /** Phase the tournament ENTERS after matchday N just finished —
  *  i.e. the next stage about to be played. After MD3 (group done)
@@ -153,9 +149,7 @@ function phaseAfterMatchday(matchday: number): string {
   return "complete"                     // matchday >= 9 → tournament over
 }
 
-// ============================================================
 // Main entry
-// ============================================================
 
 export async function GET(req: NextRequest) {
   if (!authorize(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 })
@@ -246,9 +240,7 @@ export async function GET(req: NextRequest) {
   })
 }
 
-// ============================================================
 // Matchday advancement
-// ============================================================
 
 interface AdvanceResult {
   ok: boolean
@@ -419,9 +411,7 @@ async function advanceMatchday(
   return { ok: true, matchesWritten }
 }
 
-// ============================================================
 // Knockout pairings — read prior matchday's results from DB
-// ============================================================
 
 async function pairingsForKnockoutMatchday(matchday: number): Promise<KnockoutPairing[] | null> {
   const db = getServiceClient()
@@ -501,9 +491,7 @@ async function fetchPracticeMatches(
   }))
 }
 
-// ============================================================
 // tournament_state writes
-// ============================================================
 //
 // The burn flow (src/lib/burn.ts) consumes tournament_state to
 // decide when burn is unlocked + which teams are advancing /

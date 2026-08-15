@@ -54,7 +54,7 @@ export function AuthSyncProvider() {
   const storeLogout = useAppStore((s) => s.logout)
   const synced = useRef(false)
 
-  // ---- Helpers (declared above the effects that use them) -------------
+  // Helpers (declared above the effects that use them)
 
   async function recordPendingReferral(
     refereeId: string,
@@ -237,7 +237,7 @@ export function AuthSyncProvider() {
     }
   }
 
-  // ---- Effects --------------------------------------------------------
+  // Effects
 
   // One-shot: on mount, pull any ?ref=<code> off the URL and stash it.
   // Runs before Privy's signup flow so a redirect/reload can't lose it.

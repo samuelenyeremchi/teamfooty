@@ -224,7 +224,7 @@ export async function settleWc2026Cycle(opts: {
     return result
   }
 
-  // ---- Wallet map: every user with a stored wallet ----
+  // Wallet map: every user with a stored wallet
   const { data: userRows } = await db
     .from("users")
     .select("id, wallet_address")
@@ -234,7 +234,7 @@ export async function settleWc2026Cycle(opts: {
       .map((u) => [u.id, u.wallet_address as string]),
   )
 
-  // ---- Snapshot pool balance ----
+  // Snapshot pool balance
   // Read once. The on-chain settleCycle() snapshots `balanceOf(this)` at
   // tx time; minor drift between this read and that block is recovered
   // by the contract's `Exceeds allocation` guard (off-chain alloc ≤
@@ -247,7 +247,7 @@ export async function settleWc2026Cycle(opts: {
     return result
   }
 
-  // ---- Idempotency: all-or-nothing pre-check ----
+  // Idempotency: all-or-nothing pre-check
   //
   // The contract requires `sum(sharesBps) + platformShareBps == 10_000`.
   // We can't recover from a partially-published cycle by re-running
@@ -276,7 +276,7 @@ export async function settleWc2026Cycle(opts: {
     return result
   }
 
-  // ---- Build per-comp plans ----
+  // Build per-comp plans
   const plans: CompPlan[] = []
   const compIds: Hex[] = []
   const sharesBps: number[] = []
@@ -313,7 +313,7 @@ export async function settleWc2026Cycle(opts: {
     roots.push(plan.merkleRoot)
   }
 
-  // ---- On-chain settle ----
+  // On-chain settle
   const settleTx = await settleRewardsCycle(
     cycleIdBytes32,
     compIds,
@@ -331,7 +331,7 @@ export async function settleWc2026Cycle(opts: {
 
   result.platformOverflowUsdc = Math.round(snapshotUsdc * WC2026_PLATFORM_OVERFLOW_BPS) / 10_000
 
-  // ---- Write prize_distributions rows ----
+  // Write prize_distributions rows
   const distRows: Array<Record<string, unknown>> = []
   for (const plan of plans) {
     for (let i = 0; i < plan.payouts.length; i++) {
@@ -381,7 +381,7 @@ export async function settleWc2026Cycle(opts: {
     }
   }
 
-  // ---- Update competition_prize_pools paid_out + pending + last_settled_at ----
+  // Update competition_prize_pools paid_out + pending + last_settled_at
   // Both columns ACCUMULATE — read-then-write so a re-settle (or a
   // future multi-cycle world) doesn't clobber prior unclaimed pending.
   for (const plan of plans) {

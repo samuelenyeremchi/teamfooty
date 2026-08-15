@@ -243,7 +243,7 @@ async function warmupSession(page: Page): Promise<void> {
     const title = await page.title()
     console.log(`  homepage title: "${title}"`)
     if (title.toLowerCase().includes("just a moment") || title.toLowerCase().includes("attention required")) {
-      console.log("  ⚠ Cloudflare challenge still active — script may struggle")
+      console.log("  Cloudflare challenge still active — script may struggle")
     }
   } catch (err) {
     console.log(`  warmup failed: ${String(err).slice(0, 80)}`)

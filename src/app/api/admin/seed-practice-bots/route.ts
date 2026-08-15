@@ -41,9 +41,7 @@ function authorize(req: NextRequest): boolean {
   return false
 }
 
-// ============================================================
 // Bot identity generation
-// ============================================================
 
 const BOT_NAME_PREFIXES = [
   "Manager", "Coach", "Boss", "Tactician", "Gaffer", "Strategist",
@@ -61,13 +59,10 @@ function generateBotName(seed: number): string {
 }
 
 // Stable bot ids — `bot-<seed>` deterministic so re-runs are no-ops.
-// users.id is a UUID column; we derive a stable v5-style UUID from
-// the seed by hashing. For simplicity here we use randomUUID() and
-// guard against re-insert via the existing email field.
+// users.id is a UUID column. We use randomUUID() and guard against
+// re-insert via the existing email field.
 
-// ============================================================
 // Squad build
-// ============================================================
 
 interface StarterPick { slotKey: string; card: PlayerCard }
 
@@ -105,9 +100,7 @@ function buildBotSquad(cards: PlayerCard[]): {
   return { starters, bench, captainCardId: captain ? captain.card.id : "" }
 }
 
-// ============================================================
 // Stat-comp pick generation
-// ============================================================
 //
 // Each stat comp has a different slot vocab + count. Pre-fill all 9
 // practice rounds × 5 stat comps for every bot using the existing
@@ -180,9 +173,7 @@ function statCompPickRowsForBot(
   return out
 }
 
-// ============================================================
 // Main entry
-// ============================================================
 
 interface SeedSummary {
   ok: boolean
@@ -266,7 +257,7 @@ export async function POST(req: NextRequest) {
     const walletAddress = `0xbot${seed.toString(16).padStart(40, "0").slice(0, 40)}`
 
     try {
-      // ---- 1. Insert user row -------------------------------------
+      // 1. Insert user row
       // `privy_id` is NOT NULL UNIQUE on the users table; bots aren't
       // real Privy users, so we synthesise a deterministic id keyed on
       // seed. The `bot-` prefix keeps it visually distinct from real
@@ -288,7 +279,7 @@ export async function POST(req: NextRequest) {
       }
       summary.botsCreated++
 
-      // ---- 2. Generate + persist a pack ---------------------------
+      // 2. Generate + persist a pack
       const pack = generatePack(userId)
       const cardRows = pack.cards.map((c) => {
         const cardId = randomUUID()
@@ -317,7 +308,7 @@ export async function POST(req: NextRequest) {
         ownerId: userId,
       }))
 
-      // ---- 3. Build Vicente's squad -------------------------------
+      // 3. Build Vicente's squad
       const { starters, bench, captainCardId } = buildBotSquad(inventory)
       const squadRow: Record<string, string | null> = {
         user_id: userId,
@@ -338,7 +329,7 @@ export async function POST(req: NextRequest) {
       }
       summary.squadsBuilt++
 
-      // ---- 4. Pre-fill stat-comp picks across all 9 practice rounds
+      // 4. Pre-fill stat-comp picks across all 9 practice rounds
       const pickRows: Awaited<ReturnType<typeof statCompPickRowsForBot>> = []
       for (const compId of Object.keys(STAT_COMP_SHAPES)) {
         for (const roundId of roundIdsByComp[compId]) {

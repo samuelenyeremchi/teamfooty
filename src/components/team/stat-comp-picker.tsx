@@ -145,14 +145,14 @@ export function StatCompPicker({ comp, roundId, lockAt }: StatCompPickerProps) {
 
   const locked = lockAt ? Date.now() >= lockAt.getTime() : false
 
-  // ---- Slot click → open picker for that slot ----------------------------
+  // Slot click → open picker for that slot
 
   const handleSlotClick = (slot: string) => {
     if (locked) return
     setPickerSlot(slot)
   }
 
-  // ---- Picker selection — fill the slot, close picker -------------------
+  // Picker selection — fill the slot, close picker
 
   const handlePickCard = (cardId: string) => {
     if (!pickerSlot) return
@@ -168,14 +168,14 @@ export function StatCompPicker({ comp, roundId, lockAt }: StatCompPickerProps) {
     setPickerSlot(null)
   }
 
-  // ---- Slot clear (tap filled slot's "remove" affordance) ---------------
+  // Slot clear (tap filled slot's "remove" affordance)
 
   const handleSlotClear = (slot: string) => {
     if (locked) return
     setLocalPicks((prev) => ({ ...prev, [slot]: null }))
   }
 
-  // ---- Save → PUT /api/picks --------------------------------------------
+  // Save → PUT /api/picks
 
   const handleSave = async () => {
     if (!userId || !roundId || locked) return
@@ -211,7 +211,6 @@ export function StatCompPicker({ comp, roundId, lockAt }: StatCompPickerProps) {
     }
   }
 
-  // -----------------------------------------------------------------------
 
   return (
     <div className="px-5 md:px-10 pt-2 pb-16 space-y-6">

@@ -50,7 +50,7 @@ export default function HowToPlayPage() {
 
       <article className="max-w-3xl mx-auto px-5 md:px-10 py-10 md:py-14 space-y-12 md:space-y-16">
 
-        {/* ====== 1. BUILD & COMPETE ====== */}
+        {/* 1. BUILD & COMPETE */}
         <Step
           number="01"
           eyebrow="Skill-based"
@@ -86,7 +86,7 @@ export default function HowToPlayPage() {
           </p>
         </Step>
 
-        {/* ====== 2. EARN $TF ====== */}
+        {/* 2. EARN $TF */}
         <Step
           number="02"
           eyebrow="In-game currency"
@@ -121,7 +121,7 @@ export default function HowToPlayPage() {
           </p>
         </Step>
 
-        {/* ====== 3. TRADE & CASH OUT ====== */}
+        {/* 3. TRADE & CASH OUT */}
         <Step
           number="03"
           eyebrow="User-to-user"
@@ -157,7 +157,7 @@ export default function HowToPlayPage() {
           </p>
         </Step>
 
-        {/* ====== CTA ====== */}
+        {/* CTA */}
         <section className="border border-card-border bg-card rounded-lg p-6 md:p-8 text-center space-y-4">
           <h2 className="font-display text-2xl md:text-3xl text-text-primary tracking-tight">
             Ready to play?
@@ -174,7 +174,7 @@ export default function HowToPlayPage() {
           </Link>
         </section>
 
-        {/* ====== Footnotes ====== */}
+        {/* Footnotes */}
         <div className="pt-8 border-t border-border-subtle/50 space-y-3 text-text-tertiary text-[12px] leading-relaxed">
           <p>
             TeamFooty is a skill-based fantasy game and digital-collectibles

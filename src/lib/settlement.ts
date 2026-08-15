@@ -92,7 +92,7 @@ export async function settleCompetition(
     return result
   }
 
-  // ---- Idempotency check ------------------------------------------------
+  // Idempotency check
 
   const { data: existingRows, error: existingErr } = await db
     .from("prize_distributions")
@@ -119,7 +119,7 @@ export async function settleCompetition(
     return result
   }
 
-  // ---- Pool snapshot ----------------------------------------------------
+  // Pool snapshot
 
   const { data: pool } = await db
     .from("competition_prize_pools")
@@ -143,7 +143,7 @@ export async function settleCompetition(
     return result
   }
 
-  // ---- Leaderboard at settlement time ----------------------------------
+  // Leaderboard at settlement time
   // Aggregate SUM(points) across all rounds for this comp. Same shape
   // as the /api/leaderboard total mode.
 
@@ -177,7 +177,7 @@ export async function settleCompetition(
     return result
   }
 
-  // ---- Compute payouts ------------------------------------------------
+  // Compute payouts
 
   const placesPaid = topNPaid(ranked.length)
   const payouts = computePayouts(result.stagePoolUsdc, placesPaid)
@@ -191,7 +191,7 @@ export async function settleCompetition(
     return result
   }
 
-  // ---- Write prize_distributions rows ----------------------------------
+  // Write prize_distributions rows
 
   const distRows = payouts.map((p) => {
     const ranker = ranked[p.rank - 1]
@@ -219,7 +219,7 @@ export async function settleCompetition(
     return result
   }
 
-  // ---- Update pool: paid_out + pending_payout + last_settled_at -------
+  // Update pool: paid_out + pending_payout + last_settled_at
 
   const newPaidOut = (Number(pool.paid_out_usdc) || 0) + result.totalPaidUsdc
   const { error: poolErr } = await db

@@ -63,9 +63,7 @@ export interface ClaimResult {
   error?: string
 }
 
-// ---------------------------------------------------------------------------
 // Date math — UTC-based to avoid timezone drift
-// ---------------------------------------------------------------------------
 
 function utcDateKey(d = new Date()): string {
   // YYYY-MM-DD in UTC
@@ -83,9 +81,7 @@ function isNextUtcDay(prev: Date, current: Date): boolean {
   return utcDateKey(next) === utcDateKey(current)
 }
 
-// ---------------------------------------------------------------------------
 // Reward lookup
-// ---------------------------------------------------------------------------
 
 /** Reward for a given streak position (1-based). Day > 30 returns
  *  the cap value. Day 0 / negative returns 0 (defensive). */
@@ -95,9 +91,7 @@ export function rewardForStreakDay(day: number): number {
   return STREAK_REWARDS[day] ?? STREAK_REWARD_AT_CAP
 }
 
-// ---------------------------------------------------------------------------
 // Peek
-// ---------------------------------------------------------------------------
 
 export async function peekStreak(userId: string): Promise<StreakState> {
   const db = getServiceClient()
@@ -166,9 +160,7 @@ export async function peekStreak(userId: string): Promise<StreakState> {
   }
 }
 
-// ---------------------------------------------------------------------------
 // Claim
-// ---------------------------------------------------------------------------
 
 export async function claimStreak(userId: string): Promise<ClaimResult> {
   const db = getServiceClient()

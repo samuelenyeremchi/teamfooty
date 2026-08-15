@@ -39,9 +39,7 @@ function resolveExpiresAt(durationDays: unknown): string {
 // plus the private NFT/USDC helpers they wrap) live in ./settlement.ts so
 // this file can stay focused on the dispatch + per-action handlers.
 
-// ============================================
 // GET /api/marketplace — fetch active listings (public)
-// ============================================
 export async function GET(_req: NextRequest) {
   const db = getAnonClient() || getServiceClient()
   if (!db) return NextResponse.json({ listings: [], stats: {} })
@@ -158,9 +156,7 @@ export async function GET(_req: NextRequest) {
 // Read-only actions that don't require authentication
 const PUBLIC_POST_ACTIONS = new Set(["get-open-offers"])
 
-// ============================================
 // POST /api/marketplace — authenticated actions (+ public reads)
-// ============================================
 export async function POST(req: NextRequest) {
   const db = getServiceClient()
   if (!db) return NextResponse.json({ error: "Database not configured" }, { status: 500 })
@@ -385,7 +381,6 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: true, tradeId: result.trade_id, onChain })
       }
 
-      // ------------------------------------------------------------------
       // OFFERS (player-level)
       //
       // An "offer" is a buyer saying "I'll pay $X for any copy of player P,
@@ -395,7 +390,6 @@ export async function POST(req: NextRequest) {
       // The frontend still passes cardId for discoverability (resolve the
       // player from the card you clicked), but the offer itself is
       // player-scoped.
-      // ------------------------------------------------------------------
       case "offer": {
         const { cardId, playerId: playerIdFromBody, amount, durationDays } = body
         if (!amount || amount < 0.01) return NextResponse.json({ error: "Amount too low" }, { status: 400 })
@@ -706,10 +700,8 @@ export async function POST(req: NextRequest) {
         })
       }
 
-      // ============================================
       // OPEN OFFERS (player-level buy orders)
       // "I want to buy ANY Mbappé card for $5"
-      // ============================================
 
       case "create-open-offer": {
         const { playerId, pricePerCard, quantity } = body
@@ -849,11 +841,9 @@ export async function POST(req: NextRequest) {
         })
       }
 
-      // ============================================
       // RETRY on-chain settlement for a trade whose DB swap committed but
       // whose NFT/USDC transfers failed. Callable by either buyer or seller.
       // Idempotent — already-settled trades return early with a flag.
-      // ============================================
       case "retry-on-chain-trade": {
         const { tradeId } = body
         if (!tradeId) return NextResponse.json({ error: "tradeId required" }, { status: 400 })

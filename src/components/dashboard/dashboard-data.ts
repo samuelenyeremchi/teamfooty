@@ -11,7 +11,7 @@
 import { ALL_PLAYERS } from "@/data/players"
 import type { Position, PlayerRank } from "@/types"
 
-// ---- "In form" featured strip --------------------------------------------
+// "In form" featured strip
 //
 // Cleared pre-tournament — the dashboard renders an empty state ("Opens
 // at first matchday") until the practice tournament cron writes real
@@ -23,7 +23,7 @@ import type { Position, PlayerRank } from "@/types"
 
 export const FEATURED_PLAYERS: typeof ALL_PLAYERS = []
 
-// ---- Top Rated axis registry ---------------------------------------------
+// Top Rated axis registry
 //
 // Each axis is one stat category. Drops Points (covered by In Form This
 // Week) and the comp suffixes; the dropdown shows just the stat name.
@@ -65,7 +65,7 @@ export function topByAxis(_axis: TopRatedAxis): typeof ALL_PLAYERS {
   return []
 }
 
-// ---- Rank palette helpers -------------------------------------------------
+// Rank palette helpers
 
 export type RankTone = "wc" | "el" | "ft" | "sq"
 

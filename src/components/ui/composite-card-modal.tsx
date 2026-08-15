@@ -42,7 +42,7 @@ interface CompositeCardModalProps {
   initialSlide?: SlideKey
 }
 
-// ---------------- Main: CompositeCardModal ----------------
+// Main: CompositeCardModal
 
 export function CompositeCardModal({ card, onClose, initialSlide = "face" }: CompositeCardModalProps) {
   const player = card.player
@@ -50,7 +50,7 @@ export function CompositeCardModal({ card, onClose, initialSlide = "face" }: Com
   const rankVar = rankVarName(player.rank)
   const rank_ = card.mintNumber > 0 ? card.mintNumber : null
 
-  // --- slide navigation ---
+  // slide navigation
   const [[slideIdx, direction], setSlide] = useState<[number, number]>([
     Math.max(0, SLIDES.indexOf(initialSlide)),
     0,
@@ -76,7 +76,7 @@ export function CompositeCardModal({ card, onClose, initialSlide = "face" }: Com
     return () => window.removeEventListener("keydown", handler)
   }, [onClose, paginate])
 
-  // --- data fetch (floor + match log only) ---
+  // data fetch (floor + match log only)
   // The modal no longer touches offers / barters / listings beyond the
   // floor read. All transactional fetches were dropped with the
   // Market+Barter slides in PR 1; PR 2 swapped the whole-market
@@ -106,7 +106,7 @@ export function CompositeCardModal({ card, onClose, initialSlide = "face" }: Com
     return () => { cancelled = true }
   }, [card.playerId])
 
-  // --- render ---
+  // render
 
   return (
     <div

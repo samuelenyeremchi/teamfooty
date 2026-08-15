@@ -169,7 +169,7 @@ export default function ShopPage() {
           variant="clear"
         />
 
-        {/* ---- 3. Transfer Booster (locked) -------------------------- */}
+        {/* 3. Transfer Booster (locked) */}
         <PackSection
           eyebrow="Mini-pack"
           title="Transfer Booster"

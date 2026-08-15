@@ -41,9 +41,7 @@ function getAdminAccount(): PrivateKeyAccount | null {
   return _adminAccount
 }
 
-// ============================================
 // Serial admin-wallet transaction queue
-// ============================================
 //
 // Belt-and-braces over viem's per-account nonceManager. Even though
 // the cached account has its own internal nonce mutex, stress tests
@@ -119,9 +117,7 @@ export function getPublicClient() {
   })
 }
 
-// ============================================
 // Domain re-exports
-// ============================================
 //
 // Existing callers import from "@/lib/chain" directly — keep that
 // working without sweeping every import site by re-exporting here.

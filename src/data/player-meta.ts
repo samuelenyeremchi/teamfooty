@@ -18,7 +18,7 @@ interface PlayerMeta {
 }
 
 const PLAYER_META: Record<string, PlayerMeta> = {
-  // ---- Forwards ----
+  // Forwards
   "e-fwd-1":  { age: 27, height: "1.78 m", foot: "Right", kit: 10 }, // Mbappé
   "e-fwd-2":  { age: 25, height: "1.94 m", foot: "Left",  kit: 9  }, // Haaland
   "e-fwd-3":  { age: 25, height: "1.76 m", foot: "Right", kit: 7  }, // Vinícius Jr
@@ -30,7 +30,7 @@ const PLAYER_META: Record<string, PlayerMeta> = {
   "e-fwd-9":  { age: 28, height: "1.74 m", foot: "Right", kit: 10 }, // Lautaro
   "e-fwd-10": { age: 25, height: "1.70 m", foot: "Right", kit: 9  }, // J. Álvarez
 
-  // ---- Midfielders ----
+  // Midfielders
   "e-mid-1":  { age: 22, height: "1.86 m", foot: "Right", kit: 5  }, // Bellingham
   "e-mid-2":  { age: 34, height: "1.81 m", foot: "Right", kit: 7  }, // De Bruyne
   "e-mid-3":  { age: 23, height: "1.74 m", foot: "Right", kit: 20 }, // Pedri
@@ -42,7 +42,7 @@ const PLAYER_META: Record<string, PlayerMeta> = {
   "e-mid-9":  { age: 29, height: "1.91 m", foot: "Right", kit: 16 }, // Rodri
   "e-mid-10": { age: 27, height: "1.88 m", foot: "Right", kit: 15 }, // Valverde
 
-  // ---- Defenders ----
+  // Defenders
   "e-def-1":  { age: 34, height: "1.93 m", foot: "Right", kit: 4  }, // Van Dijk
   "e-def-2":  { age: 28, height: "1.87 m", foot: "Right", kit: 3  }, // R. Dias
   "e-def-3":  { age: 24, height: "1.92 m", foot: "Right", kit: 2  }, // Saliba
@@ -51,13 +51,13 @@ const PLAYER_META: Record<string, PlayerMeta> = {
   "e-def-6":  { age: 27, height: "1.80 m", foot: "Right", kit: 66 }, // TAA
   "e-def-7":  { age: 27, height: "1.81 m", foot: "Right", kit: 2  }, // Hakimi
 
-  // ---- Goalkeepers ----
+  // Goalkeepers
   "e-gk-1":   { age: 33, height: "1.99 m", foot: "Left",  kit: 1  }, // Courtois
   "e-gk-2":   { age: 33, height: "1.93 m", foot: "Right", kit: 1  }, // Alisson
   "e-gk-3":   { age: 33, height: "1.95 m", foot: "Left",  kit: 23 }, // E. Martínez
 }
 
-// ---------- Deterministic fallback for non-curated players ----------
+// Deterministic fallback for non-curated players
 // Seeded purely by player id so values stay stable across reloads.
 
 function hash(s: string): number {

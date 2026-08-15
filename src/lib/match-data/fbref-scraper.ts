@@ -16,7 +16,6 @@
 // to merge into the `match_scores` row written by API-Football.
 //
 // Match URL mapping
-// =================
 // FBref URLs have the shape:
 //   https://fbref.com/en/matches/<8char-hash>/<TeamA>-vs-<TeamB>-<Date>-<Comp>
 // We can't trivially derive the 8-char hash from API-Football's
@@ -26,14 +25,12 @@
 // FBref's WC schedule page (~30 min one-time prep).
 //
 // Rate limiting
-// =============
 // FBref's robots.txt allows scraping with reasonable cadence. We
 // throttle to one request every 6 seconds (≈10 req/min, well under
 // their 20 req/min ceiling) — the WC has 64 matches; one full pass
 // at this cadence takes ~6.5 min, easily within a single cron tick.
 //
 // Resilience
-// ==========
 // FBref's HTML structure has been stable for years but isn't
 // guaranteed. The parser uses table-id selectors first, falls back
 // to header-row inspection if ids change. On parse failure we log
@@ -93,9 +90,7 @@ async function loadFixtureMap(): Promise<Map<string, FixtureMapEntry>> {
   }
 }
 
-// ============================================================
 // Fetch + throttle helper
-// ============================================================
 
 let lastFetchAt = 0
 async function fetchHtml(url: string): Promise<string> {
@@ -118,9 +113,7 @@ async function fetchHtml(url: string): Promise<string> {
   return await res.text()
 }
 
-// ============================================================
 // Match-report parsing
-// ============================================================
 
 /** Pulls one finished match's per-player advanced stats from FBref.
  *  Caller resolves API-Football fixture id → FBref slug via
@@ -198,9 +191,7 @@ async function fetchAdvancedStats(
     })
   }
 
-  // ============================================================
   // Shots table — drives goal-type breakdown
-  // ============================================================
   //
   // FBref's per-match shots table (`table#shots_all`) records every
   // shot with: player name, distance (yards), body part, situation

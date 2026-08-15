@@ -19,7 +19,7 @@
 //   - Geofenced jurisdictions enumerated. Users in any other
 //     market self-attest they're permitted to use the service.
 //
-// LEGAL NOTE: scaffolded for shipping; specialist counsel must
+// LEGAL NOTE: drafted for shipping; specialist counsel must
 // review before public launch — especially the gaming /
 // fantasy-sports characterisation in your eventual operating
 // jurisdictions and the FIFPRO / IP fair-use defence for player
@@ -57,7 +57,7 @@ export default function TermsPage() {
 
       <article className="max-w-3xl mx-auto px-5 md:px-10 py-8 md:py-12 space-y-10 text-text-secondary leading-relaxed">
 
-        {/* ============= IMPORTANT LEGAL NOTICE ============= */}
+        {/* IMPORTANT LEGAL NOTICE */}
         <section className="border border-state-warning/40 bg-state-warning/5 rounded-lg p-5 space-y-3">
           <p className="mono uppercase text-[10px] tracking-[0.14em] text-state-warning font-semibold">
             Important legal notice

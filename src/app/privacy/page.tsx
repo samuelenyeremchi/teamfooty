@@ -2,7 +2,7 @@
 // TeamFooty actually uses your data, mapped to the integrations
 // shipped today (Privy, Supabase, Vercel, Cloudflare, Sentry, Upstash).
 //
-// LEGAL NOTE: this page was scaffolded from the audited data flows;
+// LEGAL NOTE: this page was drafted from the audited data flows;
 // it has NOT been reviewed by a lawyer. Before public launch, have
 // counsel pass over jurisdiction-specific obligations (GDPR, CCPA,
 // COPPA, age-gating, gaming/fantasy-sports rules in your operating

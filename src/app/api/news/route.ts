@@ -251,9 +251,7 @@ function shapePlayer(p: {
   }
 }
 
-// ============================================================
 // Informational tiles
-// ============================================================
 //
 // Curated set of "what TeamFooty is + how to play + when the WC
 // kicks off" tiles. Pre-WC these ARE the news strip — they don't

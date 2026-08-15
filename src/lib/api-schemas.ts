@@ -1,8 +1,6 @@
 import { z } from "zod"
 
-// =====================================================================
 // Primitives
-// =====================================================================
 //
 // `uuid` previously accepted any non-empty string — fine for safety
 // (DB queries with a non-UUID string just don't match) but a missed
@@ -30,9 +28,7 @@ const positiveNumber = z.number().positive()
 // the resolveExpiresAt clamp inside marketplace/route.ts (1h–365d).
 const durationDays = z.number().min(1 / 24).max(365)
 
-// =====================================================================
 // MARKETPLACE
-// =====================================================================
 //
 // `.strict()` on the base propagates through `.extend()` so every
 // marketplace + barter variant rejects unknown keys at parse time.
@@ -83,9 +79,7 @@ export const marketplaceSchemas = {
   "retry-on-chain-trade": marketplaceBase.extend({ action: z.literal("retry-on-chain-trade"), tradeId: uuid }),
 }
 
-// =====================================================================
 // BARTER
-// =====================================================================
 
 export const barterSchemas = {
   "create-open-barter": marketplaceBase.extend({ action: z.literal("create-open-barter"), wantedPlayerId: playerId, offeredCardIds: z.array(uuid).min(1).max(10) }),
@@ -99,9 +93,7 @@ export const barterSchemas = {
   "retry-on-chain-barter": marketplaceBase.extend({ action: z.literal("retry-on-chain-barter"), offerId: uuid }),
 }
 
-// =====================================================================
 // BURN / FORGE
-// =====================================================================
 
 // `tickets` is the optional Forge-ticket input alongside `cardIds` in
 // an upward combine. Total inputs (cards + tickets) must land in
@@ -131,9 +123,7 @@ export const burnSchemas = {
   retirement: z.object({ action: z.literal("retirement"), userId: uuid, cardIds: z.array(uuid).length(1) }).strict(),
 }
 
-// =====================================================================
 // USER
-// =====================================================================
 
 export const userPatchSchema = z.object({
   userId: uuid,
@@ -156,18 +146,14 @@ export const userPostSchema = z.object({
   avatarUrl: z.string().max(2048).optional().nullable(),
 }).strict()
 
-// =====================================================================
 // BALANCE
-// =====================================================================
 
 export const balanceFaucetSchema = z.object({
   action: z.literal("faucet"),
   userId: uuid,
 }).strict()
 
-// =====================================================================
 // PUSH NOTIFICATIONS
-// =====================================================================
 //
 // /api/push/subscribe POST body. Web Push endpoints from real browsers
 // max out around 200-300 chars; cap at 1KB so an attacker can't park a
@@ -193,14 +179,11 @@ export const pushDeleteQuerySchema = z.object({
   endpoint: z.string().url().max(1024),
 }).strict()
 
-// =====================================================================
 // MINT
-// =====================================================================
 //
 // /api/mint POST body. The .max(50) on cardIds is generous — a single
 // pack drops 11 cards and the retry path mints all of them; even with
-// the 22-card-per-user cap (CLAUDE.md game rules) we never need more
-// than that in one call.
+// the per-user card cap we never need more than that in one call.
 
 export const mintSchema = z.object({
   userId: uuid,
@@ -214,9 +197,7 @@ export const mintSchema = z.object({
   walletAddress: z.string().max(100).optional(),
 }).strict()
 
-// =====================================================================
 // ADMIN
-// =====================================================================
 //
 // All admin routes are gated by requireAdmin(secret) — these schemas
 // just lock down the body shape so a malformed admin call surfaces a
@@ -246,9 +227,7 @@ export const adminSettleCycleSchema = z.object({
   platformWallet: walletAddress,
 }).strict()
 
-// =====================================================================
 // HELPER: Parse body and return validated data or error response
-// =====================================================================
 
 import { NextResponse } from "next/server"
 

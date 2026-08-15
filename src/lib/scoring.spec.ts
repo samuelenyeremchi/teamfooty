@@ -8,7 +8,7 @@ import {
 } from "./scoring"
 import { Position } from "@/types"
 
-// Scoring invariants from CLAUDE.md's rulebook. Each test is a single
+// Scoring invariants from the rulebook. Each test is a single
 // position × event reconstruction so when a regression hits, the failing
 // assertion names the rule that broke.
 //

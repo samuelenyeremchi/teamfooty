@@ -3,14 +3,12 @@
 // Claim pack — the celebration card a winner sees in their wallet.
 //
 // Visual model
-// ------------
 // One pack design (gold) for every WC winner tier. Tier is communicated
 // via a wax-seal badge layered on the top-right of the pack. The pack
 // art itself is identical across every tier — the seal is the only
 // differentiator.
 //
 // Claim flow (post-WC)
-// --------------------
 //   queued    → user holds CTA
 //   sealed    → pack lives in their wallet, badge stamped, locked
 //   delivered → S26/27 kickoff opens the pack (separate flow)
@@ -164,7 +162,7 @@ export function ClaimPack({
   )
 }
 
-// ---- on-pack wax-seal badge -----------------------------------------
+// on-pack wax-seal badge
 
 /**
  * Wax-seal badge sitting on the pack.
@@ -228,7 +226,7 @@ function OnPackBadge({
   )
 }
 
-// ---- CTA + success state --------------------------------------------
+// CTA + success state
 
 function ClaimButton({
   hero, onClaim,
@@ -315,7 +313,7 @@ function SealIcon() {
   )
 }
 
-// ---- helpers --------------------------------------------------------
+// helpers
 
 function contentsChips(reward: UiReward): string[] {
   const tier = TIER_DEFS[reward.tier]

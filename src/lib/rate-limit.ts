@@ -35,7 +35,7 @@ interface RateLimitOptions {
   identity?: string | null
 }
 
-// ---- Preset bucket configurations ----
+// Preset bucket configurations
 // Tuned for Season Zero (WC 2026). Revisit when traffic lands.
 const RATE_LIMITS = {
   /** Free pack claim. Scoped per-user (caller passes userId as identity)
@@ -68,7 +68,7 @@ const RATE_LIMITS = {
 
 type RateLimitPreset = keyof typeof RATE_LIMITS
 
-// ---- Upstash setup (lazy) ----
+// Upstash setup (lazy)
 let upstashRedis: Redis | null = null
 let upstashConfigured = false
 
@@ -106,7 +106,7 @@ function getUpstashLimiter(opts: RateLimitOptions): Ratelimit | null {
   return limiter
 }
 
-// ---- In-memory fallback ----
+// In-memory fallback
 interface MemoryEntry {
   count: number
   resetAt: number
@@ -156,7 +156,7 @@ if (typeof setInterval !== "undefined") {
   }, 60_000)
 }
 
-// ---- Public API ----
+// Public API
 
 function resolveIdentity(req: Request, explicit?: string | null): string {
   if (explicit) return `u:${explicit}`

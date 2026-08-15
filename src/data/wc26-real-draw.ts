@@ -21,10 +21,8 @@
 // Austria) and partially-wrong codes (SPA, JAP, NET, BOS). We key
 // off the numeric `team.id` instead.
 
-// ============================================================
 // API-Football team.id → canonical FIFA TLA + ISO + display name.
 // 48 entries — every WC '26 qualifier.
-// ============================================================
 
 export interface ApiTeamRow {
   fifa: string
@@ -128,11 +126,9 @@ export function fifaToDisplayName(fifa: string): string | null {
   return API_TEAM_MAP[apiId].name
 }
 
-// ============================================================
 // Group draw — 12 groups × 4 teams. Order within each group
 // follows the FIFA draw position (pot order at the time of the
 // draw), not alphabetical.
-// ============================================================
 
 export const WC26_GROUPS = {
   A: ["MEX", "RSA", "KOR", "CZE"],
@@ -160,12 +156,10 @@ export const TEAM_TO_GROUP: Record<string, GroupLetter> = (() => {
   return acc
 })()
 
-// ============================================================
 // Group-stage fixtures (72) — pairings from the official draw.
 // `home`/`away` follow API-Football's published assignment; real
 // WC kickoff dates omitted because the practice tournament uses
 // PRACTICE_*_SCHEDULE below to override timing.
-// ============================================================
 
 export interface GroupFixture {
   group: GroupLetter
@@ -249,7 +243,6 @@ export const WC26_GROUP_FIXTURES: GroupFixture[] = [
   { group: "L", matchday: 3, home: "PAN", away: "ENG" },
 ]
 
-// ============================================================
 // Practice tournament schedule.
 //
 // 9 matchdays compressed into 9 calendar days, one per day:
@@ -267,7 +260,6 @@ export const WC26_GROUP_FIXTURES: GroupFixture[] = [
 // Two runs total. T1 starts 2026-05-16 (4 days from initial-build
 // date 2026-05-12). T2 is scheduled separately via shiftSchedule()
 // once the operator picks a start date.
-// ============================================================
 
 export interface MatchdayConfig {
   matchday: number          // 1-9
@@ -290,9 +282,7 @@ export const PRACTICE_T1_SCHEDULE: MatchdayConfig[] = [
   { matchday: 9, stage: "knockout", label: "F",   date: "2026-05-24", windowsUtc: [18],             matchCount: 1 },
 ]
 
-// ============================================================
 // Schedule helpers
-// ============================================================
 
 /** Kickoff timestamp for the Nth match (0-indexed) on a matchday.
  *  Matches are distributed in equal blocks across windows: with 24

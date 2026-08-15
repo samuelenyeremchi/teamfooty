@@ -5,7 +5,7 @@ These are the conventions the codebase has settled on. Following them keeps PRs 
 ## Branching
 
 - Branch off `deployprizepool` (current integration branch) unless told otherwise.
-- Naming: `<author>/<topic>` for humans, `claude/<topic>` for AI-assisted work.
+- Naming: `<author>/<topic>`.
 - One feature per branch. Don't pile unrelated cleanups onto a feature branch — open a separate `chore:` PR.
 
 ## Commits
@@ -21,8 +21,6 @@ Types in active use:
 - `test` — test-only changes
 
 Body is optional but expected for non-trivial changes. Explain **why**, not what — the diff already shows what. If a change has an obvious reason, the body can be one line; if it has a non-obvious reason, take a paragraph and lay it out.
-
-Footer: when this repo's tooling generates a session URL, leave it intact.
 
 Example:
 

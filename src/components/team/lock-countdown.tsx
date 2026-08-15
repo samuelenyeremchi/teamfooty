@@ -7,7 +7,7 @@
 //   - >2h:   muted (default)
 //   - <2h:   brand-tinted
 //   - <1h:   state-warning amber
-//   - locked: state-danger red + 🔒 glyph
+//   - locked: state-danger red + lock glyph
 //
 // Updates every 60s when far out, every 1s when <5m. Used in the
 // page chrome on /team and the leaderboard pool widget. The global

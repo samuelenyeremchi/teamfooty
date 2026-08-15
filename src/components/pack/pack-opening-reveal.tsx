@@ -213,7 +213,7 @@ export function RevealScene({
   )
 }
 
-// ---------- helpers ----------
+// helpers
 
 function rankVarName(rank: PlayerRank): string {
   return ({

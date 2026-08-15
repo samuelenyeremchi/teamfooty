@@ -83,9 +83,7 @@ export async function POST(req: NextRequest) {
 
     switch (action) {
 
-      // ============================================
       // CREATE open barter offer
-      // ============================================
       case "create-open-barter": {
         const { wantedPlayerId, offeredCardIds } = body
         if (!wantedPlayerId || !offeredCardIds?.length) return NextResponse.json({ error: "wantedPlayerId and offeredCardIds required" }, { status: 400 })
@@ -112,9 +110,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: true, offerId: offer.id })
       }
 
-      // ============================================
       // GET open barter offers for a player
-      // ============================================
       case "get-open-barters": {
         const { playerId: barterPlayerId } = body
         let query = db.from("open_barter_offers").select("*").eq("status", "open")
@@ -157,9 +153,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ offers: enriched })
       }
 
-      // ============================================
       // ACCEPT barter offer directly
-      // ============================================
       case "accept-open-barter": {
         const { offerId: acceptId, cardId: myCardId } = body
 
@@ -228,9 +222,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: true, onChain })
       }
 
-      // ============================================
       // NEGOTIATE: Send a counter-offer (either party)
-      // ============================================
       case "negotiate": {
         const { offerId: negId, offeredCardIds: counterCards, message } = body
         if (!negId || !counterCards?.length) return NextResponse.json({ error: "offerId and offeredCardIds required" }, { status: 400 })
@@ -295,9 +287,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: true })
       }
 
-      // ============================================
       // ACCEPT the latest counter-offer
-      // ============================================
       case "accept-counter": {
         const { offerId: acceptCounterId, cardId: acceptCardId } = body
 
@@ -415,9 +405,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: true, onChain })
       }
 
-      // ============================================
       // GET negotiation thread
-      // ============================================
       case "get-thread": {
         const { offerId: threadId } = body
 
@@ -485,9 +473,7 @@ export async function POST(req: NextRequest) {
         })
       }
 
-      // ============================================
       // CANCEL barter offer
-      // ============================================
       case "cancel-open-barter": {
         const { offerId: cancelId } = body
         const { data: barter } = await db.from("open_barter_offers").select("proposer_id").eq("id", cancelId).single()
@@ -497,11 +483,9 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: true })
       }
 
-      // ============================================
       // RETRY on-chain settlement for a barter whose DB swap committed but
       // whose NFT transfers failed. Callable by either participant of the
       // barter. Idempotent — if chain is already settled we're a no-op.
-      // ============================================
       case "retry-on-chain-barter": {
         const { offerId: retryId } = body
         if (!retryId) return NextResponse.json({ error: "offerId required" }, { status: 400 })
@@ -574,9 +558,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: onChain.success, onChain })
       }
 
-      // ============================================
       // LEGACY: Direct card-for-card barter (kept for backward compat)
-      // ============================================
       case "propose": {
         const { targetCardId, offeredCardIds } = body
         if (!targetCardId || !offeredCardIds?.length) return NextResponse.json({ error: "targetCardId and offeredCardIds required" }, { status: 400 })

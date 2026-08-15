@@ -22,7 +22,7 @@
 import type { Player } from "@/types"
 
 const CURATED_BIOS: Record<string, string> = {
-  // ---- Forwards ----
+  // Forwards
   "e-fwd-1":
     "France's generational talent. Blistering pace, two-footed finishing, and a habit of scoring in finals. Hat-trick in the 2022 World Cup final and still walked off losers — a wound he's been waiting four years to settle.",
   "e-fwd-2":
@@ -44,7 +44,7 @@ const CURATED_BIOS: Record<string, string> = {
   "e-fwd-10":
     "Argentina's pressing machine. Julián Álvarez scores, assists, and runs channels for 95 minutes — and did all three alongside Messi on the way to a World Cup and a Copa América. Scored in both the WC semifinal and final at age 22.",
 
-  // ---- Midfielders ----
+  // Midfielders
   "e-mid-1":
     "England's young inheritance. Jude Bellingham bosses midfields he has no business bossing at his age — goals, assists, defensive work, captain's energy. Birmingham City retired his #22 shirt the day he left for Dortmund at 17.",
   "e-mid-2":
@@ -66,7 +66,7 @@ const CURATED_BIOS: Record<string, string> = {
   "e-mid-10":
     "Uruguay's box-to-box missile. Federico Valverde covers every blade of grass for Real Madrid, and when he plants his right foot from 25 yards, keepers just wave at it. Nicknamed \"Halcón\" — The Falcon — for his relentless counter-press.",
 
-  // ---- Defenders ----
+  // Defenders
   "e-def-1":
     "The defender every attack has to account for. Virgil van Dijk wins everything in the air, reads the line, and can drop a 60-yard pass on demand. Was washing dishes in Bristol restaurants while playing for Groningen's youth team a decade ago.",
   "e-def-2":
@@ -82,7 +82,7 @@ const CURATED_BIOS: Record<string, string> = {
   "e-def-7":
     "Morocco's rocket. Achraf Hakimi attacks more than he defends — and at PSG, that's a feature not a bug. The engine of Morocco's historic 2022 semifinal run, and the player who knocked out his childhood-neighbour Spain to get there.",
 
-  // ---- Goalkeepers ----
+  // Goalkeepers
   "e-gk-1":
     "Belgium's 6'6\" wall. Thibaut Courtois plays the penalty area from back post to front — and on his biggest nights he puts on the kind of shot-stopping clinic that wins trophies on its own. Made nine saves in the 2022 Champions League final, the most by any keeper in a UCL final this century.",
   "e-gk-2":
@@ -91,7 +91,7 @@ const CURATED_BIOS: Record<string, string> = {
     "Argentina's penalty specialist. Emiliano Martínez talked his way into Lionel Messi's World Cup story and stopped the decisive penalty in the 2022 final. Lifted the Golden Glove and did an unrepeatable celebration with the trophy on the way home.",
 }
 
-// ---------- Deterministic fallback for uncurated players ----------
+// Deterministic fallback for uncurated players
 //
 // Returns a serviceable bio for any Player object. Hashed off player.id
 // so the same card always reads the same way between reloads, but

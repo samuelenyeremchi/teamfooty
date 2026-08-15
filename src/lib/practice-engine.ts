@@ -35,9 +35,7 @@ import {
 } from "@/data/wc26-real-draw"
 import { fifaToIso } from "./fifa-codes"
 
-// ============================================================
 // Types
-// ============================================================
 
 export type KnockoutStageLabel = "R32" | "R16" | "QF" | "SF" | "3rd" | "F"
 
@@ -84,9 +82,7 @@ export interface KnockoutPairing {
   stage: KnockoutStageLabel
 }
 
-// ============================================================
 // Standings
-// ============================================================
 
 /** Compute group standings from played group-stage matches.
  *  Returns one entry per team across all 12 groups (48 total). */
@@ -182,9 +178,7 @@ export function getEliminatedAfterGroupStage(
   }
 }
 
-// ============================================================
 // Bracket builders
-// ============================================================
 
 /** Build 16 R32 pairings from completed group standings.
  *
@@ -287,9 +281,7 @@ function matchLoser(m: PracticeMatchData): string {
   return matchWinner(m) === m.home ? m.away : m.home
 }
 
-// ============================================================
 // Lineup build — real + synth padding
-// ============================================================
 //
 // Goal-allocation realism for sparse teams.
 //
@@ -364,9 +356,7 @@ function synthPad(pos: Position, count: number): LineupEntry[] {
   return out
 }
 
-// ============================================================
 // Goal + assist allocation (conservation-aware)
-// ============================================================
 //
 // Team scored N → sample N scorers from the 11-man lineup, weighted
 // by position propensity. Real scorers record a goal; synth scorers
@@ -436,9 +426,7 @@ function allocateAssists(lineup: LineupEntry[], teamGoals: number): Map<string, 
   return out
 }
 
-// ============================================================
 // Stat generation — post-overhaul fields only
-// ============================================================
 
 function randomScore(): number {
   const r = Math.random()
@@ -466,24 +454,24 @@ function generatePlayerStats(
   // padding. Synth picks are dropped; real picks land here as
   // pre-allocated counts.
 
-  // ---- Penalty subset of goals — Cristiano's scorer needs this
+  // Penalty subset of goals — Cristiano's scorer needs this
   // split to weight pens (2 pts) vs open-play (4 pts). Roughly 10%
   // of scored goals are pens at top-flight level.
   let penaltyGoals = 0
   for (let i = 0; i < goals; i++) if (Math.random() < 0.10) penaltyGoals++
 
-  // ---- Discipline — Sergio's scoring depends entirely on these
+  // Discipline — Sergio's scoring depends entirely on these
   const yellowCards = Math.random() < 0.15 ? 1 : 0
   const redCards    = Math.random() < 0.02 ? 1 : 0
   const ownGoals    = Math.random() < 0.02 ? 1 : 0
 
-  // ---- GK fields
+  // GK fields
   const cleanSheet   = teamConceded === 0 && minutes >= 60
   const saves        = position === "GK" ? Math.floor(Math.random() * 6) + (teamConceded > 0 ? 1 : 0) : 0
   const penaltySaves = position === "GK" && Math.random() < 0.05 ? 1 : 0
   const goalsConceded = position === "GK" ? teamConceded : 0
 
-  // ---- Defensive — Ngolo's + Vicente's DEF/MID + Sergio's neutral
+  // Defensive — Ngolo's + Vicente's DEF/MID + Sergio's neutral
   const tacklesWon =
     position === "DEF" ? Math.floor(Math.random() * 5) :
     position === "MID" ? Math.floor(Math.random() * 3) :
@@ -495,7 +483,7 @@ function generatePlayerStats(
     position === "DEF" ? Math.floor(Math.random() * 3) :
     position === "MID" ? Math.floor(Math.random() * 1) : 0
 
-  // ---- Creative / attacking — Lionel's + Vicente's MID/FWD
+  // Creative / attacking — Lionel's + Vicente's MID/FWD
   const keyPasses =
     position === "MID" ? Math.floor(Math.random() * 4) :
     position === "FWD" ? Math.floor(Math.random() * 3) :
@@ -518,10 +506,10 @@ function generatePlayerStats(
     cleanSheet,
     saves, goalsConceded, penaltySaves,
     tacklesWon, interceptions, blocks,
-    // ---- Opta-only fields: not in API-Football paid tier, and
-    // ---- the post-overhaul scorers don't read them. Generator
-    // ---- leaves them at 0 so the synthetic data mirrors what
-    // ---- the live provider will produce on real WC fixtures.
+    // Opta-only fields: not in API-Football paid tier, and
+    // the post-overhaul scorers don't read them. Generator
+    // leaves them at 0 so the synthetic data mirrors what
+    // the live provider will produce on real WC fixtures.
     clearances: 0,
     chancesCreated: 0,    // keyPasses absorbs the role in MID/FWD scoring
     keyPasses,
@@ -542,9 +530,7 @@ function generatePlayerStats(
   }
 }
 
-// ============================================================
 // Match generator
-// ============================================================
 
 /** Generate a single match (team rosters, stats, scoreline).
  *
@@ -656,9 +642,7 @@ export function generateMatch(input: {
   }
 }
 
-// ============================================================
 // Convenience: matchday-level generation
-// ============================================================
 
 /** Generate every match for a given GROUP matchday (1, 2 or 3).
  *  Returns 24 PracticeMatchData entries with kickoff timestamps

@@ -51,7 +51,7 @@ interface IncomingPick {
   isPreFilled?: boolean
 }
 
-// ---- GET ----------------------------------------------------------------
+// GET
 
 export async function GET(req: NextRequest) {
   const db = getServiceClient()
@@ -107,7 +107,7 @@ export async function GET(req: NextRequest) {
   })
 }
 
-// ---- PUT ----------------------------------------------------------------
+// PUT
 
 export async function PUT(req: NextRequest) {
   const rl = await enforceRateLimit(req, "mutation")
@@ -160,7 +160,7 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: "Round is locked. Picks are frozen." }, { status: 410 })
   }
 
-  // ---- Validate picks shape + slot vocab ----
+  // Validate picks shape + slot vocab
 
   if (picks.length > config.starters.length + config.bench.length) {
     return NextResponse.json({ error: `Too many picks for ${compId}` }, { status: 400 })
@@ -188,7 +188,7 @@ export async function PUT(req: NextRequest) {
     seenCards.add(p.cardId)
   }
 
-  // ---- Validate ownership + eligibility ----
+  // Validate ownership + eligibility
 
   const cardIds = picks.map((p) => p.cardId)
   if (cardIds.length > 0) {
@@ -219,7 +219,7 @@ export async function PUT(req: NextRequest) {
     }
   }
 
-  // ---- Replace-all semantics: delete then insert ----
+  // Replace-all semantics: delete then insert
   // The unique index on (user_id, comp, round, slot) makes upsert per-row
   // a non-trivial conflict spec; deleting and re-inserting is simpler
   // and the round is small (≤5 rows). Wrapped semantically — failures

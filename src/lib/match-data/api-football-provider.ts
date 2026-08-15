@@ -50,9 +50,7 @@ const API_BASE = "https://v3.football.api-sports.io"
 const WC_LEAGUE_ID = 1                        // API-Football's WC entity id (stable across editions)
 const WC_SEASON = 2026
 
-// ============================================================
 // Narrow API response types — only what we actually consume.
-// ============================================================
 
 interface FixturesResponse { response: ApiFixture[] }
 interface ApiFixture {
@@ -110,9 +108,7 @@ interface FixtureDetailResponse {
   }>
 }
 
-// ============================================================
 // Round → matchday mapping
-// ============================================================
 
 function roundToMatchday(round: string): number {
   const r = round.toLowerCase()
@@ -160,11 +156,9 @@ function mapLiveStatus(short: string): "live" | "ht" | "ft" | null {
   return null
 }
 
-// ============================================================
 // Stat fields the API leaves us with (when we DO have data) —
 // inverse of REAL_STAT_FIELDS for THIS provider only. Used by
 // callers to label points-breakdown rows honestly.
-// ============================================================
 
 const ESTIMATED_FOR_API_FOOTBALL: (keyof RawMatchStats)[] = [
   "clearances",
@@ -179,9 +173,7 @@ const ESTIMATED_FOR_API_FOOTBALL: (keyof RawMatchStats)[] = [
   "goalLineClearances",
 ]
 
-// ============================================================
 // Provider implementation
-// ============================================================
 
 export class ApiFootballProvider implements MatchDataProvider {
   name = "api-football" as const
@@ -371,9 +363,7 @@ export class ApiFootballProvider implements MatchDataProvider {
   }
 }
 
-// ============================================================
 // Player matching
-// ============================================================
 //
 // Two-strategy resolver:
 //   1. ID match — if seed Player.apiFootballId is populated

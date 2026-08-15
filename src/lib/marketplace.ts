@@ -42,9 +42,7 @@ interface MarketplaceStats {
 
 type AuthFetch = (url: string, options?: RequestInit) => Promise<Response>
 
-// ============================================
 // FETCH LISTINGS (public, no auth needed)
-// ============================================
 
 export async function fetchListings(): Promise<{ listings: ListingData[]; stats: MarketplaceStats }> {
   try {
@@ -79,9 +77,7 @@ export async function fetchListings(): Promise<{ listings: ListingData[]; stats:
   }
 }
 
-// ============================================
 // AUTHENTICATED ACTIONS
-// ============================================
 
 /** Structured on-chain settlement result, mirrored from the server. When
  *  `success` is false, the DB committed but the NFT/USDC transfer didn't —
@@ -199,9 +195,7 @@ export async function getMyOfferForCard(authFetch: AuthFetch, cardId: string, us
   }
 }
 
-// ============================================
 // AGGREGATED OFFER FEEDS (for Offers tab)
-// ============================================
 
 export interface OutgoingCardOffer {
   type: "card_offer"
@@ -356,9 +350,7 @@ export async function refreshUserCards(userId: string): Promise<PlayerCard[]> {
   }
 }
 
-// ============================================
 // OPEN OFFERS (player-level buy orders)
-// ============================================
 
 export interface OpenOffer {
   id: string

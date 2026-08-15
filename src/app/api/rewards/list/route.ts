@@ -17,7 +17,6 @@ import type { UiReward, RewardStatus } from "@/types/rewards"
 // userId is just routing.
 //
 // Rewards filter
-// --------------
 // status IN ('queued', 'delivered')        -- excludes cancelled
 // reward_type IN ('pack', 'elite_card', 'elite_bundle')  -- excludes usdc
 //                                              (those flow through

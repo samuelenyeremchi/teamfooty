@@ -62,7 +62,7 @@ export function PackOpening({ pack, onComplete }: PackOpeningProps) {
   return (
     <div className="fixed inset-0 z-50 bg-black overflow-hidden">
       <AnimatePresence mode="wait">
-        {/* SEALED PACK — Newsprint Editorial design (claude-design v2).
+        {/* SEALED PACK — Newsprint Editorial design (v2).
             Off-white paper wrapper, ghosted "26" numeral, dark-ink
             silhouette, italic-serif "Zero" lockup. Single pre-rendered
             PNG via <PackMockup variant="newsprint">. */}

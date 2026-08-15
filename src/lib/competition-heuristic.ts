@@ -70,7 +70,7 @@ export function getPickConfig(competitionId: string): PickConfig | null {
   return SLOT_CONFIG[competitionId] ?? null
 }
 
-// ---- Eligibility ----
+// Eligibility
 //
 // Thibaut's Wall is GK-locked. GKs are single-position by invariant
 // (a goalkeeper never moonlights as an outfielder in this game), so
@@ -83,7 +83,7 @@ function isEligible(competitionId: string, player: Player): boolean {
   return true
 }
 
-// ---- Position affinity ----
+// Position affinity
 //
 // Pre-tournament fallback ranking. Higher = better fit for the comp.
 // 1.0 = native position; 0.7-0.9 = adjacent; 0.3-0.5 = unlikely; 0.1
@@ -109,7 +109,7 @@ const POSITION_AFFINITY: Record<CompId, Record<Position, number>> = {
   "wc2026-thibauts":   { GK: 1.0, DEF: 0, MID: 0, FWD: 0 },
 }
 
-// ---- Stat-history ranking ----
+// Stat-history ranking
 //
 // When paid API has populated stats, rank by the comp's relevant
 // metric. Missing or zeroed stats fall through to position affinity ×
@@ -138,7 +138,7 @@ function statSumForComp(competitionId: CompId, playerId: string, history: StatsH
   }
 }
 
-// ---- Composite score ----
+// Composite score
 //
 // Combines stat-history (when present) and position-affinity-weighted
 // rating (always present as fallback). 80/20 mix when history exists —
@@ -174,7 +174,7 @@ function compositeScore(
   return statScore + baseRanking * 0.01
 }
 
-// ---- Public API ----
+// Public API
 
 /** Return a comp-fit score for a single player. Higher = better fit
  *  for the comp's scoring profile. Used by the team-page picker UI to

@@ -39,7 +39,7 @@ import { QuickActions } from "./quick-actions"
 import { PrizePoolCard } from "./prize-pool-card"
 import { RecentSalesRail, type RecentSale } from "./recent-sales-rail"
 
-// ---- API data shape -------------------------------------------------------
+// API data shape
 
 interface DashboardData {
   top10: { rank: number; name: string; points: number }[]
@@ -57,7 +57,7 @@ interface DashboardData {
   totalUsers: number
 }
 
-// ---- Component ------------------------------------------------------------
+// Component
 
 export function Dashboard() {
   const { isAuthenticated, login } = useAuth()
@@ -522,7 +522,7 @@ export function Dashboard() {
               )}
             </section>
 
-            {/* ---- Your collection strip --------------------------------- */}
+            {/* Your collection strip */}
             {isAuthenticated && hasClaimed && cards.length > 0 && (
               <Section
                 title="Your collection"
@@ -551,7 +551,7 @@ export function Dashboard() {
               </Section>
             )}
 
-            {/* ---- Recent sales ---------------------------------------- */}
+            {/* Recent sales */}
             <Section
               title="Recent sales"
               subtitle="Last 24h sales"
@@ -572,7 +572,7 @@ export function Dashboard() {
 
           </div>
 
-          {/* ---- Right rail (lg+ only) — actions + disclosures ----- */}
+          {/* Right rail (lg+ only) — actions + disclosures */}
           <div className="flex flex-col gap-6 min-w-0">
             <QuickActions startersAssigned={startersAssigned} />
             <PrizePoolCard prizePool={prizePool} />
@@ -597,7 +597,7 @@ export function Dashboard() {
   )
 }
 
-// ---- Local components -----------------------------------------------------
+// Local components
 
 function Section({ title, subtitle, linkHref, linkText, children }: {
   title: string

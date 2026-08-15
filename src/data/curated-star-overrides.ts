@@ -57,7 +57,7 @@ export function normalizeForOverride(s: string): string {
 // stay full-name-only so we don't mis-rank a different player who
 // happens to share the surname.
 export const STAR_OVERRIDES: Record<string, StarOverride> = {
-  // ===== Forwards =====
+  // Forwards
   "kylian mbappe":     { rating: 91, stats: { pace: 97, shooting: 90, passing: 80, dribbling: 92, defending: 36, physical: 78 } },
   "erling haaland":    { rating: 91, stats: { pace: 89, shooting: 94, passing: 65, dribbling: 80, defending: 45, physical: 88 } },
   "vinicius junior":   { rating: 90, shortName: "Vinicius",  stats: { pace: 95, shooting: 86, passing: 78, dribbling: 91, defending: 29, physical: 68 } },
@@ -84,7 +84,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "darwin nunez":      { rating: 81, stats: { pace: 88, shooting: 82, passing: 65, dribbling: 79, defending: 35, physical: 81 } },
   "alvaro morata":     { rating: 82, stats: { pace: 75, shooting: 84, passing: 70, dribbling: 78, defending: 40, physical: 80 } },
 
-  // ===== Midfielders =====
+  // Midfielders
   "kevin de bruyne":   { rating: 89, stats: { pace: 70, shooting: 86, passing: 93, dribbling: 87, defending: 64, physical: 74 } },
   "jude bellingham":   { rating: 90, stats: { pace: 80, shooting: 84, passing: 86, dribbling: 87, defending: 76, physical: 84 } },
   "rodri":             { rating: 91, stats: { pace: 60, shooting: 78, passing: 88, dribbling: 82, defending: 87, physical: 85 } },
@@ -101,7 +101,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "luka modric":       { rating: 84, stats: { pace: 68, shooting: 77, passing: 88, dribbling: 87, defending: 70, physical: 65 } },
   "joshua kimmich":    { rating: 87, stats: { pace: 72, shooting: 78, passing: 88, dribbling: 80, defending: 84, physical: 76 } },
 
-  // ===== Defenders =====
+  // Defenders
   "virgil van dijk":   { rating: 89, stats: { pace: 73, shooting: 60, passing: 73, dribbling: 73, defending: 91, physical: 88 } },
   "ruben dias":        { rating: 89, stats: { pace: 65, shooting: 40, passing: 75, dribbling: 71, defending: 90, physical: 87 } },
   "william saliba":    { rating: 86, stats: { pace: 84, shooting: 45, passing: 71, dribbling: 73, defending: 87, physical: 86 } },
@@ -113,7 +113,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "marquinhos":        { rating: 86, stats: { pace: 78, shooting: 47, passing: 78, dribbling: 72, defending: 87, physical: 79 } },
   "kyle walker":       { rating: 83, stats: { pace: 90, shooting: 55, passing: 73, dribbling: 73, defending: 81, physical: 79 } },
 
-  // ===== Goalkeepers =====
+  // Goalkeepers
   // GK stats: pace=diving, shooting=handling, passing=kicking,
   // dribbling=reflexes, defending=speed, physical=positioning.
   "thibaut courtois":  { rating: 90, stats: { pace: 88, shooting: 86, passing: 80, dribbling: 90, defending: 55, physical: 92 } },
@@ -125,7 +125,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "manuel neuer":      { rating: 86, stats: { pace: 86, shooting: 82, passing: 91, dribbling: 88, defending: 60, physical: 86 } },
   "diogo costa":       { rating: 85, stats: { pace: 84, shooting: 82, passing: 79, dribbling: 88, defending: 50, physical: 84 } },
 
-  // ===== BRAZIL =====
+  // BRAZIL
   "ederson":           { rating: 88 },
   "casemiro":          { rating: 82 },
   "bruno guimaraes":   { rating: 84 },
@@ -138,7 +138,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "antony":            { rating: 76 },
   "joelinton":         { rating: 79 },
 
-  // ===== ARGENTINA =====
+  // ARGENTINA
   "julian alvarez":    { rating: 86 },
   "enzo fernandez":    { rating: 84 },
   "alexis mac allister": { rating: 84 },
@@ -150,7 +150,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "leandro paredes":   { rating: 79 },
   "giovani lo celso":  { rating: 78 },
 
-  // ===== FRANCE =====
+  // FRANCE
   "mike maignan":      { rating: 86 },
   "ousmane dembele":   { rating: 86 },
   "eduardo camavinga": { rating: 83 },
@@ -164,7 +164,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "jules kounde":      { rating: 82 },
   "kounde":            { rating: 82 },
 
-  // ===== SPAIN =====
+  // SPAIN
   "unai simon":        { rating: 84 },
   "dani carvajal":     { rating: 86 },
   "carvajal":          { rating: 86 },
@@ -175,7 +175,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "alejandro grimaldo": { rating: 82 },
   "mikel oyarzabal":   { rating: 82 },
 
-  // ===== ENGLAND =====
+  // ENGLAND
   "cole palmer":       { rating: 86 },
   "john stones":       { rating: 84 },
   "kobbie mainoo":     { rating: 80 },
@@ -190,7 +190,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "harry maguire":     { rating: 78 },
   "ollie watkins":     { rating: 81 },
 
-  // ===== GERMANY =====
+  // GERMANY
   "kai havertz":       { rating: 84 },
   "leon goretzka":     { rating: 81 },
   "jonathan tah":      { rating: 82 },
@@ -201,7 +201,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "pascal gross":      { rating: 79 },
   "deniz undav":       { rating: 80 },
 
-  // ===== PORTUGAL =====
+  // PORTUGAL
   "diogo jota":        { rating: 84 },
   "pedro neto":        { rating: 81 },
   "vitinha":           { rating: 84 },
@@ -215,7 +215,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "goncalo ramos":     { rating: 80 },
   "pedro goncalves":   { rating: 80 },
 
-  // ===== NETHERLANDS =====
+  // NETHERLANDS
   "memphis depay":     { rating: 82 },
   "xavi simons":       { rating: 84 },
   "cody gakpo":        { rating: 83 },
@@ -229,7 +229,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "ryan gravenberch":  { rating: 82 },
   "gravenberch":       { rating: 82 },
 
-  // ===== UNITED STATES =====
+  // UNITED STATES
   "christian pulisic": { rating: 84 },
   "pulisic":           { rating: 84 },
   "weston mckennie":   { rating: 80 },
@@ -246,7 +246,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "tim ream":          { rating: 76 },
   "chris richards":    { rating: 78 },
 
-  // ===== MEXICO =====
+  // MEXICO
   "edson alvarez":     { rating: 81 },
   "hirving lozano":    { rating: 79 },
   "raul jimenez":      { rating: 79 },
@@ -258,7 +258,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "orbelin pineda":    { rating: 76 },
   "luis romo":         { rating: 76 },
 
-  // ===== CANADA =====
+  // CANADA
   "jonathan david":    { rating: 83 },
   "stephen eustaquio": { rating: 79 },
   "eustaquio":         { rating: 79 },
@@ -266,7 +266,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "cyle larin":        { rating: 76 },
   "jonathan osorio":   { rating: 74 },
 
-  // ===== URUGUAY =====
+  // URUGUAY
   "jose gimenez":      { rating: 84 },
   "ronald araujo":     { rating: 85 },
   "manuel ugarte":     { rating: 81 },
@@ -275,7 +275,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "maxi araujo":       { rating: 78 },
   "facundo pellistri": { rating: 76 },
 
-  // ===== COLOMBIA =====
+  // COLOMBIA
   "luis diaz":         { rating: 86 },
   "james rodriguez":   { rating: 81 },
   "rodriguez":         { rating: 81 },
@@ -287,7 +287,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "rafael santos borre": { rating: 75 },
   "camilo vargas":     { rating: 76 },
 
-  // ===== ECUADOR =====
+  // ECUADOR
   "moises caicedo":    { rating: 86 },
   "caicedo":           { rating: 86 },
   "pervis estupinan":  { rating: 80 },
@@ -298,7 +298,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "kendry paez":       { rating: 76 },
   "hernan galindez":   { rating: 75 },
 
-  // ===== PARAGUAY =====
+  // PARAGUAY
   "gustavo gomez":     { rating: 80 },
   "miguel almiron":    { rating: 78 },
   "almiron":           { rating: 78 },
@@ -307,7 +307,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "junior alonso":     { rating: 76 },
   "antony silva":      { rating: 73 },
 
-  // ===== CROATIA =====
+  // CROATIA
   "josko gvardiol":    { rating: 84 },
   "gvardiol":          { rating: 84 },
   "mateo kovacic":     { rating: 82 },
@@ -322,7 +322,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "borna sosa":        { rating: 77 },
   "dominik livakovic": { rating: 79 },
 
-  // ===== CZECHIA =====
+  // CZECHIA
   "patrik schick":     { rating: 80 },
   "schick":            { rating: 80 },
   "tomas soucek":      { rating: 80 },
@@ -333,7 +333,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "antonin barak":     { rating: 76 },
   "lukas provod":      { rating: 75 },
 
-  // ===== NORWAY =====
+  // NORWAY
   "martin odegaard":   { rating: 86 },
   "odegaard":          { rating: 86 },
   "alexander sorloth": { rating: 81 },
@@ -344,7 +344,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "morten thorsby":    { rating: 75 },
   "fredrik aursnes":   { rating: 76 },
 
-  // ===== SCOTLAND =====
+  // SCOTLAND
   "andy robertson":    { rating: 84 },
   "robertson":         { rating: 84 },
   "scott mctominay":   { rating: 82 },
@@ -359,7 +359,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "angus gunn":        { rating: 75 },
   "ben doak":          { rating: 76 },
 
-  // ===== SWEDEN =====
+  // SWEDEN
   "alexander isak":    { rating: 86 },
   "isak":              { rating: 86 },
   "viktor gyokeres":   { rating: 85 },
@@ -372,7 +372,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "lucas bergvall":    { rating: 76 },
   "jens cajuste":      { rating: 76 },
 
-  // ===== SWITZERLAND =====
+  // SWITZERLAND
   "granit xhaka":      { rating: 82 },
   "xhaka":             { rating: 82 },
   "manuel akanji":     { rating: 83 },
@@ -387,7 +387,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "fabian schar":      { rating: 80 },
   "remo freuler":      { rating: 78 },
 
-  // ===== TÜRKIYE =====
+  // TÜRKIYE
   "hakan calhanoglu":  { rating: 85 },
   "calhanoglu":        { rating: 85 },
   "arda guler":        { rating: 81 },
@@ -402,7 +402,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "kadioglu":          { rating: 79 },
   "ugurcan cakir":     { rating: 79 },
 
-  // ===== AUSTRIA =====
+  // AUSTRIA
   "david alaba":       { rating: 84 },
   "alaba":             { rating: 84 },
   "marko arnautovic":  { rating: 78 },
@@ -417,7 +417,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "patrick wimmer":    { rating: 76 },
   "patrick pentz":     { rating: 76 },
 
-  // ===== BELGIUM =====
+  // BELGIUM
   "romelu lukaku":     { rating: 84 },
   "lukaku":            { rating: 84 },
   "jeremy doku":       { rating: 81 },
@@ -435,7 +435,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "leandro trossard":  { rating: 80 },
   "trossard":          { rating: 80 },
 
-  // ===== BOSNIA & HERZEGOVINA =====
+  // BOSNIA & HERZEGOVINA
   "edin dzeko":        { rating: 80 },
   "dzeko":             { rating: 80 },
   "sead kolasinac":    { rating: 76 },
@@ -444,7 +444,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "pjanic":            { rating: 76 },
   "anel ahmedhodzic":  { rating: 78 },
 
-  // ===== AUSTRALIA =====
+  // AUSTRALIA
   "mat ryan":          { rating: 78 },
   "aiden o neill":     { rating: 75 },
   "jackson irvine":    { rating: 76 },
@@ -452,11 +452,11 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "riley mcgree":      { rating: 76 },
   "mitch duke":        { rating: 73 },
 
-  // ===== IRAQ =====
+  // IRAQ
   "aymen hussein":     { rating: 73 },
   "ali al-hamadi":     { rating: 73 },
 
-  // ===== IRAN =====
+  // IRAN
   "mehdi taremi":      { rating: 82 },
   "taremi":            { rating: 82 },
   "sardar azmoun":     { rating: 78 },
@@ -465,7 +465,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "ehsan hajsafi":     { rating: 72 },
   "saeid ezatolahi":   { rating: 72 },
 
-  // ===== JAPAN =====
+  // JAPAN
   "takefusa kubo":     { rating: 82 },
   "kubo":              { rating: 82 },
   "wataru endo":       { rating: 80 },
@@ -484,25 +484,25 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "ko itakura":        { rating: 78 },
   "ayase ueda":        { rating: 76 },
 
-  // ===== JORDAN =====
+  // JORDAN
   "mousa al-tamari":   { rating: 78 },
   "al-tamari":         { rating: 78 },
   "yazan al-naimat":   { rating: 73 },
 
-  // ===== QATAR =====
+  // QATAR
   "almoez ali":        { rating: 76 },
   "akram afif":        { rating: 78 },
   "afif":              { rating: 78 },
   "hassan al-haydos":  { rating: 73 },
 
-  // ===== SAUDI ARABIA =====
+  // SAUDI ARABIA
   "salem al-dawsari":  { rating: 79 },
   "al-dawsari":        { rating: 79 },
   "mohamed kanno":     { rating: 75 },
   "ali al-bulayhi":    { rating: 74 },
   "mohamed al-owais":  { rating: 74 },
 
-  // ===== SOUTH KOREA =====
+  // SOUTH KOREA
   "son heung-min":     { rating: 86 },
   "heung-min son":     { rating: 86 },
   "son":               { rating: 86 },
@@ -515,12 +515,12 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "hwang in-beom":     { rating: 76 },
   "kim seung-gyu":     { rating: 76 },
 
-  // ===== UZBEKISTAN =====
+  // UZBEKISTAN
   "eldor shomurodov":  { rating: 75 },
   "shomurodov":        { rating: 75 },
   "abbosbek fayzullaev": { rating: 73 },
 
-  // ===== ALGERIA =====
+  // ALGERIA
   "riyad mahrez":      { rating: 82 },
   "mahrez":            { rating: 82 },
   "ismael bennacer":   { rating: 79 },
@@ -533,14 +533,14 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "rayan ait-nouri":   { rating: 78 },
   "ait-nouri":         { rating: 78 },
 
-  // ===== CAPE VERDE =====
+  // CAPE VERDE
   "jovane cabral":     { rating: 75 },
   "cabral":            { rating: 75 },
   "garry rodrigues":   { rating: 73 },
   "ryan mendes":       { rating: 73 },
   "stopira":           { rating: 70 },
 
-  // ===== DR CONGO =====
+  // DR CONGO
   "cedric bakambu":    { rating: 76 },
   "bakambu":           { rating: 76 },
   "yoane wissa":       { rating: 78 },
@@ -550,7 +550,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "yannick bolasie":   { rating: 73 },
   "axel tuanzebe":     { rating: 74 },
 
-  // ===== IVORY COAST =====
+  // IVORY COAST
   "sebastien haller":  { rating: 80 },
   "haller":            { rating: 80 },
   "franck kessie":     { rating: 80 },
@@ -567,7 +567,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "evan ndicka":       { rating: 79 },
   "ndicka":            { rating: 79 },
 
-  // ===== EGYPT =====
+  // EGYPT
   "mohamed el shenawy": { rating: 75 },
   "hamdi fathi":       { rating: 73 },
   "mahmoud trezeguet": { rating: 76 },
@@ -576,7 +576,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "omar marmoush":     { rating: 80 },
   "marmoush":          { rating: 80 },
 
-  // ===== GHANA =====
+  // GHANA
   "mohammed kudus":    { rating: 82 },
   "kudus":             { rating: 82 },
   "thomas partey":     { rating: 81 },
@@ -588,7 +588,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "tariq lamptey":     { rating: 78 },
   "lamptey":           { rating: 78 },
 
-  // ===== MOROCCO =====
+  // MOROCCO
   "hakim ziyech":      { rating: 78 },
   "ziyech":            { rating: 78 },
   "brahim diaz":       { rating: 80 },
@@ -605,7 +605,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "noussair mazraoui": { rating: 80 },
   "mazraoui":          { rating: 80 },
 
-  // ===== SENEGAL =====
+  // SENEGAL
   "edouard mendy":     { rating: 78 },
   "kalidou koulibaly": { rating: 81 },
   "koulibaly":         { rating: 81 },
@@ -619,14 +619,14 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "nicolas jackson":   { rating: 80 },
   "jackson":           { rating: 80 },
 
-  // ===== SOUTH AFRICA =====
+  // SOUTH AFRICA
   "percy tau":         { rating: 75 },
   "tau":               { rating: 75 },
   "lyle foster":       { rating: 75 },
   "themba zwane":      { rating: 75 },
   "ronwen williams":   { rating: 75 },
 
-  // ===== TUNISIA =====
+  // TUNISIA
   "wahbi khazri":      { rating: 76 },
   "khazri":            { rating: 76 },
   "hannibal mejbri":   { rating: 74 },
@@ -636,18 +636,18 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "anis ben slimane":  { rating: 73 },
   "mohamed drager":    { rating: 73 },
 
-  // ===== CURAÇAO =====
+  // CURAÇAO
   "tahith chong":      { rating: 76 },
   "chong":             { rating: 76 },
   "leandro bacuna":    { rating: 74 },
   "bacuna":            { rating: 74 },
   "cuco martina":      { rating: 72 },
 
-  // ===== HAITI =====
+  // HAITI
   "duckens nazon":     { rating: 72 },
   "frantzdy pierrot":  { rating: 71 },
 
-  // ===== PANAMA =====
+  // PANAMA
   "anibal godoy":      { rating: 73 },
   "godoy":             { rating: 73 },
   "adalberto carrasquilla": { rating: 74 },
@@ -655,7 +655,7 @@ export const STAR_OVERRIDES: Record<string, StarOverride> = {
   "jose luis rodriguez": { rating: 73 },
   "eric davis":        { rating: 72 },
 
-  // ===== NEW ZEALAND =====
+  // NEW ZEALAND
   "chris wood":        { rating: 78 },
   "wood":              { rating: 78 },
   "marko stamenic":    { rating: 76 },

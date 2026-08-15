@@ -39,25 +39,25 @@ export async function GET(req: NextRequest) {
   const bundle = getActiveTournament()
   const baseStandings = getStandings()
 
-  // ---- Active practice run + tournament_state discovery ----
+  // Active practice run + tournament_state discovery
   const db = getServiceClient() ?? getAnonClient()
   const runMeta = await fetchActivePracticeRun(db)
   const stateMeta = await fetchTournamentState(db, runMeta ? "wc2026-practice" : "wc2026")
   const practiceMatches = await fetchPracticeMatches(db)
 
-  // ---- Merge practice matches into the bundle ----
+  // Merge practice matches into the bundle
   const practiceFixtures = practiceMatches.map(rowToFixture)
   const mergedMatches: MatchFixture[] = [...bundle.matches, ...practiceFixtures]
 
-  // ---- Recompute standings off merged matches (group only) ----
+  // Recompute standings off merged matches (group only)
   const standings = practiceFixtures.length > 0
     ? computeStandings(mergedMatches, bundle.groups)
     : baseStandings
 
-  // ---- Build a basic knockout bracket from practice_matches ----
+  // Build a basic knockout bracket from practice_matches
   const bracket = buildBracketFromPracticeMatches(practiceMatches)
 
-  // ---- Tournament header override during practice ----
+  // Tournament header override during practice
   // When a practice run is active, swap the bundle's WC '26 metadata
   // (name / dates / phase) for the practice run's. Without this the
   // Fixtures page shows "Jun 11 - Jul 19" + phase "pre" during the
@@ -83,9 +83,7 @@ export async function GET(req: NextRequest) {
   )
 }
 
-// ============================================================
 // Practice-run discovery
-// ============================================================
 
 interface PracticeRunMeta {
   id: string
@@ -112,7 +110,7 @@ async function fetchActivePracticeRun(
   }
 }
 
-// ---- tournament_state read ----
+// tournament_state read
 //
 // Powers the Fixtures phase chip + countdown logic. Returns the
 // phase string from the DB (pre-start / group / ro32 / ro16 / qf /
@@ -150,9 +148,7 @@ async function fetchTournamentState(
   return { phase }
 }
 
-// ============================================================
 // Practice-matches row → MatchFixture
-// ============================================================
 
 interface PracticeMatchRow {
   id: string
@@ -220,9 +216,7 @@ function rowToFixture(r: PracticeMatchRow): MatchFixture {
   }
 }
 
-// ============================================================
 // Standings (re-derived when practice matches present)
-// ============================================================
 
 function computeStandings(
   matches: MatchFixture[],
@@ -261,9 +255,7 @@ function computeStandings(
   })
 }
 
-// ============================================================
 // Bracket builder
-// ============================================================
 //
 // Reads knockout-stage practice_matches in order and wires
 // feedFromMatchIds so each downstream slot points back to the two
@@ -308,9 +300,7 @@ function buildBracketFromPracticeMatches(rows: PracticeMatchRow[]): KnockoutNode
   return out
 }
 
-// ============================================================
 // Tournament header overlay (label / dates / phase / countdown)
-// ============================================================
 //
 // When a practice run is active, swap the bundle's WC '26 metadata
 // for the practice run's. Specifically:

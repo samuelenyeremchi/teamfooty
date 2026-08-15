@@ -117,13 +117,12 @@ npm run scrape:wc-squads    # Refresh WC2026 player seed from public sources
 
 - `main` — protected. PRs only.
 - `deployprizepool` — current active integration branch.
-- Feature branches: `claude/<topic>` (when AI-assisted) or `<author>/<topic>`.
+- Feature branches: `<author>/<topic>`.
 
 Vercel deploys preview builds on every PR push. `main` deploys to production.
 
 ## Documentation pointers
 
-- `CLAUDE.md` / `AGENTS.md` — agent-facing project facts (read by Claude Code; humans can use them too)
 - `CONTRIBUTING.md` — code conventions, commit format, PR rules
 - `DEPLOY.md` — production deploy runbook
 - `OPERATIONS_RUNBOOK.md` — incident playbooks (settlement, payout, recovery)

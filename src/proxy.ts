@@ -33,7 +33,7 @@ export function proxy(request: NextRequest) {
   const existing = request.headers.get("x-request-id")
   const requestId = existing && existing.length <= 64 ? existing : crypto.randomUUID()
 
-  // --- Geofence (disabled) -------------------------------------
+  // Geofence (disabled)
   // Edge-level country/region blocking was wired up in Sprint 5
   // and is now intentionally bypassed. The policy module
   // (lib/geo-block.ts) and the /restricted disclosure page stay
@@ -47,7 +47,7 @@ export function proxy(request: NextRequest) {
   // the pivot stabilises. The structural disclaimers in the ToS
   // remain in force.
 
-  // --- Body-size cap -------------------------------------------
+  // Body-size cap
   // Header-only check (no body read). Edge runtime can't safely
   // read + replay the body, so we trust content-length; chunked
   // requests without the header bypass this and are caught by
@@ -67,7 +67,7 @@ export function proxy(request: NextRequest) {
     }
   }
 
-  // --- Request ID ----------------------------------------------
+  // Request ID
   const requestHeaders = new Headers(request.headers)
   requestHeaders.set("x-request-id", requestId)
 

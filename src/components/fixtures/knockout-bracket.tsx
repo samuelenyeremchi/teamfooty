@@ -3,7 +3,6 @@
 // Knockout bracket — SofaScore-style tree.
 //
 // Layout algorithm
-// ----------------
 //   1. Find the final node and walk feedFromMatchIds down to the
 //      leaves. Depth-first traversal yields canonical leaf order —
 //      exactly the row order a printed bracket uses.
@@ -269,7 +268,7 @@ export function KnockoutBracket({ data }: KnockoutBracketProps) {
   )
 }
 
-// ---- cell ----
+// cell
 
 const TIER_STYLES: Record<SizeTier, {
   pad: string

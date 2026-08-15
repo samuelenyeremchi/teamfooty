@@ -5,7 +5,6 @@
 // urgency (muted → brand → state-warning → state-danger).
 //
 // Visibility lifecycle
-// --------------------
 // The banner is intentionally hidden whenever the user has nothing
 // to do (matches in flight, tournament not yet within reach, or
 // tournament finished). Rules:
@@ -22,14 +21,12 @@
 //      round's lock regardless of how far out it is.
 //
 // Tone tiers
-// ----------
 //   >2h        muted bg + foreground text
 //   <2h        brand-tinted bg
 //   <1h        state-warning amber bg
 //   <30m       state-danger red bg + pulse
 //
 // Data shape
-// ----------
 // rounds is the chronological list of rounds for the active
 // competition. Each round needs lockAt + endAt timestamps; the
 // banner picks the right one to render automatically.
@@ -187,7 +184,6 @@ function pickRemainingMs(rounds: LockBannerRound[], nowMs: number): number | nul
   return new Date(active.lockAt).getTime() - nowMs
 }
 
-// ---------------------------------------------------------------------
 // LockBannerLive — production wrapper.
 //
 // Fetches the active competition's round metadata and pipes it into
@@ -200,7 +196,6 @@ function pickRemainingMs(rounds: LockBannerRound[], nowMs: number): number | nul
 // sufficient — every comp would produce the same timeline.
 //
 // endAt approximation
-// -------------------
 // /api/competition-rounds returns lockAt + firstKickoffAt but no
 // "round ended" timestamp. We approximate endAt = firstKickoffAt +
 // 28h, which comfortably covers a WC group day's spread (matches
@@ -208,7 +203,6 @@ function pickRemainingMs(rounds: LockBannerRound[], nowMs: number): number | nul
 // matches but we keep the same window — too-long is safer than
 // too-short here, since under-shooting would resurface the banner
 // while matches were still in progress.
-// ---------------------------------------------------------------------
 
 interface ApiRoundInfo {
   id: string

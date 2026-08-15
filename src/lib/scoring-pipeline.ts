@@ -27,9 +27,7 @@ const WARNED_TLA_MISMATCHES = new Set<string>()
 // Get DB client — scoring runs server-side via API route
 function getDB() { return getServiceClient() }
 
-// ============================================
 // MAIN: Process new matches (live or mock)
-// ============================================
 
 export async function processNewMatches(useMock = false): Promise<{ matchesScored: number; playersScored: number; failedRows: number }> {
   if (!getDB()) {
@@ -57,9 +55,7 @@ export async function processNewMatches(useMock = false): Promise<{ matchesScore
   return processLiveMatches()
 }
 
-// ============================================
 // LIVE: Process real matches from football-data.org
-// ============================================
 
 async function processLiveMatches(): Promise<{ matchesScored: number; playersScored: number; failedRows: number }> {
   if (!getDB()) return { matchesScored: 0, playersScored: 0, failedRows: 0 }
@@ -178,9 +174,7 @@ async function processLiveMatches(): Promise<{ matchesScored: number; playersSco
   return { matchesScored, playersScored, failedRows }
 }
 
-// ============================================
 // MOCK: Process simulated tournament
-// ============================================
 
 async function processMockTournament(): Promise<{ matchesScored: number; playersScored: number; failedRows: number }> {
   if (!getDB()) return { matchesScored: 0, playersScored: 0, failedRows: 0 }
@@ -247,9 +241,7 @@ async function processMockTournament(): Promise<{ matchesScored: number; players
   return { matchesScored, playersScored, failedRows }
 }
 
-// ============================================
 // DB: Insert score + Update user totals
-// ============================================
 
 async function insertMatchScore(
   matchId: string,
@@ -316,9 +308,7 @@ async function insertMatchScore(
   return true
 }
 
-// ============================================
 // LEDGER: per-card-instance stamp updates
-// ============================================
 //
 // Called once per (player, match) right after a fresh match_score row is
 // written. Fans ledger updates out to every player_cards row of that

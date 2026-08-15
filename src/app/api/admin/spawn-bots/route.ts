@@ -46,9 +46,7 @@ function authorize(req: NextRequest): boolean {
   return false
 }
 
-// ============================================================
 // Bot identity generation
-// ============================================================
 
 const BOT_NAME_PREFIXES = [
   "Manager", "Coach", "Boss", "Tactician", "Gaffer", "Strategist",
@@ -71,9 +69,7 @@ function generateBotId(seed: number): string {
   return `bot-${seed.toString().padStart(5, "0")}`
 }
 
-// ============================================================
 // Squad-build heuristic for Vicente's
-// ============================================================
 //
 // Picks 8 best starters by rating respecting the 1-3-3-1 formation
 // (1 GK, 3 DEF, 3 MID, 1 FWD), then 3 bench off the next-best of
@@ -132,9 +128,7 @@ function buildBotSquad(cards: PlayerCard[]): { starters: StarterPick[]; bench: P
   }
 }
 
-// ============================================================
 // Main spawn handler
-// ============================================================
 
 interface SpawnSummary {
   ok: boolean

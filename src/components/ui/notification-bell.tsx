@@ -208,9 +208,7 @@ export function NotificationBell({ variant = "icon", className }: NotificationBe
   )
 }
 
-// ============================================================
 // NotificationsPanel — filter tabs + time-grouped list
-// ============================================================
 //
 // Per design spec round 6: bell drawer fills up fast with 6 comps ×
 // 8 rounds × settlement / lock / marketplace activity. Adds filter

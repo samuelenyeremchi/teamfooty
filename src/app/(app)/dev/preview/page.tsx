@@ -3,7 +3,6 @@
 // /dev/preview — UI sandbox for the rewards + leaderboard surfaces.
 //
 // Why this exists
-// ---------------
 // We want to iterate on the visual design of the post-WC experience
 // (claim packs, sealed wallet, leaderboard distro) without standing
 // up the full simulation backend. Everything here renders against the
@@ -314,7 +313,7 @@ export default function PreviewPage() {
   )
 }
 
-// ---- screens --------------------------------------------------------
+// screens
 
 function WalletScreen({ rewards }: { rewards: UiReward[] }) {
   return (
@@ -1524,7 +1523,7 @@ function TeamAnalyzeScreen({
   )
 }
 
-// ---- chrome --------------------------------------------------------
+// chrome
 
 function Header() {
   return (

@@ -31,9 +31,7 @@ interface FDMatch {
   }
 }
 
-// ============================================
 // API CALLS
-// ============================================
 
 export async function getMatches(status?: "FINISHED" | "SCHEDULED"): Promise<FDMatch[]> {
   if (!API_KEY) return []
@@ -55,9 +53,7 @@ export async function getFinishedMatches(): Promise<FDMatch[]> {
   return getMatches("FINISHED")
 }
 
-// ============================================
 // Match events: real goals + assists + cards
-// ============================================
 //
 // /matches/{id} returns goals[] and bookings[] with player names attached.
 // We use these to drive REAL goal/assist/card counts per player into the
@@ -174,9 +170,7 @@ export function tallyPlayerEvents(
   return tally
 }
 
-// ============================================
 // TRANSFORM: football-data.org → our scoring format
-// ============================================
 
 // football-data.org free tier doesn't give per-player detailed stats
 // (tackles, saves, dribbles, etc.) — only goals, assists, cards

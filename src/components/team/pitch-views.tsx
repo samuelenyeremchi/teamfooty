@@ -48,9 +48,7 @@ interface DesktopPitchProps extends PitchProps {
   totalStarters: number
 }
 
-// --------------------------------------------------------------------------
 // MobilePitch — portrait pitch, full-bleed, 520px tall.
-// --------------------------------------------------------------------------
 
 export function MobilePitch({
   slots, starters, selectedSlot, captainId, avgPoints,
@@ -162,9 +160,7 @@ export function MobilePitch({
   )
 }
 
-// --------------------------------------------------------------------------
 // DesktopPitch — landscape pitch with rounded corners + 720px min-height.
-// --------------------------------------------------------------------------
 
 export function DesktopPitch({
   slots, starters, selectedSlot, captainId, avgPoints,

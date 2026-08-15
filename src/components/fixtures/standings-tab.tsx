@@ -65,7 +65,7 @@ export function StandingsTab({ data }: StandingsTabProps) {
   )
 }
 
-// ---- toggle ----
+// toggle
 
 function StageToggle({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
   return (
@@ -83,7 +83,7 @@ function StageToggle({ label, active, onClick }: { label: string; active: boolea
   )
 }
 
-// ---- table ----
+// table
 
 function GroupTable({
   groupId, rows, teamMap,

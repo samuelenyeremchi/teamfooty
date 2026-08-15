@@ -130,7 +130,7 @@ export interface NationMeta {
 // nations, and the build-api-football-id-map script will warn + skip
 // any nation missing apiFootballTeamId.
 export const WC_2026_NATIONS: NationMeta[] = [
-  // ===== Anchors (verified) =====
+  // Anchors (verified)
   { code: "BR", fifaTLA: "BRA", name: "Brazil",      wikipediaSection: "Brazil",      transfermarktId: 415,   sofifaId: 110137, apiFootballTeamId: 6    },
   { code: "AR", fifaTLA: "ARG", name: "Argentina",   wikipediaSection: "Argentina",   transfermarktId: 3437,  sofifaId: 1369,   apiFootballTeamId: 26   },
   { code: "FR", fifaTLA: "FRA", name: "France",      wikipediaSection: "France",      transfermarktId: 3377,  sofifaId: 1370,   apiFootballTeamId: 2    },
@@ -139,11 +139,11 @@ export const WC_2026_NATIONS: NationMeta[] = [
   { code: "DE", fifaTLA: "GER", name: "Germany",     wikipediaSection: "Germany",     transfermarktId: 3262,  sofifaId: 1336,   apiFootballTeamId: 25   },
   { code: "PT", fifaTLA: "POR", name: "Portugal",    wikipediaSection: "Portugal",    transfermarktId: 3300,  sofifaId: 1351,   apiFootballTeamId: 27   },
   { code: "NL", fifaTLA: "NED", name: "Netherlands", wikipediaSection: "Netherlands", transfermarktId: 3382,  sofifaId: 1352,   apiFootballTeamId: 1118 },
-  // ===== CONCACAF hosts (3) =====
+  // CONCACAF hosts (3)
   { code: "US", fifaTLA: "USA", name: "United States", wikipediaSection: "United States", transfermarktId: 3505,  sofifaId: 1387,   apiFootballTeamId: 2384 },
   { code: "MX", fifaTLA: "MEX", name: "Mexico",        wikipediaSection: "Mexico",        transfermarktId: 6303,  sofifaId: 1386,   apiFootballTeamId: 16   },
   { code: "CA", fifaTLA: "CAN", name: "Canada",        wikipediaSection: "Canada",        transfermarktId: 3510,  sofifaId: 113000, apiFootballTeamId: 5529 },
-  // ===== AFC (9: 8 direct + IRQ via inter-confed playoff) =====
+  // AFC (9: 8 direct + IRQ via inter-confed playoff)
   { code: "AU", fifaTLA: "AUS", name: "Australia",     wikipediaSection: "Australia",     transfermarktId: 3433,  sofifaId: 1415,   apiFootballTeamId: 20   },
   { code: "IQ", fifaTLA: "IRQ", name: "Iraq",          wikipediaSection: "Iraq",          transfermarktId: 3560,  sofifaId: 0,      apiFootballTeamId: 1567 },
   { code: "IR", fifaTLA: "IRN", name: "Iran",          wikipediaSection: "Iran",          transfermarktId: 3582,  sofifaId: 111115, apiFootballTeamId: 22   },
@@ -153,7 +153,7 @@ export const WC_2026_NATIONS: NationMeta[] = [
   { code: "SA", fifaTLA: "KSA", name: "Saudi Arabia",  wikipediaSection: "Saudi Arabia",  transfermarktId: 3807,  sofifaId: 111114, apiFootballTeamId: 23   },
   { code: "KR", fifaTLA: "KOR", name: "South Korea",   wikipediaSection: "South Korea",   transfermarktId: 3589,  sofifaId: 974,    apiFootballTeamId: 17   },
   { code: "UZ", fifaTLA: "UZB", name: "Uzbekistan",    wikipediaSection: "Uzbekistan",    transfermarktId: 3563,  sofifaId: 0,      apiFootballTeamId: 1568 },
-  // ===== CAF (10: 9 direct + 1 via inter-confed playoff) =====
+  // CAF (10: 9 direct + 1 via inter-confed playoff)
   { code: "DZ", fifaTLA: "ALG", name: "Algeria",       wikipediaSection: "Algeria",       transfermarktId: 3614,  sofifaId: 0,      apiFootballTeamId: 1532 },
   { code: "CV", fifaTLA: "CPV", name: "Cape Verde",    wikipediaSection: "Cape Verde",    transfermarktId: 4311,  sofifaId: 0,      apiFootballTeamId: 1533 },
   { code: "CD", fifaTLA: "COD", name: "DR Congo",      wikipediaSection: "DR Congo",      transfermarktId: 3854,  sofifaId: 0,      apiFootballTeamId: 1508 },
@@ -164,18 +164,18 @@ export const WC_2026_NATIONS: NationMeta[] = [
   { code: "SN", fifaTLA: "SEN", name: "Senegal",       wikipediaSection: "Senegal",       transfermarktId: 3499,  sofifaId: 1667,   apiFootballTeamId: 13   },
   { code: "ZA", fifaTLA: "RSA", name: "South Africa",  wikipediaSection: "South Africa",  transfermarktId: 3806,  sofifaId: 111099, apiFootballTeamId: 1531 },
   { code: "TN", fifaTLA: "TUN", name: "Tunisia",       wikipediaSection: "Tunisia",       transfermarktId: 3670,  sofifaId: 1391,   apiFootballTeamId: 28   },
-  // ===== CONCACAF direct beyond hosts (3) =====
+  // CONCACAF direct beyond hosts (3)
   { code: "CW", fifaTLA: "CUW", name: "Curaçao",       wikipediaSection: "Curaçao",       transfermarktId: 32364, sofifaId: 0,      apiFootballTeamId: 5530 },
   { code: "HT", fifaTLA: "HAI", name: "Haiti",         wikipediaSection: "Haiti",         transfermarktId: 14161, sofifaId: 0,      apiFootballTeamId: 2386 },
   { code: "PA", fifaTLA: "PAN", name: "Panama",        wikipediaSection: "Panama",        transfermarktId: 3577,  sofifaId: 0,      apiFootballTeamId: 11   },
-  // ===== CONMEBOL beyond BRA/ARG (4) =====
+  // CONMEBOL beyond BRA/ARG (4)
   { code: "CO", fifaTLA: "COL", name: "Colombia",      wikipediaSection: "Colombia",      transfermarktId: 3816,  sofifaId: 111109, apiFootballTeamId: 8    },
   { code: "EC", fifaTLA: "ECU", name: "Ecuador",       wikipediaSection: "Ecuador",       transfermarktId: 5750,  sofifaId: 111465, apiFootballTeamId: 2382 },
   { code: "PY", fifaTLA: "PAR", name: "Paraguay",      wikipediaSection: "Paraguay",      transfermarktId: 3581,  sofifaId: 1375,   apiFootballTeamId: 2380 },
   { code: "UY", fifaTLA: "URU", name: "Uruguay",       wikipediaSection: "Uruguay",       transfermarktId: 3449,  sofifaId: 1377,   apiFootballTeamId: 7    },
-  // ===== OFC (1) =====
+  // OFC (1)
   { code: "NZ", fifaTLA: "NZL", name: "New Zealand",   wikipediaSection: "New Zealand",   transfermarktId: 9171,  sofifaId: 111473, apiFootballTeamId: 4673 },
-  // ===== UEFA beyond existing 6 (10 of 16) =====
+  // UEFA beyond existing 6 (10 of 16)
   { code: "AT", fifaTLA: "AUT", name: "Austria",       wikipediaSection: "Austria",       transfermarktId: 3383,  sofifaId: 1322,   apiFootballTeamId: 775  },
   { code: "BE", fifaTLA: "BEL", name: "Belgium",       wikipediaSection: "Belgium",       transfermarktId: 3382,  sofifaId: 1325,   apiFootballTeamId: 1    },
   { code: "BA", fifaTLA: "BIH", name: "Bosnia and Herzegovina", wikipediaSection: "Bosnia and Herzegovina", transfermarktId: 3446, sofifaId: 0, apiFootballTeamId: 1113 },

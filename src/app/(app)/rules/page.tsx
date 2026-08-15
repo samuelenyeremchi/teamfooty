@@ -370,7 +370,7 @@ export default function RulesPage() {
   )
 }
 
-// ---- primitives -------------------------------------------------------
+// primitives
 
 function Section({ id, title, children }: { id?: string; title: string; children: React.ReactNode }) {
   return (
@@ -414,7 +414,7 @@ function Rank({ tone, name, rate }: { tone: string; name: string; rate: string }
   )
 }
 
-// ---- CompCard ---------------------------------------------------------
+// CompCard
 
 function CompCard({
   name, kind, blurb, position, slots, captain, rows, children,

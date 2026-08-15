@@ -43,9 +43,7 @@ contract TeamFootyCards is ERC1155, Ownable, Pausable {
         royaltyReceiver = royaltyReceiverAddr;
     }
 
-    // =========================================
     // ADMIN: Register players
-    // =========================================
 
     /// @notice Register a player with a supply cap
     /// @param tokenId Unique ID for this player (maps to player data off-chain)
@@ -70,9 +68,7 @@ contract TeamFootyCards is ERC1155, Ownable, Pausable {
         }
     }
 
-    // =========================================
     // ADMIN: Mint cards (called by platform)
-    // =========================================
 
     /// @notice Mint a pack of cards to a user (platform calls this after pack generation)
     /// @param to User's wallet address
@@ -120,9 +116,7 @@ contract TeamFootyCards is ERC1155, Ownable, Pausable {
         _safeBatchTransferFrom(from, to, tokenIds, amounts, "");
     }
 
-    // =========================================
     // EMERGENCY PAUSE
-    // =========================================
 
     /// @notice Freeze all minting and transfers (emergency only)
     function pause() external onlyOwner {
@@ -144,9 +138,7 @@ contract TeamFootyCards is ERC1155, Ownable, Pausable {
         super._update(from, to, ids, values);
     }
 
-    // =========================================
     // METADATA
-    // =========================================
 
     function uri(uint256 tokenId) public view override returns (string memory) {
         return string(abi.encodePacked(_baseURI, tokenId.toString(), ".json"));
@@ -157,18 +149,14 @@ contract TeamFootyCards is ERC1155, Ownable, Pausable {
         emit URI(newURI, 0);
     }
 
-    // =========================================
     // VIEWS
-    // =========================================
 
     function remainingSupply(uint256 tokenId) external view returns (uint256) {
         if (!playerExists[tokenId]) return 0;
         return maxSupply[tokenId] - totalMinted[tokenId];
     }
 
-    // =========================================
     // ROYALTIES (EIP-2981)
-    // =========================================
 
     address public royaltyReceiver;
     uint96 public royaltyBps = 500; // 5% = 500 basis points

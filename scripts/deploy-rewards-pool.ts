@@ -94,7 +94,7 @@ async function main() {
   }
 
   console.log("")
-  console.log("✔ Deployed TeamFootyRewardsPool")
+  console.log("Deployed TeamFootyRewardsPool")
   console.log("  address        :", receipt.contractAddress)
   console.log("  block          :", receipt.blockNumber.toString())
   console.log("  gas used       :", receipt.gasUsed.toString())

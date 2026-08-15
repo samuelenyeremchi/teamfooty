@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "compId required" }, { status: 400 })
   }
 
-  // ---- Aggregate scores per user ----
+  // Aggregate scores per user
   //
   // When roundId is provided, fetch that round's rows directly. When
   // omitted (Total tab), aggregate SUM(points) across all rounds for

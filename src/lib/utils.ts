@@ -102,7 +102,7 @@ export const MAX_CARDS_PER_USER = 30
 
 // Marketplace fee — 5% per cash trade. The entire 5% accrues to the
 // per-competition $TF rewards pool at the 777:1 USD→$TF rate (see
-// CLAUDE.md and /rules). No portion is routed separately to a
+// the /rules page). No portion is routed separately to a
 // "platform" wallet — keeping the operator out of pool-betting
 // territory requires the fee be earmarked entirely for the rewards
 // mechanism. Operator revenue is the fee itself, denominated in

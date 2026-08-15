@@ -160,14 +160,14 @@ async function main() {
   console.log(`Total league-rows without rating: ${withoutRating}`)
 
   if (withRating > withoutRating && withRating >= TEST_PLAYERS.length * 0.7) {
-    console.log(`\n✅ DECISION: api-football has the ratings you need. No new vendor.`)
+    console.log(`\nDECISION: api-football has the ratings you need. No new vendor.`)
     console.log(`   Build the integration: query /players?id=X&season=2025 per player,`)
     console.log(`   pick the entry with highest minutes (their main club), map rating → overall.`)
   } else if (withRating > 0) {
-    console.log(`\n⚠ DECISION: PARTIAL coverage. Use api-football for the players that have data,`)
+    console.log(`\nDECISION: PARTIAL coverage. Use api-football for the players that have data,`)
     console.log(`   fall back to curated overrides for those without (typically lower-tier leagues).`)
   } else {
-    console.log(`\n❌ DECISION: api-football's Pro tier doesn't expose per-player ratings on this key.`)
+    console.log(`\nDECISION: api-football's Pro tier doesn't expose per-player ratings on this key.`)
     console.log(`   Evaluate Sofascore on RapidAPI as the next option.`)
   }
 }

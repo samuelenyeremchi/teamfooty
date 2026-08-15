@@ -19,7 +19,7 @@ import type { UiReward } from "@/types/rewards"
 import type { RoundPlayerContribution } from "@/components/team/round-peek"
 import type { ListingData } from "@/lib/marketplace"
 
-// ---- scenarios -------------------------------------------------------
+// scenarios
 
 export type PreviewScenario = "pre" | "group-md1" | "group-md3" | "knockout" | "complete"
 
@@ -38,7 +38,7 @@ export const SCENARIOS: ScenarioMeta[] = [
   { id: "complete",   label: "Complete",           description: "Final whistle. Leaderboard locked. Rewards queued.",            tournamentPhase: "complete" },
 ]
 
-// ---- seeded RNG ------------------------------------------------------
+// seeded RNG
 // Mulberry32 — small, deterministic, plenty good enough for mock data.
 
 function mulberry32(seed: number) {
@@ -53,7 +53,7 @@ function mulberry32(seed: number) {
 
 const PREVIEW_SEED = 0xC0FFEE
 
-// ---- mock manager generation ----------------------------------------
+// mock manager generation
 
 const MANAGER_FIRST = [
   "Vincenzo", "Aria", "Kasper", "Renata", "Tomás", "Yuki", "Elena", "Idris",
@@ -170,7 +170,7 @@ function stepDate(startIso: string, days: number): string {
   return d.toISOString().slice(0, 10)
 }
 
-// ---- queued rewards (mock) ------------------------------------------
+// queued rewards (mock)
 
 const S26_27_KICKOFF = "2026-08-15T00:00:00Z"
 
@@ -207,7 +207,7 @@ export function rewardsForRank(
   }))
 }
 
-// ---- standings filter for in-progress scenarios ---------------------
+// standings filter for in-progress scenarios
 
 export function standingsForScenario(
   scenario: PreviewScenario,
@@ -233,7 +233,7 @@ export function standingsForScenario(
   return full
 }
 
-// ---- mock match log generator ---------------------------------------
+// mock match log generator
 //
 // Produces a realistic, deterministic per-player match log that the
 // PlayerDetail screen renders against in /dev/preview. Same shape as
@@ -415,7 +415,7 @@ function matchdaysForScenario(scenario: PreviewScenario): number {
   }
 }
 
-// ---- mock comp score series (team logs section) ---------------------
+// mock comp score series (team logs section)
 //
 // Drives /team's Logs section against deterministic round-by-round
 // scores. The shape mirrors the /api/user-comp-scores response so the
@@ -470,7 +470,7 @@ export function generateMockCompScoreSeries(
   return { series, totalPoints: Math.round(totalPoints * 10) / 10 }
 }
 
-// ---- mock analyze match log (team analyze section) ------------------
+// mock analyze match log (team analyze section)
 //
 // AnalyzeSection's MatchLogRow has slightly different fields than the
 // MatchLogEvent shape used by PlayerDetail (it carries comp-stat
@@ -535,7 +535,7 @@ export function generateMockAnalyzeLog(
   }))
 }
 
-// ---- mock owned cards (team analyze section card picker) ------------
+// mock owned cards (team analyze section card picker)
 //
 // Wraps a list of Players into PlayerCard rows so AnalyzeSection's
 // picker has something to render in /dev/preview. The mock owner is
@@ -556,7 +556,7 @@ export function generateMockOwnedCards(players: Player[]): PlayerCard[] {
   }))
 }
 
-// ---- mock per-round player breakdowns (team logs popup) ------------
+// mock per-round player breakdowns (team logs popup)
 //
 // When the user taps a bar in the team Logs section we open RoundPeek
 // — the popup that lists every player's contribution for that round.
@@ -683,7 +683,7 @@ export function generateMockRoundBreakdown({
   })
 }
 
-// ---- mock leaderboard data (production /leaderboard surface) --------
+// mock leaderboard data (production /leaderboard surface)
 //
 // Drives the real Leaderboard component in /dev/preview against
 // deterministic mock data. Same shapes as the live API responses so
@@ -831,7 +831,7 @@ export function generateMockPrizePoolData(
   }
 }
 
-// ---- mock marketplace listings (browse tab) -------------------------
+// mock marketplace listings (browse tab)
 //
 // Adapts the seed roster into ListingData rows the production
 // /marketplace component renders against. Distribution mirrors a
@@ -910,6 +910,6 @@ export function generateMockMarketplaceListings(
   return { listings, stats }
 }
 
-// ---- export for renderers -------------------------------------------
+// export for renderers
 
 export const PREVIEW_TOURNAMENT = WC2022_BUNDLE.tournament

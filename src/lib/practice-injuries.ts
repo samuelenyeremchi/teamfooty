@@ -74,7 +74,7 @@ export async function applyPracticeInjuries(
   const now = new Date()
   const nowIso = now.toISOString()
 
-  // ---- (1) Red-card suspensions — deterministic from match_scores
+  // (1) Red-card suspensions — deterministic from match_scores
   //          we just wrote. One match ban, returns at the next
   //          matchday's kickoff.
   const redCarded = new Set<string>()
@@ -95,7 +95,7 @@ export async function applyPracticeInjuries(
     })
   }
 
-  // ---- (2) Yellow-card accumulation — sum yellows across the
+  // (2) Yellow-card accumulation — sum yellows across the
   //          group stage. Only applies in MD1-3; FIFA resets after
   //          the QF in real WC. For practice we keep the rule active
   //          only through the group stage to match.
@@ -124,7 +124,7 @@ export async function applyPracticeInjuries(
     }
   }
 
-  // ---- (3) Random injuries — small fraction of starters per
+  // (3) Random injuries — small fraction of starters per
   //          matchday. Doubtful (returns 1-2 days) vs out (returns
   //          3-7 days). Skip anyone already injured/suspended.
   const allStarters: string[] = []

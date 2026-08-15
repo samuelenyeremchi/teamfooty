@@ -10,7 +10,7 @@
 // the finished design as a single transparent PNG and let Framer
 // animate the whole thing as one element.
 //
-// The image was authored in claude-design with all decoration baked in
+// The image ships as a pre-rendered asset with all decoration baked in
 // (foil texture, ghosted "26", silhouette, italic-serif "Zero" lockup,
 // printed top + bottom labels). Transparent background so it drops
 // straight onto whatever scrim the pack-opening flow renders behind it.
@@ -50,8 +50,8 @@ interface PackMockupProps {
 const VARIANT_SRC: Record<PackVariant, string> = {
   practice: "/brand/practice_pack.png",
   newsprint: "/brand/cream_pack.png",
-  // Knockout image not yet authored — re-use newsprint until claude-
-  // design ships the violet variant. When that asset lands, swap to
+  // Knockout image not yet authored — re-use newsprint until the violet
+  // variant ships. When that asset lands, swap to
   // /brand/purple_pack.png (or whatever name lands in public/brand).
   knockout: "/brand/cream_pack.png",
   gold: "/brand/gold_pack.png",

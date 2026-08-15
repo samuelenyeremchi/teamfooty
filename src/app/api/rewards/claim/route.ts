@@ -16,7 +16,6 @@ import type { UiReward } from "@/types/rewards"
 // `onClaim`, which posts here.
 //
 // State machine
-// -------------
 // queued     → delivered   (this endpoint — pack is in the wallet,
 //                           sealed, awaiting S26/27 kickoff)
 // delivered  → opened      (separate flow at S26/27 kickoff)

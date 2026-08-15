@@ -150,7 +150,7 @@ export default function TeamPage() {
     )
   }
 
-  // ---- Vicente's save (existing flow, unchanged behaviour) ---------------
+  // Vicente's save (existing flow, unchanged behaviour)
 
   const handleSaveVicentes = async (newSquad: Squad) => {
     setSaveToast("saving")
@@ -194,7 +194,7 @@ export default function TeamPage() {
     setSaveToast("saved")
   }
 
-  // ---- Render ------------------------------------------------------------
+  // Render
 
   const compOptions = ACTIVE_COMPETITIONS.map((c) => ({
     key: c.id,

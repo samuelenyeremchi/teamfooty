@@ -31,7 +31,6 @@ export interface Slot {
   totalInRow: number
 }
 
-// --------------------------------------------------------------------------
 // PitchSlot — one desktop pitch position (role label, card or empty
 // slot, captain & remove buttons).
 
@@ -123,7 +122,6 @@ export function PitchSlot({
   )
 }
 
-// --------------------------------------------------------------------------
 // PitchMetricToggle — two-segment pill that flips the giant readout
 // between "rating" (FIFA card overall) and "avg pts" (sum / matches
 // played). Pre-tournament every card shows "—" in avg-pts mode,
@@ -166,7 +164,6 @@ export function PitchMetricToggle({
   )
 }
 
-// --------------------------------------------------------------------------
 // MobilePitchSlot — portrait-pitch jersey-shaped slot. SVG kit
 // silhouette (sleeves + V-neck body) filled with the player's nation
 // gradient and stroked in the rank color. Empty slots render the same

@@ -13,9 +13,7 @@ import { errorResponse, supabaseErrorResponse } from "@/lib/api-errors"
 import { burnSchemas, parseBody } from "@/lib/api-schemas"
 import { grantAchievement } from "@/lib/achievements"
 
-// ============================================
 // COMBINE: Weight-based probability system
-// ============================================
 
 const RANK_WEIGHT: Record<PlayerRank, number> = {
   "squad-player": 1,
@@ -55,9 +53,7 @@ function calculateCombineResult(totalWeight: number, _cardCount: number): Player
   }
 }
 
-// ============================================
 // BURN: Variable output with guaranteed minimums
-// ============================================
 
 interface BurnOutput { rank: PlayerRank; count: number }
 
@@ -137,9 +133,7 @@ function pickRandomPlayerOfRank(
   return null
 }
 
-// ============================================
 // API HANDLER
-// ============================================
 
 export async function POST(req: NextRequest) {
   const rl = await enforceRateLimit(req, "trade")
@@ -197,7 +191,7 @@ export async function POST(req: NextRequest) {
     const inputRanks = cards.map((c) => getPlayerById(c.player_id)?.rank || "squad-player")
     const existingPlayerIds = new Set(cards.map((c) => c.player_id))
 
-    // ---- Tournament-stage gate ----------------------------------
+    // Tournament-stage gate
     //
     // Combine / Burn / Replace all unlock at the same point: end of
     // group stage. Before that the forge is read-only. Once unlocked,

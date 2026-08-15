@@ -9,9 +9,7 @@
 // to render $TF amounts and look up store-side pricing, but they
 // can't touch the DB-aware module without breaking the client build.
 
-// ---------------------------------------------------------------------------
 // Constants
-// ---------------------------------------------------------------------------
 
 /** Conversion peg: 777 $TF = $1 USD inside the Store only. Used to:
  *    (a) compute store-price displays from USD-denominated SKUs,
@@ -58,9 +56,7 @@ export const TICKET_WEIGHT: Record<TicketTier, number> = {
   silver: 8,
 }
 
-// ---------------------------------------------------------------------------
 // Display formatters — pure functions, no I/O
-// ---------------------------------------------------------------------------
 
 /** Format a $TF amount with thousands separators + suffix. Used in
  *  every UI surface that shows balances/rewards. Never prefixes with

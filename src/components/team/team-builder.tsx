@@ -148,7 +148,7 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }
     const fromBenchIdx = bench.findIndex((b) => b?.id === card.id)
     const fromSlotKey = (Object.entries(starters).find(([, c]) => c?.id === card.id) ?? [undefined])[0] as string | undefined
 
-    // ---- No slot selected — auto-fill or select ----
+    // No slot selected — auto-fill or select
     if (!selectedSlot) {
       // Tapping a lineup card just primes a swap — keep the old
       // "select the slot" behaviour.
@@ -193,7 +193,7 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }
       return
     }
 
-    // ---- A bench slot is selected ----
+    // A bench slot is selected
     if (selectedSlot.startsWith("bench")) {
       const destIdx = parseInt(selectedSlot.replace("bench", ""))
       const destCard = bench[destIdx] || null
@@ -224,7 +224,7 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }
       return
     }
 
-    // ---- A lineup slot is selected ----
+    // A lineup slot is selected
     const slotCfg = slots.find((s) => s.key === selectedSlot)
     if (slotCfg && card.player.position !== slotCfg.position) return
     // Tapping the currently-selected slot's own card — just deselect.
@@ -269,7 +269,7 @@ export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }
   const filledCount = slots.filter((s) => starters[s.key]).length
   const isSquadComplete = filledCount === totalStarters
 
-  // ---- Unsaved-changes navigation guard --------------------------------
+  // Unsaved-changes navigation guard
   // Snapshot the starting state so "dirty" is always relative to the
   // last-persisted squad (what the parent passed in as `initialSquad`).
   // The ref never updates after mount — saves write through

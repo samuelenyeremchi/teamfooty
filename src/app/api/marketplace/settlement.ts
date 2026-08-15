@@ -17,7 +17,7 @@
 //      fees again. Operator revenue is the fee itself measured in
 //      USD; the regulatory shield is that no portion of the fee is
 //      collected as "platform cash" — all of it converts to $TF
-//      and feeds the rewards pool. See CLAUDE.md.
+//      and feeds the rewards pool. See docs/REWARDS_POOL.md.
 //
 // Both legs are retryable: settlement outcomes are written back onto the
 // trade row (on_chain_status / on_chain_tx_hashes / on_chain_error) so

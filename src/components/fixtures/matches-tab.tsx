@@ -128,7 +128,7 @@ export function MatchesTab({ data }: MatchesTabProps) {
   )
 }
 
-// ---- chip ----
+// chip
 
 function MatchdayChip({
   md, label, active, onClick,
@@ -158,7 +158,7 @@ function MatchdayChip({
   )
 }
 
-// ---- row ----
+// row
 
 function MatchRow({ match, teamMap }: { match: MatchFixture; teamMap: Map<string, TeamRef> }) {
   const home = teamMap.get(match.homeCode.toUpperCase())
@@ -242,7 +242,7 @@ function MatchRow({ match, teamMap }: { match: MatchFixture; teamMap: Map<string
   )
 }
 
-// ---- helpers ----
+// helpers
 
 function buildTeamMap(teams: TeamRef[]): Map<string, TeamRef> {
   // Index every team by its FIFA TLA AND its ISO 3166-1 alpha-2

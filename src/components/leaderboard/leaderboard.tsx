@@ -101,11 +101,11 @@ export function Leaderboard({
   const hasClaimed = hasClaimedOverride !== undefined ? hasClaimedOverride : store.hasClaimed
   const usePreviewData = previewDataProvider !== undefined
 
-  // ---- Comp + round selection ----
+  // Comp + round selection
   const [selectedCompId, setSelectedCompId] = useState<string>(initialCompId ?? DEFAULT_COMP_ID)
   const [tab, setTab] = useState<RoundTab>(TOTAL_TAB)
 
-  // ---- Server data ----
+  // Server data
   const [entries, setEntries] = useState<LeaderboardEntry[]>([])
   const [userEntry, setUserEntry] = useState<LeaderboardEntry | null>(null)
   const [totalActive, setTotalActive] = useState(0)
@@ -118,7 +118,7 @@ export function Leaderboard({
   const [fetchedKey, setFetchedKey] = useState<string | null>(null)
   const [fetchError, setFetchError] = useState(false)
 
-  // ---- Preview-mode derived data ----
+  // Preview-mode derived data
   // When previewDataProvider is set we resolve all data synchronously
   // per-comp via useMemo and use it in place of the fetched state
   // below. No setState in effect — the picker drives the chart by
@@ -137,7 +137,7 @@ export function Leaderboard({
 
   const comp = getCompMeta(selectedCompId)
 
-  // ---- Fetch rounds when comp changes ----
+  // Fetch rounds when comp changes
   useEffect(() => {
     if (usePreviewData) return
     let cancelled = false
@@ -152,7 +152,7 @@ export function Leaderboard({
     return () => { cancelled = true }
   }, [selectedCompId, usePreviewData])
 
-  // ---- Tab eligibility — gate per-round tabs behind their lock_at ----
+  // Tab eligibility — gate per-round tabs behind their lock_at
   // A round is "tabbable" once its lock_at has passed (round is in
   // play / completed). Pre-tournament: only Overall is visible.
   // `now` is captured into state on mount and refreshed every 30s so
@@ -173,7 +173,7 @@ export function Leaderboard({
     : null
   const showLastRoundTab = lastRoundId !== null
 
-  // ---- Fetch leaderboard for (comp, tab) ----
+  // Fetch leaderboard for (comp, tab)
   // Bake the resolved roundId into the request key so a new lock
   // tick refires the fetch even if the tab state hasn't changed.
   const activeRoundId = tab === LAST_ROUND_TAB ? lastRoundId : null
@@ -211,7 +211,7 @@ export function Leaderboard({
     return () => { cancelled = true }
   }, [selectedCompId, activeRoundId, userId, requestKey, usePreviewData])
 
-  // ---- Fetch pool snapshot — drives per-row Pool Share Estimate ----
+  // Fetch pool snapshot — drives per-row Pool Share Estimate
   useEffect(() => {
     if (usePreviewData) return
     let cancelled = false
@@ -241,7 +241,7 @@ export function Leaderboard({
     return () => { cancelled = true }
   }, [selectedCompId, tab, usePreviewData])
 
-  // ---- Per-row Pool Share Estimate ----
+  // Per-row Pool Share Estimate
   // Stage % = 10% on group-stage rounds, 90% on the final round, 0%
   // for in-progress rounds. We use the same constants the settlement
   // engine will use; live preview matches eventual payout shape.
@@ -256,10 +256,10 @@ export function Leaderboard({
   const placesPaid = effPool?.placesPaid ?? 0
   const stagePool = effPool ? effPool.accruedUsdc * getStagePct() : 0
 
-  // ---- Sorted entries (the API already sorts; this is defensive) ----
+  // Sorted entries (the API already sorts; this is defensive)
   const sorted = useMemo(() => effEntries, [effEntries])
 
-  // ---- Render ----
+  // Render
 
   const compOptions = ACTIVE_COMPETITIONS.map((c) => ({ key: c.id, label: c.name }))
   const subtitle = (

@@ -16,7 +16,7 @@ import { withSentryConfig } from "@sentry/nextjs";
 // dev machines still inferring the wrong root.
 const projectRoot = process.cwd();
 
-// ---- Content-Security-Policy ----
+// Content-Security-Policy
 //
 // Locks down where the browser will fetch / connect / frame from. Only
 // origins we actually hit from client code are listed; pure server-side

@@ -170,9 +170,7 @@ const PLAYER_BY_ID = new Map<string, PlayerInfo>(
   ALL_PLAYERS.map((p) => [p.id, { id: p.id, position: p.position }]),
 )
 
-// ============================================================
 // MAIN: recompute competition_scores for a matchday
-// ============================================================
 
 interface CompetitionScoringResult {
   matchday: number
@@ -235,7 +233,7 @@ export async function recomputeCompetitionScoresForMatchday(
     rowsByPlayer.set(row.player_id, list)
   }
 
-  // ---- Vicente's: read squads table directly --------------------
+  // Vicente's: read squads table directly
 
   await scoreVicentesForMatchday({
     db,
@@ -246,7 +244,7 @@ export async function recomputeCompetitionScoresForMatchday(
     result,
   })
 
-  // ---- Stat comps: read competition_picks ----------------------
+  // Stat comps: read competition_picks
 
   for (const compId of STAT_COMP_IDS) {
     await scoreStatCompForMatchday({
@@ -269,7 +267,7 @@ export async function recomputeCompetitionScoresForMatchday(
   return result
 }
 
-// ---- Vicente's branch -------------------------------------------------
+// Vicente's branch
 
 interface VicentesContext {
   db: ReturnType<typeof getServiceClient>
@@ -379,7 +377,7 @@ async function scoreVicentesForMatchday(ctx: VicentesContext): Promise<void> {
   ctx.result.rowsWritten += upsertRows.length
 }
 
-// ---- Stat-comp branch -------------------------------------------------
+// Stat-comp branch
 
 interface StatCompContext {
   db: ReturnType<typeof getServiceClient>

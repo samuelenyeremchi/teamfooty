@@ -1,0 +1,276 @@
+# TeamFooty · S26/27 Rebuild — decisions log
+
+Living record of what changes for the 2026/27 club-season rebuild.
+
+The WC2026 build was abandoned ~3 weeks before kickoff (last feature
+commit: May 16, 2026). The tournament has since been and gone. This
+doc captures what we're keeping, what we're cutting, and what's still
+open — so the WC-era docs (`WC_BUILD_PLAN.md`, `ROADMAP.md`,
+`REWARDS_POOL.md`) can be read as history rather than plan.
+
+**Status:** decisions being gathered. Nothing below is implemented yet.
+Where a decision has knock-on effects in code, the affected files are
+named so scoping doesn't have to be re-derived later.
+
+---
+
+## 1. Locked decisions
+
+### Product identity
+
+- Name stays **TeamFooty**. The GitHub repo is `LethalStars`; that's a
+  repo-name artifact, not a rebrand. No rename sweep.
+- Target is the **2026/27 club season**, not a tournament.
+
+### Chain + economy
+
+- **Chain: Robinhood Chain** (Arbitrum Orbit L2, EVM-compatible, ETH
+  for gas). Mainnet chain ID `4663`, RPC
+  `https://rpc.mainnet.chain.robinhood.com`, Blockscout explorer.
+  Testnet is `46630` with a faucet. Replaces Base Sepolia.
+- **Economy is real ETH.** No stablecoin mirror, no DB-brokered play
+  money.
+- **$TF is removed.** The closed-loop in-game currency introduced in
+  migrations 069/070 comes out. Forge tickets (which were $TF-priced)
+  and $TF-denominated streak/achievement rewards come out with it or
+  get repointed — see open questions.
+- **The points system stays.** Competition scoring is entirely
+  independent of $TF — `competition_scores`, the scorers, leaderboards
+  and the payout curve import none of it. Points are unaffected by the
+  $TF removal.
+
+### Wallets + gas
+
+- **No gas sponsoring.** Users pay their own gas.
+- **Privy stays** for auth and embedded wallets — it's the right
+  onboarding surface.
+- Users must be able to **connect an external ETH wallet** *or* fund
+  their in-app Privy wallet with ETH for gas and transactions.
+
+### Competition structure
+
+Two lineup comps plus league-scoped stat comps.
+
+| Comp | Type | Format | Scope |
+|---|---|---|---|
+| **Pep's Madness** | lineup | Same format as the retired Vicente's Patience — formation, 8 starters + 3 bench, captain ×1.5 | Domestic league |
+| **Carlo's Stoicism** | lineup | Same lineup format as Pep's | UCL |
+| **Cristiano's Verdict** | stat | pick 3 | League only |
+| **Lionel's Needle** | stat | pick 3 | League only |
+| **Ngolo's Shield** | stat | pick 3 | League only |
+| **Thibaut's Wall** | stat | pick 2, GK-locked | League only |
+
+- **Vicente's Patience is retired.** Its format survives as Pep's
+  Madness; the scoring core (`calculateMatchPoints`) is comp-agnostic
+  and gets rehomed rather than rewritten.
+- **Stat comps are league-scoped only.** UCL fixtures do not feed
+  them. There is no UCL instance of any stat comp.
+- Names follow the established first-name convention (Vicente,
+  Cristiano, Lionel, Ngolo, Thibaut — so **Carlo's**, not
+  Ancelotti's).
+- Pep's Madness and Carlo's Stoicism were first sketched in
+  `WC_BUILD_PLAN.md` under "Punted to post-WC" as
+  *"Pep's Madness × 5 leagues, Carlo's Stoicism for UCL"*. The ×5
+  per-league instancing from that line is **superseded** — there is
+  one unified league comp.
+
+### Private leagues
+
+- Create a league with friends, play for nothing or **stake
+  something**, settle at the end.
+- Backend primitives already exist (migration 032: `leagues`,
+  `league_members`, `league_invites`, `league_cards`,
+  `league_trades`, plus a freeform `payout_rules JSONB`). No UI
+  exists — every route returns 200 and nothing renders.
+
+### Packs (`/shop`)
+
+Three SKUs replace the WC lineup:
+
+| Pack | Contents | Cadence |
+|---|---|---|
+| **Starter Pack** | 11 cards | Once per user |
+| **UCL Booster** | TBD | Once per user |
+| **Transfer Booster** | 3 cards (mini-pack) | Weekly — likely Thursdays |
+
+---
+
+## 2. Parked — revisit later
+
+Recorded deliberately so these aren't lost or accidentally rebuilt.
+
+### Sergio's Gamble (stat comp — cards/bookings)
+
+Trimmed from the launch lineup. Scored 2pt yellow / 5pt red.
+
+Has had a bumpy history: punted in the original WC plan, then
+*promoted* to the 5th active stat comp in the scoring-spec overhaul
+(migration 065) when Luka's was retired. So it is fully built —
+`src/lib/scoring/sergios.ts` with coverage in `scorers.spec.ts`, a
+`competitions-meta.ts` entry, DB rounds and fee routing.
+
+**Keep the file and the spec.** Deactivating is a config flip
+(`isActive: false` + drop it from the scorer registry), not a
+deletion. Cheapest possible revival.
+
+### Luka's Lenses (stat comp — chance creation)
+
+Retired during the scoring-spec overhaul (migration 065) for a
+concrete reason worth remembering: it **depended on Opta-only
+big-chances data** that the API tier doesn't expose. It was a data
+availability blocker, not a scope cut — so reviving it means securing
+that data first, or redefining the comp around stats we can actually
+get.
+
+Never had a scorer file. Exists only as a `competitions-meta.ts`
+placeholder (`wc2026-lukas`, `isActive: false`) plus a `--c-lukas`
+colour token.
+
+Note the overlap: chance-creation scoring collides with Lionel's
+Needle (assists + key passes). If it returns, the two comps' stat
+lines need separating.
+
+### Juninho's Gambit (stat comp)
+
+Never built. `competitions-meta.ts` placeholder (`wc2026-juninhos`,
+`isActive: false`) plus a `--c-juninhos` colour token. No scorer file,
+no defined stat line — the concept never got past the name.
+
+---
+
+## 3. Known blast radius
+
+Verified against the code, not assumed.
+
+### The chain is currently a shadow, not the source of truth
+
+This is the single biggest piece of the rebuild.
+
+- There is **no client-side signing anywhere** — zero
+  `sendTransaction` / `writeContract` / `useWallets` in
+  `src/components`. Every on-chain call goes through the admin wallet
+  server-side (`runOnAdminWallet`, ~20 call sites in `chain-*.ts`).
+- **Money is a Postgres column**: `users.balance NUMERIC(12,2)`,
+  seeded by a $100 faucet. `execute_card_purchase` (migration 014)
+  locks rows and moves numbers; the MockUSDC transfer is a mirror
+  written *after* the DB commits.
+- **Cards are DB rows**: `player_cards` is truth, the ERC-1155 is a
+  mirror the admin moves via `adminTransfer` — an `onlyOwner`
+  function that moves tokens out of any address without approval.
+
+Consequences for real ETH + user-held keys:
+
+1. `adminTransfer` / `adminBatchTransfer` are seizure functions. Not
+   viable once users bring their own wallets — drop them, use
+   standard ERC-1155 approvals. **`TeamFootyCards.sol` needs a
+   rewrite.**
+2. Payment and card legs must be atomic. Needs a marketplace/escrow
+   contract doing card↔ETH swap with the fee split on-chain. The same
+   escrow primitive covers private-league stakes — build once, use
+   twice.
+3. Proposed split of authority: **chain owns ownership + payment**,
+   **Postgres owns everything else** (scores, squads, leaderboards,
+   social). Don't keep the DB as the money ledger with ETH bolted on.
+
+### The round model is WC-shaped
+
+- `competition_rounds.round_number` is documented "1..8 monotonic
+  across the tournament"; `stage` is
+  `CHECK (stage IN ('group','knockout'))`. A ~38-matchday domestic
+  league has no group/knockout split — the CHECK rejects it outright.
+- `SCORING_WEIGHT_GROUP = 0.40` / `SCORING_WEIGHT_KNOCKOUT = 0.60`
+  (`src/lib/utils.ts`) are global constants that are meaningless over
+  a league season. Stage weighting needs to become per-comp config.
+- UCL 26/27 is the Swiss league phase (8 matchdays) → knockout
+  playoff → R16 → final. It *does* split, but not into "group".
+
+### Settlement cadence
+
+WC was a single end-of-tournament settle over 8 rounds. A 38-matchday
+season is either one end-of-season settle or recurring cycles.
+Recurring cycles hit the `H1` limitation in `REWARDS_POOL.md` —
+`settleCycle` snapshots `balanceOf(this)`, so cycle N re-distributes
+cycle N-1's unclaimed funds. Must be a requirement of the contract
+rewrite, not a later patch.
+
+### Pack generation is hardcoded to 11
+
+`generatePack()` (`src/lib/pack-generator.ts`) hardcodes
+`while (selectedPlayers.length < 11)`, guarantees one of each of the
+four positions, then rebalances toward 1-3-3-1. A 3-card Transfer
+Booster **cannot** satisfy four positional guarantees. This needs a
+per-SKU config (size, guarantees, pull rates, constraints), not a
+size parameter.
+
+Also: the `max 2 per nationality` constraint is WC logic. For club
+season the analogue is presumably max-per-club — or it may not apply
+at all.
+
+### Player data needs a full reseed
+
+Current seed is WC national squads (169 curated in `players.ts`,
+~1000 provisional in `wc26-provisional.json`). Club season needs club
+rosters. The ingest scripts exist (`seed-from-api-football.ts` and the
+enrich chain) and `Player.clubId` is already on the type but unset —
+this is repointing, not rebuilding.
+
+`clubId` being populated is also what makes competition eligibility
+work: `isCardEligibleIn` already resolves `domestic` and `continental`
+identically as `player.clubId ∈ participatingClubs`, so Pep's and
+Carlo's both work off the existing helper unchanged.
+
+### What already works, unchanged
+
+- **Two lineup comps = two squads.** `squads` was re-keyed
+  `(user_id, competition_id)` in migration 027. Pep's and Carlo's each
+  get their own row, formation and captain. No schema change.
+- **Dual eligibility falls out for free.** Cards are multi-use across
+  comps by design, so a player whose club is in both the league and
+  the UCL sits in your Pep's XI and your Carlo's XI simultaneously.
+- **`competitions.type`** is already
+  `CHECK (type IN ('domestic','continental','world_cup','private'))`
+  with `parent_competition_id` — the new structure maps onto the
+  existing schema without a restructure.
+
+---
+
+## 4. Open questions
+
+- **Starter Pack: free or paid?** It was a free one-time claim during
+  WC. "Buyable once" implies paid now — needs confirming, and if paid,
+  priced in what.
+- **Pack pricing** across all three SKUs, given ETH denomination.
+- **UCL Booster contents** — card count and pull rates.
+- **Transfer Booster cadence mechanics** — one purchase per user per
+  week, or a purchase window that opens Thursdays? Does an unused week
+  accrue?
+- **Card prices in ETH or a stable?** ETH-denominated listings swing
+  with ETH, which is rough when users anchor on "this card is worth
+  $80."
+- **Which domestic league** is the unified league — EPL only, or
+  top-5 merged into one table? Drives eligibility, fixture ingest and
+  data cost.
+- **Private leagues: main collection or separate supply?** Migration
+  032 deliberately made `league_cards` an isolated off-chain supply
+  with no shared code path with `player_cards`. If leagues should use
+  the cards people already own, that boundary needs revisiting before
+  any UI is built on it.
+- **Streaks, achievements, Forge tickets** — cut entirely, or
+  repointed to points/ETH now that $TF is gone?
+- **Season timing.** European leagues kicked off mid-August 2026. If
+  the goal is being live inside this season, that's the clock.
+
+---
+
+## 5. Superseded docs
+
+Read these as history, not plan:
+
+- `docs/WC_BUILD_PLAN.md` — WC comp pivot build plan. Source of the
+  Pep's / Carlo's names.
+- `docs/ROADMAP.md` — phase plan anchored to WC dates. The "Ahead of
+  v1" section is the closest thing to a precursor of this doc.
+- `docs/REWARDS_POOL.md` — still accurate on contract mechanics and
+  its `H1`/`H2`/`A1`/`A2` limitations, but the $TF framing and the
+  WC2026 single-cycle assumption are both superseded.
+- `docs/pre-launch-qa.md` — WC-specific operator walkthrough.

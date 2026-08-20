@@ -41,7 +41,7 @@ Recovery window: scoring is append-only, no state lost. A delayed run just catch
 **Symptoms:**
 - User claims pack → sees 11 cards in DB/UI.
 - `/api/pack` response includes `onChain.error: "wallet_not_synced"` OR `failedTokenIds: [...]`.
-- Users report "my cards aren't on OpenSea" / "my wallet is empty on Base Sepolia."
+- Users report "my cards aren't showing on-chain" / "my wallet looks empty."
 
 **Diagnosis:**
 ```sql
@@ -55,7 +55,7 @@ SELECT COUNT(*) FROM player_cards
 ```
 
 **Remediation:**
-- First, check `ADMIN_PRIVATE_KEY`'s Base Sepolia balance. If < 0.01 ETH → out-of-gas on admin wallet; refill and retry (see scenario 6).
+- First, check `ADMIN_PRIVATE_KEY`'s balance on Robinhood Chain. If < 0.01 ETH → out-of-gas on admin wallet; refill and retry (see scenario 6).
 - Run the admin reconciliation pass:
   ```sh
   curl -X POST -H "Content-Type: application/json" \
@@ -63,43 +63,56 @@ SELECT COUNT(*) FROM player_cards
     https://teamfooty.vercel.app/api/admin/remint-cards
   ```
   This is safe to re-run — it checks on-chain `balanceOf` before minting, so it skips cards that are already present.
-- If admin wallet has balance but mints still fail → RPC instability on Base Sepolia. Check QuickNode/Alchemy endpoint health. Swap `RPC_URL` in Vercel env if needed.
+- If admin wallet has balance but mints still fail → RPC instability. Check endpoint health and swap `RPC_URL` in Vercel env if needed.
 
 Recovery window: mints go out at ~1/sec due to nonce serialization. 500 backlogged cards = ~10 min.
 
 ---
 
-## 3. Trade settlement repeatedly reverts
+## 3. Trade settlement
 
-**Symptoms:**
-- Marketplace buys succeed in DB but `on_chain_status = 'failed'` on the trade row.
-- Sentry shows `InsufficientBalance` or generic ERC-1155 reverts.
-- Users report "I bought this card but my wallet still doesn't have it."
+**Current state: on-chain settlement is deliberately deferred.**
 
-**Diagnosis:**
+Trades commit in the database and record
+`on_chain_status = 'pending_escrow'`. This is not a failure — it is the
+expected state until the client-side buy flow is wired to
+`TeamFootyMarket`. See `docs/DECISION_LOG.md` entries 47–48.
+
+**What this means during an incident:** card ownership in the database
+is ahead of the chain for these rows. The app is internally consistent;
+the chain simply hasn't caught up. Do **not** try to "fix" a
+`pending_escrow` row — there is no admin transfer function any more, and
+the old `retry-on-chain-trade` action cannot succeed.
+
 ```sql
--- Find recently-failed settlements
-SELECT id, card_id, seller_id, buyer_id, on_chain_error, on_chain_attempt_count, created_at
+-- How many trades are waiting on the escrow backfill
+SELECT count(*), min(created_at), max(created_at)
   FROM trades
- WHERE on_chain_status = 'failed'
- ORDER BY created_at DESC
- LIMIT 20;
+ WHERE on_chain_status = 'pending_escrow';
 ```
-Inspect `on_chain_error` — it's the aggregated per-leg error string from `settleTradeOnChain`.
 
-**Remediation:**
-- If the error contains `ERC1155InsufficientBalance` → seller wasn't holding the NFT on-chain at transfer time. This means pack-mint silently dropped for that card. `settleCardTransfer` already has a recovery path that mints-to-seller then retries; if it still failed, the pack-mint is the root cause (see scenario 2).
-- Retry the trade's on-chain leg (idempotent):
-  ```sh
-  curl -X POST -H "Content-Type: application/json" \
-    -H "Authorization: Bearer $USER_BEARER" \
-    -d '{"action":"retry-on-chain-trade","tradeId":"<uuid>"}' \
-    https://teamfooty.vercel.app/api/marketplace
-  ```
-  Must be called by either buyer or seller; they'll have a retry button in the UI once that lands.
-- If the error is `nonce too low` → admin-wallet collision (see scenario 6).
+**If you see `on_chain_status = 'failed'`:** that is a genuine failure
+from a path that tried and broke, not a deferred one. Inspect
+`on_chain_error`, which is the aggregated per-leg string from
+`settleTradeOnChain`.
 
-Recovery window: per-trade retry is one on-chain transaction, ~5s.
+### Once escrow is live
+
+Settlement will be a single user-signed transaction against
+`TeamFootyMarket.buy()`, so the failure modes change completely:
+
+- **`Seller no longer holds card`** — the seller moved or sold the card
+  after listing. The listing is stale; `isFillable()` should have greyed
+  it out client-side. No remediation needed beyond refreshing listings.
+- **`Seller approval revoked`** — the seller withdrew their
+  `setApprovalForAll`. Same as above: the listing is dead, not broken.
+- **ERC-20 transfer failures** — the buyer's USDG allowance or balance
+  is insufficient. Client-side problem; the transaction reverts and
+  nothing moves.
+
+None of these leave a half-settled trade, which was the entire point of
+moving to escrow. A reverted `buy()` moves neither the card nor the
+payment.
 
 ---
 
@@ -153,7 +166,7 @@ Recovery window: depends on Privy. Historical incidents typically resolve in <2h
 
 **Diagnosis:**
 ```sh
-# Check admin wallet balance on Base Sepolia.
+# Check admin wallet balance on Robinhood Chain.
 # Substitute the admin EOA address you rotated to on Day 10.
 curl -X POST https://sepolia.base.org \
   -H "Content-Type: application/json" \
@@ -162,7 +175,7 @@ curl -X POST https://sepolia.base.org \
 Response is hex wei; anything below `0x2386f26fc10000` (~0.01 ETH) means we're in the danger zone.
 
 **Remediation:**
-- Fund the admin wallet from a Base Sepolia faucet (https://www.coinbase.com/faucets/base-ethereum-sepolia-faucet). 0.1 ETH covers thousands of mints.
+- Fund the admin wallet with ETH on Robinhood Chain (testnet: faucet.testnet.chain.robinhood.com). L2 gas is cheap — a small balance covers thousands of mints.
 - Once funded, queued mints auto-retry via `/api/admin/remint-cards` on the next cron tick. Or run it manually to drain the backlog faster (see scenario 2).
 
 **Nonce collision variant:** if you see `nonce too low` / `replacement transaction underpriced`, two writes raced. Every admin-wallet writeContract is now wrapped in `runOnAdminWallet(label, fn)` which serializes submits through a single process-wide promise chain (`src/lib/chain.ts`). If you still see this error, two Lambda instances are likely running concurrent admin work — the queue is per-instance. Single-fix: run `remint-cards` and `retry-on-chain-trade` sequentially. Long-term fix for mainnet: Redis-backed lock or dedicated tx relayer.

@@ -42,10 +42,11 @@ inputs yet. **Each is a blocker for taking real money.**
   configured" inputs, so packs draw from the whole roster — no release
   waves, no sold-out exclusion. There is no release table and on-chain
   supply isn't read back.
-- **Marketplace settlement.** `settlement.ts` still calls
-  `adminTransfer`, which no longer exists on the cards contract and
-  never existed on USDG. It must be repointed at `TeamFootyMarket`
-  before the marketplace can settle at all.
+- **Marketplace settlement.** The admin-transfer machinery is deleted
+  and settlement now records `pending_escrow` rather than failing
+  (migration 074). What remains is the client-side buy flow against
+  `TeamFootyMarket` — the buy has to be user-signed, so it is a
+  checkout UI, not a backend job.
 - **Pack purchase.** `/api/pack` still issues a pack without taking
   payment. The all-paid decision isn't enforced anywhere yet.
 - **Weekly booster cap.** Schema and the concurrency-safe RPCs landed

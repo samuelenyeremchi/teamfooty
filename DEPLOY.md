@@ -1,140 +1,133 @@
-# Redeploying TeamFootyCards
+# Contract deployment
 
-The contract currently deployed at `0xC98E2fAf5D1890E48aCB1a53Dce9252388cfac52`
-on Base Sepolia is an older build of `contracts/TeamFootyCards.sol` — it
-does not include `adminTransfer` / `adminBatchTransfer` in its bytecode.
-Every marketplace transfer silently reverts because the function selector
-isn't in the dispatcher, and the code path falls back to mint-to-buyer
-instead of doing a real seller → buyer move.
+Three contracts, deployed in dependency order. All of them go to
+Robinhood Chain — testnet (46630) first, mainnet (4663) only once the
+testnet run has been exercised end to end.
 
-Running the current Solidity source through a redeploy fixes this
-permanently. The off-chain DB is untouched — it's the source of truth for
-ownership, so nothing is lost. You just need to rebuild the on-chain
-mirror against the new contract.
+| Contract | What it does | Owner should be |
+|---|---|---|
+| `TeamFootyCards` | ERC-1155 player cards, per-player supply caps | Multi-sig |
+| `TeamFootyRewardsPool` | Holds USDG fees, pays out per-comp merkle claims | Multi-sig |
+| `TeamFootyMarket` | Atomic card↔USDG swaps, fee split on-chain | Multi-sig |
 
-## Prerequisites
+USDG is **not** deployed by us — it is Paxos-issued and native to
+Robinhood Chain. Point `NEXT_PUBLIC_USDG_CONTRACT` at the canonical
+address; do not deploy your own.
 
-Make sure `.env.local` at the project root has:
+## Before you start
+
+`.env.local` needs:
 
 ```
-ADMIN_PRIVATE_KEY=...           # without 0x prefix is fine
-NEXT_PUBLIC_BASE_URI=...        # optional, defaults to https://teamfooty.vercel.app/api/nft-metadata/
+ADMIN_PRIVATE_KEY=...            # deployer, pays gas
+RPC_URL=...                      # private endpoint, not the public one
+NEXT_PUBLIC_CHAIN_ID=46630       # 4663 for mainnet
+NEXT_PUBLIC_USDG_CONTRACT=0x...  # Paxos USDG on this chain
 ```
 
-`ADMIN_PRIVATE_KEY` **must be the same key** that's set as `ADMIN_PRIVATE_KEY`
-in Vercel. The script uses it as the deployer, which automatically becomes
-the contract owner (`Ownable(msg.sender)`). If they mismatch, the Next app
-won't be able to call any `onlyOwner` function on the new contract.
+`ADMIN_PRIVATE_KEY` must be the same key set in Vercel. The deployer
+becomes the initial owner, and if they differ the app can't call any
+owner-gated function on what you just deployed.
 
-Fund that wallet with ~0.02 ETH of Base Sepolia ETH before deploying
-(coinbase.com/faucets/base-sepolia-faucet, or https://sepoliafaucet.base.org).
+Fund it with a little ETH. Robinhood Chain is an L2 — gas is
+negligible, but zero is still zero.
 
-## Step 1 — Compile
+## 1. Compile
 
 ```bash
 npm run compile
 ```
 
-Writes the ABI + bytecode to `artifacts/contracts/TeamFootyCards.sol/TeamFootyCards.json`.
-If this fails with "Failed to download solc" on a locked-down network, set
-`HARDHAT_SOLC_BINARY_URL` or run it from an environment that can reach
-`binaries.soliditylang.org`.
+Writes artifacts under `artifacts/contracts/`.
 
-## Step 2 — Deploy
+**If this fails with "Couldn't download compiler version list":** the
+network can't reach `binaries.soliditylang.org`. Hardhat downloads solc
+on demand and has no offline fallback. Either run it somewhere with
+egress, or install solc from npm (`npm i -D solc@0.8.24`) and compile
+through the standard-JSON interface — same compiler, same output, and
+it verifies the contracts build even when Hardhat can't fetch anything.
+
+## 2. Deploy the cards contract
 
 ```bash
 npm run deploy:cards
 ```
 
-Example output:
+Then set `NEXT_PUBLIC_CARDS_CONTRACT`.
 
-```
-Deployer:       0x04340881796c3af87f55EF338bb791249680Eb94
-Balance:        1.9948 ETH (Base Sepolia)
-Base URI:       https://teamfooty.vercel.app/api/nft-metadata/
-Bytecode size:  16918 bytes
+Post-deploy:
 
-Submitting deployment transaction...
-Tx: 0xabc...
-Waiting for receipt...
+- `setMinter(<backend wallet>, true)` — the pack-sale backend needs to
+  mint. Keep this key separate from the owner key: the hot key that
+  mints packs should not also be able to pause the contract or repoint
+  the metadata URI.
+- Register the launch wave with `registerPlayers`. **Supply caps are
+  permanent** — `registerPlayer` rejects re-registration, so a cap can
+  never be raised after the fact. That is what makes the scarcity claim
+  checkable, and it means a typo is forever. Check the numbers twice.
 
-Deployed to:    0xNEWADDRESS...
-Block:          12345678
-Gas used:       3210000
-BaseScan:       https://sepolia.basescan.org/address/0xNEWADDRESS...
-```
-
-Copy the `Deployed to:` address.
-
-## Step 3 — Update Vercel env var
-
-In Vercel dashboard → project → Settings → Environment Variables:
-
-```
-NEXT_PUBLIC_CARDS_CONTRACT = 0xNEWADDRESS...
-```
-
-Save. Vercel auto-redeploys. Wait for the new build to go live (1–2 min).
-
-## Step 4 — Register all players on the new contract
-
-The new contract starts with zero registered players. Register all 169
-player token IDs in a single admin call:
+## 3. Deploy the rewards pool
 
 ```bash
-curl -X POST https://teamfooty.vercel.app/api/admin/register-players \
-  -H 'content-type: application/json' \
-  -d '{"secret":"<CRON_SECRET>"}'
+npm run deploy:rewards-pool
 ```
 
-The endpoint batches the call (50 players per tx) and skips any that are
-already registered.
+`REWARDS_POOL_OWNER` must be the multi-sig. See
+`docs/REWARDS_POOL.md` — particularly the `A9` note on why an EOA-owned
+pool is drainable by whoever holds the admin key, and the `H1`
+single-cycle limitation, which must be addressed before a second cycle
+ever settles.
 
-## Step 5 — Mint existing DB cards to users' wallets on the new contract
+Set `NEXT_PUBLIC_REWARDS_POOL_CONTRACT`.
 
-Everyone who's already claimed a pack has cards in the Supabase DB that
-need to be minted on-chain to match:
+## 4. Deploy the marketplace
 
 ```bash
-curl -X POST https://teamfooty.vercel.app/api/admin/remint-cards \
-  -H 'content-type: application/json' \
-  -d '{"secret":"<CRON_SECRET>"}'
+npm run deploy:market
 ```
 
-This iterates every DB card, checks each owner's on-chain balance on the
-new contract (which will be 0 across the board), and mints to catch up.
-Depending on how many packs were claimed it can take a minute or two;
-the endpoint's `maxDuration` is 60s so re-run if it times out — it's
-idempotent (skips anyone who already has the NFT).
+Needs the USDG address, the cards address, the rewards pool, a treasury
+address and an owner.
 
-## Step 6 — Verify
+**`MAX_FEE_BPS` is immutable.** It is the number a user can read to know
+the fee will never exceed it, and raising it later means a new contract
+plus migrating every live listing. The deploy script uses 1500 (15%)
+against a 10% launch rate — enough headroom to tune upward, low enough
+that the ceiling still means something.
 
-Run the diagnose endpoint against a known trade to confirm:
+Set `NEXT_PUBLIC_MARKET_CONTRACT`.
 
-```js
-// In the browser console on teamfooty.vercel.app
-fetch("/api/admin/diagnose-transfer", {
-  method: "POST",
-  headers: { "content-type": "application/json" },
-  body: JSON.stringify({ secret: "<CRON_SECRET>" })
-}).then(r => r.json()).then(console.log)
-```
+## 5. Wire the app
 
-In the response:
+Users must approve the market on the cards contract
+(`setApprovalForAll`) before they can list. Prompt for this at first
+listing, not at signup — asking for a blanket approval before someone
+has anything to sell reads badly and most users will never list.
 
-- `cardsContract` should equal the new address
-- `adminIsOwner` should be `true`
-- `selectorPresence["adminTransfer(address,address,uint256,uint256)"].inBytecode`
-  should be **`true`** (was `false` on the old contract)
+Until the client-side buy flow is wired, trades commit off-chain and
+record `on_chain_status = 'pending_escrow'`. See
+`docs/DECISION_LOG.md` entries 47–48.
 
-Then do a real trade. The response should come back with
-`status: "transferred"` (or `"transferred_after_mint"` the first time for a
-given seller) instead of `"minted_to_buyer"`.
+## What changed from the old deploy runbook
 
-## What about the old contract?
+The previous version of this file was about redeploying the cards
+contract to get `adminTransfer` into its bytecode, because marketplace
+transfers were silently reverting without it.
 
-It stays on-chain forever (immutable) but nothing in the app looks at it
-anymore. The NFTs minted to users there are effectively orphaned — not a
-problem unless someone had surfaced the old contract on OpenSea and built
-expectations around it, in which case you'd want to communicate the
-migration.
+That whole approach is gone. `adminTransfer` moved tokens out of any
+address without approval — workable when every wallet was custodial and
+the assets were testnet play-money, and not workable now that users hold
+their own keys and pay real money. Card movement goes through the
+marketplace escrow, where the seller approves the market and the swap
+cannot complete without paying them.
+
+**If you find yourself wanting an admin transfer function, the thing you
+actually want is the escrow contract.**
+
+## Verification
+
+No block explorer verification flow is documented yet for Robinhood
+Chain's Blockscout instance. Until it is, keep the exact compiler
+version, optimizer settings (`runs: 200`, `viaIR: true`) and constructor
+arguments recorded alongside each deployment — verification after the
+fact is painful without them.

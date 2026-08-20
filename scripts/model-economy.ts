@@ -43,11 +43,11 @@ const PULL = {
 type Klass = keyof typeof CAP
 const CLASSES = Object.keys(CAP) as Klass[]
 
-/** Pack SKUs. Prices are pre-launch placeholders. */
+/** Pack SKUs. Prices in USDG (1 USDG = $1), pre-launch placeholders. */
 const PACKS = {
-  starter:  { label: "Starter Pack",     cards: 11, eth: 0.0025, oncePerUser: true },
-  ucl:      { label: "UCL Pack",         cards: 11, eth: 0.0025, oncePerUser: true },
-  transfer: { label: "Transfer Booster", cards: 4,  eth: 0.0015, oncePerUser: false },
+  starter:  { label: "Starter Pack",     cards: 11, price: 5, oncePerUser: true },
+  ucl:      { label: "UCL Pack",         cards: 11, price: 5, oncePerUser: true },
+  transfer: { label: "Transfer Booster", cards: 4,  price: 3, oncePerUser: false },
 } as const
 
 /** Season shape + how often a given user actually lands a booster.
@@ -71,31 +71,28 @@ const GROWTH_STEPS = [100, 500, 1_000, 5_000, 10_000]
  *  changes hands, and the average sale price in ETH. Both are guesses
  *  until there's real data — they only drive the pool projection. */
 const CARD_TURNOVER_PER_SEASON = 0.5
-const AVG_SALE_ETH = 0.004
+const AVG_SALE_USDG = 8
 
 // ── Derived ──────────────────────────────────────────────────────────
-
-const ethUsdArg = process.argv.indexOf("--eth-usd")
-const ETH_USD = ethUsdArg > -1 ? Number(process.argv[ethUsdArg + 1]) : 2000
 
 /** Cards a single user takes in over one season. */
 const boosterPacksPerUser = WEEKS_PER_SEASON * BOOSTER_WIN_RATE
 const cardsPerUser =
   PACKS.starter.cards + PACKS.ucl.cards + PACKS.transfer.cards * boosterPacksPerUser
 
-/** Spend by a single user over one season. */
-const ethPerUser =
-  PACKS.starter.eth + PACKS.ucl.eth + PACKS.transfer.eth * boosterPacksPerUser
+/** Spend by a single user over one season, in USDG. */
+const usdgPerUser =
+  PACKS.starter.price + PACKS.ucl.price + PACKS.transfer.price * boosterPacksPerUser
 
 /** Total cards mintable from a pool of N players per class. */
 const cardsPerPlayerSet = CLASSES.reduce((sum, c) => sum + CAP[c], 0)
 
-const usd = (eth: number) => `$${Math.round(eth * ETH_USD).toLocaleString()}`
+const usd = (v: number) => `$${Math.round(v).toLocaleString()}`
 const n = (x: number) => Math.round(x).toLocaleString()
 
 // ── Report ───────────────────────────────────────────────────────────
 
-console.log(`\nTeamFooty economy model   (ETH = $${ETH_USD.toLocaleString()})`)
+console.log("\nTeamFooty economy model   (all values USDG; 1 USDG = $1)")
 console.log("=".repeat(64))
 
 console.log("\n1. SUPPLY CONSISTENCY")
@@ -116,7 +113,7 @@ console.log(
 )
 
 console.log("\n2. PER-USER INTAKE (one season)")
-console.log(`   ${n(cardsPerUser)} cards · ${ethPerUser.toFixed(4)} ETH (${usd(ethPerUser)})`)
+console.log(`   ${n(cardsPerUser)} cards · ${usd(usdgPerUser)}`)
 console.log(
   `   = ${PACKS.starter.cards} starter + ${PACKS.ucl.cards} UCL` +
   ` + ${PACKS.transfer.cards}x${boosterPacksPerUser.toFixed(1)} booster` +
@@ -145,16 +142,15 @@ for (const perClass of [25, 50, 100, 200, 370]) {
 }
 
 console.log("\n5. PRIMARY PACK REVENUE (per season)")
-console.log(`   ${"users".padStart(7)}${"ETH".padStart(10)}${"USD".padStart(12)}`)
+console.log(`   ${"users".padStart(7)}${"revenue".padStart(12)}`)
 for (const users of GROWTH_STEPS) {
-  const eth = users * ethPerUser
-  console.log(`   ${n(users).padStart(7)}${eth.toFixed(2).padStart(10)}${usd(eth).padStart(12)}`)
+  console.log(`   ${n(users).padStart(7)}${usd(users * usdgPerUser).padStart(12)}`)
 }
 console.log("\n   Split by SKU at each step:")
 for (const users of GROWTH_STEPS) {
-  const starter = users * PACKS.starter.eth
-  const ucl = users * PACKS.ucl.eth
-  const booster = users * PACKS.transfer.eth * boosterPacksPerUser
+  const starter = users * PACKS.starter.price
+  const ucl = users * PACKS.ucl.price
+  const booster = users * PACKS.transfer.price * boosterPacksPerUser
   console.log(
     `   ${n(users).padStart(7)}  starter ${usd(starter).padStart(9)}` +
     `  ucl ${usd(ucl).padStart(9)}  boosters ${usd(booster).padStart(9)}`,
@@ -164,7 +160,7 @@ for (const users of GROWTH_STEPS) {
 console.log("\n6. SECONDARY MARKET + FEE SPLIT (per season)")
 console.log(
   `   Assumes each card changes hands ${CARD_TURNOVER_PER_SEASON}x/season` +
-  ` at ${AVG_SALE_ETH} ETH avg.`,
+  ` at ${usd(AVG_SALE_USDG)} avg.`,
 )
 console.log(
   `   Fee ${(MARKETPLACE_FEE * 100).toFixed(0)}% split` +
@@ -174,7 +170,7 @@ console.log(
 )
 console.log(`   ${"users".padStart(7)}${"volume".padStart(11)}${"pool".padStart(11)}${"operator".padStart(11)}`)
 for (const users of GROWTH_STEPS) {
-  const volume = users * cardsPerUser * CARD_TURNOVER_PER_SEASON * AVG_SALE_ETH
+  const volume = users * cardsPerUser * CARD_TURNOVER_PER_SEASON * AVG_SALE_USDG
   const fees = volume * MARKETPLACE_FEE
   console.log(
     `   ${n(users).padStart(7)}${usd(volume).padStart(11)}` +
@@ -187,7 +183,7 @@ console.log("   Higher fee takes more per trade but suppresses trading.")
 console.log("   Break-even: a 10% fee matches 5% only if volume holds")
 console.log("   above half. Below that, 5% raises more for both sides.\n")
 console.log(`   ${"fee".padStart(6)}${"volume held".padStart(13)}${"pool".padStart(11)}${"operator".padStart(11)}`)
-const baseVolume = 1_000 * cardsPerUser * CARD_TURNOVER_PER_SEASON * AVG_SALE_ETH
+const baseVolume = 1_000 * cardsPerUser * CARD_TURNOVER_PER_SEASON * AVG_SALE_USDG
 for (const [fee, held] of [[0.05, 1.0], [0.10, 1.0], [0.10, 0.7], [0.10, 0.5], [0.10, 0.35]] as const) {
   const v = baseVolume * held
   const f = v * fee
@@ -203,9 +199,9 @@ console.log("   Season 1 has no secondary market to speak of, so the pool")
 console.log("   starts near empty. Diverting pack revenue seeds it.\n")
 console.log(`   ${"users".padStart(7)}${"fees only".padStart(12)}${"+10% packs".padStart(12)}${"+25% packs".padStart(12)}`)
 for (const users of GROWTH_STEPS) {
-  const volume = users * cardsPerUser * CARD_TURNOVER_PER_SEASON * AVG_SALE_ETH
+  const volume = users * cardsPerUser * CARD_TURNOVER_PER_SEASON * AVG_SALE_USDG
   const feePool = volume * MARKETPLACE_FEE * POOL_SHARE_OF_FEE
-  const packRev = users * ethPerUser
+  const packRev = users * usdgPerUser
   console.log(
     `   ${n(users).padStart(7)}${usd(feePool).padStart(12)}` +
     `${usd(feePool + packRev * 0.10).padStart(12)}${usd(feePool + packRev * 0.25).padStart(12)}`,

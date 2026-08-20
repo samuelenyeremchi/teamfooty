@@ -28,8 +28,23 @@ named so scoping doesn't have to be re-derived later.
   for gas). Mainnet chain ID `4663`, RPC
   `https://rpc.mainnet.chain.robinhood.com`, Blockscout explorer.
   Testnet is `46630` with a faucet. Replaces Base Sepolia.
-- **Economy is real ETH.** No stablecoin mirror, no DB-brokered play
-  money.
+- **Settlement currency is USDG**, Robinhood Chain's native
+  stablecoin (Paxos-issued, natively issued on the chain, and the
+  lending asset behind Robinhood Earn). Pack prices, card listings,
+  the marketplace fee and the rewards pool are all USDG-denominated,
+  so card values don't move with ETH.
+- **Gas is ETH**, paid by users. See the gas note below.
+- No DB-brokered play money — real balances, real settlement.
+
+**Why USDG over native ETH, beyond price stability:** it keeps
+`TeamFootyRewardsPool` usable as written. The contract takes an
+`IERC20` as an immutable constructor arg and uses
+`token.safeTransfer` / `token.balanceOf(this)` throughout. USDG drops
+in. Native ETH would force a full rewrite — ETH isn't an ERC-20, so
+every transfer becomes `call{value:}` and the settle-time snapshot
+changes shape. `docs/REWARDS_POOL.md` already specifies the pool needs
+a fixed-supply, non-rebasing, no-fee-on-transfer ERC-20; USDG
+qualifies, ETH isn't in the category at all.
 - **$TF is removed.** The closed-loop in-game currency introduced in
   migrations 069/070 comes out. Forge tickets (which were $TF-priced)
   and $TF-denominated streak/achievement rewards come out with it or
@@ -44,8 +59,29 @@ named so scoping doesn't have to be re-derived later.
 - **No gas sponsoring.** Users pay their own gas.
 - **Privy stays** for auth and embedded wallets — it's the right
   onboarding surface.
-- Users must be able to **connect an external ETH wallet** *or* fund
-  their in-app Privy wallet with ETH for gas and transactions.
+- Users must be able to **connect an external wallet** *or* fund
+  their in-app Privy wallet.
+- **Two assets are needed:** USDG to buy and trade, ETH for gas.
+
+**No general gas sponsoring.** For a crypto-native audience on an
+Orbit L2 — where gas is fractions of a cent — holding a few dollars
+of ETH is table stakes, and a paymaster means owning an ERC-4337
+stack (EntryPoint + bundler, availability on Robinhood Chain
+unverified) that the pivot away from sponsoring was meant to avoid.
+
+**One exception worth building: the first purchase.** A new user
+arriving with only USDG cannot buy a Starter Pack, and that is the
+most fragile step in an all-paid funnel. Cheapest fix is a **small
+one-time ETH drip on signup** (~$0.50 — thousands of L2 transactions).
+The one-time faucet machinery from migration 023 already exists; it
+changes from $100 of play money to a gas drip rather than being
+deleted.
+
+Fully-gasless alternative if the drip proves insufficient: EIP-2612
+`permit` plus a relayer — the user signs the authorisation so custody
+is unaffected, the operator broadcasts and pays gas. Lighter than
+4337, but **requires verifying USDG implements `permit`**; not all
+Paxos tokens do.
 
 ### Competition structure
 
@@ -53,7 +89,7 @@ Two lineup comps plus league-scoped stat comps.
 
 | Comp | Type | Format | Scope |
 |---|---|---|---|
-| **Pep's Madness** | lineup | Same format as the retired Vicente's Patience — formation, 8 starters + 3 bench, captain ×1.5 | Domestic league |
+| **Pep's Madness** | lineup | Same format as the retired Vicente's Patience — formation, 8 starters + 3 bench, captain ×1.5 | Top 5 leagues, unified |
 | **Carlo's Stoicism** | lineup | Same lineup format as Pep's | UCL |
 | **Cristiano's Verdict** | stat | pick 3 | League only |
 | **Lionel's Needle** | stat | pick 3 | League only |
@@ -63,6 +99,10 @@ Two lineup comps plus league-scoped stat comps.
 - **Vicente's Patience is retired.** Its format survives as Pep's
   Madness; the scoring core (`calculateMatchPoints`) is comp-agnostic
   and gets rehomed rather than rewritten.
+- **The league is the top 5 European leagues, unified into one
+  competition** — EPL, La Liga, Bundesliga, Serie A, Ligue 1 as a
+  single table, not five parallel comps. `competitions` is a single
+  `domestic` row whose `participating_clubs` holds all ~98 clubs.
 - **Stat comps are league-scoped only.** UCL fixtures do not feed
   them. There is no UCL instance of any stat comp.
 - Names follow the established first-name convention (Vicente,
@@ -118,8 +158,20 @@ by match events. Removing ratings from the face changes nothing about
 how the game plays.
 
 **Squad Strength becomes class-based.** Instead of summing ratings,
-assign a fixed point value per class and sum those. Same 0–1000
-display shape, no rating dependency.
+each class carries a fixed point value:
+
+| Class | Points |
+|---|---|
+| World Class | 100 |
+| Elite | 60 |
+| First Team | 30 |
+| Squad Player | 10 |
+
+The existing formula shape is unchanged — starters at full weight,
+captain +50%, bench at 30%, scaled and clamped to 0–1000. An all-World
+Class squad totals 940 raw, so the scale factor becomes ~1.064 (from
+1.075) to keep a perfect squad landing on 1000. One-function change in
+`calculateSquadStrength`; values are cosmetic and easy to retune.
 
 ### Player art
 
@@ -137,10 +189,20 @@ endangering the first growth milestone.
 
 - Create a league with friends, play for nothing or **stake
   something**, settle at the end.
-- Backend primitives already exist (migration 032: `leagues`,
-  `league_members`, `league_invites`, `league_cards`,
-  `league_trades`, plus a freeform `payout_rules JSONB`). No UI
-  exists — every route returns 200 and nothing renders.
+- **Leagues use the main card collection.** Members field the cards
+  they already own — no separate per-league card supply.
+
+This overrides migration 032's design, which made `league_cards` an
+isolated off-chain supply with deliberately no shared code path with
+`player_cards`. That isolation bought simplicity for a separate
+economy; using the main collection removes a whole parallel economy
+(its own supply, minting, pricing and marketplace) at the cost of
+having to scope eligibility per-league instead.
+
+Practical consequence: `league_cards` and its trade path become dead
+schema. `leagues`, `league_members`, `league_invites` and
+`payout_rules` all stay useful. Stakes settle through the same escrow
+primitive as the marketplace — build once, use twice.
 
 ### Audience + pricing posture
 
@@ -176,11 +238,13 @@ Three SKUs replace the WC lineup. All paid.
 
 | Pack | Price | Contents | Pool | Cadence |
 |---|---|---|---|---|
-| **Starter Pack** | 0.0025 ETH (~$5) | 11 cards, all positions | Released pool | Once per user |
-| **UCL Pack** | 0.0025 ETH (~$5) | 11 cards, all positions | UCL-club players only | Once per user |
-| **Transfer Booster** | 0.0015 ETH (~$3) | 4 cards, all positions | Released pool + new entrants | 1 per user per week, Thursdays, capped |
+| **Starter Pack** | 5 USDG | 11 cards, all positions | Released pool | Once per user |
+| **UCL Pack** | 5 USDG | 11 cards, all positions | UCL-club players only | Once per user |
+| **Transfer Booster** | 3 USDG | 4 cards, all positions | Released pool + new entrants | 1 per user per week, Thursdays, capped |
 
-Prices are pre-launch placeholders and expected to move.
+Prices are pre-launch placeholders and expected to move. USDG is
+dollar-pegged, so these are stable in dollar terms by construction —
+originally quoted as 0.0025 / 0.0025 / 0.0015 ETH.
 
 - **Pull rates are the same across all three SKUs** — the existing
   World Class 2% / Elite 8% / First Team 25% / Squad 65%. The UCL
@@ -636,24 +700,14 @@ window map onto a bigger wave?
   there may be no headroom to mint a World Class result once those
   copies exist. Needs a rule — reserved supply, burned-headroom only,
   or restricted output classes.
+- **Does USDG implement EIP-2612 `permit`?** Determines whether a
+  gasless first-purchase relay is available as a fallback to the ETH
+  drip. Needs verifying against the deployed contract.
 - **"Active user" definition + snapshot timing** for the weekly
   Transfer Booster cap.
-- **Card prices in ETH or a stable?** ETH-denominated listings swing
-  with ETH. Less of a problem for a degen audience than a mainstream
-  one, but it affects how floors and P&L are displayed.
-- **Which domestic league** is the unified league — EPL only, or
-  top-5 merged into one table? Drives eligibility, fixture ingest and
-  data cost. Note the supply sizing above assumes a top-5-sized
-  population at the 10k-user end.
-- **Private leagues: main collection or separate supply?** Migration
-  032 deliberately made `league_cards` an isolated off-chain supply
-  with no shared code path with `player_cards`. If leagues should use
-  the cards people already own, that boundary needs revisiting before
-  any UI is built on it.
 - **Streaks + achievements** — cut, or repointed to points now that
   $TF is gone? (Forge tickets are settled: greyed out, shipping
   later.)
-- **Points-per-class values** for the reworked Squad Strength.
 - **Season timing.** European leagues kicked off mid-August 2026. If
   the goal is being live inside this season, that's the clock.
 

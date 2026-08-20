@@ -37,7 +37,9 @@ type Phase = "sealed" | "opening" | "revealing" | "complete" | "competitions"
 export function PackOpening({ pack, onComplete }: PackOpeningProps) {
   const [phase, setPhase] = useState<Phase>("sealed")
   const [currentIndex, setCurrentIndex] = useState(0)
-  const { worldClassCount, eliteCount } = calculatePackValue(pack)
+  const rankCounts = calculatePackValue(pack)
+  const worldClassCount = rankCounts["world-class"]
+  const eliteCount = rankCounts["elite"]
 
   const handleOpen = () => {
     setPhase("opening")

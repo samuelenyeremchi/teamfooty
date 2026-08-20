@@ -331,3 +331,77 @@ mark, and far enough from Cristiano's orange and Ngolo's green to stay
 distinguishable in the comp switcher.
 
 **REVERSAL COST:** two lines per theme in `globals.css`.
+
+## 21. The pack pool is an argument, not a module constant
+
+`generatePack(userId, sku, { pool })`. The candidate players are passed
+in rather than read from `ALL_PLAYERS` at module load.
+
+**Why:** release waves make "which players can appear" runtime state,
+and a module-load constant cannot express that. Passing the pool in
+also keeps the generator pure — no DB, no chain, fully testable — and
+puts "what is released right now" where it belongs, with the caller.
+
+A spec asserts a pack never reaches past the pool it was given. Without
+that, release waves would be decorative.
+
+**REVERSAL COST:** low, but every call site now passes a SKU and a pool.
+
+## 22. Max-2-per-nationality becomes max-2-per-club
+
+Club football's equivalent of the WC concentration rule. `clubKey()`
+falls back to nationality when `clubId` is unset, so the limit still
+bites during the pre-ingest window — an approximate limit beats none.
+
+**REVERSAL COST:** one constant and one function.
+
+## 23. Pack sales refuse rather than ship short
+
+`canFillPack()` is checked before payment; `/api/pack` returns 503 when
+the pool can't cover the SKU.
+
+**Why:** a pack that ships short because the pool ran dry is a refund
+conversation. Refusing the sale isn't. The generator still degrades
+gracefully (returns a short pack rather than looping forever) as a
+backstop, and a spec covers that path.
+
+**REVERSAL COST:** trivial.
+
+## 24. `filterPoolForSku` returns empty rather than widening
+
+A UCL Pack with no ingested club list yields **no pool**, so the sale is
+refused — rather than falling back to the full roster.
+
+**Why:** selling a "UCL pack" of arbitrary players is a worse failure
+than having nothing to sell. Same reasoning as leaving
+`participating_clubs` empty in migration 072.
+
+**REVERSAL COST:** one early return.
+
+## 25. Pack sale path is wired but not fed
+
+`/api/pack` calls `filterPoolForSku` with `releasedPlayerIds: null`,
+`uclClubIds` empty and `soldOutPlayerIds` empty — the documented
+"tracking not configured" path, which behaves as "everything released".
+
+**Why:** the seam is built and tested, but nothing populates it yet.
+There is no release-wave table, and on-chain supply isn't read back, so
+sold-out players aren't excluded. Inventing that schema unprompted felt
+like more scope than the seam warranted.
+
+**⚠ Load-bearing:** wire the real inputs before packs are sold for
+money. Until then a pack can contain an unreleased or sold-out player.
+Marked with a warning comment at the call site.
+
+**REVERSAL COST:** n/a — this is unfinished work, not a decision to undo.
+
+## 26. `calculatePackValue` returns a rank-keyed record
+
+Was `{ worldClassCount, eliteCount, firstTeamCount, squadPlayerCount }`,
+now `Record<PlayerRank, number>`.
+
+**Why:** the old shape hardcoded four ranks in its field names, so
+adding or renaming a rank meant touching every consumer. Keying by rank
+means new ranks flow through.
+
+**REVERSAL COST:** low — one consumer (`pack-opening.tsx`) destructures it.

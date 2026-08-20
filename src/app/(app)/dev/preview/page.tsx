@@ -43,6 +43,7 @@ import { LockCountdown } from "@/components/team/lock-countdown"
 import { LockBanner, type LockBannerRound } from "@/components/ui/lock-banner"
 import { PackOpening } from "@/components/pack/pack-opening"
 import { generatePack } from "@/lib/pack-generator"
+import { PACK_SKUS } from "@/lib/packs"
 import { CompositeCardModal } from "@/components/ui/composite-card-modal"
 import { SettlementDetailModal, type SettlementDetail } from "@/components/profile/settlement-detail-modal"
 import { AgeGate } from "@/components/onboarding/age-gate"
@@ -1242,7 +1243,7 @@ function PackOpeningScreen() {
   const [pack, setPack] = useState<ReturnType<typeof generatePack> | null>(null)
 
   const launch = () => {
-    setPack(generatePack(`preview-${Date.now()}`))
+    setPack(generatePack(`preview-${Date.now()}`, PACK_SKUS.starter, { pool: ALL_PLAYERS }))
   }
 
   return (

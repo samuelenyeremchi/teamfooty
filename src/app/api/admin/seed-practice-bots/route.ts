@@ -26,6 +26,8 @@ import { getServiceClient } from "@/lib/supabase-server"
 import { isAdminSecretValid } from "@/lib/admin-auth"
 import { logger } from "@/lib/logger"
 import { generatePack } from "@/lib/pack-generator"
+import { PACK_SKUS } from "@/lib/packs"
+import { ALL_PLAYERS } from "@/data/players"
 import { pickBestForComp } from "@/lib/competition-heuristic"
 import { getStarterSlotKeys } from "@/lib/formations"
 import type { PlayerCard, Position } from "@/types"
@@ -279,7 +281,7 @@ export async function POST(req: NextRequest) {
       summary.botsCreated++
 
       // 2. Generate + persist a pack
-      const pack = generatePack(userId)
+      const pack = generatePack(userId, PACK_SKUS.starter, { pool: ALL_PLAYERS })
       const cardRows = pack.cards.map((c) => {
         const cardId = randomUUID()
         return {

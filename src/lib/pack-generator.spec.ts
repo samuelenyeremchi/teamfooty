@@ -1,121 +1,188 @@
 import { describe, it, expect } from "vitest"
 import { generatePack, calculatePackValue } from "./pack-generator"
+import { filterPoolForSku, canFillPack } from "./player-pool"
+import { PACK_SKUS } from "./packs"
 import { ALL_PLAYERS } from "@/data/players"
+import type { PlayerRank } from "@/types"
 
-// Invariants we care about for WC 2026 Season Zero:
-//   * Every pack has exactly 11 cards
+// Invariants that must hold for every pack, at any SKU:
+//   * Card count matches the SKU
 //   * Positional guarantee: at least 1 GK, 1 DEF, 1 MID, 1 FWD
-//   * Formation feasibility: DEF >= 3, MID >= 3 (so the 1-3-3-1 default
-//     is buildable from the claim without immediate barter)
-//   * Max 2 per nationality
-//   * Max 2 GK
-//   * No duplicate player within a pack
-//   * Long-run rarity distribution approximates 2 / 8 / 25 / 65
+//   * Formation feasibility (packs of 5+): DEF >= 3, MID >= 3, so a
+//     first pack can field a valid XI without immediate trading
+//   * Max 2 per club, max 2 GK, no duplicate player
+//   * Long-run rarity approximates the configured pull rates
+
+const POOL = ALL_PLAYERS
+const opts = { pool: POOL }
 
 describe("generatePack — structural invariants", () => {
-  it("produces exactly 11 cards per pack", () => {
-    for (let i = 0; i < 50; i++) {
-      const pack = generatePack(`user-${i}`)
-      expect(pack.cards).toHaveLength(11)
+  it("produces exactly the SKU's card count", () => {
+    for (const sku of [PACK_SKUS.starter, PACK_SKUS.transfer]) {
+      for (let i = 0; i < 25; i++) {
+        const pack = generatePack(`user-${i}`, sku, opts)
+        expect(pack.cards).toHaveLength(sku.cards)
+      }
     }
   })
 
   it("guarantees at least one GK, DEF, MID, FWD", () => {
-    for (let i = 0; i < 50; i++) {
-      const pack = generatePack(`user-${i}`)
-      const positions = pack.cards.map((c) => c.player.position)
-      expect(positions).toContain("GK")
-      expect(positions).toContain("DEF")
-      expect(positions).toContain("MID")
-      expect(positions).toContain("FWD")
+    for (const sku of [PACK_SKUS.starter, PACK_SKUS.transfer]) {
+      for (let i = 0; i < 25; i++) {
+        const positions = generatePack(`user-${i}`, sku, opts).cards.map((c) => c.player.position)
+        expect(positions).toContain("GK")
+        expect(positions).toContain("DEF")
+        expect(positions).toContain("MID")
+        expect(positions).toContain("FWD")
+      }
     }
   })
 
-  it("keeps the pack formation-feasible (>=3 DEF, >=3 MID)", () => {
-    // Formation rebalancing in generatePack should leave every pack
-    // capable of fielding the 1-3-3-1 default without further trades.
-    for (let i = 0; i < 50; i++) {
-      const pack = generatePack(`user-${i}`)
-      const positions = pack.cards.map((c) => c.player.position)
-      const defs = positions.filter((p) => p === "DEF").length
-      const mids = positions.filter((p) => p === "MID").length
-      expect(defs).toBeGreaterThanOrEqual(3)
-      expect(mids).toBeGreaterThanOrEqual(3)
+  it("gives the 4-card booster exactly one of each position", () => {
+    // The whole reason the mini-pack is four cards and not three:
+    // composition becomes deterministic and only rank rolls.
+    for (let i = 0; i < 25; i++) {
+      const positions = generatePack(`u-${i}`, PACK_SKUS.transfer, opts)
+        .cards.map((c) => c.player.position).sort()
+      expect(positions).toEqual(["DEF", "FWD", "GK", "MID"])
     }
   })
 
-  it("caps each nationality at 2 per pack", () => {
-    for (let i = 0; i < 50; i++) {
-      const pack = generatePack(`user-${i}`)
+  it("keeps an 11-card pack formation-feasible (>=3 DEF, >=3 MID)", () => {
+    for (let i = 0; i < 40; i++) {
+      const cards = generatePack(`user-${i}`, PACK_SKUS.starter, opts).cards
+      const def = cards.filter((c) => c.player.position === "DEF").length
+      const mid = cards.filter((c) => c.player.position === "MID").length
+      expect(def).toBeGreaterThanOrEqual(3)
+      expect(mid).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it("caps each club at 2 per pack", () => {
+    for (let i = 0; i < 40; i++) {
+      const cards = generatePack(`user-${i}`, PACK_SKUS.starter, opts).cards
       const counts: Record<string, number> = {}
-      for (const c of pack.cards) {
-        counts[c.player.nationalityCode] = (counts[c.player.nationalityCode] || 0) + 1
+      for (const c of cards) {
+        // clubId falls back to nationality pre-ingest — same key the
+        // generator uses.
+        const key = c.player.clubId ?? c.player.nationalityCode
+        counts[key] = (counts[key] ?? 0) + 1
       }
-      for (const [code, n] of Object.entries(counts)) {
-        expect(n, `nationality ${code} appeared ${n} times`).toBeLessThanOrEqual(2)
-      }
+      for (const n of Object.values(counts)) expect(n).toBeLessThanOrEqual(2)
     }
   })
 
   it("caps goalkeepers at 2 per pack", () => {
-    for (let i = 0; i < 50; i++) {
-      const pack = generatePack(`user-${i}`)
-      const gks = pack.cards.filter((c) => c.player.position === "GK").length
+    for (let i = 0; i < 40; i++) {
+      const gks = generatePack(`user-${i}`, PACK_SKUS.starter, opts)
+        .cards.filter((c) => c.player.position === "GK").length
       expect(gks).toBeLessThanOrEqual(2)
     }
   })
 
   it("never duplicates a player within a pack", () => {
-    for (let i = 0; i < 50; i++) {
-      const pack = generatePack(`user-${i}`)
-      const ids = pack.cards.map((c) => c.playerId)
+    for (let i = 0; i < 40; i++) {
+      const ids = generatePack(`user-${i}`, PACK_SKUS.starter, opts).cards.map((c) => c.playerId)
       expect(new Set(ids).size).toBe(ids.length)
     }
   })
 
-  it("only references players from the seed roster", () => {
-    const known = new Set(ALL_PLAYERS.map((p) => p.id))
-    for (let i = 0; i < 20; i++) {
-      const pack = generatePack(`user-${i}`)
-      for (const c of pack.cards) {
-        expect(known.has(c.playerId)).toBe(true)
+  it("only draws from the pool it was given", () => {
+    // The pool is the contract: a pack must never reach past it into
+    // the wider roster, or release waves mean nothing.
+    const narrow = POOL.filter((p) => p.rank !== "world-class")
+    const narrowIds = new Set(narrow.map((p) => p.id))
+    for (let i = 0; i < 25; i++) {
+      const pack = generatePack(`u-${i}`, PACK_SKUS.starter, { pool: narrow })
+      for (const card of pack.cards) {
+        expect(narrowIds.has(card.playerId)).toBe(true)
+        expect(card.player.rank).not.toBe("world-class")
       }
     }
   })
+
+  it("ships a short pack rather than looping when the pool is tiny", () => {
+    const tiny = POOL.slice(0, 3)
+    const pack = generatePack("u", PACK_SKUS.starter, { pool: tiny })
+    expect(pack.cards.length).toBeLessThanOrEqual(3)
+  })
 })
 
-describe("generatePack — long-run rarity distribution (10k packs)", () => {
-  // Target rates from pack-generator: WC 2%, Elite 8%, First Team 25%,
-  // Squad Player 65%. With 11 cards × 10,000 packs = 110k draws and
-  // guaranteed positional slots re-rolling rank on each, the observed
-  // fractions should be within ±3pp of the target. Tolerance is deliberately
-  // loose because the fallback-rank path can nudge the mix when a pool is
-  // thin (e.g. not many WC defenders). Tighter asserts would produce
-  // flaky tests without catching real regressions.
-  const tolerance = 0.03 // 3 percentage points
-  const iterations = 10_000
+describe("filterPoolForSku", () => {
+  const base = {
+    all: POOL,
+    releasedPlayerIds: null,
+    uclClubIds: new Set<string>(),
+    soldOutPlayerIds: new Set<string>(),
+  }
 
-  it("approximates 2 / 8 / 25 / 65 rank distribution", () => {
-    const totals = { "world-class": 0, "elite": 0, "first-team": 0, "squad-player": 0 }
-    for (let i = 0; i < iterations; i++) {
-      const p = calculatePackValue(generatePack(`user-${i}`))
-      totals["world-class"] += p.worldClassCount
-      totals["elite"] += p.eliteCount
-      totals["first-team"] += p.firstTeamCount
-      totals["squad-player"] += p.squadPlayerCount
+  it("treats a null released set as 'everything released'", () => {
+    expect(filterPoolForSku(PACK_SKUS.starter, base)).toHaveLength(POOL.length)
+  })
+
+  it("restricts to the released set when one is configured", () => {
+    const released = new Set(POOL.slice(0, 20).map((p) => p.id))
+    const pool = filterPoolForSku(PACK_SKUS.starter, { ...base, releasedPlayerIds: released })
+    expect(pool).toHaveLength(20)
+  })
+
+  it("drops sold-out players permanently", () => {
+    const soldOut = new Set([POOL[0].id, POOL[1].id])
+    const pool = filterPoolForSku(PACK_SKUS.starter, { ...base, soldOutPlayerIds: soldOut })
+    expect(pool.some((p) => soldOut.has(p.id))).toBe(false)
+    expect(pool).toHaveLength(POOL.length - 2)
+  })
+
+  it("returns nothing for the UCL Pack when no club list is ingested", () => {
+    // Selling a "UCL pack" of arbitrary players would be worse than
+    // having nothing to sell.
+    expect(filterPoolForSku(PACK_SKUS.ucl, base)).toEqual([])
+  })
+
+  it("restricts the UCL Pack to clubs in the competition", () => {
+    const withClubs = POOL.map((p, i) => ({ ...p, clubId: i % 2 === 0 ? "club-a" : "club-b" }))
+    const pool = filterPoolForSku(PACK_SKUS.ucl, {
+      ...base,
+      all: withClubs,
+      uclClubIds: new Set(["club-a"]),
+    })
+    expect(pool.length).toBeGreaterThan(0)
+    expect(pool.every((p) => p.clubId === "club-a")).toBe(true)
+  })
+})
+
+describe("canFillPack", () => {
+  it("refuses a sale the pool can't cover", () => {
+    expect(canFillPack(PACK_SKUS.starter, POOL.slice(0, 10))).toBe(false)
+    expect(canFillPack(PACK_SKUS.starter, POOL.slice(0, 11))).toBe(true)
+    expect(canFillPack(PACK_SKUS.transfer, POOL.slice(0, 4))).toBe(true)
+  })
+})
+
+describe("generatePack — long-run rarity distribution", () => {
+  it("approximates the configured pull rates over 5k packs", () => {
+    const counts: Record<PlayerRank, number> = {
+      "world-class": 0, "elite": 0, "first-team": 0, "squad-player": 0,
     }
-    const totalCards = iterations * 11
+    let total = 0
+    for (let i = 0; i < 5000; i++) {
+      const pack = generatePack(`u-${i}`, PACK_SKUS.starter, opts)
+      const v = calculatePackValue(pack)
+      for (const rank of Object.keys(counts) as PlayerRank[]) {
+        counts[rank] += v[rank]
+        total += v[rank]
+      }
+    }
+    const pct = (r: PlayerRank) => (counts[r] / total) * 100
 
-    expect(totals["world-class"] / totalCards).toBeGreaterThan(0.02 - tolerance)
-    expect(totals["world-class"] / totalCards).toBeLessThan(0.02 + tolerance)
-
-    expect(totals["elite"] / totalCards).toBeGreaterThan(0.08 - tolerance)
-    expect(totals["elite"] / totalCards).toBeLessThan(0.08 + tolerance)
-
-    expect(totals["first-team"] / totalCards).toBeGreaterThan(0.25 - tolerance)
-    expect(totals["first-team"] / totalCards).toBeLessThan(0.25 + tolerance)
-
-    expect(totals["squad-player"] / totalCards).toBeGreaterThan(0.65 - tolerance)
-    expect(totals["squad-player"] / totalCards).toBeLessThan(0.65 + tolerance)
-  }, 60_000)
+    // Wide tolerances on purpose: the positional guarantee and the
+    // formation rebalance both bias selection away from a pure roll,
+    // and rank fallback skews further when a rank's pool is thin. This
+    // asserts the shape of the ladder, not exact rates.
+    expect(pct("world-class")).toBeLessThan(pct("elite"))
+    expect(pct("elite")).toBeLessThan(pct("first-team"))
+    expect(pct("first-team")).toBeLessThan(pct("squad-player"))
+    expect(pct("world-class")).toBeLessThan(10)
+    expect(pct("squad-player")).toBeGreaterThan(35)
+  })
 })

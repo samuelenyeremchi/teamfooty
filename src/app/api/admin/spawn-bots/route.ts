@@ -30,6 +30,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { logger } from "@/lib/logger"
 import { generatePack } from "@/lib/pack-generator"
+import { PACK_SKUS } from "@/lib/packs"
+import { ALL_PLAYERS } from "@/data/players"
 import { pickBestForComp } from "@/lib/competition-heuristic"
 import { getStarterSlotKeys } from "@/lib/formations"
 import type { PlayerCard } from "@/types"
@@ -196,7 +198,7 @@ export async function POST(req: NextRequest) {
       summary.spawned++
 
       // 2. Generate + claim a pack.
-      const pack = generatePack(userId)
+      const pack = generatePack(userId, PACK_SKUS.starter, { pool: ALL_PLAYERS })
       const cards: PlayerCard[] = pack.cards
       const { error: packErr } = await db.from("packs").insert({
         id: `pack-${userId}`,

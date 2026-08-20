@@ -710,3 +710,53 @@ Once *any* row exists, only listed players appear in packs. Documented
 on the table so the transition isn't a surprise.
 
 **REVERSAL COST:** n/a.
+
+## 47. Settlement defers rather than fails
+
+Removing `adminTransfer` broke every on-chain settlement path — the
+cards contract no longer has it and USDG never did. Rather than leave
+those paths throwing cryptic reverts, `settleTradeOnChain` and
+`settleBarterOnChain` now return a **deferred** result and the row is
+marked `pending_escrow` (migration 074).
+
+**Why a third status instead of reusing one:**
+- `settled` would claim a chain state that doesn't exist.
+- `failed` would invite the admin retry sweeps to hammer a code path
+  that cannot currently succeed.
+
+`deferred` results carry `success: true` deliberately — nothing failed,
+and returning false would light up every error surface in the app for a
+state we chose.
+
+**⚠ Consequence:** card ownership in the database is ahead of the chain
+for any trade settled in this window. That was already possible when a
+leg failed; the difference is it is now expected and labelled. Partial
+indexes let the eventual backfill find those rows.
+
+**REVERSAL COST:** n/a — this is a way-station, not a destination. The
+destination is wiring the client-side buy flow to `TeamFootyMarket`.
+
+## 48. Deleted the admin-transfer machinery outright
+
+Gone rather than commented out:
+
+- `transferCard`, `transferCardsBatch` (`chain-cards.ts`)
+- `chain-usdc.ts` entirely — it wrapped MockUSDC's `adminTransfer`
+- `/api/admin/diagnose-transfer` — a whole route whose only purpose was
+  diagnosing why `adminTransfer` reverted
+- `adminTransfer` / `adminBatchTransfer` from the cards ABI, and
+  `mint`/`burnFrom`/`adminTransfer` from the USDG ABI
+
+**Why remove from the ABIs too:** leaving them would let code compile
+against functions that revert on the real contracts. Deleting them
+turns runtime reverts into type errors, which is how I found every
+call site.
+
+**One fallback that is not coming back:** barter settlement used to
+mint a fresh card when the sender didn't hold one on-chain. Under hard
+per-player supply caps that inflates supply past the cap to paper over
+a bookkeeping error — it breaks the scarcity guarantee to fix an
+accounting mismatch. Noted in the module header.
+
+**REVERSAL COST:** recoverable from git history, but reversing defeats
+the custody model.

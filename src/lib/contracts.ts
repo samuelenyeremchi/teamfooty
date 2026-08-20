@@ -117,7 +117,7 @@ export const CONTRACTS = {
         outputs: [],
       },
       {
-        name: "adminMint",
+        name: "mint",
         type: "function",
         stateMutability: "nonpayable",
         inputs: [
@@ -137,27 +137,58 @@ export const CONTRACTS = {
         ],
         outputs: [],
       },
+      // adminTransfer / adminBatchTransfer are GONE from the contract.
+      // They moved tokens out of any address without approval, which is
+      // not a property users with their own wallets can be asked to
+      // accept. Card movement goes through the marketplace escrow, or
+      // through standard ERC-1155 transfers the holder signs.
       {
-        name: "adminTransfer",
+        name: "setApprovalForAll",
         type: "function",
         stateMutability: "nonpayable",
         inputs: [
-          { name: "from", type: "address" },
-          { name: "to", type: "address" },
-          { name: "tokenId", type: "uint256" },
-          { name: "amount", type: "uint256" },
+          { name: "operator", type: "address" },
+          { name: "approved", type: "bool" },
         ],
         outputs: [],
       },
       {
-        name: "adminBatchTransfer",
+        name: "isApprovedForAll",
+        type: "function",
+        stateMutability: "view",
+        inputs: [
+          { name: "account", type: "address" },
+          { name: "operator", type: "address" },
+        ],
+        outputs: [{ name: "", type: "bool" }],
+      },
+      {
+        name: "safeTransferFrom",
         type: "function",
         stateMutability: "nonpayable",
         inputs: [
           { name: "from", type: "address" },
           { name: "to", type: "address" },
-          { name: "tokenIds", type: "uint256[]" },
-          { name: "amounts", type: "uint256[]" },
+          { name: "id", type: "uint256" },
+          { name: "amount", type: "uint256" },
+          { name: "data", type: "bytes" },
+        ],
+        outputs: [],
+      },
+      {
+        name: "isSoldOut",
+        type: "function",
+        stateMutability: "view",
+        inputs: [{ name: "tokenId", type: "uint256" }],
+        outputs: [{ name: "", type: "bool" }],
+      },
+      {
+        name: "burn",
+        type: "function",
+        stateMutability: "nonpayable",
+        inputs: [
+          { name: "tokenId", type: "uint256" },
+          { name: "amount", type: "uint256" },
         ],
         outputs: [],
       },
@@ -360,36 +391,40 @@ export const CONTRACTS = {
     address: (process.env.NEXT_PUBLIC_USDG_CONTRACT || "0x0000000000000000000000000000000000000000") as `0x${string}`,
     decimals: 6,
     abi: [
+      // Standard ERC-20 only. USDG is Paxos-issued: there is no mint,
+      // no burnFrom and no adminTransfer, because we hold no privileged
+      // role on it. The MockUSDC-era entries that assumed otherwise are
+      // gone — keeping them in the ABI would let code compile against
+      // functions that revert on the real token.
       {
-        name: "mint",
+        name: "approve",
+        type: "function",
+        stateMutability: "nonpayable",
+        inputs: [
+          { name: "spender", type: "address" },
+          { name: "amount", type: "uint256" },
+        ],
+        outputs: [{ name: "", type: "bool" }],
+      },
+      {
+        name: "allowance",
+        type: "function",
+        stateMutability: "view",
+        inputs: [
+          { name: "owner", type: "address" },
+          { name: "spender", type: "address" },
+        ],
+        outputs: [{ name: "", type: "uint256" }],
+      },
+      {
+        name: "transfer",
         type: "function",
         stateMutability: "nonpayable",
         inputs: [
           { name: "to", type: "address" },
           { name: "amount", type: "uint256" },
         ],
-        outputs: [],
-      },
-      {
-        name: "burnFrom",
-        type: "function",
-        stateMutability: "nonpayable",
-        inputs: [
-          { name: "from", type: "address" },
-          { name: "amount", type: "uint256" },
-        ],
-        outputs: [],
-      },
-      {
-        name: "adminTransfer",
-        type: "function",
-        stateMutability: "nonpayable",
-        inputs: [
-          { name: "from", type: "address" },
-          { name: "to", type: "address" },
-          { name: "amount", type: "uint256" },
-        ],
-        outputs: [],
+        outputs: [{ name: "", type: "bool" }],
       },
       {
         name: "balanceOf",

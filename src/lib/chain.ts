@@ -11,8 +11,13 @@
 // Domain operations live in sibling files and re-export through this
 // barrel so existing callers (`from "@/lib/chain"`) don't have to change:
 //
-//   chain-usdc.ts    — USDG transfer helpers
-//   chain-cards.ts   — ERC-1155 player card transfer/mint/batch
+//   chain-cards.ts   — ERC-1155 player card minting
+//
+// There is no chain-usdc.ts any more. It wrapped MockUSDC's
+// `adminTransfer`, which real USDG does not implement — we hold no
+// privileged role on a Paxos-issued token. Value moves through
+// TeamFootyMarket, where the buyer approves the market and the
+// contract pulls and splits payment atomically with the card leg.
 //   chain-rewards.ts — TeamFootyRewardsPool settle/claim/read
 
 import { createWalletClient, createPublicClient, http } from "viem"
@@ -122,8 +127,7 @@ export function getPublicClient() {
 // Existing callers import from "@/lib/chain" directly — keep that
 // working without sweeping every import site by re-exporting here.
 
-export { transferUsdg } from "./chain-usdc"
-export { transferCard, mintCardToUser, mintCardsForUser, transferCardsBatch } from "./chain-cards"
+export { mintCardToUser, mintCardsForUser } from "./chain-cards"
 export {
   simulateClaim,
   settleRewardsCycle,

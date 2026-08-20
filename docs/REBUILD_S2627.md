@@ -74,6 +74,20 @@ Two lineup comps plus league-scoped stat comps.
   per-league instancing from that line is **superseded** — there is
   one unified league comp.
 
+### Carlo's Stoicism entry requirement
+
+To enter Carlo's Stoicism you must be able to **field a full XI of
+players whose clubs are in the UCL**. That is the gate — no separate
+ticket or entry fee.
+
+This makes the UCL Booster the practical on-ramp to the comp without
+making it a formal paywall: you *can* assemble a UCL XI from the open
+market, it's just slower and probably dearer than buying the booster.
+
+Cards need a **UCL marker** in the UI so users can see at a glance
+what's eligible. Important: **derive it, don't stamp it** — see the
+blast-radius note.
+
 ### Private leagues
 
 - Create a league with friends, play for nothing or **stake
@@ -90,6 +104,8 @@ already holding a wallet and ETH, looking for a new game to make
 money on. This is a positioning decision with teeth:
 
 - **Nothing is free.** Every pack is paid. Cheap, but paid.
+- **The funnel is buy a pack -> build squad -> play -> trade
+  player NFTs on the market.** No free-claim step at any point.
 - **The crypto layer stops being invisible.** The WC build's stated
   thesis (README: *"the crypto layer is invisible by design"*) is
   inverted. For this audience, on-chain provenance is a selling
@@ -102,12 +118,17 @@ money on. This is a positioning decision with teeth:
 
 Three SKUs replace the WC lineup. All paid.
 
-| Pack | Contents | Cadence | Supply |
-|---|---|---|---|
-| **Starter Pack** | 11 cards, all positions | Once per user | — |
-| **UCL Booster** | TBD | Once per user | TBD |
-| **Transfer Booster** | 4 cards, all positions | 1 per user per week, Thursdays | ~10% of active users, rounded |
+| Pack | Contents | Pool | Cadence | Supply |
+|---|---|---|---|---|
+| **Starter Pack** | 11 cards, all positions | Released pool | Once per user | — |
+| **UCL Booster** | 11 cards, all positions | UCL-club players only | Once per user | TBD |
+| **Transfer Booster** | 4 cards, all positions | Released pool + new entrants | 1 per user per week, Thursdays | ~10% of active users, rounded |
 
+- **Pull rates are the same across all three SKUs** — the existing
+  World Class 2% / Elite 8% / First Team 25% / Squad 65%. The UCL
+  Booster's premium comes entirely from its *pool*, not its odds: UCL
+  squads skew high-rated, so identical odds over a stronger pool
+  yields a stronger pack.
 - **Starter Pack** keeps the existing composition rules: guarantee one
   of each position, fill the rest by rank-weighted roll, rebalance
   toward a valid formation.
@@ -118,6 +139,31 @@ Three SKUs replace the WC lineup. All paid.
 - **Transfer Booster supply** is capped weekly at roughly 10% of
   active users, rounded to the nearest 10 or 100. Exactness isn't the
   point — scarcity is.
+
+### Player pool is a drip, not a dump
+
+**Not every player is available at launch.** The opening pool is
+limited — roughly 200 players spanning all rank classes. The rest are
+introduced over time **via Transfer Boosters**, which is what makes
+the name literal: boosters are how new players enter circulation, the
+way a transfer window is how new players enter a league.
+
+This is a supply mechanic, not just content scheduling, and it has
+teeth — see the blast-radius entry on pack generation.
+
+### Forge tickets — greyed out, not shipping day one
+
+Tickets stay visible in `/shop` as a coming-attraction row, but are
+presentational only: dimmed art under a Lock badge, **no price, no
+Buy button**.
+
+Price is deliberately absent rather than TBD. Tickets were priced in
+$TF, which is being removed; showing a stale figure would promise a
+currency that no longer exists.
+
+Shipped — see `src/components/shop/ticket-section.tsx`. The
+server-side purchase path (`src/lib/tickets.ts`, `/api/tf/tickets`)
+is now unreachable from the UI and goes with the $TF sweep.
 
 ---
 
@@ -219,24 +265,59 @@ Recurring cycles hit the `H1` limitation in `REWARDS_POOL.md` —
 cycle N-1's unclaimed funds. Must be a requirement of the contract
 rewrite, not a later patch.
 
-### Pack generation needs per-SKU config
+### Pack generation needs per-SKU config, and a released-pool concept
 
 `generatePack()` (`src/lib/pack-generator.ts`) hardcodes
 `while (selectedPlayers.length < 11)`, guarantees one of each of the
 four positions, then rebalances toward 1-3-3-1. It generates exactly
-one kind of pack.
+one kind of pack from exactly one pool.
 
-Three SKUs with different sizes and pools means it needs a per-SKU
-config — size, player pool, pull rates, guarantees, constraints —
-rather than a size argument.
+Three things break that:
 
-The 4-card Transfer Booster is the easy case: 4 cards / all positions
-lands exactly on the four existing positional guarantees, so
-composition is deterministic and only rank rolls.
+1. **Per-SKU config.** Size, pool, guarantees and constraints differ
+   per pack. Needs a config object per SKU, not a size argument. The
+   4-card Transfer Booster is the easy case — it lands exactly on the
+   four existing positional guarantees.
+2. **The pool is time-varying.** `RANK_POOLS` is built **once at
+   module load** from `ALL_PLAYERS`. With a ~200-player launch pool
+   that grows as Transfer Boosters introduce entrants, the released
+   set becomes runtime state — a DB-backed "released" flag or release
+   wave, not a module constant. This is the biggest single change to
+   the generator.
+3. **The UCL Booster draws from a filtered pool** (players at UCL
+   clubs) rather than the full released set, so pool selection has to
+   be a parameter too.
 
 Also: the `max 2 per nationality` constraint is WC logic. For club
 season the analogue is presumably max-per-club — or it may not apply
 at all.
+
+**Supply math needs modelling before launch.** At a 2% World Class
+pull rate over a ~200-player pool, the World Class tier is a very
+small number of distinct players. Combined with per-player max supply
+(`registerPlayers(tokenIds, supplies)` on-chain), that determines
+whether top cards are pleasantly scarce or unobtainable. Worth
+simulating rather than guessing — `pack-generator.spec.ts` already
+exists as a place to put it.
+
+**On-chain registration becomes staged.** `registerPlayers` sets max
+supply per tokenId. A drip means registering in waves as players are
+released, not one bulk call at deploy.
+
+### Derive the UCL marker, never stamp it
+
+Carlo's Stoicism eligibility is "the player's club is in the UCL".
+That is **not a stable property of a card** — clubs get eliminated,
+players transfer mid-season, and the UCL participant list changes
+every year.
+
+If a `UCL` tag is written onto the card at mint time it goes stale
+and starts lying to users about what they can field.
+
+Derive it at render time instead. `isCardEligibleIn` already computes
+exactly this (`player.clubId in competition.participatingClubs` for
+`continental`), so the marker is a display concern reading current
+state — same helper, no new column.
 
 ### All-paid inverts the onboarding funnel
 
@@ -305,27 +386,36 @@ Carlo's both work off the existing helper unchanged.
 
 ## 4. Open questions
 
-### UCL Booster — the live one
+### Transfer Booster draw semantics
 
-Three parts, the third being the substantive one:
+Transfer Boosters are how new players enter circulation. Open
+question is what they actually roll against:
 
-1. **Card count?**
-2. **Pull rates** — the standard 2% / 8% / 25% / 65%, or better?
-3. **Which player pool does it draw from?** A pack restricted to
-   players at the ~36 UCL clubs is inherently more valuable than a
-   normal pack *even at identical pull rates*, because UCL squads
-   skew high-rated. So: narrow premium pool, or a normally-sourced
-   pack that's merely themed and timed to the UCL?
+- **Only newly-released players** — the booster is "get the new
+  signings", tightly thematic, but a late joiner can never pull an
+  early-release star from a pack.
+- **The full released pool, with new entrants weighted up** — the
+  booster is "mostly new signings, with a chance at anyone",
+  friendlier to late joiners.
 
-Follow-on: does owning UCL-booster cards effectively gate competitive
-entry to Carlo's Stoicism? If yes it's a must-buy and prices itself;
-if it's cosmetic theming it won't sell to this audience.
+Second option looks better for retention, but it's a product call.
+
+### Release cadence for the drip
+
+How many players enter per wave, and on what schedule? Tied to the
+Thursday booster drop, or independent? Does a real-world transfer
+window map onto a bigger wave?
 
 ### Everything else
 
 - **Pack pricing** across all three SKUs, in ETH.
+- **UCL Booster supply cap** — capped like the Transfer Booster, or
+  open?
 - **"Active user" definition + snapshot timing** for the Transfer
-  Booster supply cap.
+  Booster supply cap. (Mechanism itself is settled — we design for
+  the weekly buy.)
+- **Launch pool composition** — ~200 players across all classes, but
+  how many at each rank? Drives the scarcity math above.
 - **Card prices in ETH or a stable?** ETH-denominated listings swing
   with ETH. Less of a problem for a degen audience than a mainstream
   one — they're used to it — but it still affects how floors and

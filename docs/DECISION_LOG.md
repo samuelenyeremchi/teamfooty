@@ -641,3 +641,72 @@ Both well under the 24,576-byte limit.
 in this repo and no local chain to deploy against, so the contracts are
 compile-checked and reasoned about, **not tested**. They need a proper
 test suite and an audit before they hold real money.
+
+## 43. Pack-purchase uniqueness lives in partial unique indexes
+
+Migration 073 enforces "one Starter per account", "one UCL Pack per
+account" and "one Transfer Booster per user per week" with partial
+unique indexes, not application checks.
+
+**Why:** an application-level check reads then writes, and two
+concurrent requests both pass the read. A unique index is the only
+version of the rule that holds under load — and these guard money now.
+
+Refunded rows are excluded from the indexes, so a refund genuinely
+frees the slot rather than permanently burning the user's one shot.
+
+**REVERSAL COST:** low, but requires a migration.
+
+## 44. Booster slots are reserved before payment, and released on failure
+
+`claim_booster_slot` row-locks the week, inserts a `pending` purchase
+and increments `claimed`. `release_booster_slot` reverses it.
+
+**Why reserve first:** the alternative is taking payment and then
+discovering the drop sold out, which means refunding a stranger.
+Reserving first means the worst case is a held slot, not a debited
+buyer.
+
+**Why the release path exists:** without it, every abandoned checkout
+permanently shrinks a scarce drop. The cap is small by design, so
+leaking slots would be visible within a week.
+
+The `claimed <= total_supply` CHECK makes overselling a constraint
+violation rather than a silent overshoot — if the lock is ever bypassed,
+it fails loudly.
+
+**REVERSAL COST:** low.
+
+## 45. Week keys are ISO-8601, computed in UTC
+
+`weekKey()` returns `"2026-W34"`. Sortable, readable, and UTC-only.
+
+**Why UTC matters here specifically:** the per-user-per-week unique
+index is only as good as the week boundary. If the key were computed in
+local time, someone in Auckland and someone in Los Angeles would
+disagree about which week a purchase belongs to — and a user could buy
+twice by changing timezone.
+
+Proper ISO rules (weeks start Monday, belong to the year containing
+their Thursday) are preserved rather than approximated. A naive
+implementation gets the New Year boundary wrong, which is exactly the
+window where someone could buy two boosters in one real week. Spec
+covers it.
+
+**REVERSAL COST:** trivial, but changing the format orphans existing
+`week_key` rows.
+
+## 46. `player_releases` empty means "everything released"
+
+An empty table is the documented "release tracking not configured"
+state, matching `filterPoolForSku`'s `releasedPlayerIds: null`.
+
+**Why not fail closed:** unlike `participating_clubs` (where failing
+open would silently score all of Europe), an unconfigured release table
+just means the pre-drip behaviour — every seeded player available. That
+is the correct dev and pre-launch state, and it keeps demo mode working.
+
+Once *any* row exists, only listed players appear in packs. Documented
+on the table so the transition isn't a surprise.
+
+**REVERSAL COST:** n/a.

@@ -8,9 +8,59 @@ doc captures what we're keeping, what we're cutting, and what's still
 open — so the WC-era docs (`WC_BUILD_PLAN.md`, `ROADMAP.md`,
 `REWARDS_POOL.md`) can be read as history rather than plan.
 
-**Status:** decisions being gathered. Nothing below is implemented yet.
-Where a decision has knock-on effects in code, the affected files are
-named so scoping doesn't have to be re-derived later.
+**Status:** most of this is now built. See *Build state* below for what
+landed, what is wired but not fed, and what is still open. Calls made
+during the build without sign-off are in `docs/DECISION_LOG.md`.
+
+---
+
+## 0. Build state
+
+Verified after each change: `tsc --noEmit` clean, `eslint` 0 errors,
+163 tests passing, `next build` compiles and type-checks.
+
+### Landed
+
+| Area | State |
+|---|---|
+| **Chain** | Robinhood Chain mainnet/testnet, `ACTIVE_CHAIN` selector, explorer helpers, Privy wired with the chain + sponsorship notes |
+| **Currency** | USDG throughout; `mintMockUsdc` deleted, faucet retired (410) |
+| **Fee** | 10% split 90/10, live in constants and enforced on-chain |
+| **$TF** | Removed. Points ledger replaces it (migration 071) |
+| **Competitions** | Pep's, Carlo's + 4 stat comps; Sergio's/Luka's/Juninho's parked (migration 072) |
+| **Scoring** | Shared lineup scorer, per-comp stage weights, `league` stage |
+| **Packs** | Per-SKU generation, runtime candidate pool, refuse-don't-widen filters |
+| **Cards** | Ratings and stat grid off the face; class tier everywhere |
+| **Contracts** | `adminTransfer` deleted; `TeamFootyMarket` escrow written and compiling |
+
+### Wired but not fed
+
+These have their seam built and tested, but nothing populates their
+inputs yet. **Each is a blocker for taking real money.**
+
+- **Pack pool filtering.** `/api/pack` passes the "tracking not
+  configured" inputs, so packs draw from the whole roster — no release
+  waves, no sold-out exclusion. There is no release table and on-chain
+  supply isn't read back.
+- **Marketplace settlement.** `settlement.ts` still calls
+  `adminTransfer`, which no longer exists on the cards contract and
+  never existed on USDG. It must be repointed at `TeamFootyMarket`
+  before the marketplace can settle at all.
+- **Pack purchase.** `/api/pack` still issues a pack without taking
+  payment. The all-paid decision isn't enforced anywhere yet.
+- **Weekly booster cap.** The supply maths exists in `packs.ts`; the
+  concurrency-safe purchase path does not.
+
+### Not started
+
+- Onboarding rebuilt around fund-then-buy
+- Private league UI
+- Roster ingest for the top-5 clubs (`participating_clubs` is empty, so
+  nothing scores until it runs)
+- Solidity test suite — the contracts are compile-checked and reasoned
+  about, **not tested**
+
+---
 
 ---
 

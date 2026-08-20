@@ -33,7 +33,8 @@ named so scoping doesn't have to be re-derived later.
   lending asset behind Robinhood Earn). Pack prices, card listings,
   the marketplace fee and the rewards pool are all USDG-denominated,
   so card values don't move with ETH.
-- **Gas is ETH**, paid by users. See the gas note below.
+- **Gas is ETH under the hood, but sponsored** — users never hold
+  it. See Wallets + gas below.
 - No DB-brokered play money — real balances, real settlement.
 
 **Why USDG over native ETH, beyond price stability:** it keeps
@@ -56,32 +57,52 @@ qualifies, ETH isn't in the category at all.
 
 ### Wallets + gas
 
-- **No gas sponsoring.** Users pay their own gas.
+- **Gas is sponsored** via Privy plus an ERC-4337 paymaster. Users
+  transact holding USDG alone.
 - **Privy stays** for auth and embedded wallets — it's the right
   onboarding surface.
 - Users must be able to **connect an external wallet** *or* fund
   their in-app Privy wallet.
-- **Two assets are needed:** USDG to buy and trade, ETH for gas.
+- **Users hold USDG only. Gas is sponsored.**
 
-**No general gas sponsoring.** For a crypto-native audience on an
-Orbit L2 — where gas is fractions of a cent — holding a few dollars
-of ETH is table stakes, and a paymaster means owning an ERC-4337
-stack (EntryPoint + bundler, availability on Robinhood Chain
-unverified) that the pivot away from sponsoring was meant to avoid.
+**Gas sponsoring is on.** Robinhood Chain has first-class ERC-4337
+support, powered by Alchemy with ZeroDev as an alternative, and Privy
+ships native gas sponsorship configured from its dashboard — register
+a paymaster URL and it sponsors automatically. Both Alchemy and
+ZeroDev are supported Privy smart-wallet providers, so this is
+configuration plus a funded paymaster, not infrastructure to own.
 
-**One exception worth building: the first purchase.** A new user
-arriving with only USDG cannot buy a Starter Pack, and that is the
-most fragile step in an all-paid funnel. Cheapest fix is a **small
-one-time ETH drip on signup** (~$0.50 — thousands of L2 transactions).
-The one-time faucet machinery from migration 023 already exists; it
-changes from $100 of play money to a gas drip rather than being
-deleted.
+**Use EIP-7702, which Robinhood Chain also supports.** It lets an
+existing EOA delegate to smart-contract code, so users get
+sponsorship, batching and session keys **without migrating to a new
+address**. That matters specifically here because cards are held
+per-address: classic 4337 would give every user a smart-account
+address distinct from their EOA, producing exactly the "which address
+holds my cards?" confusion that external wallets would make worse.
+7702 avoids it.
 
-Fully-gasless alternative if the drip proves insufficient: EIP-2612
-`permit` plus a relayer — the user signs the authorisation so custody
-is unaffected, the operator broadcasts and pays gas. Lighter than
-4337, but **requires verifying USDG implements `permit`**; not all
-Paxos tokens do.
+Consequences:
+
+- **No two-asset requirement.** Users need USDG and nothing else,
+  which removes the sharpest edge in an all-paid funnel (a new user
+  arriving with only USDG being unable to buy their first pack).
+- **No ETH drip needed.** An earlier draft of this doc proposed
+  repurposing migration 023's faucet as a small gas drip; sponsorship
+  supersedes it. The faucet stays dead code.
+- **EIP-2612 `permit` is no longer needed** as a gasless fallback, so
+  whether USDG implements it stops being a blocker.
+
+Two operational caveats:
+
+- **Scope the gas policy to actions that cost the user money** —
+  buying packs, trading. Sponsored gas on a free action is farmable.
+  Alchemy gas policies support per-user caps and rate limits; the
+  point is configuring them deliberately rather than sponsoring
+  everything.
+- **The paymaster needs funding and monitoring.** Gas moves from the
+  user to us. Trivial in amount on an L2, but an empty paymaster
+  silently breaks checkout. `OPERATIONS_RUNBOOK.md` already has an
+  "admin wallet runs out of gas" playbook that generalises to this.
 
 ### Competition structure
 
@@ -700,9 +721,6 @@ window map onto a bigger wave?
   there may be no headroom to mint a World Class result once those
   copies exist. Needs a rule — reserved supply, burned-headroom only,
   or restricted output classes.
-- **Does USDG implement EIP-2612 `permit`?** Determines whether a
-  gasless first-purchase relay is available as a fallback to the ETH
-  drip. Needs verifying against the deployed contract.
 - **"Active user" definition + snapshot timing** for the weekly
   Transfer Booster cap.
 - **Streaks + achievements** — cut, or repointed to points now that

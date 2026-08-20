@@ -56,9 +56,13 @@ const PACKS = {
 const WEEKS_PER_SEASON = 38
 const BOOSTER_WIN_RATE = 0.10
 
-/** Marketplace fee on secondary trades. Currently routed 100% to the
- *  rewards pool — see the note this script prints at the end. */
-const MARKETPLACE_FEE = 0.05
+/** Marketplace fee on secondary trades, and how it splits.
+ *  The seller bears it: buyer pays the list price, seller receives
+ *  price x (1 - fee), the fee is routed on from the buyer's payment. */
+const MARKETPLACE_FEE = 0.10
+/** Share of the fee that goes to the rewards pool. The remainder is
+ *  operator revenue. 0.90 => pool gets 9% of trade value, operator 1%. */
+const POOL_SHARE_OF_FEE = 0.90
 
 /** Growth steps we're designing against. */
 const GROWTH_STEPS = [100, 500, 1_000, 5_000, 10_000]
@@ -157,26 +161,54 @@ for (const users of GROWTH_STEPS) {
   )
 }
 
-console.log("\n6. REWARDS POOL FROM MARKETPLACE FEES (per season)")
+console.log("\n6. SECONDARY MARKET + FEE SPLIT (per season)")
 console.log(
   `   Assumes each card changes hands ${CARD_TURNOVER_PER_SEASON}x/season` +
   ` at ${AVG_SALE_ETH} ETH avg.`,
 )
-console.log(`   ${"users".padStart(7)}${"volume ETH".padStart(12)}${"fees ETH".padStart(11)}${"pool USD".padStart(11)}`)
+console.log(
+  `   Fee ${(MARKETPLACE_FEE * 100).toFixed(0)}% split` +
+  ` ${(POOL_SHARE_OF_FEE * 100).toFixed(0)}/${((1 - POOL_SHARE_OF_FEE) * 100).toFixed(0)}` +
+  ` pool/operator = ${(MARKETPLACE_FEE * POOL_SHARE_OF_FEE * 100).toFixed(1)}% pool,` +
+  ` ${(MARKETPLACE_FEE * (1 - POOL_SHARE_OF_FEE) * 100).toFixed(1)}% operator of trade value.\n`,
+)
+console.log(`   ${"users".padStart(7)}${"volume".padStart(11)}${"pool".padStart(11)}${"operator".padStart(11)}`)
 for (const users of GROWTH_STEPS) {
   const volume = users * cardsPerUser * CARD_TURNOVER_PER_SEASON * AVG_SALE_ETH
   const fees = volume * MARKETPLACE_FEE
   console.log(
-    `   ${n(users).padStart(7)}${volume.toFixed(1).padStart(12)}` +
-    `${fees.toFixed(2).padStart(11)}${usd(fees).padStart(11)}`,
+    `   ${n(users).padStart(7)}${usd(volume).padStart(11)}` +
+    `${usd(fees * POOL_SHARE_OF_FEE).padStart(11)}${usd(fees * (1 - POOL_SHARE_OF_FEE)).padStart(11)}`,
   )
 }
 
-console.log("\n7. NOTE ON OPERATOR REVENUE")
-console.log(`   The ${(MARKETPLACE_FEE * 100).toFixed(0)}% marketplace fee currently routes 100% to the`)
-console.log("   rewards pool (REWARDS_FEE_SHARE = 1 in src/lib/utils.ts).")
-console.log("   That split existed to keep the operator out of pool-betting")
-console.log("   territory under the old $TF framing. With that constraint")
-console.log("   gone, primary pack sales are the ONLY operator revenue —")
-console.log("   and starter/UCL packs are once-per-user, so recurring")
-console.log("   revenue is boosters alone. Worth revisiting the split.\n")
+console.log("\n7. FEE-RATE SENSITIVITY")
+console.log("   Higher fee takes more per trade but suppresses trading.")
+console.log("   Break-even: a 10% fee matches 5% only if volume holds")
+console.log("   above half. Below that, 5% raises more for both sides.\n")
+console.log(`   ${"fee".padStart(6)}${"volume held".padStart(13)}${"pool".padStart(11)}${"operator".padStart(11)}`)
+const baseVolume = 1_000 * cardsPerUser * CARD_TURNOVER_PER_SEASON * AVG_SALE_ETH
+for (const [fee, held] of [[0.05, 1.0], [0.10, 1.0], [0.10, 0.7], [0.10, 0.5], [0.10, 0.35]] as const) {
+  const v = baseVolume * held
+  const f = v * fee
+  console.log(
+    `   ${(fee * 100).toFixed(0).padStart(5)}%${`${(held * 100).toFixed(0)}%`.padStart(13)}` +
+    `${usd(f * POOL_SHARE_OF_FEE).padStart(11)}${usd(f * (1 - POOL_SHARE_OF_FEE)).padStart(11)}`,
+  )
+}
+console.log("   (at 1,000 users; 'volume held' = fraction of 5%-fee volume)")
+
+console.log("\n8. POOL BOOTSTRAP FROM PACK SALES")
+console.log("   Season 1 has no secondary market to speak of, so the pool")
+console.log("   starts near empty. Diverting pack revenue seeds it.\n")
+console.log(`   ${"users".padStart(7)}${"fees only".padStart(12)}${"+10% packs".padStart(12)}${"+25% packs".padStart(12)}`)
+for (const users of GROWTH_STEPS) {
+  const volume = users * cardsPerUser * CARD_TURNOVER_PER_SEASON * AVG_SALE_ETH
+  const feePool = volume * MARKETPLACE_FEE * POOL_SHARE_OF_FEE
+  const packRev = users * ethPerUser
+  console.log(
+    `   ${n(users).padStart(7)}${usd(feePool).padStart(12)}` +
+    `${usd(feePool + packRev * 0.10).padStart(12)}${usd(feePool + packRev * 0.25).padStart(12)}`,
+  )
+}
+console.log("")

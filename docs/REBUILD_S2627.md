@@ -295,6 +295,55 @@ move is to let World Class become the genuinely scarce tier rather
 than inflate it, and treat early-user access to WC cards as a real
 historical advantage rather than an engineered one.
 
+### Marketplace fee — 10%, split 90/10
+
+**10% fee on every secondary trade. 90% to the rewards pool, 10% to
+the operator** — so 9% of trade value funds rewards and 1% is
+operator revenue.
+
+The **seller bears it**: buyer pays the list price, seller receives
+90%, and the fee is routed on out of the buyer's payment. Same
+incidence as the current code, just at a higher rate.
+
+This replaces the old 5%-entirely-to-pool split, which existed to
+keep the operator clear of pool-betting exposure under the $TF
+framing rather than for any product reason.
+
+At 1,000 users on the volume assumptions in `model-economy.ts`:
+**~$13,400 to the pool, ~$1,500 to the operator** per season. At
+10,000 users: ~$134,000 and ~$14,900.
+
+**Worth watching:** a 10% fee only beats a 5% one if trading volume
+holds above half what it would have been — doubling the round-trip
+cost is a real damper on flipping, and the category norm (Sorare,
+MFL, Top Shot) is 5%. The model prints a sensitivity table so this
+can be checked against real volume once there is some. If volume
+comes in thin, the fee is the first dial to reach for.
+
+**Contract implication.** The split has to live in the escrow
+contract, and it should be **owner-settable but hard-capped** — a
+`require(feeBps <= MAX_FEE_BPS)` with the maximum immutable at
+deploy. That leaves room to tune the rate down while making it
+impossible to raise it beyond a number users can verify up front.
+For an audience that reads contracts, an uncapped mutable fee reads
+as rug risk.
+
+### Pool bootstrapping from pack sales
+
+Season 1 has no meaningful secondary market — the pool starts near
+empty, and a reward pool worth $1,300 at 100 users isn't a draw.
+Diverting a slice of pack revenue into the pool at launch is on the
+table (not yet decided).
+
+| Users | Fees only | +10% of packs | +25% of packs |
+|---|---|---|---|
+| 100 | ~$1,300 | ~$1,600 | ~$1,900 |
+| 1,000 | ~$13,400 | ~$15,500 | ~$18,700 |
+| 10,000 | ~$134,000 | ~$155,000 | ~$187,000 |
+
+The relative lift shrinks as secondary volume grows, which is the
+right shape: it matters most exactly when the pool is weakest.
+
 ### Revenue shape
 
 At the placeholder prices, per user per season: **~37 cards for
@@ -587,13 +636,6 @@ window map onto a bigger wave?
   there may be no headroom to mint a World Class result once those
   copies exist. Needs a rule — reserved supply, burned-headroom only,
   or restricted output classes.
-- **Does the operator take a cut of the marketplace fee?** The 5% fee
-  currently routes **100%** to the rewards pool
-  (`REWARDS_FEE_SHARE = 1`). That split existed purely to keep the
-  operator out of pool-betting territory under the old $TF framing —
-  a constraint that no longer applies. As it stands, primary pack
-  sales are the only operator revenue, and two of the three SKUs are
-  once-per-user. This is the biggest open commercial question.
 - **"Active user" definition + snapshot timing** for the weekly
   Transfer Booster cap.
 - **Card prices in ETH or a stable?** ETH-denominated listings swing

@@ -83,15 +83,41 @@ Two lineup comps plus league-scoped stat comps.
   `league_trades`, plus a freeform `payout_rules JSONB`). No UI
   exists — every route returns 200 and nothing renders.
 
+### Audience + pricing posture
+
+**Target market is crypto users and degens, not normies.** People
+already holding a wallet and ETH, looking for a new game to make
+money on. This is a positioning decision with teeth:
+
+- **Nothing is free.** Every pack is paid. Cheap, but paid.
+- **The crypto layer stops being invisible.** The WC build's stated
+  thesis (README: *"the crypto layer is invisible by design"*) is
+  inverted. For this audience, on-chain provenance is a selling
+  point — tx hashes, contract links, mint numbers and wallet
+  addresses become things to surface, not hide.
+- Scarcity mechanics (supply caps, weekly drops, race-to-buy) are
+  features for this audience rather than friction.
+
 ### Packs (`/shop`)
 
-Three SKUs replace the WC lineup:
+Three SKUs replace the WC lineup. All paid.
 
-| Pack | Contents | Cadence |
-|---|---|---|
-| **Starter Pack** | 11 cards | Once per user |
-| **UCL Booster** | TBD | Once per user |
-| **Transfer Booster** | 3 cards (mini-pack) | Weekly — likely Thursdays |
+| Pack | Contents | Cadence | Supply |
+|---|---|---|---|
+| **Starter Pack** | 11 cards, all positions | Once per user | — |
+| **UCL Booster** | TBD | Once per user | TBD |
+| **Transfer Booster** | 4 cards, all positions | 1 per user per week, Thursdays | ~10% of active users, rounded |
+
+- **Starter Pack** keeps the existing composition rules: guarantee one
+  of each position, fill the rest by rank-weighted roll, rebalance
+  toward a valid formation.
+- **Transfer Booster** at 4 cards / all positions maps *exactly* onto
+  the four positional guarantees `generatePack()` already enforces —
+  composition is deterministic (1 GK, 1 DEF, 1 MID, 1 FWD) and only
+  rank rolls. This is why 4 was the right number and 3 was not.
+- **Transfer Booster supply** is capped weekly at roughly 10% of
+  active users, rounded to the nearest 10 or 100. Exactness isn't the
+  point — scarcity is.
 
 ---
 
@@ -193,18 +219,61 @@ Recurring cycles hit the `H1` limitation in `REWARDS_POOL.md` —
 cycle N-1's unclaimed funds. Must be a requirement of the contract
 rewrite, not a later patch.
 
-### Pack generation is hardcoded to 11
+### Pack generation needs per-SKU config
 
 `generatePack()` (`src/lib/pack-generator.ts`) hardcodes
 `while (selectedPlayers.length < 11)`, guarantees one of each of the
-four positions, then rebalances toward 1-3-3-1. A 3-card Transfer
-Booster **cannot** satisfy four positional guarantees. This needs a
-per-SKU config (size, guarantees, pull rates, constraints), not a
-size parameter.
+four positions, then rebalances toward 1-3-3-1. It generates exactly
+one kind of pack.
+
+Three SKUs with different sizes and pools means it needs a per-SKU
+config — size, player pool, pull rates, guarantees, constraints —
+rather than a size argument.
+
+The 4-card Transfer Booster is the easy case: 4 cards / all positions
+lands exactly on the four existing positional guarantees, so
+composition is deterministic and only rank rolls.
 
 Also: the `max 2 per nationality` constraint is WC logic. For club
 season the analogue is presumably max-per-club — or it may not apply
 at all.
+
+### All-paid inverts the onboarding funnel
+
+The current funnel assumes free entry: sign up -> free pack -> build
+squad -> play, backed by a $100 play-money faucet
+(`FAUCET_AMOUNT` in `utils.ts`, one-time faucet in migration 023) and
+an onboarding coach-mark sequence built around it.
+
+With no free pack, a user must fund a wallet with ETH **before they
+have anything at all**. For the target audience that's acceptable —
+they arrive with wallets and ETH — but:
+
+- The faucet and its migration become dead code.
+- `src/components/onboarding/` needs rebuilding around a
+  fund-then-buy first run, not claim-then-play.
+- First-run drop-off moves from "did they claim?" to "did they fund?",
+  which is a much harder step. Worth instrumenting from day one.
+
+### Weekly capped supply is a concurrency problem with money attached
+
+The Transfer Booster's ~10%-of-active-users weekly cap means a fixed
+number of packs available at a known moment. If the cap is 340 and
+2,000 users hit buy in the same second, naive check-then-write
+oversells — and with real ETH, overselling means refunds rather than
+adjusting a number.
+
+Needs atomic supply decrement: a Postgres RPC with `SELECT ... FOR
+UPDATE` on a per-week supply row (same pattern `execute_card_purchase`
+already uses for card rows), or supply enforced on-chain in the pack
+contract. Decide which layer owns it before building the buy flow.
+
+Two definitions this depends on:
+
+- **What counts as an "active user"** for the 10% calculation —
+  logged in within N days, holds cards, or entered a comp this week?
+- **When the snapshot is taken** — presumably at drop time each
+  Thursday, fixing that week's supply.
 
 ### Player data needs a full reseed
 
@@ -236,17 +305,31 @@ Carlo's both work off the existing helper unchanged.
 
 ## 4. Open questions
 
-- **Starter Pack: free or paid?** It was a free one-time claim during
-  WC. "Buyable once" implies paid now — needs confirming, and if paid,
-  priced in what.
-- **Pack pricing** across all three SKUs, given ETH denomination.
-- **UCL Booster contents** — card count and pull rates.
-- **Transfer Booster cadence mechanics** — one purchase per user per
-  week, or a purchase window that opens Thursdays? Does an unused week
-  accrue?
+### UCL Booster — the live one
+
+Three parts, the third being the substantive one:
+
+1. **Card count?**
+2. **Pull rates** — the standard 2% / 8% / 25% / 65%, or better?
+3. **Which player pool does it draw from?** A pack restricted to
+   players at the ~36 UCL clubs is inherently more valuable than a
+   normal pack *even at identical pull rates*, because UCL squads
+   skew high-rated. So: narrow premium pool, or a normally-sourced
+   pack that's merely themed and timed to the UCL?
+
+Follow-on: does owning UCL-booster cards effectively gate competitive
+entry to Carlo's Stoicism? If yes it's a must-buy and prices itself;
+if it's cosmetic theming it won't sell to this audience.
+
+### Everything else
+
+- **Pack pricing** across all three SKUs, in ETH.
+- **"Active user" definition + snapshot timing** for the Transfer
+  Booster supply cap.
 - **Card prices in ETH or a stable?** ETH-denominated listings swing
-  with ETH, which is rough when users anchor on "this card is worth
-  $80."
+  with ETH. Less of a problem for a degen audience than a mainstream
+  one — they're used to it — but it still affects how floors and
+  P&L get displayed.
 - **Which domestic league** is the unified league — EPL only, or
   top-5 merged into one table? Drives eligibility, fixture ingest and
   data cost.

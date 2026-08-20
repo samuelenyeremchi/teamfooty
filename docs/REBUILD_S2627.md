@@ -17,7 +17,7 @@ during the build without sign-off are in `docs/DECISION_LOG.md`.
 ## 0. Build state
 
 Verified after each change: `tsc --noEmit` clean, `eslint` 0 errors,
-163 tests passing, `next build` compiles and type-checks.
+174 tests passing, `next build` compiles and type-checks.
 
 ### Landed
 
@@ -48,8 +48,8 @@ inputs yet. **Each is a blocker for taking real money.**
   before the marketplace can settle at all.
 - **Pack purchase.** `/api/pack` still issues a pack without taking
   payment. The all-paid decision isn't enforced anywhere yet.
-- **Weekly booster cap.** The supply maths exists in `packs.ts`; the
-  concurrency-safe purchase path does not.
+- **Weekly booster cap.** Schema and the concurrency-safe RPCs landed
+  (migration 073); the API route that calls them has not.
 
 ### Not started
 

@@ -1,20 +1,14 @@
 // /how-to-play — three-section explainer of the TeamFooty economy.
 //
-// Public route. Doubles as documentation of the closed-loop $TF
-// model so if a regulator / journalist / curious lawyer lands here
-// the structural argument is laid out clearly: operator never pays
-// cash for outcomes; users realise cash value user-to-user via
-// the secondary marketplace; the operator takes a 5% marketplace
-// fee.
+// Public route. The plain-language version of how money and points
+// move: packs are bought in USDG, competition rewards come out of a
+// pool funded by marketplace fees, and points are a separate loyalty
+// ledger that never converts to anything.
 //
 // Three sections:
-//   1. Build & compete — squad, six comps, real-match scoring
-//   2. Earn $TF        — closed-loop currency, what it buys
-//   3. Trade & cash out — marketplace = the user cash exit
-//
-// Style: marketing-clean but legally-clean. The eyebrow next to
-// each section title carries the precise structural framing
-// (e.g. "Skill-based" / "In-game currency" / "User-to-user").
+//   1. Build & compete  — squad, six comps, real-match scoring
+//   2. Earn points      — loyalty ledger, what it is and isn't
+//   3. Trade            — marketplace, fees, real ownership
 
 import type { Metadata } from "next"
 import Link from "next/link"
@@ -25,7 +19,7 @@ import { Button } from "@/components/ui/button"
 export const metadata: Metadata = {
   title: "How to play | TeamFooty",
   description:
-    "Build squads across six competitions. Earn $TF in-game currency. Trade cards on the open marketplace. Year-round fantasy football on Base L2.",
+    "Build squads across six competitions, play for a share of the USDG rewards pool, and trade player cards on the open marketplace. Year-round fantasy football on Robinhood Chain.",
 }
 
 export default function HowToPlayPage() {
@@ -42,8 +36,9 @@ export default function HowToPlayPage() {
           </h1>
           <p className="mt-3 text-text-secondary text-[14px] md:text-[15px] leading-relaxed max-w-[60ch]">
             Year-round fantasy football with tradeable cards. Build a
-            squad, win across six competitions, earn $TF, and trade
-            your collection on the open marketplace.
+            squad, compete across six competitions for a share of the
+            USDG rewards pool, and trade your collection on the open
+            marketplace.
           </p>
         </div>
       </header>
@@ -58,25 +53,26 @@ export default function HowToPlayPage() {
           Icon={Trophy}
         >
           <p>
-            Claim your free starter pack — 11 random player cards
-            minted to your wallet on Base L2. Build a squad of 8
-            starters plus 3 bench across our six concurrent
-            competitions:
+            Buy a Starter Pack for 5 USDG — 11 player cards covering
+            every position, minted to your wallet on Robinhood Chain.
+            Build a squad of 8 starters plus 3 bench across our six
+            concurrent competitions:
           </p>
           <ul className="list-disc pl-5 space-y-1.5">
-            <li><strong>Vicente&rsquo;s Patience</strong> — full lineup, captain × 1.5</li>
+            <li><strong>Pep&rsquo;s Madness</strong> — full lineup across Europe&rsquo;s top five leagues, captain × 1.5</li>
+            <li><strong>Carlo&rsquo;s Stoicism</strong> — the same lineup format, played over the UEFA Champions League</li>
             <li><strong>Cristiano&rsquo;s Verdict</strong> — pick three goalscorers</li>
-            <li><strong>Lionel&rsquo;s Vision</strong> — pick three for assists</li>
-            <li><strong>Ngolo&rsquo;s Engine</strong> — pick three for defensive actions</li>
+            <li><strong>Lionel&rsquo;s Needle</strong> — pick three for assists</li>
+            <li><strong>Ngolo&rsquo;s Shield</strong> — pick three for defensive actions</li>
             <li><strong>Thibaut&rsquo;s Wall</strong> — pick two keepers</li>
-            <li><strong>Sergio&rsquo;s Patience</strong> — pick three for clean sheets</li>
           </ul>
           <p>
-            Scoring comes from real matches in the World Cup, Premier
-            League, UEFA Champions League, and other supported
-            competitions. The same player can score for you in multiple
-            comps simultaneously — your striker in Vicente&rsquo;s
-            still counts in Cristiano&rsquo;s.
+            Scoring comes from real matches in the Premier League, La
+            Liga, Bundesliga, Serie A, Ligue 1 and the Champions
+            League. The same player can score for you in several comps
+            at once — your striker in Pep&rsquo;s still counts in
+            Cristiano&rsquo;s, and if their club is in Europe they
+            count in Carlo&rsquo;s too.
           </p>
           <p className="text-text-tertiary text-[13px]">
             Outcomes are determined by your strategic decisions —
@@ -86,46 +82,41 @@ export default function HowToPlayPage() {
           </p>
         </Step>
 
-        {/* 2. EARN $TF */}
+        {/* 2. EARN POINTS */}
         <Step
           number="02"
-          eyebrow="In-game currency"
-          title="Earn $TF"
+          eyebrow="Loyalty ledger"
+          title="Earn points"
           Icon={Coins}
         >
           <p>
-            $TF is TeamFooty&rsquo;s in-game currency. You earn it
-            through gameplay:
+            Points are how TeamFooty tracks what you&rsquo;ve done.
+            They accrue through play:
           </p>
           <ul className="list-disc pl-5 space-y-1.5">
-            <li><strong>Daily sign-in streak</strong> — 100 $TF on day one, ramping to 2,000 $TF per claim at day 30+.</li>
-            <li><strong>Achievements</strong> — first pack, first squad, first Forge combine, streak milestones, competition wins.</li>
-            <li><strong>Season rewards</strong> — top finishers in each comp split a Rewards Pool funded by marketplace fees.</li>
-            <li><strong>Forge fortune</strong> — random $TF drops when you combine cards.</li>
+            <li><strong>Daily sign-in streak</strong> — 100 points on day one, ramping to 2,000 per claim at day 30 and beyond.</li>
+            <li><strong>Achievements</strong> — first pack, first squad, first trade, streak milestones, competition finishes.</li>
+            <li><strong>Competing</strong> — points accrue as your squads score across the season.</li>
           </ul>
           <p>
-            $TF is spendable inside our Store on:
+            <strong>Points only ever go up.</strong> There is no store,
+            no spending, no conversion and no cash-out. They are a
+            record of participation, and they are deliberately kept
+            separate from the competition scores that decide rewards —
+            a login streak should never move you up a leaderboard that
+            pays out.
           </p>
-          <ul className="list-disc pl-5 space-y-1.5">
-            <li><strong>Packs</strong> — 11 random cards each.</li>
-            <li><strong>Forge tickets</strong> — Wood (1,554 $TF), Bronze (11,655 $TF), Silver (77,700 $TF). Tickets slot into Forge combines as virtual cards, matching Squad / First-Team / Elite weights.</li>
-            <li><strong>Tournament entries</strong> — competition-specific event fees.</li>
-          </ul>
-          <p>
-            The Store displays $TF at a 777:1 USD ratio for pricing —
-            buying packs at $9.99 USD is equivalent to 7,770 $TF of
-            in-Store credit. <strong>$TF is non-tradable, non-withdrawable,
-            and has no inherent cash value.</strong> You can&rsquo;t
-            convert it back to fiat through us; it&rsquo;s store
-            credit, not money.
+          <p className="text-text-tertiary text-[13px]">
+            Rewards themselves are paid in USDG, not points. See the
+            next section for where that money comes from.
           </p>
         </Step>
 
-        {/* 3. TRADE & CASH OUT */}
+        {/* 3. TRADE */}
         <Step
           number="03"
           eyebrow="User-to-user"
-          title="Trade & cash out"
+          title="Trade"
           Icon={ArrowLeftRight}
         >
           <p>
@@ -134,26 +125,23 @@ export default function HowToPlayPage() {
             or barter card-for-card with another user.
           </p>
           <ul className="list-disc pl-5 space-y-1.5">
-            <li><strong>Cash trades</strong> — buy and sell with USDC on Base. 5% Marketplace fee (paid by the seller). The fee funds each competition&rsquo;s $TF Rewards Pool.</li>
+            <li><strong>Cash trades</strong> — buy and sell in USDG. 10% marketplace fee, paid by the seller. Nine tenths of it funds the competition rewards pools; the remaining tenth is what TeamFooty earns.</li>
             <li><strong>Barter</strong> — Card-for-Card swap with no cash leg. Zero fee.</li>
             <li><strong>Offers</strong> — make or accept open offers on any listing.</li>
           </ul>
           <p>
-            <strong>This is your cash exit.</strong> TeamFooty never
-            pays you cash for competition outcomes. You realise cash
-            value the same way collectors of physical sports cards
-            always have: by selling your cards to other collectors on
-            the open market. TeamFooty&rsquo;s only fiat-equivalent
-            revenue is the 5% Marketplace fee on those user-to-user
-            trades.
+            Your cards are worth whatever another player will pay for
+            them. Sell to cash out, hold if you think a player is
+            about to have a season, or barter to fill a gap in your
+            squad without spending anything.
           </p>
           <p>
-            Cards are ERC-1155 tokens on Base. The on-chain record is
-            the source of truth for ownership. Wallets are handled
-            silently through Privy — you sign in with email, Google,
-            or Apple, and we provision and manage the wallet behind
-            the scenes. You can move your Cards to any external
-            wallet whenever you want.
+            Cards are ERC-1155 tokens on Robinhood Chain and the
+            on-chain record is the source of truth for ownership. Sign
+            in with email, Google or Apple and we provision a wallet
+            for you, or connect one you already have. Gas is sponsored,
+            so you only ever need USDG. Move your cards to any external
+            wallet whenever you want — they&rsquo;re yours.
           </p>
         </Step>
 
@@ -163,12 +151,12 @@ export default function HowToPlayPage() {
             Ready to play?
           </h2>
           <p className="text-text-secondary text-[14px] max-w-md mx-auto">
-            Claim your free starter pack and build your squad across
-            all six competitions.
+            Grab a Starter Pack and build your squad across all six
+            competitions.
           </p>
           <Link href="/shop" className="inline-block">
             <Button size="lg">
-              Claim your free pack
+              Get a Starter Pack
               <ArrowRight className="w-4 h-4" strokeWidth={2.2} />
             </Button>
           </Link>
@@ -179,8 +167,8 @@ export default function HowToPlayPage() {
           <p>
             TeamFooty is a skill-based fantasy game and digital-collectibles
             marketplace. Cards are collectibles with gameplay utility, not
-            securities or investment products. $TF is in-game currency, not
-            a token or coin.
+            securities or investment products. Points are a loyalty ledger,
+            not a token or coin.
           </p>
           <p>
             The Service is not available in every jurisdiction. See{" "}

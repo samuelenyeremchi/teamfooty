@@ -5,25 +5,25 @@
 // Sits at the top of the dashboard (above the carousel) and renders
 // the user's streak position + a "claim" CTA when today's reward
 // is available. Auto-hides for signed-out users and shrinks to a
-// passive "Day N · 1,250 $TF earned" pill on days the user has
+// passive "Day N · 1,250 pts earned" pill on days the user has
 // already claimed.
 //
 // State machine:
 //   loading      → skeleton-y placeholder
-//   claimable    → big "Claim X $TF" button + streak position
+//   claimable    → big "Claim X pts" button + streak position
 //   claimed      → quiet "Day N · come back tomorrow" pill
-//   no-streak    → "Day 1 · 100 $TF · Sign in to start" CTA (same
+//   no-streak    → "Day 1 · 100 pts · Sign in to start" CTA (same
 //                  shape as claimable for first-time users)
 //
 // The component drives its own fetch state (no parent prop drilling).
-// On successful claim, locally updates the in-store $TF balance so
+// On successful claim, locally updates the in-store points balance so
 // the sidebar re-renders without a separate roundtrip.
 
 import { useEffect, useState, useCallback } from "react"
 import { Flame, Loader2 } from "lucide-react"
 import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
-import { formatTf } from "@/lib/tf-display"
+import { formatPoints } from "@/lib/points-display"
 import { cn } from "@/lib/utils"
 
 interface StreakState {
@@ -38,19 +38,19 @@ interface StreakState {
 interface ClaimResponse {
   success: boolean
   claimed: boolean
-  tfReward: number
+  pointsReward: number
   newStreakLength: number
   newBalance?: number
   achievement?: {
     granted: boolean
     achievement: { id: string; title: string; description: string } | null
-    tfReward: number
+    pointsReward: number
   } | null
   error?: string
 }
 
 export function StreakChip() {
-  const { userId, isAuthenticated, setTfBalance } = useAppStore()
+  const { userId, isAuthenticated, setPointsBalance } = useAppStore()
   const authFetch = useAuthFetch()
   const [state, setState] = useState<StreakState | null>(null)
   const [claiming, setClaiming] = useState(false)
@@ -63,7 +63,7 @@ export function StreakChip() {
   useEffect(() => {
     if (!isAuthenticated || !userId) return
     let cancelled = false
-    authFetch(`/api/tf/streak?userId=${encodeURIComponent(userId)}`)
+    authFetch(`/api/points/streak?userId=${encodeURIComponent(userId)}`)
       .then((r) => r.json())
       .then((d: StreakState) => {
         // Guard against error-shape responses ({ error: "..." } from
@@ -82,7 +82,7 @@ export function StreakChip() {
     if (!userId || claiming) return
     setClaiming(true)
     try {
-      const res = await authFetch("/api/tf/streak", {
+      const res = await authFetch("/api/points/streak", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId }),
@@ -94,9 +94,9 @@ export function StreakChip() {
       }
       setRecentClaim(data)
       // Push new balance into the store immediately so the sidebar
-      // updates without a separate /api/tf round-trip.
+      // updates without a separate /api/points round-trip.
       if (typeof data.newBalance === "number") {
-        setTfBalance(data.newBalance)
+        setPointsBalance(data.newBalance)
       }
       // Refresh local state so the chip flips to the claimed view.
       setState({
@@ -110,7 +110,7 @@ export function StreakChip() {
     } finally {
       setClaiming(false)
     }
-  }, [userId, claiming, authFetch, setTfBalance, state?.longestStreak])
+  }, [userId, claiming, authFetch, setPointsBalance, state?.longestStreak])
 
   // Don't render for guests or while we don't have state yet.
   if (!isAuthenticated || !userId || !state) return null
@@ -128,7 +128,7 @@ export function StreakChip() {
             "bg-card border border-card-border text-xs transition-colors",
             "hover:border-primary/40 hover:bg-card/80 disabled:opacity-60",
           )}
-          aria-label={`Claim daily ${state.nextReward} $TF`}
+          aria-label={`Claim daily ${state.nextReward} points`}
         >
           <span className="inline-flex items-center gap-1.5">
             <Flame className="w-3.5 h-3.5 text-primary" strokeWidth={2} aria-hidden />
@@ -137,7 +137,7 @@ export function StreakChip() {
             </span>
           </span>
           <span className="flex-1 min-w-0 text-foreground/90 truncate text-center md:text-left">
-            Claim {formatTf(state.nextReward)}
+            Claim {formatPoints(state.nextReward)} pts
           </span>
           <span
             className={cn(
@@ -161,8 +161,8 @@ export function StreakChip() {
           Day {state.currentStreak} · streak active
         </span>
         <span className="text-foreground/70 text-[11px]">
-          {recentClaim?.tfReward
-            ? `+${formatTf(recentClaim.tfReward)} today`
+          {recentClaim?.pointsReward
+            ? `+${formatPoints(recentClaim.pointsReward)} pts today`
             : "Come back tomorrow"}
         </span>
       </div>

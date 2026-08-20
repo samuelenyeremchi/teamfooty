@@ -113,7 +113,7 @@ export async function GET(_req: NextRequest) {
       }
     }).filter(Boolean)
 
-    // Sum trade volume + the 5% fee (all of which accrues to the $TF
+    // Sum trade volume + the 10% fee (90% of which accrues to the USDG
     // rewards pool at the 777:1 rate). The `platform_fee` field on the
     // trades row is the historical name for the full fee — kept for
     // back-compat with existing reporting. Computing both here keeps

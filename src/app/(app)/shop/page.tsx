@@ -178,11 +178,11 @@ export default function ShopPage() {
           variant="clear"
         />
 
-        {/* ---- 4. Forge tickets — TF-priced SKU row -------------------
-            Three tiers (Wood/Bronze/Silver) slotting into Forge
-            combines as virtual cards. The only product in the shop
-            denominated in $TF rather than USD — sits as its own
-            section so it reads as a distinct economy step. */}
+        {/* ---- 4. Forge tickets — locked preview ---------------------
+            Three tiers (Wood/Bronze/Silver) that would slot into Forge
+            combines as virtual cards. Forge is out of launch scope, so
+            this row is presentational: no price, no Buy. It stays
+            visible so the slot reads as a coming attraction. */}
         <TicketSection />
       </div>
     </>

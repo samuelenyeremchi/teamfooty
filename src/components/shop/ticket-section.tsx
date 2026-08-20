@@ -12,10 +12,9 @@
 // Buy button, no inventory fetch.
 //
 // Pricing is deliberately absent. Tickets were priced in $TF, which
-// is being removed in the S26/27 rebuild (see docs/REBUILD_S2627.md);
-// what replaces it isn't decided. Showing a stale $TF figure would
-// promise a currency that no longer exists, so the tiles show what a
-// ticket *does* and say nothing about what it costs.
+// no longer exists, and Forge itself is out of launch scope — so what
+// a ticket will cost isn't decided. The tiles show what a ticket does
+// and say nothing about what it costs.
 //
 // This also decouples the component from `tf-display.ts` ahead of
 // that module's deletion — forge weights are inlined below rather

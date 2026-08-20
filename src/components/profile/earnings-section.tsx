@@ -1,33 +1,27 @@
 "use client"
 
-// Profile Earnings sub-section. Lists every $TF settlement the user
-// has received this season, grouped by stage.
+// Profile Earnings sub-section. Lists every USDG settlement the user
+// has received, newest first, grouped by competition.
 //
-// EARNINGS THIS SEASON
-// 11,029 $TF across 6 settlements
+//   SEASON EARNINGS
+//   1,412.00 USDG across 6 settlements
 //
-// Group stage payouts:
-//   Vicente's Patience      Top 3% · #84      3,500 $TF
-//   Cristiano's Verdict     Top 8% · #142     1,940 $TF
+//   Pep's Madness          Top 3% · #84      450.00 USDG
+//   Cristiano's Verdict    Top 8% · #142     249.00 USDG
 //   ...
-// GROUP STAGE TOTAL                          11,029 $TF
+//   SEASON TOTAL                          1,412.00 USDG
 //
-// Final stage payouts:
-//   (locked until final settles)
-//
-// Each row tappable → opens settlement detail modal.
-//
-// The underlying API serves USD-denominated `amountUsdc` field
-// because that's what the marketplace fee accrued in; we display
-// it in $TF (×777) per the regulatory shield. The "Usdc" suffix
-// in field names is legacy and will be renamed in a follow-up.
+// The `amountUsdc` field name is historical — settlements are USDG
+// now. Renaming it touches the settlement pipeline and the
+// prize_distributions schema, so it is left for a dedicated sweep
+// rather than smuggled into this one.
 
 import { useEffect, useState } from "react"
 import { useAppStore } from "@/lib/store"
 import { SettlementDetailModal, type SettlementDetail } from "./settlement-detail-modal"
 import { compAccent, DEFAULT_COMP_ID } from "@/lib/competitions-meta"
 import { cn } from "@/lib/utils"
-import { TF_PER_USD, formatTf } from "@/lib/tf-display"
+import { formatUsdg } from "@/lib/utils"
 
 interface EarningsResponse {
   items: SettlementDetail[]
@@ -72,7 +66,7 @@ export function EarningsSection() {
         <div className="flex items-baseline justify-between gap-3">
           <p className="eyebrow eyebrow-acid">Earnings this season</p>
           <p className="serif tab text-xl text-text-primary">
-            {data ? formatTf(Math.floor(data.totals.season * TF_PER_USD), { compact: true }) : "0 $TF"}
+            {data ? formatUsdg(data.totals.season, { compact: true }) : "0 USDG"}
           </p>
         </div>
 
@@ -176,7 +170,7 @@ function StageBlock({
                   }
                 >
                   <span className={cn(item.amountUsdc > 0 ? "" : "text-muted")}>
-                    {item.amountUsdc > 0 ? formatTf(Math.floor(item.amountUsdc * TF_PER_USD)) : "—"}
+                    {item.amountUsdc > 0 ? formatUsdg(item.amountUsdc) : "—"}
                   </span>
                 </span>
               </button>
@@ -187,7 +181,7 @@ function StageBlock({
               {label.replace(" payouts", " total")}
             </p>
             <p className="serif tab text-text-primary">
-              {formatTf(Math.floor(total * TF_PER_USD), { compact: true })}
+              {formatUsdg(total, { compact: true })}
             </p>
           </div>
         </>

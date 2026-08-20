@@ -6,14 +6,14 @@
 //   peek():  read current state, compute "is today claimable" and
 //            "what's the next reward worth"
 //   claim(): mark today as claimed, advance or reset the streak
-//            counter, credit the streak reward in $TF, and grant
+//            counter, award the streak reward in points, and grant
 //            any streak milestone achievement that gets crossed.
 //
 // "Today" is keyed by UTC date so the boundary is consistent across
 // users regardless of timezone. We're explicit about that in the
 // UI copy — "resets at midnight UTC."
 //
-// Reward curve lives in lib/tf-display.ts (STREAK_REWARDS), capped
+// Reward curve lives in lib/points-display.ts (STREAK_REWARDS), capped
 // at day 30 (STREAK_REWARD_AT_CAP). The curve is intentionally
 // front-loaded (faster ramp early days) to build the daily-return
 // habit, then flat above day 30 to prevent runaway payouts.
@@ -21,7 +21,7 @@
 import "server-only"
 
 import { getServiceClient } from "./supabase-server"
-import { STREAK_REWARDS, STREAK_MAX_DAY, STREAK_REWARD_AT_CAP } from "./tf-display"
+import { STREAK_REWARDS, STREAK_MAX_DAY, STREAK_REWARD_AT_CAP } from "./points-display"
 import { maybeGrantStreakMilestone, type GrantResult } from "./achievements"
 import { logger } from "./logger"
 
@@ -35,9 +35,9 @@ export interface StreakState {
   /** TRUE if the user can claim today's reward. FALSE if already
    *  claimed for the current UTC date. */
   canClaimToday: boolean
-  /** If today is claimable: the $TF reward for the *next* streak
+  /** If today is claimable: the points reward for the *next* streak
    *  position the user will be at after claiming. Used by the UI
-   *  to render "Claim 250 $TF" on the button. */
+   *  to render "Claim 250 pts" on the button. */
   nextReward: number
   /** If today is claimable: the streak position the user will be at
    *  after claiming (1 if starting fresh / resetting after a gap;
@@ -50,11 +50,11 @@ export interface ClaimResult {
   /** TRUE if today's reward was credited on this call. FALSE if the
    *  user already claimed today (idempotent retry). */
   claimed: boolean
-  /** Reward credited on this call. Zero on idempotent retries. */
-  tfReward: number
+  /** Points awarded on this call. Zero on idempotent retries. */
+  pointsReward: number
   /** Streak position after the claim. */
   newStreakLength: number
-  /** New $TF balance after the credit. */
+  /** New points balance after the award. */
   newBalance?: number
   /** Streak milestone achievement granted by this claim (if any).
    *  UI uses this to fire a "you earned X" toast separately from
@@ -165,39 +165,39 @@ export async function peekStreak(userId: string): Promise<StreakState> {
 export async function claimStreak(userId: string): Promise<ClaimResult> {
   const db = getServiceClient()
   if (!db) {
-    return { success: false, claimed: false, tfReward: 0, newStreakLength: 0, error: "Service client unavailable" }
+    return { success: false, claimed: false, pointsReward: 0, newStreakLength: 0, error: "Service client unavailable" }
   }
 
-  // Atomic claim via the claim_streak Postgres RPC (migration 070).
-  // Single transaction wraps the read-decide-write-credit chain so
+  // Atomic claim via the claim_streak Postgres RPC (migration 071).
+  // Single transaction wraps the read-decide-write-award chain so
   // concurrent claim attempts can't double-credit. The RPC returns
   // a JSON payload with shape:
-  //   { claimed: bool, tfReward: bigint, newStreakLength: int,
+  //   { claimed: bool, pointsReward: bigint, newStreakLength: int,
   //     newBalance: bigint }
   const { data, error } = await db.rpc("claim_streak", { p_user_id: userId })
 
   if (error) {
     if (/user_not_found/i.test(error.message)) {
-      return { success: false, claimed: false, tfReward: 0, newStreakLength: 0, error: "User not found" }
+      return { success: false, claimed: false, pointsReward: 0, newStreakLength: 0, error: "User not found" }
     }
     logger.warn("claim_streak rpc failed", { error: error.message, userId })
-    return { success: false, claimed: false, tfReward: 0, newStreakLength: 0, error: error.message }
+    return { success: false, claimed: false, pointsReward: 0, newStreakLength: 0, error: error.message }
   }
 
   const payload = (data ?? {}) as {
     claimed?: boolean
-    tfReward?: number
+    pointsReward?: number
     newStreakLength?: number
     newBalance?: number
   }
 
   // Same-UTC-day idempotent re-call returns claimed=false. Nothing
-  // crediting; nothing further to grant.
+  // awarded; nothing further to grant.
   if (!payload.claimed) {
     return {
       success: true,
       claimed: false,
-      tfReward: 0,
+      pointsReward: 0,
       newStreakLength: Number(payload.newStreakLength ?? 0),
     }
   }
@@ -211,7 +211,7 @@ export async function claimStreak(userId: string): Promise<ClaimResult> {
   return {
     success: true,
     claimed: true,
-    tfReward: Number(payload.tfReward ?? 0),
+    pointsReward: Number(payload.pointsReward ?? 0),
     newStreakLength,
     newBalance: Number(payload.newBalance ?? 0),
     achievement: milestone,

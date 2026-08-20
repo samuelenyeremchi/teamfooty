@@ -67,8 +67,8 @@ const STEPS: Step[] = [
   {
     Icon: Trophy,
     tint: "var(--rank-worldclass)",
-    title: "Earn $TF, win cards",
-    body: "Top finishers in each comp split the season's $TF rewards pool plus Forge tickets and packs. $TF buys packs and tickets in the Store; your cash exit is selling cards on the open marketplace.",
+    title: "Play for the pool",
+    body: "Top finishers in each competition split that comp's USDG rewards pool, funded by 90% of every marketplace fee. Separately, points accrue for showing up — streaks, achievements, milestones — and never expire.",
     cta: { label: "See the rules", href: "/rules" },
   },
 ]

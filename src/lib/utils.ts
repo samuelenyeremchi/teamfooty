@@ -13,6 +13,26 @@ export function formatCurrency(amount: number): string {
   }).format(amount)
 }
 
+/** Format a USDG amount. USDG is dollar-pegged, so this renders as a
+ *  dollar figure with the unit made explicit — users are paying in a
+ *  token, and hiding that behind a bare "$" would misrepresent what
+ *  leaves their wallet.
+ *
+ *  `compact` drops the cents for headline figures (pool totals,
+ *  leaderboard tiles) where two decimals are noise. */
+export function formatUsdg(amount: number, opts: { compact?: boolean } = {}): string {
+  const n = Number.isFinite(amount) ? amount : 0
+  if (opts.compact) {
+    if (Math.abs(n) >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M USDG`
+    if (Math.abs(n) >= 10_000) return `${(n / 1_000).toFixed(0)}k USDG`
+    return `${Math.round(n).toLocaleString()} USDG`
+  }
+  return `${n.toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} USDG`
+}
+
 /** Diacritic-insensitive lowercase fold for search queries + targets.
  *  Searching "Guler" should match "Güler", "Yildiz" should match
  *  "Yıldız", "Turkey" should match "Türkiye", "Vinicius" should match

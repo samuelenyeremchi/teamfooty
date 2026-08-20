@@ -3,7 +3,7 @@
 // Expanded streak detail on /profile. Same data source as the
 // dashboard StreakChip, different presentation: current position +
 // longest run + total claims + a 30-day milestone preview the user
-// can scrub mentally ("how far until Day 7? how much $TF for Day
+// can scrub mentally ("how far until Day 7? how many points for Day
 // 30?").
 //
 // Read-only here — the actual claim CTA lives on the dashboard
@@ -14,7 +14,7 @@ import { useEffect, useState } from "react"
 import { Flame } from "lucide-react"
 import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
-import { formatTf, STREAK_REWARDS, STREAK_MAX_DAY, STREAK_REWARD_AT_CAP } from "@/lib/tf-display"
+import { formatPoints, STREAK_REWARDS, STREAK_MAX_DAY, STREAK_REWARD_AT_CAP } from "@/lib/points-display"
 import { cn } from "@/lib/utils"
 
 interface StreakState {
@@ -36,7 +36,7 @@ export function StreakDetail() {
   useEffect(() => {
     if (!userId) return
     let cancelled = false
-    authFetch(`/api/tf/streak?userId=${encodeURIComponent(userId)}`)
+    authFetch(`/api/points/streak?userId=${encodeURIComponent(userId)}`)
       .then((r) => r.json())
       .then((d: StreakState) => {
         // Guard against 401/error payloads that would render
@@ -102,7 +102,7 @@ export function StreakDetail() {
                   "mono tab text-[12px]",
                   reached ? "text-foreground" : "text-muted/80",
                 )}>
-                  {formatTf(reward)}
+                  {formatPoints(reward)}
                 </p>
               </div>
             )

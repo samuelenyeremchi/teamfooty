@@ -10,13 +10,12 @@
 
 import { useEffect, useState } from "react"
 import { CompDropdown } from "@/components/ui/comp-dropdown"
-import { SeasonZeroBadge } from "@/components/ui/season-zero-badge"
 import {
   ACTIVE_COMPETITIONS,
   DEFAULT_COMP_ID,
 } from "@/lib/competitions-meta"
 import { useAppStore } from "@/lib/store"
-import { TF_PER_USD, formatTf } from "@/lib/tf-display"
+import { formatUsdg } from "@/lib/utils"
 import type { PlayerCard } from "@/types"
 
 interface ProfileCompMosaicProps {
@@ -151,7 +150,7 @@ export function ProfileCompMosaic({ cards }: ProfileCompMosaicProps) {
           value={
             loading
               ? "…"
-              : formatTf(Math.floor((snap?.poolUsdc ?? 0) * TF_PER_USD), { compact: true })
+              : formatUsdg(snap?.poolUsdc ?? 0, { compact: true })
           }
           sub={snap?.activeUsers ? `${snap.activeUsers.toLocaleString()} active` : "—"}
         />
@@ -161,7 +160,6 @@ export function ProfileCompMosaic({ cards }: ProfileCompMosaicProps) {
         />
       </div>
       <div className="mt-2 flex justify-end">
-        <SeasonZeroBadge size="xs" />
       </div>
 
       {/* Reward tier — current tier + progress to the next, brought

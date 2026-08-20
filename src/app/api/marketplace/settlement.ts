@@ -6,18 +6,17 @@
 // chain catch up:
 //
 //   1. NFT leg   — transfer the ERC-1155 card seller → buyer
-//   2. USDG legs — split the buyer's USDG two ways:
-//        • seller    (price - 5% fee)        ← 95% of price
-//        • pool      (5% fee × REWARDS_FEE_SHARE = 5% of price)
+//   2. USDG legs — split the buyer's payment three ways:
+//        • seller    price - 10% fee             ← 90% of price
+//        • pool      10% fee × REWARDS_FEE_SHARE ←  9% of price
+//        • treasury  the remaining 10% of the fee ←  1% of price
 //
-//      The "platform treasury" leg from the pre-pivot design is
-//      now a no-op (REWARDS_FEE_SHARE = 1, so platformShare = 0).
-//      Keeping the conditional in place but never paying anything
-//      so the code shape is reversible if we ever want to split
-//      fees again. Operator revenue is the fee itself measured in
-//      USD; the regulatory shield is that no portion of the fee is
-//      collected as "platform cash" — all of it converts to $TF
-//      and feeds the rewards pool. See docs/REWARDS_POOL.md.
+//      All three legs are live now. Under the pre-pivot $TF framing
+//      the treasury leg was a deliberate no-op, because routing any
+//      part of the fee to the operator would have put us in
+//      pool-betting territory. That constraint is gone, and the
+//      operator share is the project's only revenue that scales with
+//      engagement rather than with signups. See docs/REWARDS_POOL.md.
 //
 // Both legs are retryable: settlement outcomes are written back onto the
 // trade row (on_chain_status / on_chain_tx_hashes / on_chain_error) so
@@ -135,16 +134,19 @@ async function mintDirectToBuyer(
   return { status: "error", detail: `${reason}; mint-to-buyer also failed: ${r.error}`, txHash: r.txHash, success: false }
 }
 
-// On-chain trade settlement: split the buyer's USDC —
-//   (1) seller            gets price * 0.95
-//   (2) rewards pool      gets price * MARKETPLACE_FEE_RATE * REWARDS_FEE_SHARE   (5%)
-//   (3) platform treasury (legacy split — REWARDS_FEE_SHARE = 1 means platformShare = 0
-//                          and the leg is a no-op. Kept structurally for reversibility.)
-// All three legs use MockUSDC's `adminTransfer` (which is what
-// `transferUsdg` wraps) so we don't need the buyer to pre-approve
-// any contract — the testnet shortcut. In S26/27 with real USDC, the
-// buyer would approve the pool + treasury once and we'd switch to
-// pull-style transfers.
+// On-chain trade settlement: split the buyer's USDG —
+//   (1) seller            price * (1 - MARKETPLACE_FEE_RATE)            → 90%
+//   (2) rewards pool      fee * REWARDS_FEE_SHARE                       →  9%
+//   (3) platform treasury fee * (1 - REWARDS_FEE_SHARE)                 →  1%
+//
+// All three legs derive from the two constants, so changing the fee or
+// the split needs no edit here.
+//
+// ⚠ Every leg currently goes through `transferUsdg`, which calls
+// `adminTransfer` — a MockUSDC affordance that real USDG does not
+// have. This path cannot settle against mainnet USDG and is waiting on
+// the escrow contract, where the buyer approves once and the contract
+// pulls and splits atomically. See docs/REBUILD_S2627.md.
 //
 // The pool's per-comp split (Vicente's 30% / each stat comp 10% / 20%
 // to platform overflow during WC) does NOT happen here — it happens
@@ -191,7 +193,7 @@ async function settleTrade(db: SupabaseClient, buyerId: string, sellerId: string
   //    user; fee-leg failures are recoverable via an admin sweep
   //    against the trades table.
 
-  // ── Leg 2: rewards-pool share (5% of price). Funds the single
+  // ── Leg 2: rewards-pool share (9% of price). Funds the single
   //          TeamFootyRewardsPool contract; per-comp split happens
   //          on-chain at end-of-cycle, not here. Skipped (warn-only)
   //          if the pool contract isn't deployed on this environment. ──
@@ -206,12 +208,11 @@ async function settleTrade(db: SupabaseClient, buyerId: string, sellerId: string
     logger.warn("settleTrade: rewards-pool address unset, skipping pool fee leg", { prizeShare })
   }
 
-  // ── Leg 3: platform-treasury share. Currently a no-op since
-  //          REWARDS_FEE_SHARE = 1 (all of the 5% fee goes to the
-  //          rewards pool). The leg is kept in place for
-  //          reversibility but the platformShare = 0 path
-  //          intentionally skips silently — no warn-log noise on
-  //          every trade.
+  // ── Leg 3: platform-treasury share — the operator's 10% of the
+  //          fee, i.e. 1% of trade value. Live since the fee split
+  //          changed; the `> 0` guard remains so a future
+  //          REWARDS_FEE_SHARE of 1 skips silently rather than
+  //          attempting a zero-value transfer on every trade.
   if (platformShare > 0) {
     const treasuryAddress = process.env.PLATFORM_TREASURY_ADDRESS
     if (treasuryAddress && treasuryAddress.startsWith("0x")) {

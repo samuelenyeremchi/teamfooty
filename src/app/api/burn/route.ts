@@ -6,8 +6,6 @@ import { ALL_PLAYERS, getPlayerById } from "@/data/players"
 import { type PlayerRank } from "@/types"
 import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
 import { getActiveBurnState } from "@/lib/burn"
-import { consumeTickets } from "@/lib/tickets"
-import { TICKET_WEIGHT, type TicketTier } from "@/lib/tf-display"
 import { logger } from "@/lib/logger"
 import { errorResponse, supabaseErrorResponse } from "@/lib/api-errors"
 import { burnSchemas, parseBody } from "@/lib/api-schemas"
@@ -148,24 +146,20 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
     const { action, userId } = body
-    // `cardIds` defaults to [] (combine can run on tickets only).
-    // `tickets` is { wood?, bronze?, silver? } counts — undefined or
-    // empty means "no tickets in this combine".
+    // Forge tickets are out of launch scope, so combines run on owned
+    // cards only. The ticket path is removed rather than disabled:
+    // tickets were bought with $TF, which no longer exists.
     const cardIds: string[] = Array.isArray(body?.cardIds) ? body.cardIds : []
-    const tickets: Partial<Record<TicketTier, number>> =
-      body?.tickets && typeof body.tickets === "object" ? body.tickets : {}
-    const ticketsTotal =
-      (tickets.wood ?? 0) + (tickets.bronze ?? 0) + (tickets.silver ?? 0)
 
     if (!userId) return NextResponse.json({ error: "userId required" }, { status: 400 })
 
-    // Downward + retirement still require an owned card. Only upward
-    // accepts the all-tickets path.
+    // Every action requires owned cards now that the ticket path is
+    // gone — there is no longer an input source other than cards.
     if (action !== "upward" && cardIds.length === 0) {
       return NextResponse.json({ error: "cardIds required" }, { status: 400 })
     }
-    if (action === "upward" && cardIds.length === 0 && ticketsTotal === 0) {
-      return NextResponse.json({ error: "Provide cards or tickets to combine" }, { status: 400 })
+    if (action === "upward" && cardIds.length === 0) {
+      return NextResponse.json({ error: "Provide cards to combine" }, { status: 400 })
     }
 
     const schema = burnSchemas[action as keyof typeof burnSchemas]
@@ -179,9 +173,8 @@ export async function POST(req: NextRequest) {
       if (!authUser || authUser.id !== userId) return NextResponse.json({ error: "User ID mismatch" }, { status: 403 })
     }
 
-    // Verify ownership — skipped entirely when no card IDs are
-    // present (all-ticket upward combine). Empty cardIds returns
-    // an empty array, which the downstream weight calc handles.
+    // Verify ownership. Empty cardIds returns an empty array, which
+    // the guards above have already rejected for every action.
     const ownedCards = cardIds.length === 0
       ? []
       : (await db.from("player_cards").select("id, player_id, owner_id").in("id", cardIds).eq("owner_id", userId)).data
@@ -219,19 +212,14 @@ export async function POST(req: NextRequest) {
 
     switch (action) {
       case "upward": {
-        // COMBINE: 2-10 inputs (cards + Forge tickets, any mix) →
-        // 1 card based on total weight.
-        //   - Cards: any non-World-Class rank, contributes weight
-        //     per RANK_WEIGHT.
-        //   - Tickets: wood/bronze/silver bought from /shop with
-        //     $TF, contributes weight per TICKET_WEIGHT (1/3/8).
-        //   - No World-Class ticket exists; Forge combine logic
-        //     blocks WC card inputs (RANK_WEIGHT[world-class] = 0).
+        // COMBINE: 2-10 owned cards → 1 card, based on total weight.
+        // Each input contributes weight per RANK_WEIGHT; World-Class
+        // inputs are rejected (RANK_WEIGHT[world-class] = 0).
         if (inputRanks.includes("world-class")) return NextResponse.json({ error: "Cannot combine World Class cards" }, { status: 400 })
 
-        const totalInputs = cards.length + ticketsTotal
+        const totalInputs = cards.length
         if (totalInputs < 2 || totalInputs > 10) {
-          return NextResponse.json({ error: "Combine requires 2-10 inputs (cards + tickets)" }, { status: 400 })
+          return NextResponse.json({ error: "Combine requires 2-10 cards" }, { status: 400 })
         }
 
         // Card weight sum.
@@ -239,31 +227,13 @@ export async function POST(req: NextRequest) {
           (sum, rank) => sum + (RANK_WEIGHT[rank as PlayerRank] || 1),
           0,
         )
-        // Ticket weight sum — TICKET_WEIGHT maps tier → existing
-        // RANK_WEIGHT-matching value so the probability thresholds
-        // in calculateCombineResult treat ticket-only combines
-        // identically to card-equivalent combines.
-        const ticketWeight =
-          (tickets.wood ?? 0) * TICKET_WEIGHT.wood
-          + (tickets.bronze ?? 0) * TICKET_WEIGHT.bronze
-          + (tickets.silver ?? 0) * TICKET_WEIGHT.silver
-        const totalWeight = cardWeight + ticketWeight
+        const totalWeight = cardWeight
 
         const resultRank = calculateCombineResult(totalWeight, totalInputs)
         const resultPlayerId = pickRandomPlayerOfRank(resultRank, existingPlayerIds, advancingIso)
         if (!resultPlayerId) return NextResponse.json({ error: "No eligible player found" }, { status: 500 })
 
-        // Consume tickets BEFORE deleting cards — if ticket
-        // consumption fails (somehow user has fewer than we
-        // computed), we want to bail without touching the cards.
-        if (ticketsTotal > 0) {
-          const consume = await consumeTickets(userId, tickets)
-          if (!consume.success) {
-            return NextResponse.json({ error: consume.error || "Ticket consume failed" }, { status: 400 })
-          }
-        }
-
-        // Delete input cards (no-op when only tickets used).
+        // Delete input cards.
         if (cardIds.length > 0) {
           await clearCardRefs(cardIds)
           const { error: delErr } = await db.from("player_cards").delete().in("id", cardIds)
@@ -276,14 +246,6 @@ export async function POST(req: NextRequest) {
           player_id: resultPlayerId, owner_id: userId, mint_number: Math.floor(Math.random() * 5000) + 1,
         }).select("id").single()
 
-        // Ticket inputs aren't recorded in burn_log directly
-        // (the table predates the ticket feature; input_card_ids
-        // only carries owned-card UUIDs). For the audit trail, the
-        // tf_transactions ledger has reason='forge_ticket:<tier>'
-        // entries that pinpoint when tickets were bought, and the
-        // forge_tickets row's quantity delta closes the loop on
-        // consumption. A future migration can add burn_log.metadata
-        // for first-class tracking.
         await db.from("burn_log").insert({
           user_id: userId, burn_type: "upward",
           input_card_ids: cardIds, output_card_ids: newCard ? [newCard.id] : [],
@@ -316,7 +278,6 @@ export async function POST(req: NextRequest) {
           success: true,
           result: { cardId: newCard?.id, playerId: resultPlayerId, playerName: resultPlayer?.shortName, rank: resultRank },
           burned: cards.length,
-          ticketsConsumed: ticketsTotal,
           weightUsed: totalWeight,
         })
       }

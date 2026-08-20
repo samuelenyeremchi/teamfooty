@@ -7,8 +7,8 @@
 // actually liquidate if they sold their cards on the marketplace
 // and pulled the cash out.
 //
-// Lives on /cards (post-IA-pivot) instead of /profile. $TF balance
-// is shown separately on /profile because $TF is a different
+// Lives on /cards (post-IA-pivot) instead of /profile. Points are
+// shown separately on /profile because points are a different
 // ledger (closed-loop in-game currency, not real-money) and
 // muddling them at the layout level would muddle the regulatory
 // framing.

@@ -34,7 +34,7 @@ export function Hero() {
         </h1>
 
         <p className="text-lg sm:text-xl text-muted max-w-2xl mx-auto mb-8 leading-relaxed">
-          Claim your free pack of 11 players. Build a lineup to dominate or chase stats. Earn $TF and exclusive cards across six competitions, then trade your collection on the open marketplace.
+          Grab a Starter Pack of 11 players. Build a lineup to dominate or chase stats across six competitions, play for a share of the USDG rewards pool, and trade your collection on the open marketplace.
         </p>
 
         {/* CTA buttons — sentence case across the board, primary CTA

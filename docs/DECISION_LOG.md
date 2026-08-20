@@ -159,3 +159,90 @@ suite says so.
 containing no packs would read as broken rather than scarce.
 
 **REVERSAL COST:** low, but this is now imported in several places.
+
+## 10. $TF becomes a points ledger, not nothing
+
+The biggest judgement call in the sweep. $TF is removed, but the
+mechanics it powered (daily streak, achievements) are kept and now
+award **points** instead.
+
+**Why points rather than deleting the mechanics:** you said the points
+system is the carrot — people play anticipating a future airdrop. A
+streak that awards nothing is just a counter, and deleting streaks and
+achievements outright would throw away the retention loop along with
+the currency.
+
+**Why a separate ledger from competition scores:** `competition_scores`
+determines USDG payouts. If a login streak fed the same ledger, rewards
+become farmable by showing up rather than by playing well. The two must
+never merge, and the code says so in both modules.
+
+**Shape difference from $TF:** points are **award-only**. No spend, no
+store, no conversion, no cash-out — so there is no debit path, no
+overdraw case and no insufficient-balance error. `points_award` rejects
+non-positive amounts outright.
+
+Files: `src/lib/points.ts` (server), `src/lib/points-display.ts`
+(client-safe), migration `071_points_replaces_tf.sql`.
+
+**REVERSAL COST:** high if reversed after the migration runs — 071
+renames tables, drops negative ledger rows and rebases balances. Before
+the migration runs, it is just code.
+
+## 11. Migration 071 deletes historical $TF spend rows
+
+`points_transactions` tightens its CHECK to `amount > 0`, so the old
+negative (spend) rows are deleted and every balance is rebased to the
+sum of surviving rows.
+
+**Why:** a points ledger that contains spends is lying about what
+points are. Keeping them would mean either a constraint that permits
+negatives forever, or balances that don't reconcile against their
+ledger.
+
+**Consequence:** anyone who spent $TF on Forge tickets effectively gets
+those points back, since the debit disappears. Given tickets are
+unshipped and the whole currency is being retired, that seemed better
+than preserving a spend history for a thing that no longer exists.
+
+**REVERSAL COST:** the deleted rows are gone. Take a DB snapshot before
+applying 071 if that history matters.
+
+## 12. Forge tickets removed from code, not just hidden
+
+The shop row stays as a greyed preview, but `tickets.ts`,
+`/api/tf/tickets`, the `forge_tickets` table and the ticket input path
+in `/api/burn` and the Forge tab are all deleted.
+
+**Why:** tickets were bought with $TF. With no currency there is no
+purchase path, so the code was unreachable — and unreachable code that
+looks live is worse than no code. The combine mechanic itself is
+untouched and still works on owned cards.
+
+**Also:** the burn schema now requires `cardIds` of 2–10. It previously
+allowed an empty array because tickets could stand in for cards.
+
+**REVERSAL COST:** moderate. Recoverable from git history, but 071
+drops `forge_tickets`, so the table would need recreating.
+
+## 13. Dropped `rewards_pool` and `SeasonZeroBadge`
+
+The `rewards_pool` table mirrored a $TF-denominated pool; rewards now
+accrue on-chain in USDG in `TeamFootyRewardsPool`, so it mirrored
+nothing. `SeasonZeroBadge` was the "this is in-game currency, not
+fiat" disclosure pip — with real USDG rewards it asserted something
+false.
+
+**REVERSAL COST:** low for the badge (git history). The table drop is
+in 071.
+
+## 14. `formatUsdg` shows the unit rather than a bare `$`
+
+USDG amounts render as `1,412.00 USDG`, not `$1,412.00`.
+
+**Why:** users are paid in a token. Rendering it as a bare dollar sign
+would imply a fiat balance they can withdraw to a bank, which is not
+what it is. The peg makes the number identical either way, so the only
+thing the unit costs is a few characters.
+
+**REVERSAL COST:** one function in `src/lib/utils.ts`.

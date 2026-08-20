@@ -131,7 +131,7 @@ export async function POST(req: NextRequest) {
     // "user doesn't exist yet" here, not throw on empty.
     const { data: existing, error: selectErr } = await db
       .from("users")
-      .select("id, has_claimed_pack, display_name, avatar_url, total_points, group_stage_points, knockout_points, weighted_score, onboarding_completed_at, age_confirmed_at, tos_accepted_at, tf_balance")
+      .select("id, has_claimed_pack, display_name, avatar_url, total_points, group_stage_points, knockout_points, weighted_score, onboarding_completed_at, age_confirmed_at, tos_accepted_at, points_balance")
       .eq("privy_id", privyId)
       .maybeSingle()
 
@@ -181,10 +181,10 @@ export async function POST(req: NextRequest) {
           knockout: existing.knockout_points,
           weighted: existing.weighted_score,
         },
-        // $TF in-game currency balance. Inlined here so auth-sync
+        // Points balance. Inlined here so auth-sync
         // hydrates it on the same round-trip as everything else.
         // Falls back to 0 for users predating migration 069.
-        tfBalance: Number(existing.tf_balance ?? 0),
+        pointsBalance: Number(existing.points_balance ?? 0),
       })
     }
 
@@ -214,13 +214,13 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // First-sign-in achievement — grants 500 $TF and writes a row to
+    // First-sign-in achievement — grants points and writes a row to
     // user_achievements. Idempotent: re-running on an existing row
     // is a no-op (unique index on user_id + achievement_id). Fire
     // here (inside the user-row creation block) so the credit only
     // ever happens on the actual first creation event.
     const firstSignin = await grantAchievement(newUser.id, "first_signin")
-    const startingTfBalance = firstSignin.granted ? (firstSignin.newBalance ?? 0) : 0
+    const startingPointsBalance = firstSignin.granted ? (firstSignin.newBalance ?? 0) : 0
 
     return NextResponse.json({
       userId: newUser.id,
@@ -228,7 +228,7 @@ export async function POST(req: NextRequest) {
       hasClaimed: false,
       onboardingCompleted: false,
       points: { total: 0, group: 0, knockout: 0, weighted: 0 },
-      tfBalance: startingTfBalance,
+      pointsBalance: startingPointsBalance,
       // Surface the new-user achievement so the client can fire an
       // unlock toast immediately on signup. Existing users hitting
       // the upsert branch above won't get this field (or get
@@ -237,7 +237,7 @@ export async function POST(req: NextRequest) {
         ? {
             id: firstSignin.achievement?.id,
             title: firstSignin.achievement?.title,
-            tfReward: firstSignin.tfReward,
+            pointsReward: firstSignin.pointsReward,
           }
         : null,
     })

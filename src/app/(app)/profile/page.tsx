@@ -6,12 +6,12 @@
 // inventory. Cards and Forge moved to /cards; what stays here:
 //
 //   1. Identity bar — avatar, display name, share button.
-//   2. TfBalanceBlock — $TF balance + streak position + achievements
+//   2. PointsBlock — points balance + streak position + achievements
 //      count. The "what have you earned" pane.
 //   3. ProfileCompMosaic — per-comp standings (Points / Cards / Pool /
 //      Tier), comp dropdown drives the figures.
 //   4. StreakDetail — milestone preview rail (Day 3/7/14/21/30 with
-//      $TF rewards).
+//      points rewards).
 //   5. AchievementsGallery — unlocked vs locked tiles from the
 //      seeded catalog.
 //   6. EarningsSection — settlements history.
@@ -29,7 +29,7 @@ import { ProfileCompMosaic } from "@/components/profile/comp-mosaic"
 import { EarningsSection } from "@/components/profile/earnings-section"
 import { AchievementsGallery } from "@/components/profile/achievements-gallery"
 import { StreakDetail } from "@/components/profile/streak-detail"
-import { TfBalanceBlock } from "@/components/wallet/tf-balance-block"
+import { PointsBlock } from "@/components/wallet/points-block"
 import { Button } from "@/components/ui/button"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Suspense, useEffect } from "react"
@@ -108,8 +108,8 @@ function ProfilePageInner() {
           <ShareProfileButton userId={userId} />
         </div>
 
-        {/* Progression strip — $TF balance + streak + achievements. */}
-        <TfBalanceBlock />
+        {/* Progression strip — points balance + streak + achievements. */}
+        <PointsBlock />
 
         {/* Per-comp standings mosaic — Points / Cards / Pool / Tier. */}
         <div className="mt-5 md:mt-7">
@@ -130,7 +130,7 @@ function ProfilePageInner() {
         {!hasClaimed && (
           <div className="bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/30 rounded-lg p-6 text-center">
             <h3 className="text-xl font-black text-foreground mb-1">Start playing</h3>
-            <p className="text-muted text-sm mb-4">Claim your free pack to unlock achievements and start earning $TF.</p>
+            <p className="text-muted text-sm mb-4">Grab a Starter Pack to unlock achievements and start earning points.</p>
             <Button onClick={() => router.push("/shop")} size="lg">
               Go to Shop
             </Button>
@@ -142,7 +142,7 @@ function ProfilePageInner() {
         <StreakDetail />
         <AchievementsGallery />
 
-        {/* Earnings — settlement payout history (in $TF). Empty
+        {/* Earnings — settlement payout history (in USDG). Empty
             pre-tournament; populates as comps settle. */}
         <EarningsSection />
 

@@ -1,14 +1,14 @@
-// /api/tf/streak — daily sign-in streak peek + claim.
+// /api/points/streak — daily sign-in streak peek + claim.
 //
 // GET  ?userId=xxx → current streak state (peek; no side effects)
 // POST { userId }  → claim today's reward (idempotent per UTC day)
 //
 // Both auth-gated. Ownership verified the same way as /api/balance
-// and /api/tf — userId must belong to the Privy id on the request.
+// and /api/points — userId must belong to the Privy id on the request.
 //
 // The streak claim is the user's most visible daily earn surface,
 // so the response includes everything the UI needs to render the
-// post-claim state without a second round-trip: new $TF balance,
+// post-claim state without a second round-trip: new points balance,
 // new streak position, the reward credited, and any milestone
 // achievement that got crossed.
 

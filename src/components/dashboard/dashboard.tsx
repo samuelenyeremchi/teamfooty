@@ -323,7 +323,7 @@ export function Dashboard() {
           All per the post-pivot spec. */}
       <CompetitionsCarousel />
 
-      {/* Daily streak chip — primary $TF earn surface. Sits above the
+      {/* Daily streak chip — primary points earn surface. Sits above the
           one-thing chip so the claim CTA is the first thing the user
           sees on returning. Hides for signed-out users and shrinks
           to a passive pill on days the user has already claimed. */}

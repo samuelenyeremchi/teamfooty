@@ -183,10 +183,10 @@ export function AuthSyncProvider() {
           useAppStore.setState({ userPoints: data.points })
         }
 
-        // Store $TF balance — Number cast handles BIGINT-as-string from
+        // Store the points balance — Number cast handles BIGINT-as-string from
         // Supabase and the legacy `undefined` payload for users
         // predating migration 069 (treated as 0).
-        useAppStore.setState({ tfBalance: Number(data.tfBalance ?? 0) })
+        useAppStore.setState({ pointsBalance: Number(data.pointsBalance ?? 0) })
 
         // Store onboarding flag — undefined in legacy responses is treated
         // as "unknown" so we don't flash the walkthrough to existing users
@@ -226,7 +226,7 @@ export function AuthSyncProvider() {
           }
           if (retryData.hasClaimed) await restoreCards(retryData.userId)
           if (retryData.points) useAppStore.setState({ userPoints: retryData.points })
-          useAppStore.setState({ tfBalance: Number(retryData.tfBalance ?? 0) })
+          useAppStore.setState({ pointsBalance: Number(retryData.pointsBalance ?? 0) })
         } else {
           console.error("resolveUser: Retry also failed", retryData.error || retryData)
         }

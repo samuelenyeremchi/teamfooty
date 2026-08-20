@@ -4,7 +4,7 @@
 //
 // Post-IA-pivot home for Collection + Forge. Lifted out of /profile
 // so the real-money / property side (cards + cash) lives separately
-// from the closed-loop / progression side ($TF + achievements +
+// from the progression side (points + achievements +
 // rewards). That split mirrors the regulatory framing: Cards are
 // tradeable property; Profile is in-game progression.
 //

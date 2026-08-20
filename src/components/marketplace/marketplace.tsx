@@ -23,8 +23,7 @@ import { BarterNegotiate } from "./barter-negotiate"
 import { ConfirmModal } from "@/components/ui/confirm-modal"
 import { ActivityFeed } from "./activity-feed"
 import { StatStripCell } from "./stat-strip-cell"
-import { SeasonZeroBadge } from "@/components/ui/season-zero-badge"
-import { TF_PER_USD, formatTf } from "@/lib/tf-display"
+import { formatUsdg } from "@/lib/utils"
 import { OfferDetailModal } from "./offer-detail-modal"
 import { BarterCarousel, type BarterOffer } from "./barter-carousel"
 import { MyCardsTab } from "./my-cards-tab"
@@ -316,10 +315,8 @@ export function Marketplace({ previewMode }: { previewMode?: MarketplacePreviewM
         <div className="grid grid-cols-3 gap-px bg-border-subtle border border-border-subtle rounded-lg overflow-hidden">
           <StatStripCell
             label="Season Pool"
-            value={formatTf(
-              Math.floor(
-                (stats.prizePool > 0 ? stats.prizePool : Number(prizePoolBalance) || 0) * TF_PER_USD,
-              ),
+            value={formatUsdg(
+              stats.prizePool > 0 ? stats.prizePool : Number(prizePoolBalance) || 0,
               { compact: true },
             )}
             tone="brand"
@@ -328,7 +325,6 @@ export function Marketplace({ previewMode }: { previewMode?: MarketplacePreviewM
           <StatStripCell label="24hr Sales" value={stats.totalTrades.toLocaleString()} />
         </div>
         <div className="mt-2 flex justify-end">
-          <SeasonZeroBadge size="xs" />
         </div>
       </div>
 

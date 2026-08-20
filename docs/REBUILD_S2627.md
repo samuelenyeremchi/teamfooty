@@ -88,6 +88,51 @@ Cards need a **UCL marker** in the UI so users can see at a glance
 what's eligible. Important: **derive it, don't stamp it** — see the
 blast-radius note.
 
+### Card design — no numbers on the face
+
+Ratings stop appearing on cards. They stay in the backend purely to
+assign a class.
+
+- **No headline rating** (95, 75, ...) on the card face.
+- **No 6-stat grid** (pace / shooting / passing / dribbling /
+  defending / physical) — removed entirely.
+- **Class is communicated by colour plus the class name written on
+  the card.** The colour scheme already exists as tokens in
+  `globals.css`, light and dark variants both:
+
+  | Class | Token | Colour |
+  |---|---|---|
+  | World Class | `--rank-worldclass` | gold `#f5b642` |
+  | Elite | `--rank-elite` | purple `#c084fc` |
+  | First Team | `--rank-firstteam` | blue `#60a5fa` |
+  | Squad Player | `--rank-squad` | grey `#94a3b8` |
+
+  Colour carries the glance-level read; the printed class name is the
+  unambiguous fallback, which also covers colour-blind users and
+  thumbnail sizes without needing a third channel.
+
+**This is mechanically free.** `player.rating` feeds exactly one
+function — `calculateSquadStrength()` — and has zero effect on points
+scored. Real scoring is `calculateMatchPoints(stats)`, driven purely
+by match events. Removing ratings from the face changes nothing about
+how the game plays.
+
+**Squad Strength becomes class-based.** Instead of summing ratings,
+assign a fixed point value per class and sum those. Same 0–1000
+display shape, no rating dependency.
+
+### Player art
+
+Pixel likenesses, one per player — hand-drawn, or script-generated
+from a photo (hand-drawn preferred if the time exists).
+
+This is the practical constraint on release pace: **art for a wave has
+to exist before that wave can release**, so the art pipeline gates the
+drip rather than running alongside it. Sizing above shows a
+100-player launch pool still supports ~670 users, so scaling launch
+down to 100 is a viable response to art being the bottleneck without
+endangering the first growth milestone.
+
 ### Private leagues
 
 - Create a league with friends, play for nothing or **stake
@@ -114,6 +159,17 @@ money on. This is a positioning decision with teeth:
 - Scarcity mechanics (supply caps, weekly drops, race-to-buy) are
   features for this audience rather than friction.
 
+**Growth model is stepped: 100 users -> 1,000 -> 10,000.** The bar for
+the thing working is 1,000-10,000 actives trading cards and generating
+fee revenue; at that level the reward pools fill and the rest follows.
+Pool sizing below is built against those steps.
+
+**Points double as airdrop anticipation.** The points system is the
+carrot — it draws players in on the expectation of a future airdrop,
+independent of its role in ranking competitions. Worth keeping in mind
+whenever points surfacing is designed: points are a retention
+instrument, not just a scoreboard.
+
 ### Packs (`/shop`)
 
 Three SKUs replace the WC lineup. All paid.
@@ -139,6 +195,18 @@ Three SKUs replace the WC lineup. All paid.
 - **Transfer Booster supply** is capped weekly at roughly 10% of
   active users, rounded to the nearest 10 or 100. Exactness isn't the
   point — scarcity is.
+- **The new/existing split is per wave, not per pack.** If a Thursday
+  drop is 30 packs, that's 120 cards, roughly half newly-released
+  players and half already-circulating ones — but any individual pack
+  may be all-new, all-existing, or mixed. Do not enforce 2+2 inside a
+  pack; enforce the ratio across the wave. This also removes any
+  conflict with the positional guarantee, which stays per-pack.
+- **The ratio can drift over time.** As more of the pool releases,
+  waves can shift away from 50/50 toward mostly-existing. It is a
+  tunable, not a constant.
+- **Exhausted cards never return.** Once a player's max supply is
+  fully minted they drop out of all pack pools permanently. Secondary
+  market only.
 
 ### Player pool is a drip, not a dump
 
@@ -150,6 +218,74 @@ way a transfer window is how new players enter a league.
 
 This is a supply mechanic, not just content scheduling, and it has
 teeth — see the blast-radius entry on pack generation.
+
+### Card supply model
+
+**Per-card max supply by class** — a concrete, permanent ceiling on
+how many copies of each individual player card can ever exist:
+
+| Class | Max copies per player | Pull rate |
+|---|---|---|
+| World Class | 20 | 2% |
+| Elite | 80 | 8% |
+| First Team | 250 | 25% |
+| Squad Player | 650 | 65% |
+
+**Equal player counts per class.** Whatever N is, all four classes
+have N players.
+
+That combination has a useful property: the caps are exactly
+proportional to the pull rates (each is `rate x 1000`), so cap and
+rate cancel and the whole model reduces to one rule:
+
+> A class runs dry after **1,000 x N** cards dealt.
+
+Equal counts therefore mean **every class exhausts simultaneously** —
+no tier dies while another sits untouched. This is the entire reason
+equal counts matter; with a realistic football pyramid (few world
+class, many squad) World Class would exhaust ~40x earlier than Squad.
+
+### Pool size is the growth dial
+
+Per-user card intake over a ~38-week season is about **37 cards**:
+11 (Starter) + 11 (UCL Booster) + ~15 from Transfer Boosters (4 cards
+x 38 weeks x the ~10% weekly win rate).
+
+| Users | Cards needed | Players per class | Total players |
+|---|---|---|---|
+| 100 | 3,700 | 4 | ~15 |
+| 500 | 18,600 | 19 | ~75 |
+| 1,000 | 37,200 | 37 | ~150 |
+| 5,000 | 186,000 | 186 | ~750 |
+| 10,000 | 372,000 | 372 | ~1,490 |
+
+Read the other way:
+
+| Players per class | Total players | Total cards | Users supported |
+|---|---|---|---|
+| 25 | 100 | 25,000 | ~670 |
+| 50 | **200** | 50,000 | **~1,340** |
+| 100 | 400 | 100,000 | ~2,690 |
+| 200 | 800 | 200,000 | ~5,380 |
+| 370 | 1,480 | 370,000 | ~9,950 |
+
+Two things fall out of this:
+
+1. **The ~200-player launch pool is correctly sized for the
+   1,000-user milestone.** A 100-player fallback (if art is the
+   constraint) still supports ~670 users — comfortably past the
+   first 100-user goal.
+2. **The drip is the scaling mechanism.** Reaching 10,000 users means
+   growing to roughly the whole top-5 population. Release waves should
+   therefore be **paced against user growth, not a calendar** — drip
+   when supply headroom gets thin, not on a fixed schedule.
+
+**Where equal counts eventually strains.** 50 genuinely "world class"
+players in the top 5 leagues is defensible. 370 is not — you would be
+diluting the label to keep the ratio. When that breaks, the honest
+move is to let World Class become the genuinely scarce tier rather
+than inflate it, and treat early-user access to WC cards as a real
+historical advantage rather than an engineered one.
 
 ### Forge tickets — greyed out, not shipping day one
 
@@ -408,28 +544,33 @@ window map onto a bigger wave?
 
 ### Everything else
 
+- **Burn / Forge vs fixed supply.** Unresolved and blocking Forge's
+  return. Combine mints its output DB-only today; under hard caps
+  there may be no headroom to mint a World Class result once those
+  copies exist. Needs a rule — reserved supply, burned-headroom only,
+  or restricted output classes.
 - **Pack pricing** across all three SKUs, in ETH.
-- **UCL Booster supply cap** — capped like the Transfer Booster, or
-  open?
-- **"Active user" definition + snapshot timing** for the Transfer
-  Booster supply cap. (Mechanism itself is settled — we design for
-  the weekly buy.)
-- **Launch pool composition** — ~200 players across all classes, but
-  how many at each rank? Drives the scarcity math above.
+- **UCL Booster supply cap** — capped, or open? If capped, the idea
+  on the table is splitting Transfer Boosters into two kinds (league
+  and UCL) rather than one.
+- **"Active user" definition + snapshot timing** for the weekly
+  Transfer Booster cap.
 - **Card prices in ETH or a stable?** ETH-denominated listings swing
   with ETH. Less of a problem for a degen audience than a mainstream
-  one — they're used to it — but it still affects how floors and
-  P&L get displayed.
+  one, but it affects how floors and P&L are displayed.
 - **Which domestic league** is the unified league — EPL only, or
   top-5 merged into one table? Drives eligibility, fixture ingest and
-  data cost.
+  data cost. Note the supply sizing above assumes a top-5-sized
+  population at the 10k-user end.
 - **Private leagues: main collection or separate supply?** Migration
   032 deliberately made `league_cards` an isolated off-chain supply
   with no shared code path with `player_cards`. If leagues should use
   the cards people already own, that boundary needs revisiting before
   any UI is built on it.
-- **Streaks, achievements, Forge tickets** — cut entirely, or
-  repointed to points/ETH now that $TF is gone?
+- **Streaks + achievements** — cut, or repointed to points now that
+  $TF is gone? (Forge tickets are settled: greyed out, shipping
+  later.)
+- **Points-per-class values** for the reworked Squad Strength.
 - **Season timing.** European leagues kicked off mid-August 2026. If
   the goal is being live inside this season, that's the clock.
 

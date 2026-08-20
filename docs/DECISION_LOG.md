@@ -503,3 +503,141 @@ Verified clean throughout: `tsc --noEmit` 0 errors, `eslint` 0 errors
 
 **Still unverified:** anything needing real credentials — a full
 prerender, Privy auth, Supabase queries, and every chain path.
+
+## 34. `adminTransfer` deleted from the cards contract
+
+`adminTransfer` and `adminBatchTransfer` are gone. They were owner-only
+functions that moved tokens out of any address without approval.
+
+**Why they existed:** every wallet was a custodial embedded wallet and
+the assets were testnet play-money, so the platform was already the
+custodian in practice.
+
+**Why they can't stay:** users bring their own wallets and pay real
+money. An owner who can seize any card is a permanent honeypot for the
+admin key, and a reason for anyone who reads the contract not to buy.
+
+Transfers now go through standard ERC-1155 approvals. **This is what
+breaks the current settlement path** — `transferUsdg` and the card leg
+in `settlement.ts` both depend on admin transfer, and the marketplace
+cannot settle until it is repointed at the escrow contract.
+
+**REVERSAL COST:** n/a. Restoring them would defeat the purpose.
+
+## 35. Minting split from ownership
+
+Added a `minters` mapping. Previously `onlyOwner` gated both minting and
+pausing/metadata.
+
+**Why:** the pack-sale backend needs a hot key that mints. That key
+should not also be able to pause the contract or repoint the metadata
+URI. Owner grants and revokes; owner still mints.
+
+**REVERSAL COST:** low.
+
+## 36. Pack purchase rules stay off-chain
+
+`mintPack` has no per-address claim limit. The old contract enforced
+one free pack per wallet via `hasClaimed`.
+
+**Why:** "one Starter per account, weekly booster caps, ~10% of actives"
+is shop policy that will change between seasons. Encoding it in an
+immutable contract means redeploying to change a shop rule. The contract
+enforces the thing that must never bend — supply caps — and leaves
+policy to the layer that can change.
+
+**⚠ Consequence:** nothing on-chain stops a compromised minter key from
+minting unlimited packs, up to supply. Supply is still bounded, so the
+blast radius is "cards distributed wrongly", not "infinite cards".
+
+**REVERSAL COST:** would need a redeploy.
+
+## 37. `MAX_FEE_BPS` set to 1500 (15%)
+
+Immutable ceiling on the market fee, against a 10% launch rate.
+
+**Why 15%:** high enough to leave room to raise the fee if 10% turns
+out to be under-priced, low enough that the ceiling still means
+something. Setting it at 10% would mean any increase needs a new
+contract and migrating every live listing; setting it at 100% would
+make the guarantee worthless.
+
+A spec asserts the live fee stays under the ceiling and that there is
+headroom, since the contract would reject a `setFee` above it and the
+ceiling cannot be raised to catch up.
+
+**REVERSAL COST:** high after deploy — it is immutable.
+
+## 38. Listings are escrow-free
+
+`list()` does not move the card. The seller keeps it and grants an
+approval; `buy()` verifies ownership and approval at execution time.
+
+**Why:** a listed card stays in the seller's wallet, visible, usable in
+their squad, and revocable by pulling the approval. Escrowing would
+make listing feel like giving the card away.
+
+**Trade-off:** a listing can go stale if the seller moves the card or
+revokes approval. `buy` reverts rather than half-settling, and
+`isFillable()` lets the UI grey those out. Nothing prevents listing the
+same copy twice — only the first fills. Every approval-based market
+behaves this way.
+
+**REVERSAL COST:** moderate — escrow is a different contract shape.
+
+## 39. The market does NOT implement ERC1155Receiver
+
+Deliberately omitted, so a card sent to the market by mistake reverts
+rather than being accepted and trapped forever.
+
+**REVERSAL COST:** trivial to add — but adding it creates the trap.
+
+## 40. Fee arithmetic duplicated in TS, pinned by tests
+
+`src/lib/trade-fees.ts` mirrors `TeamFootyMarket.quote()`.
+
+**Why duplicate at all:** the UI must show a seller their proceeds
+before the trade. The alternative is an RPC round-trip per listing.
+
+**How drift is prevented:** both compute `treasuryFee` as the
+*remainder* (`fee - poolFee`) rather than its own multiplication. That
+is what makes the three legs sum to exactly the price with no dust —
+computing it independently leaves rounding crumbs the contract's
+transfers can't account for. `trade-fees.spec.ts` asserts the no-dust
+property across a matrix of prices, fee rates and splits.
+
+TS works in bigint base units, not floats, for the same reason.
+
+**REVERSAL COST:** low, but the duplication is real — if the contract's
+formula changes, this must change with it.
+
+## 41. TS target bumped ES2017 → ES2020
+
+Needed for bigint literals in the fee maths. Next 16 and every browser
+it targets support ES2020; the old target predated bigint entirely.
+
+Note: `tsconfig.tsbuildinfo` caches the old target, so a stale
+incremental cache reports the error after the fix. Clear it if it
+lingers.
+
+**REVERSAL COST:** trivial, but the fee maths would need `BigInt()`
+calls instead of literals.
+
+## 42. Solidity verified via npm `solc`, not Hardhat
+
+`npx hardhat compile` fails here — the sandbox proxy 403s on
+`binaries.soliditylang.org`, so Hardhat can't fetch the compiler.
+
+Both contracts were compiled with the npm `solc@0.8.24` package
+directly (same version, same optimizer + viaIR settings as
+`hardhat.config.ts`) to confirm they build:
+
+- `TeamFootyCards` — 11,512 bytes
+- `TeamFootyMarket` — 6,436 bytes
+
+Both well under the 24,576-byte limit.
+
+**⚠ Not verified:** runtime behaviour. There is no Solidity test suite
+in this repo and no local chain to deploy against, so the contracts are
+compile-checked and reasoned about, **not tested**. They need a proper
+test suite and an audit before they hold real money.

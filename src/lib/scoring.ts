@@ -1,5 +1,5 @@
 import { Position } from "@/types"
-import { CAPTAIN_MULTIPLIER, SCORING_WEIGHT_GROUP, SCORING_WEIGHT_KNOCKOUT } from "@/lib/utils"
+import { CAPTAIN_MULTIPLIER, getStageWeights } from "@/lib/utils"
 
 // Fantasy scoring engine based on real player performance
 // Position-specific scoring rewards each role for what they do best
@@ -116,11 +116,22 @@ export function applyCaptainMultiplier(points: number, isCaptain: boolean): numb
   return isCaptain ? points * CAPTAIN_MULTIPLIER : points
 }
 
+// Combine a user's first-stage and knockout points into one figure,
+// weighted by the competition's stage shape. Single-stage comps (the
+// league and every stat comp) weight both terms at 1.0, making this a
+// plain sum; only two-phase comps like Carlo's actually skew.
+//
+// `compId` is optional. Omitting it means flat weighting, which is what
+// the cross-competition user rollup wants — that aggregate spans comps
+// with different stage shapes, so applying any one comp's skew to it
+// would be meaningless.
 export function calculateWeightedScore(
   groupStagePoints: number,
-  knockoutPoints: number
+  knockoutPoints: number,
+  compId?: string,
 ): number {
-  return Math.round((groupStagePoints * SCORING_WEIGHT_GROUP + knockoutPoints * SCORING_WEIGHT_KNOCKOUT) * 10) / 10
+  const w = getStageWeights(compId ?? "")
+  return Math.round((groupStagePoints * w.first + knockoutPoints * w.second) * 10) / 10
 }
 
 // Squad Strength — a single 0–1000 quality score for a managed squad.

@@ -549,6 +549,8 @@ async function updateSingleUserScore(squad: {
   }
 
   const totalPoints = Math.round((groupPoints + knockoutPoints) * 10) / 10
+  // Flat (unweighted) on purpose — this rollup spans every comp, and
+  // per-comp stage weighting is applied in competition_scores instead.
   const weightedScore = calculateWeightedScore(groupPoints, knockoutPoints)
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

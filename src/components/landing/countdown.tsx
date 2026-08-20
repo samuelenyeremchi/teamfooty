@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { WORLD_CUP_START, getCountdown } from "@/lib/utils"
+import { SEASON_START, getCountdown } from "@/lib/utils"
 
 // Live countdown to the WC kickoff. Renders zeros on first SSR/CSR
 // pass and populates with the real distance only after mount — that
@@ -27,9 +27,9 @@ export function Countdown() {
     // updates that cause an extra render — irrelevant for a timer
     // callback, which is an async user-driven update by design.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setCountdown(getCountdown(WORLD_CUP_START))
+    setCountdown(getCountdown(SEASON_START))
     const timer = setInterval(() => {
-      setCountdown(getCountdown(WORLD_CUP_START))
+      setCountdown(getCountdown(SEASON_START))
     }, 1000)
     return () => clearInterval(timer)
   }, [])

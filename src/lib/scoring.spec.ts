@@ -248,19 +248,33 @@ describe("applyCaptainMultiplier", () => {
   })
 })
 
-describe("calculateWeightedScore (group 40% / knockout 60%)", () => {
-  it("applies canonical weights", () => {
-    // 100 group + 100 knockout → 100
-    expect(calculateWeightedScore(100, 100)).toBe(100)
-    // 0 group + 100 knockout → 60
-    expect(calculateWeightedScore(0, 100)).toBe(60)
-    // 100 group + 0 knockout → 40
-    expect(calculateWeightedScore(100, 0)).toBe(40)
+describe("calculateWeightedScore (per-competition stage weights)", () => {
+  it("weights a single-stage comp flat — a plain sum", () => {
+    // Pep's and the stat comps run over a league with no stage
+    // boundary, so neither term is discounted.
+    expect(calculateWeightedScore(100, 0, "s2627-peps")).toBe(100)
+    expect(calculateWeightedScore(60, 40, "s2627-peps")).toBe(100)
+  })
+
+  it("defaults to flat when no comp is given", () => {
+    // The cross-comp user rollup omits compId deliberately.
+    expect(calculateWeightedScore(60, 40)).toBe(100)
+  })
+
+  it("applies 40/60 to the two-phase comp", () => {
+    // Carlo's has a real UCL league-phase → knockout split.
+    expect(calculateWeightedScore(100, 100, "s2627-carlos")).toBe(100)
+    expect(calculateWeightedScore(0, 100, "s2627-carlos")).toBe(60)
+    expect(calculateWeightedScore(100, 0, "s2627-carlos")).toBe(40)
   })
 
   it("rounds to 1 decimal", () => {
     // 37 * 0.40 + 41 * 0.60 = 14.8 + 24.6 = 39.4
-    expect(calculateWeightedScore(37, 41)).toBe(39.4)
+    expect(calculateWeightedScore(37, 41, "s2627-carlos")).toBe(39.4)
+  })
+
+  it("treats an unknown comp as single-stage rather than throwing", () => {
+    expect(calculateWeightedScore(50, 50, "s2627-does-not-exist")).toBe(100)
   })
 })
 

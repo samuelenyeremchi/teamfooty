@@ -82,3 +82,80 @@ than a compile-time-honest placeholder.
 
 **⚠ This is the one entry that is genuinely load-bearing:** the
 marketplace must not be pointed at mainnet USDG until this is replaced.
+
+## 6. Settlement share split across the six comps
+
+`settleCycle` basis points, summing to 10,000:
+
+| Comp | BPS | Share |
+|---|---|---|
+| Pep's Madness | 3000 | 30% |
+| Carlo's Stoicism | 2000 | 20% |
+| Cristiano's / Lionel's / Ngolo's / Thibaut's | 1250 each | 12.5% each |
+
+**Why this shape:** Pep's is the flagship — top-5 pool, most entrants,
+the comp most people play. Carlo's is gated behind UCL eligibility so
+fewer players compete for it, which argues for a smaller pot rather
+than an equal one. The four stat comps split the remainder evenly
+since nothing distinguishes them from each other.
+
+`PLATFORM_OVERFLOW_BPS` is now **0**, down from 2000. Under the old
+model the operator's cut came out at settlement; it now comes out at
+trade time via `REWARDS_FEE_SHARE`. Taking a second cut at settlement
+would double-charge players.
+
+**REVERSAL COST:** four constants in `src/lib/utils.ts`. Nothing
+downstream hardcodes the ratios — `compShareBps` is the only reader and
+the sum is asserted before anything goes on-chain.
+
+## 7. Stage weighting is per-competition, not global
+
+`SCORING_WEIGHT_GROUP` / `SCORING_WEIGHT_KNOCKOUT` (a global 40/60) are
+replaced by `getStageWeights(compId)`.
+
+- **Single-stage comps** (Pep's, all four stat comps) → `{1, 1}`, so the
+  weighted score is a plain sum. A ~38-matchday league has no stage
+  boundary to weight.
+- **Carlo's** → `{0.40, 0.60}`. UCL genuinely has two phases, and
+  knockouts should count for more.
+- **Unknown comp id** → flat, so adding a comp doesn't require touching
+  this table to behave sanely.
+
+Flat is `{1, 1}` rather than `{1, 0}` deliberately: zeroing the unused
+term would make a stray knockout row silently vanish instead of being
+counted. `calculateWeightedScore`'s `compId` is optional, and omitting
+it means flat — which is what the cross-comp user rollup in
+`scoring-pipeline.ts` wants, since applying any single comp's skew to an
+aggregate spanning all of them would be meaningless.
+
+**REVERSAL COST:** low. One map in `src/lib/utils.ts`.
+
+## 8. `SEASON_START` placeholder date
+
+`WORLD_CUP_START` (June 11 2026) becomes `SEASON_START`, currently
+`2026-08-14T18:00:00Z`.
+
+**This is a guess** — a plausible top-5 opening weekend, not a real
+fixture. It drives the landing and dashboard countdowns. Set it from
+the real calendar once fixtures are ingested.
+
+**REVERSAL COST:** one line.
+
+## 9. New module `src/lib/packs.ts` as the card-economy source of truth
+
+Pack SKUs, per-class supply caps, pull rates and class points now live
+in one client-safe module, consumed by the shop, the pack generator and
+`scripts/model-economy.ts` alike. The model previously restated the
+constants; it now imports them, because a model that drifts from the
+code it models is worse than no model.
+
+`packs.spec.ts` asserts the **cap ÷ pull-rate proportionality** —
+the property that makes every class exhaust together instead of World
+Class running dry ~40x early. Change a cap without its rate and the
+suite says so.
+
+`weeklyBoosterSupply` floors at 1 pack for a non-zero user base:
+10% of a handful of early users rounds toward zero, and a Thursday drop
+containing no packs would read as broken rather than scarce.
+
+**REVERSAL COST:** low, but this is now imported in several places.

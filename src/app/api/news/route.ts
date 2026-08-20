@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient, getAnonClient } from "@/lib/supabase-server"
 import { getPlayerById } from "@/data/players"
-import { WORLD_CUP_START } from "@/lib/utils"
+import { SEASON_START } from "@/lib/utils"
 import { logger } from "@/lib/logger"
 
 // GET /api/news?userId=<id?>&all=<1?>
@@ -9,7 +9,7 @@ import { logger } from "@/lib/logger"
 // Hot-news feed for the dashboard's HotNewsCarousel + the fuller
 // News tab on /fixtures.
 //
-// Mode switches on WORLD_CUP_START:
+// Mode switches on SEASON_START:
 //
 //   * PRE-WC (today through 2026-06-11 kickoff): informational
 //     tiles only — countdown to kickoff, scoring/competition rules
@@ -84,7 +84,7 @@ export async function GET(req: NextRequest) {
   const wantAll = req.nextUrl.searchParams.get("all") === "1"
   const cap = wantAll ? 50 : 8
 
-  const wcStarted = Date.now() >= WORLD_CUP_START.getTime()
+  const wcStarted = Date.now() >= SEASON_START.getTime()
 
   // Pre-WC: informational only. We deliberately skip the match_scores
   // + player_status reads — practice-tournament data lives in those
@@ -311,7 +311,7 @@ function informationalTiles(): NewsItem[] {
 /** Countdown tile to real WC '26 kickoff. Drops the countdown
  *  string once the tournament starts and flips to a "live" headline. */
 function wcCountdownTile(): NewsItem {
-  const ms = WORLD_CUP_START.getTime() - Date.now()
+  const ms = SEASON_START.getTime() - Date.now()
   if (ms <= 0) {
     return {
       id: "info-wc-live",

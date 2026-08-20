@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import { usePrizePool } from "@/lib/use-prize-pool"
 import { ALL_PLAYERS } from "@/data/players"
-import { WORLD_CUP_START, getCountdown } from "@/lib/utils"
+import { SEASON_START, getCountdown } from "@/lib/utils"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TodoBar } from "@/components/dashboard/todo-bar"
 import { HotNewsCarousel } from "@/components/dashboard/hot-news-carousel"
@@ -154,7 +154,7 @@ export function Dashboard() {
   type SquadRec = Record<string, string | null | unknown>
   const squadRec = squad as SquadRec
   const startersAssigned = starterSlots.filter((s) => squadRec[s] != null).length
-  const countdown = getCountdown(WORLD_CUP_START)
+  const countdown = getCountdown(SEASON_START)
 
   useEffect(() => {
     let cancelled = false

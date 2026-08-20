@@ -31,7 +31,7 @@ import { Trophy } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
-import { WORLD_CUP_START, getCountdown } from "@/lib/utils"
+import { SEASON_START, getCountdown } from "@/lib/utils"
 import { estimateUserShare } from "@/lib/payout-curve"
 
 export interface LeaderboardEntry {
@@ -256,7 +256,7 @@ export function RankingsList({
 }
 
 export function PreTournamentState({ hasClaimed }: { hasClaimed: boolean }) {
-  const { days, hours } = getCountdown(WORLD_CUP_START)
+  const { days, hours } = getCountdown(SEASON_START)
 
   return (
     <div>

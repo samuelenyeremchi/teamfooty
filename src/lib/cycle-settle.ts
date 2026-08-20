@@ -33,12 +33,12 @@ import {
   type CompMeta,
 } from "./competitions-meta"
 import {
-  SCORING_WEIGHT_GROUP,
-  SCORING_WEIGHT_KNOCKOUT,
-  WC2026_CYCLE_KEY,
-  WC2026_VICENTES_BPS,
-  WC2026_STAT_COMP_BPS,
-  WC2026_PLATFORM_OVERFLOW_BPS,
+  getStageWeights,
+  CYCLE_KEY,
+  PEPS_BPS,
+  CARLOS_BPS,
+  STAT_COMP_BPS,
+  PLATFORM_OVERFLOW_BPS,
 } from "./utils"
 import {
   buildMerkleTree,
@@ -79,25 +79,29 @@ interface CycleSettleResult {
   errors: string[]
 }
 
-/** Resolve the share-bps for a comp under the WC2026 cycle. Returns
- *  null for comps not active in this cycle (shouldn't happen given
- *  the ACTIVE_COMPETITIONS filter, but defensive). */
+/** Resolve the share-bps for a comp in the current cycle. Returns null
+ *  for comps not active in it (shouldn't happen given the
+ *  ACTIVE_COMPETITIONS filter, but defensive — an unrecognised comp
+ *  returning null is caught by the sum check before anything is
+ *  published on-chain). */
 function compShareBps(compId: string): number | null {
-  if (compId === "wc2026-vicentes") return WC2026_VICENTES_BPS
-  // Each of the 5 active stat comps gets WC2026_STAT_COMP_BPS.
+  if (compId === "s2627-peps") return PEPS_BPS
+  if (compId === "s2627-carlos") return CARLOS_BPS
+  // Each of the 4 active stat comps takes an equal slice.
   if ([
-    "wc2026-cristianos",
-    "wc2026-lionels",
-    "wc2026-sergios",
-    "wc2026-ngolos",
-    "wc2026-thibauts",
-  ].includes(compId)) return WC2026_STAT_COMP_BPS
+    "s2627-cristianos",
+    "s2627-lionels",
+    "s2627-ngolos",
+    "s2627-thibauts",
+  ].includes(compId)) return STAT_COMP_BPS
   return null
 }
 
 /** Aggregate per-user weighted score for one comp. Reads
- *  competition_scores joined to competition_rounds.stage so we can
- *  apply 40/60. Returns ranked list sorted desc by weighted score. */
+ *  competition_scores joined to competition_rounds.stage and applies
+ *  that comp's own stage weights — flat for single-stage comps (the
+ *  league and every stat comp), 40/60 for two-phase ones. Returns a
+ *  ranked list sorted desc by weighted score. */
 async function rankedUsersForComp(
   db: ReturnType<typeof getServiceClient>,
   competitionId: string,
@@ -115,6 +119,8 @@ async function rankedUsersForComp(
     return []
   }
 
+  const w = getStageWeights(competitionId)
+
   // Aggregate per user, splitting by round stage.
   type Row = { user_id: string; points: number | string; competition_rounds: { stage: string } | { stage: string }[] }
   const byUser = new Map<string, { group: number; knockout: number }>()
@@ -131,7 +137,7 @@ async function rankedUsersForComp(
 
   const ranked = Array.from(byUser.entries())
     .map(([userId, { group, knockout }]) => {
-      const weighted = Math.round((group * SCORING_WEIGHT_GROUP + knockout * SCORING_WEIGHT_KNOCKOUT) * 10) / 10
+      const weighted = Math.round((group * w.first + knockout * w.second) * 10) / 10
       return { userId, weighted, wallet: walletByUserId.get(userId) ?? "" }
     })
     .filter((r) => r.weighted > 0 && r.wallet)
@@ -201,7 +207,7 @@ export async function settleWc2026Cycle(opts: {
    *  absorbed share during WC). Required. */
   platformWallet: string
 }): Promise<CycleSettleResult> {
-  const cycleKey = WC2026_CYCLE_KEY
+  const cycleKey = CYCLE_KEY
   const cycleIdBytes32 = bytes32Key(cycleKey)
   const result: CycleSettleResult = {
     cycleKey,
@@ -319,7 +325,7 @@ export async function settleWc2026Cycle(opts: {
     compIds,
     sharesBps,
     roots,
-    WC2026_PLATFORM_OVERFLOW_BPS,
+    PLATFORM_OVERFLOW_BPS,
     opts.platformWallet,
   )
 
@@ -329,7 +335,7 @@ export async function settleWc2026Cycle(opts: {
   }
   result.txHash = settleTx.txHash
 
-  result.platformOverflowUsdc = Math.round(snapshotUsdc * WC2026_PLATFORM_OVERFLOW_BPS) / 10_000
+  result.platformOverflowUsdc = Math.round(snapshotUsdc * PLATFORM_OVERFLOW_BPS) / 10_000
 
   // Write prize_distributions rows
   const distRows: Array<Record<string, unknown>> = []

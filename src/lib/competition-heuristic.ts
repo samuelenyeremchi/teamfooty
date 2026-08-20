@@ -19,8 +19,8 @@
 // Eligibility:
 //   * Thibaut's Wall — GK only. Non-GKs filtered out before ranking.
 //   * All other stat comps — open to any position.
-//   * Vicente's — heuristic does NOT run (Vicente's is user-driven per
-//     locked decision; getPickConfig returns null for Vicente's so
+//   * Lineup — heuristic does NOT run (Pep's is user-driven per
+//     locked decision; getPickConfig returns null for Pep's so
 //     callers can short-circuit).
 
 import type { Player, PlayerCard, Position } from "@/types"
@@ -52,20 +52,26 @@ export interface StatsHistory {
 }
 
 const SLOT_CONFIG: Record<string, PickConfig | null> = {
-  // Vicente's is user-driven — heuristic does not run for it.
-  "wc2026-vicentes":   null,
-  "wc2026-cristianos": { starters: 3, bench: 2 },
-  "wc2026-lionels":    { starters: 3, bench: 2 },
-  "wc2026-sergios":    { starters: 3, bench: 2 },
-  "wc2026-ngolos":     { starters: 3, bench: 2 },
-  "wc2026-thibauts":   { starters: 2, bench: 1 },
-  // Placeholder comps — heuristic doesn't run during WC.
-  "wc2026-juninhos":   null,
-  "wc2026-lukas":      null,
+  // Lineup comps are user-driven — the heuristic doesn't run for
+  // them. A pre-filled formation would be presumptuous where a
+  // pre-filled stat pick is a convenience.
+  "s2627-peps":       null,
+  "s2627-carlos":     null,
+
+  "s2627-cristianos": { starters: 3, bench: 2 },
+  "s2627-lionels":    { starters: 3, bench: 2 },
+  "s2627-ngolos":     { starters: 3, bench: 2 },
+  "s2627-thibauts":   { starters: 2, bench: 1 },
+
+  // Parked comps. Sergio's keeps its weights below so reviving it
+  // doesn't mean re-deriving them.
+  "s2627-sergios":    null,
+  "s2627-juninhos":   null,
+  "s2627-lukas":      null,
 }
 
-/** Returns slot config for a comp, or null if heuristic doesn't apply
- *  (Vicente's, placeholder comps). */
+/** Slot config for a comp, or null when the heuristic doesn't apply
+ *  (lineup comps, parked comps). */
 export function getPickConfig(competitionId: string): PickConfig | null {
   return SLOT_CONFIG[competitionId] ?? null
 }
@@ -79,7 +85,7 @@ export function getPickConfig(competitionId: string): PickConfig | null {
 // versatile OUTFIELD players (MID/DEF/FWD overlap), not GKs.
 
 function isEligible(competitionId: string, player: Player): boolean {
-  if (competitionId === "wc2026-thibauts") return player.position === "GK"
+  if (competitionId === "s2627-thibauts") return player.position === "GK"
   return true
 }
 
@@ -91,22 +97,22 @@ function isEligible(competitionId: string, player: Player): boolean {
 // are multiplied with player.rating to produce the heuristic score.
 
 type CompId =
-  | "wc2026-cristianos"
-  | "wc2026-lionels"
-  | "wc2026-sergios"
-  | "wc2026-ngolos"
-  | "wc2026-thibauts"
+  | "s2627-cristianos"
+  | "s2627-lionels"
+  | "s2627-sergios"
+  | "s2627-ngolos"
+  | "s2627-thibauts"
 
 const POSITION_AFFINITY: Record<CompId, Record<Position, number>> = {
-  "wc2026-cristianos": { FWD: 1.0, MID: 0.7, DEF: 0.3, GK: 0.1 },
-  "wc2026-lionels":    { MID: 1.0, FWD: 0.9, DEF: 0.7, GK: 0.1 },
+  "s2627-cristianos": { FWD: 1.0, MID: 0.7, DEF: 0.3, GK: 0.1 },
+  "s2627-lionels":    { MID: 1.0, FWD: 0.9, DEF: 0.7, GK: 0.1 },
   // Sergio's: card-magnet defenders. CBs and aggressive DMs book the
   // most; FWDs occasionally pick up tactical fouls. GKs almost never.
-  "wc2026-sergios":    { DEF: 1.0, MID: 0.8, FWD: 0.3, GK: 0.1 },
-  "wc2026-ngolos":     { DEF: 1.0, MID: 0.8, FWD: 0.2, GK: 0.1 },
+  "s2627-sergios":    { DEF: 1.0, MID: 0.8, FWD: 0.3, GK: 0.1 },
+  "s2627-ngolos":     { DEF: 1.0, MID: 0.8, FWD: 0.2, GK: 0.1 },
   // Thibaut's is GK-locked; only GKs reach the affinity table. Setting
   // the others to 0 is defensive — never read in practice.
-  "wc2026-thibauts":   { GK: 1.0, DEF: 0, MID: 0, FWD: 0 },
+  "s2627-thibauts":   { GK: 1.0, DEF: 0, MID: 0, FWD: 0 },
 }
 
 // Stat-history ranking
@@ -119,21 +125,21 @@ function statSumForComp(competitionId: CompId, playerId: string, history: StatsH
   const h = history[playerId]
   if (!h) return 0
   switch (competitionId) {
-    case "wc2026-cristianos": {
+    case "s2627-cristianos": {
       const totalGoals = h.goals ?? 0
       const pens = h.penaltyGoals ?? 0
       const openPlay = Math.max(0, totalGoals - pens)
       return openPlay * 4 + pens * 2
     }
-    case "wc2026-lionels":
+    case "s2627-lionels":
       return (h.assists ?? 0) * 4 + (h.keyPasses ?? 0) * 1
-    case "wc2026-sergios":
+    case "s2627-sergios":
       return (h.yellowCards ?? 0) * 2 + (h.redCards ?? 0) * 5
-    case "wc2026-ngolos":
+    case "s2627-ngolos":
       return (h.tacklesWon ?? 0) * 1
         + (h.interceptions ?? 0) * 1
         + (h.blocks ?? 0) * 1
-    case "wc2026-thibauts":
+    case "s2627-thibauts":
       return (h.saves ?? 0) * 1 + (h.penaltySaves ?? 0) * 5 + (h.cleanSheets ?? 0) * 3
   }
 }
@@ -181,7 +187,7 @@ function compositeScore(
  *  rank inventory cards by relevance to the active stat comp. Same
  *  formula as the internal heuristic so picker order matches pre-fill
  *  selections. Returns 0 for comp ids that don't have a heuristic
- *  (Vicente's, placeholders). */
+ *  (Pep's, placeholders). */
 export function compFitScore(
   player: Player,
   competitionId: string,
@@ -197,7 +203,7 @@ interface PickResult {
 }
 
 /** Pick the best starters + bench from inventory for the given comp.
- *  Returns null when the comp has no heuristic (Vicente's, placeholders).
+ *  Returns null when the comp has no heuristic (Pep's, placeholders).
  *
  *  Inventory smaller than required slots (e.g. only 2 GKs available
  *  for Thibaut's 2+1) gets returned partial — the caller fills what

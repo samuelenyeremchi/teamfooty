@@ -21,7 +21,7 @@ import { PlayerCardComponent } from "@/components/ui/player-card"
 import { cn } from "@/lib/utils"
 import type { PlayerCard } from "@/types"
 
-// Jersey silhouette — same path as the Vicente's mobile pitch so the
+// Jersey silhouette — same path as the lineup mobile pitch so the
 // "kit on grass" empty-slot read is consistent across comps.
 const JERSEY_PATH =
   "M 24 8 Q 18 8 13 10 Q 8 11 5 16 Q 3 22 4 26 Q 5 28 10 27 Q 14 26 14 22 L 14 54 Q 30 60 46 54 L 46 22 Q 46 26 50 27 Q 55 28 56 26 Q 57 22 55 16 Q 52 11 47 10 Q 42 8 36 8 Q 30 13 24 8 Z"
@@ -71,7 +71,7 @@ export function SlotTile({
       </div>
     )
   }
-  // Bench empty tile — Vicente's style: dashed-border box with a
+  // Bench empty tile — lineup style: dashed-border box with a
   // simple "Bench N" label. No shirt silhouette.
   if (bench) {
     return (

@@ -33,7 +33,7 @@ interface PitchProps {
   setPitchMetric: (m: "rating" | "avgPoints") => void
   /** Per-comp accent color for the top stripe + glow wash. */
   accent: string
-  /** Vicente's comp id — wires the in-pitch Lineup Fill toggle. Undef
+  /** lineup comp id — wires the in-pitch Lineup Fill toggle. Undef
    *  hides the toggle. */
   compId?: string
   onSlotClick: (slot: string) => void

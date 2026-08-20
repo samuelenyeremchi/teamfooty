@@ -148,7 +148,7 @@ async function mintDirectToBuyer(
 // the escrow contract, where the buyer approves once and the contract
 // pulls and splits atomically. See docs/REBUILD_S2627.md.
 //
-// The pool's per-comp split (Vicente's 30% / each stat comp 10% / 20%
+// The pool's per-comp split (Pep's 30% / each stat comp 10% / 20%
 // to platform overflow during WC) does NOT happen here — it happens
 // on-chain in TeamFootyRewardsPool.settleCycle() at end-of-final, off
 // of the snapshot pool balance. This trade leg just funds the single

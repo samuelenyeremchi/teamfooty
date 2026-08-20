@@ -33,7 +33,7 @@ export interface RawMatchStats {
   errorsLeadingToGoal: number
   manOfTheMatch: boolean
   // Paid-API-only fields (default 0 until API-Football paid tier
-  // is wired). The 6-comp pivot scorers consume these; Vicente's
+  // is wired). The 6-comp pivot scorers consume these; Pep's
   // scoring (calculateMatchPoints) ignores them. Defaulting to 0 keeps
   // mock data + free-tier fixtures working — those comps just score 0
   // for every match until real data arrives.

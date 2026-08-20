@@ -5,7 +5,7 @@
 //   - Match log bar chart (per fixture, points scaled to comp rules)
 //
 // Per design spec round 1:
-//   - Vicente's: picker scope = any owned card. Stats line shows
+//   - Lineup comps: picker scope = any owned card. Stats line shows
 //     standard fantasy summary (G · A · pts · matches).
 //   - Stat comps: picker scope = comp-eligible cards (Thibaut's = GK
 //     only, Cristiano's = open but emphasizes scorers, etc.). Stats
@@ -170,35 +170,35 @@ export function AnalyzeSection({ comp, cards: cardsProp, mockMatchLogProvider, c
     if (played.length === 0) return null
     const sum = (pick: (r: MatchLogRow) => number) => played.reduce((s, r) => s + pick(r), 0)
     switch (comp.id) {
-      case "wc2026-cristianos": {
+      case "s2627-cristianos": {
         const totalGoals = sum((r) => r.goals)
         const pen = sum((r) => r.penaltyGoals ?? 0)
         const openPlay = Math.max(0, totalGoals - pen)
         return `${totalGoals}G · ${openPlay} open-play · ${pen} pen`
       }
-      case "wc2026-lionels": {
+      case "s2627-lionels": {
         const a = sum((r) => r.assists)
         const kp = sum((r) => r.keyPasses ?? 0)
         return `${a}A · ${kp} key passes`
       }
-      case "wc2026-sergios": {
+      case "s2627-sergios": {
         const y = sum((r) => r.yellowCards)
         const rc = sum((r) => r.redCards)
         return `${y} yellows · ${rc} reds`
       }
-      case "wc2026-ngolos": {
+      case "s2627-ngolos": {
         const t = sum((r) => r.tacklesWon ?? 0)
         const i = sum((r) => r.interceptions ?? 0)
         const b = sum((r) => r.blocks ?? 0)
         return `${t} tackles · ${i} ints · ${b} blocks`
       }
-      case "wc2026-thibauts": {
+      case "s2627-thibauts": {
         const s = sum((r) => r.saves ?? 0)
         const cs = played.filter((r) => r.cleanSheet).length
         return `${s} saves · ${cs} clean sheets`
       }
       default: {
-        // Vicente's — standard fantasy summary
+        // Lineup — standard fantasy summary
         const g = sum((r) => r.goals)
         const a = sum((r) => r.assists)
         const totalPts = sum((r) => r.totalPoints)

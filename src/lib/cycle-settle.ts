@@ -127,10 +127,14 @@ async function rankedUsersForComp(
   for (const r of (scoreRows ?? []) as Row[]) {
     const cr = Array.isArray(r.competition_rounds) ? r.competition_rounds[0] : r.competition_rounds
     const stage = cr?.stage
-    if (stage !== "group" && stage !== "knockout") continue
+    // 'league' and 'group' both land in the first bucket: a league
+    // matchday and a WC group match are the same thing structurally —
+    // the phase before knockouts, or the whole season for comps that
+    // never have them. Only 'knockout' is weighted separately.
+    if (stage !== "league" && stage !== "group" && stage !== "knockout") continue
     const pts = Number(r.points) || 0
     const acc = byUser.get(r.user_id) ?? { group: 0, knockout: 0 }
-    if (stage === "group") acc.group += pts
+    if (stage !== "knockout") acc.group += pts
     else acc.knockout += pts
     byUser.set(r.user_id, acc)
   }

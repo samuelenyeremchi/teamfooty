@@ -887,7 +887,7 @@ function OnboardingGatesScreen() {
     setWelcomePreview({
       shouldShow: true,
       daysAway: 14,
-      displayName: "Vicente",
+      displayName: "Pep",
       items: [
         { id: "1", type: "settlement", title: "Group stage settled", message: "You earned $4.80 in Luka's Vision · #18 of 5,103", glyph: "settlement" },
         { id: "2", type: "alert", title: "Mbappé locked you in", message: "MD3 vs ESP starts in 2h", glyph: "alert" },
@@ -1043,8 +1043,8 @@ function SettlementModalScreen() {
       label: "Final · winner",
       detail: {
         id: "settle_winner",
-        compId: "wc2026-vicentes",
-        compName: "Vicente's Patience",
+        compId: "s2627-peps",
+        compName: "Pep's Madness",
         phase: "final",
         rank: 1,
         amountUsdc: 4250.00,
@@ -1060,7 +1060,7 @@ function SettlementModalScreen() {
       label: "Final · paid (mid)",
       detail: {
         id: "settle_mid",
-        compId: "wc2026-cristianos",
+        compId: "s2627-cristianos",
         compName: "Cristiano's Verdict",
         phase: "final",
         rank: 247,
@@ -1077,7 +1077,7 @@ function SettlementModalScreen() {
       label: "Group stage · paid",
       detail: {
         id: "settle_group_paid",
-        compId: "wc2026-sergios",
+        compId: "s2627-sergios",
         compName: "Sergio's Gamble",
         phase: "group",
         rank: 18,
@@ -1094,7 +1094,7 @@ function SettlementModalScreen() {
       label: "Outside paying ranks",
       detail: {
         id: "settle_outside",
-        compId: "wc2026-lionels",
+        compId: "s2627-lionels",
         compName: "Lionel's Needle",
         phase: "final",
         rank: 1842,

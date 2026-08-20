@@ -73,12 +73,13 @@ export default function RulesPage() {
         {/* THE GAME ----------------------------------------------------- */}
         <Section id="the-game" title="The game">
           <p className="text-sm text-text-secondary leading-relaxed">
-            TeamFooty has six competitions running across the World Cup. One
-            free pack of 11 cards lets you compete in all of them. Each card
-            works in every competition — Mbappé can play in Vicente&apos;s
-            lineup, be used as a goalscorer for Cristiano&apos;s Verdict, an
-            assister for Lionel&apos;s Needle, or a card-magnet for
-            Sergio&apos;s Gamble.
+            TeamFooty runs six competitions across Europe&apos;s top five
+            leagues and the Champions League. One Starter Pack of 11 cards
+            lets you compete in all of them. Each card works in every
+            competition — Mbappé can anchor your Pep&apos;s lineup, be your
+            goalscorer in Cristiano&apos;s Verdict, your assister in
+            Lionel&apos;s Needle, and if his club is in Europe he plays in
+            Carlo&apos;s Stoicism too.
           </p>
           <Subhead>Multi-use cards</Subhead>
           <p className="text-sm text-text-secondary leading-relaxed">
@@ -102,7 +103,7 @@ export default function RulesPage() {
         {/* COMPETITIONS ------------------------------------------------- */}
         <Section id="competitions" title="Competitions">
           <CompCard
-            name="Vicente's Patience"
+            name="Pep's Madness"
             kind="Lineup competition"
             blurb="Build a lineup. 8 starters + 3 bench. Captain earns 1.5×."
             position="Open · all positions"
@@ -152,6 +153,20 @@ export default function RulesPage() {
           </CompCard>
 
           <CompCard
+            name="Carlo's Stoicism"
+            kind="Lineup competition"
+            blurb="The same lineup format, played over the Champions League. You need an XI whose clubs are in Europe."
+            position="Open · all positions"
+            slots="8 starters + 3 bench"
+            captain={true}
+            rows={[
+              ["Same scoring as Pep's Madness", "—"],
+              ["League phase weighting", "40%"],
+              ["Knockout weighting", "60%"],
+            ]}
+          />
+
+          <CompCard
             name="Cristiano's Verdict"
             kind="Stat competition"
             blurb="Pick the goalscorers. Open-play goals score more than penalties."
@@ -172,18 +187,6 @@ export default function RulesPage() {
             rows={[
               ["Assist (any kind)", "+4"],
               ["Key pass", "+1"],
-            ]}
-          />
-
-          <CompCard
-            name="Sergio's Gamble"
-            kind="Stat competition"
-            blurb="Pick the card-magnet defenders. The price of playing on the edge."
-            position="Open · all positions"
-            slots="3 starters + 2 bench"
-            rows={[
-              ["Yellow card earned", "+2"],
-              ["Red card earned", "+5"],
             ]}
           />
 
@@ -238,7 +241,7 @@ export default function RulesPage() {
             Cristiano&apos;s, best assisters to Lionel&apos;s, etc. Customize
             anytime before the round-lock.
           </p>
-          <Subhead>Captain (Vicente&apos;s only)</Subhead>
+          <Subhead>Captain (lineup comps only)</Subhead>
           <p className="text-sm text-text-secondary leading-relaxed">
             Pick one starter as captain. Their points are multiplied by 1.5×.
             Stat competitions are captain-free.
@@ -423,7 +426,7 @@ function CompCard({
   captain?: boolean
   rows: [string, string][]
   /** Optional content rendered below the universal scoring table — used
-   *  by Vicente's Patience to add the position-tabbed scoring without
+   *  by Pep's Madness to add the position-tabbed scoring without
    *  bloating every other comp card. */
   children?: React.ReactNode
 }) {

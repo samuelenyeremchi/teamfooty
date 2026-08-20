@@ -246,3 +246,88 @@ what it is. The peg makes the number identical either way, so the only
 thing the unit costs is a few characters.
 
 **REVERSAL COST:** one function in `src/lib/utils.ts`.
+
+## 15. Both lineup comps share one scorer
+
+`vicentes.ts` becomes `lineup.ts` exporting `scoreLineup`, registered
+for **both** `s2627-peps` and `s2627-carlos`.
+
+**Why:** Pep's and Carlo's differ in which fixtures feed them, not in
+how a performance is valued. A goal is worth the same in the league and
+in Europe. Two copies of identical scoring could drift; one cannot.
+`scorers.spec.ts` asserts they resolve to the same function.
+
+**REVERSAL COST:** low — split the file if the two ever need to diverge.
+
+## 16. Comp ids renamed `wc2026-*` → `s2627-*`
+
+`wc2026-vicentes` → `s2627-peps`, and so on. Applied across code and
+migrations.
+
+**Not renamed:** `wc2026-practice` and the plain `wc2026` tournament
+row. The practice-tournament engine is WC-shaped machinery I haven't
+touched, and renaming its ids without reworking it would be cosmetic.
+It's a candidate for deletion, but that's a bigger call than a rename.
+
+**REVERSAL COST:** mechanical but wide. Migration 072 deactivates the
+WC rows rather than deleting them, so history survives either way.
+
+## 17. Sergio's parked via three separate omissions
+
+Sergio's Gamble is inactive in `competitions-meta`, absent from the
+scorer registry, and `null` in the heuristic config — but its scorer
+file, its stat weights and its analyze-section case all remain.
+
+**Why the asymmetry:** reviving it should be re-adding lines, not
+re-deriving logic. `scorers.spec.ts` asserts both that it is
+unregistered and that `scoreSergios` is still importable, so the
+parked state is itself tested.
+
+Added a drift guard: a spec asserts `ACTIVE_SCORER_COMP_IDS` matches
+`ACTIVE_COMPETITIONS`. Those two lists are maintained separately, and
+divergence means a comp renders in the UI but never scores, or scores
+without appearing — both silent.
+
+**REVERSAL COST:** trivial.
+
+## 18. `competition_rounds.stage` gains 'league'
+
+The CHECK was `('group','knockout')`, which a ~38-matchday league
+cannot satisfy. Now `('league','group','knockout')`.
+
+`'group'` is retained purely so historical WC rows stay valid.
+Settlement buckets `'league'` and `'group'` together — structurally
+they are the same thing (the phase before knockouts, or the whole
+season for comps that never have them) and only `'knockout'` is
+weighted apart.
+
+**REVERSAL COST:** low, but migration 072 must run before any league
+round is inserted.
+
+## 19. `participating_clubs` seeded empty, on purpose
+
+Migration 072 inserts the comps with `participating_clubs = '[]'`, to
+be filled by roster ingest.
+
+`isCardEligibleIn` treats an empty list on a domestic/continental comp
+as a **setup error** — nothing is eligible — rather than "everyone
+eligible". So until ingest runs, no card scores.
+
+**That is the intended failure mode.** Silently scoring every player in
+Europe because a config array was empty would be far worse than
+visibly scoring none.
+
+**REVERSAL COST:** n/a — this is existing helper behaviour, just
+depended on deliberately.
+
+## 20. Carlo's gets UCL blue-violet; parked comps go grey
+
+New tokens `--c-peps` (inherits the old Vicente's brand green) and
+`--c-carlos` (#7d8cff dark / #4f5fd6 light). Sergio's moves from purple
+to the same muted grey as the other parked comps.
+
+**Why blue-violet:** recognisably European without being UEFA's actual
+mark, and far enough from Cristiano's orange and Ngolo's green to stay
+distinguishable in the comp switcher.
+
+**REVERSAL COST:** two lines per theme in `globals.css`.

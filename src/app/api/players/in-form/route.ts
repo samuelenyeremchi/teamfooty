@@ -1,6 +1,6 @@
 // In Form This Week — the dashboard's first rail of player tiles.
 //
-// Ranks players by Vicente's total_points scored on the latest played
+// Ranks players by Pep's total_points scored on the latest played
 // matchday. Sibling to /api/players/top-stats, which ranks by a
 // specific stat axis (goals / assists / saves / cards / defense); In
 // Form ranks by the headline "who scored the most fantasy points

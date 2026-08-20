@@ -229,7 +229,7 @@ function CompSlide({
 
         <div className="border-t border-border-subtle/40 mt-3 md:mt-4 pt-3" />
 
-        {/* Vicente's gets a 3-col bottom row (Your Pts · Rank · Squad
+        {/* Pep's gets a 3-col bottom row (Your Pts · Rank · Squad
             Str) — the squad-strength readout is a meaningful pre-
             tournament signal that's already calculated upstream and
             was previously thrown away. Stat comps stay 2-col; they

@@ -3,7 +3,7 @@
 // Team page details band.
 //
 // Two variants per design spec:
-//   - Vicente's: 6 cells in a 3 rows × 2 cols grid:
+//   - Lineup comps: 6 cells in a 3 rows × 2 cols grid:
 //       Last Round Points  |  Captain
 //       Total Points       |  Formation
 //       Projected Points   |  Squad Strength
@@ -22,14 +22,14 @@ interface DetailsBandFields {
   currentRoundLabel: string | null
   currentRoundPoints: number | null
   projectedPoints: number | null
-  // Vicente's only
+  // Lineup comps only
   captainName?: string | null
   formationId?: string | null
   squadStrength?: number | null
 }
 
 interface DetailsBandProps {
-  variant: "vicentes" | "stat"
+  variant: "lineup" | "stat"
   fields: DetailsBandFields
   className?: string
 }
@@ -57,7 +57,7 @@ export function DetailsBand({ variant, fields, className }: DetailsBandProps) {
     )
   }
 
-  // Vicente's: 3 rows × 2 cols. Same layout across breakpoints — the
+  // Lineup comps: 3 rows × 2 cols. Same layout across breakpoints — the
   // grid stays 2-wide on desktop and mobile so the pairings (last
   // round/captain, total/formation, projected/squad-str) read as
   // statline:metadata pairs.

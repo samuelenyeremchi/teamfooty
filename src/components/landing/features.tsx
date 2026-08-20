@@ -44,14 +44,14 @@ export function Features() {
           <div className="text-center p-6">
             <h3 className="font-display text-xl font-semibold text-foreground mb-2 tracking-tight">Multi-use cards</h3>
             <p className="text-muted text-sm leading-relaxed">
-              One Mbappé works in Vicente&apos;s lineup AND Cristiano&apos;s goalscorer picks AND Lionel&apos;s assist picks. Trade for the players who fit how you want to win.
+              One Mbappé works in Pep&apos;s lineup AND Cristiano&apos;s goalscorer picks AND Lionel&apos;s assist picks. Trade for the players who fit how you want to win.
             </p>
           </div>
 
           <div className="text-center p-6">
             <h3 className="font-display text-xl font-semibold text-foreground mb-2 tracking-tight">Real performance</h3>
             <p className="text-muted text-sm leading-relaxed">
-              Points come from real World Cup match stats.
+              Points come from real match stats across Europe&rsquo;s top five leagues and the Champions League.
             </p>
           </div>
         </div>

@@ -152,7 +152,7 @@ export function ForgeTab({ cards, userId }: ForgeTabProps) {
                   }}
                   disabled={locked}
                   aria-disabled={locked}
-                  title={locked ? "Available once the World Cup starts" : undefined}
+                  title={locked ? "Available once the season starts" : undefined}
                   className={cn(
                     "flex-1 px-3 py-2.5 text-center text-sm font-semibold transition-colors relative",
                     locked
@@ -177,7 +177,7 @@ export function ForgeTab({ cards, userId }: ForgeTabProps) {
             </div>
             {active?.locked ? (
               <p className="text-muted text-xs mb-4">
-                Retire unlocks once the World Cup starts on June 11. Until then, use Combine or Burn.
+                Retire unlocks once the season starts. Until then, use Combine or Burn.
               </p>
             ) : (
               active && <p className="text-muted text-xs mb-4">{active.desc}</p>

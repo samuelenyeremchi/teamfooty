@@ -182,14 +182,14 @@ const S26_27_KICKOFF = "2026-08-15T00:00:00Z"
  * comp pack shows up on the wallet preview.
  *
  * Pass an explicit `competitionIds` array to scope output (e.g. just
- * Vicente's). Default returns one reward for the lineup comp so the
+ * Pep's). Default returns one reward for the lineup comp so the
  * preview screen renders a single well-known badge.
  */
 export function rewardsForRank(
   rank: number,
   totalManagers: number,
   tournamentId: string,
-  competitionIds: string[] = ["wc2026-vicentes"],
+  competitionIds: string[] = ["s2627-peps"],
 ): UiReward[] {
   const tier = tierForRank(rank, totalManagers)
   if (!tier) return []

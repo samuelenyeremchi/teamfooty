@@ -71,10 +71,10 @@ export function Dashboard() {
   const [selectedCard, setSelectedCard] = useState<PlayerCard | null>(null)
   const [openingCard, setOpeningCard] = useState<string | null>(null)
   // Top Rated axis (8 stats, design spec round 2 §5). Default Points
-  // (Vicente's). Switching axes changes the ranking + sub-sentence;
+  // (Pep's). Switching axes changes the ranking + sub-sentence;
   // pre-tournament data falls back to position-affinity × rating.
   const [topRatedAxis, setTopRatedAxis] = useState<TopRatedAxis>("goals")
-  // Comp scope for the Wunderkinds rail. Default Vicente's; toggling
+  // Comp scope for the Wunderkinds rail. Default Pep's; toggling
   // changes which comp's top managers display (and where "View all"
   // routes). Backend support for per-comp manager queries lives in a
   // follow-up — for now the dropdown updates state, scopes the link.
@@ -318,7 +318,7 @@ export function Dashboard() {
       {/* Comps carousel — full-bleed across the viewport, unrounded.
           v5 hero scoreboard: per-comp accent stripe on the left edge,
           live-pulse round dot, comp name lit in the comp colour, and
-          a 3-col bottom row for Vicente's that surfaces Squad Str
+          a 3-col bottom row for Pep's that surfaces Squad Str
           alongside Your Pts + Rank. Drops Best Performance and View
           All per the post-pivot spec. */}
       <CompetitionsCarousel />

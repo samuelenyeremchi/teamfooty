@@ -4,7 +4,7 @@
 // experience isn't a row of zeros for the first 24h. Each bot:
 //   * Has an account (is_bot=true), zero balance, no wallet
 //   * Owns 11 cards (one fresh pack via generatePack)
-//   * Has a Vicente's squad (1 GK + 3 DEF + 3 MID + 1 FWD starters,
+//   * Has a Pep's squad (1 GK + 3 DEF + 3 MID + 1 FWD starters,
 //     3 bench, captain = highest-rated starter)
 //   * Has picks across all 9 practice rounds × 5 stat comps,
 //     pre-filled via the existing competition-heuristic
@@ -108,11 +108,10 @@ function buildBotSquad(cards: PlayerCard[]): {
 
 interface StatCompShape { starters: number; bench: number }
 const STAT_COMP_SHAPES: Record<string, StatCompShape> = {
-  "wc2026-cristianos": { starters: 3, bench: 2 },
-  "wc2026-lionels":    { starters: 3, bench: 2 },
-  "wc2026-sergios":    { starters: 3, bench: 2 },
-  "wc2026-ngolos":     { starters: 3, bench: 2 },
-  "wc2026-thibauts":   { starters: 2, bench: 1 },   // GK-only, smaller pool
+  "s2627-cristianos": { starters: 3, bench: 2 },
+  "s2627-lionels":    { starters: 3, bench: 2 },
+  "s2627-ngolos":     { starters: 3, bench: 2 },
+  "s2627-thibauts":   { starters: 2, bench: 1 },   // GK-only, smaller pool
 }
 
 const PRACTICE_ROUND_LABELS = [
@@ -308,11 +307,11 @@ export async function POST(req: NextRequest) {
         ownerId: userId,
       }))
 
-      // 3. Build Vicente's squad
+      // 3. Build Pep's squad
       const { starters, bench, captainCardId } = buildBotSquad(inventory)
       const squadRow: Record<string, string | null> = {
         user_id: userId,
-        competition_id: "wc2026",         // umbrella id; Vicente's reads from this
+        competition_id: "wc2026",         // umbrella id; Pep's reads from this
         formation_id: "1-3-3-1",
         captain_card_id: captainCardId || null,
       }

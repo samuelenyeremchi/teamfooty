@@ -24,7 +24,7 @@ const steps: Step[] = [
     number: "02",
     title: "Six competitions, one squad",
     description:
-      "Same players work in different competitions. Your striker in Vicente's Patience can still be fielded in Cristiano's Verdict. It's up to you to select the best men for the job.",
+      "Same players work in different competitions. Your striker in Pep's Madness can still be fielded in Cristiano's Verdict. It's up to you to select the best men for the job.",
     Icon: Users,
   },
   {

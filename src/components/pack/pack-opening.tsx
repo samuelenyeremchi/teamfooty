@@ -30,7 +30,7 @@ type Phase = "sealed" | "opening" | "revealing" | "complete" | "competitions"
  *                  ./pack-opening-reveal.tsx.
  *   complete     — grid summary of all cards + "Continue" CTA
  *   competitions — 6-comp tile grid showing prefill status; primary
- *                  CTA "Build my Vicente's →" fires onComplete which
+ *                  CTA "Build my Pep's →" fires onComplete which
  *                  routes user to /team. Lives in
  *                  ./pack-opening-competitions.tsx.
  */

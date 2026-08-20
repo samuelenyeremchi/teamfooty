@@ -4339,7 +4339,7 @@ CREATE POLICY "competition_entries_service_write"
 -- This migration:
 --   1. Adds `is_active BOOLEAN` so the UI can hide placeholder comps.
 --   2. Seeds the 8 WC competition rows. The legacy 'wc2026' row from
---      migration 027 is preserved and renamed to 'wc2026-vicentes' is
+--      migration 027 is preserved and renamed to 's2627-peps' is
 --      kept *separate* — we don't repurpose the umbrella row, we add
 --      eight scoped rows alongside it. Squads / picks / scores /
 --      pools / leaderboards reference the scoped ids.
@@ -4382,14 +4382,14 @@ COMMENT ON COLUMN competitions.is_active IS
 
 INSERT INTO competitions (id, name, type, season_id, start_date, end_date, is_public, is_active)
 VALUES
-  ('wc2026-vicentes',   'Vicente''s Patience',    'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, true),
-  ('wc2026-cristianos', 'Cristiano''s Verdict',   'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, true),
-  ('wc2026-lionels',    'Lionel''s Needle',       'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, true),
-  ('wc2026-lukas',      'Luka''s Lenses',         'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, true),
-  ('wc2026-ngolos',     'Ngolo''s Shield',        'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, true),
-  ('wc2026-thibauts',   'Thibaut''s Wall',        'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, true),
-  ('wc2026-juninhos',   'Juninho''s Gambit',      'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, false),
-  ('wc2026-sergios',    'Sergio''s Gamble',       'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, false)
+  ('s2627-peps',   'Vicente''s Patience',    'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, true),
+  ('s2627-cristianos', 'Cristiano''s Verdict',   'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, true),
+  ('s2627-lionels',    'Lionel''s Needle',       'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, true),
+  ('s2627-lukas',      'Luka''s Lenses',         'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, true),
+  ('s2627-ngolos',     'Ngolo''s Shield',        'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, true),
+  ('s2627-thibauts',   'Thibaut''s Wall',        'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, true),
+  ('s2627-juninhos',   'Juninho''s Gambit',      'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, false),
+  ('s2627-sergios',    'Sergio''s Gamble',       'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, false)
 ON CONFLICT (id) DO NOTHING;
 
 -- ---- Backfill competition_entries for existing users ----
@@ -4417,12 +4417,12 @@ BEGIN
       FROM users u
       CROSS JOIN competitions c
      WHERE c.id IN (
-       'wc2026-vicentes',
-       'wc2026-cristianos',
-       'wc2026-lionels',
-       'wc2026-lukas',
-       'wc2026-ngolos',
-       'wc2026-thibauts'
+       's2627-peps',
+       's2627-cristianos',
+       's2627-lionels',
+       's2627-lukas',
+       's2627-ngolos',
+       's2627-thibauts'
      )
     ON CONFLICT (user_id, competition_id) DO NOTHING;
   END IF;
@@ -4452,7 +4452,7 @@ END $$;
 -- Apply manually in the Supabase SQL editor.
 
 CREATE TABLE IF NOT EXISTS competition_rounds (
-  id TEXT PRIMARY KEY,                          -- e.g. 'wc2026-vicentes-md1'
+  id TEXT PRIMARY KEY,                          -- e.g. 's2627-peps-md1'
   competition_id TEXT NOT NULL REFERENCES competitions(id) ON DELETE CASCADE,
   round_label TEXT NOT NULL,                    -- 'MD1', 'MD2', 'MD3', 'R32', 'R16', 'QF', 'SF', 'F'
   round_number INTEGER NOT NULL,                -- 1..8 monotonic across the tournament
@@ -4512,12 +4512,12 @@ CROSS JOIN (
     ('F',   'f',   8, 'knockout', TIMESTAMPTZ '2026-07-19 19:00:00+00')
 ) AS r(label, label_lower, round_number, stage, first_kickoff_at)
 WHERE c.id IN (
-  'wc2026-vicentes',
-  'wc2026-cristianos',
-  'wc2026-lionels',
-  'wc2026-lukas',
-  'wc2026-ngolos',
-  'wc2026-thibauts'
+  's2627-peps',
+  's2627-cristianos',
+  's2627-lionels',
+  's2627-lukas',
+  's2627-ngolos',
+  's2627-thibauts'
 )
 ON CONFLICT (id) DO NOTHING;
 
@@ -4821,14 +4821,14 @@ INSERT INTO competition_prize_pools (competition_id)
 SELECT id
   FROM competitions
  WHERE id IN (
-   'wc2026-vicentes',
-   'wc2026-cristianos',
-   'wc2026-lionels',
-   'wc2026-lukas',
-   'wc2026-ngolos',
-   'wc2026-thibauts',
-   'wc2026-juninhos',
-   'wc2026-sergios'
+   's2627-peps',
+   's2627-cristianos',
+   's2627-lionels',
+   's2627-lukas',
+   's2627-ngolos',
+   's2627-thibauts',
+   's2627-juninhos',
+   's2627-sergios'
  )
 ON CONFLICT (competition_id) DO NOTHING;
 
@@ -4874,7 +4874,7 @@ CREATE POLICY "competition_prize_pools_service_write"
 --
 --   Total fee per trade: 6% of trade.price
 --     1.0% → platform_revenue                                (existing)
---     1.5% → wc2026-vicentes pool                            (this migration)
+--     1.5% → s2627-peps pool                            (this migration)
 --     0.5% × 5 → 5 active stat-comp pools                    (this migration)
 --     0.5% × 2 → platform_revenue (placeholder absorption)   (this migration)
 --
@@ -4955,18 +4955,18 @@ BEGIN
   UPDATE competition_prize_pools
      SET accrued_usdc = accrued_usdc + vicentes_share,
          updated_at = NOW()
-   WHERE competition_id = 'wc2026-vicentes';
+   WHERE competition_id = 's2627-peps';
 
   -- 5 active stat comps (NOT Juninho's / Sergio's — those accrue $0)
   UPDATE competition_prize_pools
      SET accrued_usdc = accrued_usdc + stat_share_each,
          updated_at = NOW()
    WHERE competition_id IN (
-     'wc2026-cristianos',
-     'wc2026-lionels',
-     'wc2026-lukas',
-     'wc2026-ngolos',
-     'wc2026-thibauts'
+     's2627-cristianos',
+     's2627-lionels',
+     's2627-lukas',
+     's2627-ngolos',
+     's2627-thibauts'
    );
 
   RETURN NEW;
@@ -5547,7 +5547,7 @@ GRANT EXECUTE ON FUNCTION fill_open_offer TO service_role;
 --   * cycle_id_bytes32   — the on-chain cycle key (e.g.
 --                          keccak256("wc2026")). Stored hex with 0x
 --                          prefix; the pool contract reads bytes32.
---   * comp_id_bytes32    — keccak256("wc2026-vicentes") etc.
+--   * comp_id_bytes32    — keccak256("s2627-peps") etc.
 --   * cumulative_usdc    — full lifetime entitlement for this user
 --                          under the active root. Diff-claim semantics
 --                          mean an amended root with a higher value
@@ -5617,7 +5617,7 @@ END $$;
 COMMENT ON COLUMN prize_distributions.cycle_id_bytes32 IS
   'On-chain bytes32 cycle key passed to pool.claim() — e.g. keccak256("wc2026") as 0x-hex.';
 COMMENT ON COLUMN prize_distributions.comp_id_bytes32 IS
-  'On-chain bytes32 comp key — e.g. keccak256("wc2026-vicentes") as 0x-hex.';
+  'On-chain bytes32 comp key — e.g. keccak256("s2627-peps") as 0x-hex.';
 COMMENT ON COLUMN prize_distributions.cumulative_usdc IS
   'Lifetime cumulative entitlement under the active merkle root. Diff-claim semantics in the contract: claim amount = cumulative - claimedByUser.';
 COMMENT ON COLUMN prize_distributions.merkle_proof IS
@@ -6320,11 +6320,11 @@ COMMENT ON TABLE practice_matches IS
 
 UPDATE competitions
    SET is_active = false
- WHERE id = 'wc2026-lukas';
+ WHERE id = 's2627-lukas';
 
 UPDATE competitions
    SET is_active = true
- WHERE id = 'wc2026-sergios';
+ WHERE id = 's2627-sergios';
 
 -- ---- (2) Seed competition_rounds for Sergios ----------------------
 --
@@ -6335,8 +6335,8 @@ UPDATE competitions
 INSERT INTO competition_rounds
   (id, competition_id, round_label, round_number, stage, first_kickoff_at, lock_at)
 SELECT
-  'wc2026-sergios-' || r.label_lower AS id,
-  'wc2026-sergios'                   AS competition_id,
+  's2627-sergios-' || r.label_lower AS id,
+  's2627-sergios'                   AS competition_id,
   r.label                            AS round_label,
   r.round_number                     AS round_number,
   r.stage                            AS stage,
@@ -6378,7 +6378,7 @@ BEGIN
   UPDATE competition_prize_pools
      SET accrued_usdc = accrued_usdc + vicentes_share,
          updated_at = NOW()
-   WHERE competition_id = 'wc2026-vicentes';
+   WHERE competition_id = 's2627-peps';
 
   -- 5 active stat comps: Cristiano's / Lionel's / Sergio's / Ngolo's
   -- / Thibaut's. Luka's was retired in the scoring overhaul; Juninho's
@@ -6387,11 +6387,11 @@ BEGIN
      SET accrued_usdc = accrued_usdc + stat_share_each,
          updated_at = NOW()
    WHERE competition_id IN (
-     'wc2026-cristianos',
-     'wc2026-lionels',
-     'wc2026-sergios',
-     'wc2026-ngolos',
-     'wc2026-thibauts'
+     's2627-cristianos',
+     's2627-lionels',
+     's2627-sergios',
+     's2627-ngolos',
+     's2627-thibauts'
    );
 
   RETURN NEW;
@@ -6480,12 +6480,12 @@ CROSS JOIN (
     ('F',   'f',   1009, 'knockout', TIMESTAMPTZ '2026-05-24 18:00:00+00')
 ) AS r(label, label_lower, round_number, stage, first_kickoff_at)
 WHERE c.id IN (
-  'wc2026-vicentes',
-  'wc2026-cristianos',
-  'wc2026-lionels',
-  'wc2026-sergios',
-  'wc2026-ngolos',
-  'wc2026-thibauts'
+  's2627-peps',
+  's2627-cristianos',
+  's2627-lionels',
+  's2627-sergios',
+  's2627-ngolos',
+  's2627-thibauts'
 )
 ON CONFLICT (id) DO NOTHING;
 -- Migration 067: tournament_state row for the practice tournament.

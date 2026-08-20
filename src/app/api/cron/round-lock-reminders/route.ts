@@ -32,7 +32,7 @@ import { notifyRoundLockApproaching, type LockThresholdCode } from "@/lib/notifi
 //
 // User scoping: notifies every user with picks for that round. Users
 // without picks (haven't engaged with the comp) don't receive a push
-// — Vicente's reads from squads, stat comps from competition_picks.
+// — Pep's reads from squads, stat comps from competition_picks.
 // Honors the same Web Push subscription state as other notifications;
 // users with push disabled get the in-app notification only.
 
@@ -163,14 +163,14 @@ export async function GET(req: NextRequest) {
     }
 
     // Resolve users to notify — anyone with picks in this comp+round
-    // (stat comps) OR anyone with a saved squad for Vicente's. Vicente's
+    // (stat comps) OR anyone with a saved squad for Pep's. Pep's
     // is the umbrella: notifications matter for every signed-up user
     // with a squad, not just users who explicitly engaged with that
     // comp in this round.
     const userIds = new Set<string>()
 
     if (meta.kind === "lineup") {
-      // Vicente's — notify every user with a saved squad row.
+      // Lineup — notify every user with a saved squad row.
       const { data: squadRows } = await db
         .from("squads")
         .select("user_id")

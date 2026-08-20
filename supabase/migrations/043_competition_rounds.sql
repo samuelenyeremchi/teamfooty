@@ -23,7 +23,7 @@
 -- Apply manually in the Supabase SQL editor.
 
 CREATE TABLE IF NOT EXISTS competition_rounds (
-  id TEXT PRIMARY KEY,                          -- e.g. 'wc2026-vicentes-md1'
+  id TEXT PRIMARY KEY,                          -- e.g. 's2627-peps-md1'
   competition_id TEXT NOT NULL REFERENCES competitions(id) ON DELETE CASCADE,
   round_label TEXT NOT NULL,                    -- 'MD1', 'MD2', 'MD3', 'R32', 'R16', 'QF', 'SF', 'F'
   round_number INTEGER NOT NULL,                -- 1..8 monotonic across the tournament
@@ -83,12 +83,12 @@ CROSS JOIN (
     ('F',   'f',   8, 'knockout', TIMESTAMPTZ '2026-07-19 19:00:00+00')
 ) AS r(label, label_lower, round_number, stage, first_kickoff_at)
 WHERE c.id IN (
-  'wc2026-vicentes',
-  'wc2026-cristianos',
-  'wc2026-lionels',
-  'wc2026-lukas',
-  'wc2026-ngolos',
-  'wc2026-thibauts'
+  's2627-peps',
+  's2627-cristianos',
+  's2627-lionels',
+  's2627-lukas',
+  's2627-ngolos',
+  's2627-thibauts'
 )
 ON CONFLICT (id) DO NOTHING;
 

@@ -9,7 +9,7 @@ import { adminSettleCycleSchema, parseBody } from "@/lib/api-schemas"
 //
 // One-shot end-of-WC settlement. Snapshots the on-chain rewards-pool
 // balance, splits it across the 6 active comps via the share-bps
-// constants in src/lib/utils.ts (Vicente's 30%, each stat comp 10%,
+// constants in src/lib/utils.ts (Pep's 30%, each stat comp 10%,
 // 20% to platform overflow for Juninho's + Sergio's), publishes one
 // merkle root per comp through pool.settleCycle(), and writes
 // prize_distributions rows with the per-user proofs the worker uses

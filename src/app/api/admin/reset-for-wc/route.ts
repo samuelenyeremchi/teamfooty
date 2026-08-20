@@ -10,7 +10,7 @@
 //   - cards.* WHERE comp_id_prefix matches a practice run
 //   - packs.* WHERE same
 //   - listings, offers, barters
-//   - squads (Vicente's lineups)
+//   - squads (Pep's lineups)
 //   - competition_picks (stat-comp picks)
 //   - competition_scores
 //   - notifications related to practice

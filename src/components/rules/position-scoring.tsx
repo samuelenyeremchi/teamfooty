@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { cn } from "@/lib/utils"
 
-// Position-tabbed scoring table — used inside Vicente's Patience CompCard
+// Position-tabbed scoring table — used inside Pep's Madness CompCard
 // on /rules to show GK / DEF / MID / FWD bonuses without flattening every
 // position-specific rule into one wall of rows.
 //

@@ -19,7 +19,7 @@ const HELP_COPY: Record<string, HelpContent> = {
     intro: "Your TeamFooty hub. Six competitions, one inventory, one marketplace.",
     bullets: [
       "Claim your free starter pack of 11 player cards if you haven't yet — one per user.",
-      "Each card works in every competition: build Vicente's lineup, pick goalscorers for Cristiano's, busy GKs for Thibaut's.",
+      "Each card works in every competition: build Pep's lineup, pick goalscorers for Cristiano's, busy GKs for Thibaut's.",
       "Watch each comp's USDG rewards pool grow from marketplace fees. Top finishers split it at season-end.",
       "Points accrue for playing — streaks, achievements, milestones. They never expire and never convert; rewards are paid in USDG.",
     ],
@@ -51,7 +51,7 @@ const HELP_COPY: Record<string, HelpContent> = {
     title: "Pick your squad",
     intro: "One inventory, six competitions. Use the dropdown at the top to switch.",
     bullets: [
-      "Vicente's Patience — 8 starters in 1-3-3-1 + 3 bench. Captain earns 1.5×.",
+      "Pep's Madness — 8 starters in 1-3-3-1 + 3 bench. Captain earns 1.5×.",
       "5 stat competitions — pick 3 starters + 2 bench (Thibaut's Wall = 2+1 GK only).",
       "Stat-comp picks are pre-filled by our heuristic when you open your pack. Customize anytime.",
       "Toggle on Lineup Fill so our agent helps you fill your lineup if you missed it.",
@@ -86,7 +86,7 @@ const HELP_COPY: Record<string, HelpContent> = {
       "Per-comp scoring: goals for Cristiano's, assists for Lionel's, defensive actions for Ngolo's, etc.",
       "Top-N curve + within-N distribution: how the USDG rewards pool splits across paying ranks.",
       "Rewards paid in USDG. Cards are separately yours to sell on the marketplace whenever you like.",
-      "Multi-use cards: Mbappé works in Vicente's lineup AND Cristiano's goalscorer picks AND Lionel's assist picks.",
+      "Multi-use cards: Mbappé works in Pep's lineup AND Cristiano's goalscorer picks AND Lionel's assist picks.",
     ],
   },
   forge: {
@@ -136,7 +136,7 @@ const HELP_COPY: Record<string, HelpContent> = {
     intro: "Year-round fantasy football. Your cards. Six competitions. Open marketplace.",
     bullets: [
       "Claim a free starter pack of 11 player cards. One per user.",
-      "Each card works in every competition — build Vicente's lineup, pick goalscorers for Cristiano's, busy GKs for Thibaut's.",
+      "Each card works in every competition — build Pep's lineup, pick goalscorers for Cristiano's, busy GKs for Thibaut's.",
       "Trade cash or barter on the marketplace. Barter is zero fee; cash trades fund the USDG rewards pools.",
       "Top finishers earn USDG at season-end. Cards are yours to sell whenever you like.",
       "Cards live on Robinhood Chain. Gas is sponsored — you only ever need USDG.",

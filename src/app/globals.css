@@ -140,16 +140,18 @@
      Used by per-comp UI (pitch lighting, scoreboard chrome, settlement
      receipt stripes, mini-card frames where the comp matters) so the
      six active WC comps feel distinct without verbose labelling.
-     Vicente's intentionally reuses --brand so the lineup comp keeps
-     reading as "the canonical comp" in the existing brand palette.
-     Juninho's + Sergio's get muted greys — they're placeholders during
-     WC and should recede visually until they activate post-WC. */
-  --c-vicentes: #d6ff32;
+     Pep's intentionally reuses --brand so the flagship lineup comp
+     keeps reading as "the canonical comp" in the existing brand
+     palette. Carlo's takes UCL blue-violet — recognisably European
+     without literally being UEFA's mark. Parked comps get muted greys
+     so they recede until they activate. */
+  --c-peps: #d6ff32;
+  --c-carlos: #7d8cff;
   --c-cristianos: #ff6b35;
   --c-lionels: #74acdf;
-  --c-sergios: #c084fc;
   --c-ngolos: #22c55e;
   --c-thibauts: #38bdf8;
+  --c-sergios: #5a5f6a;
   --c-juninhos: #5a5f6a;
   --c-lukas: #5a5f6a;
 
@@ -222,13 +224,14 @@
 
   /* Light-theme per-comp accents — slightly deeper saturation than the
      dark variants so they pass WCAG against the off-white surface.
-     Same hue family, lower lightness. Vicente's mirrors --brand. */
-  --c-vicentes: #84a214;
+     Same hue family, lower lightness. Pep's mirrors --brand. */
+  --c-peps: #84a214;
+  --c-carlos: #4f5fd6;
   --c-cristianos: #d04a18;
   --c-lionels: #4a7eb8;
-  --c-sergios: #8b5cf6;
   --c-ngolos: #16a34a;
   --c-thibauts: #0284c7;
+  --c-sergios: #6b7280;
   --c-juninhos: #6b7280;
   --c-lukas: #6b7280;
 

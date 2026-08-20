@@ -23,14 +23,14 @@ export function Hero() {
         {/* Badge */}
         <div className="inline-flex items-center gap-2 bg-primary/10 border border-primary/20 rounded-full px-4 py-1.5 mb-8">
           <span className="w-2 h-2 bg-primary rounded-full animate-pulse" />
-          <span className="text-primary text-sm font-medium">FIFA World Cup 2026</span>
+          <span className="text-primary text-sm font-medium">2026/27 season</span>
         </div>
 
         {/* Headline — display face. Tighter tracking + slightly compressed
             leading so the two-line hero reads as one block. */}
         <h1 className="font-display text-4xl sm:text-6xl lg:text-7xl font-bold text-foreground mb-4 leading-[1.05] tracking-tight">
           Six ways to win the{" "}
-          <span className="gradient-text">World Cup.</span>
+          <span className="gradient-text">season.</span>
         </h1>
 
         <p className="text-lg sm:text-xl text-muted max-w-2xl mx-auto mb-8 leading-relaxed">
@@ -83,8 +83,8 @@ export function Hero() {
           </div>
           <div className="hidden sm:block w-px h-8 bg-card-border" />
           <div className="flex items-center gap-2">
-            <span className="font-display text-2xl font-semibold text-foreground tabular">48</span>
-            <span className="text-sm">World Cup teams</span>
+            <span className="font-display text-2xl font-semibold text-foreground tabular">98</span>
+            <span className="text-sm">clubs across Europe</span>
           </div>
         </div>
       </div>

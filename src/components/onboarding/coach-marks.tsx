@@ -54,7 +54,7 @@ const STEPS: Step[] = [
     Icon: UsersIcon,
     tint: "var(--rank-firstteam)",
     title: "Six competitions, one inventory",
-    body: "Each card works in every comp. Build Vicente's Patience lineup, pick goalscorers for Cristiano's Verdict, busy GKs for Thibaut's Wall, etc. Stat-comp picks are pre-filled — customize on TEAM.",
+    body: "Each card works in every comp. Build Pep's Madness lineup, pick goalscorers for Cristiano's Verdict, busy GKs for Thibaut's Wall, etc. Stat-comp picks are pre-filled — customize on TEAM.",
     cta: { label: "Customize my picks", href: "/team" },
   },
   {

@@ -91,7 +91,7 @@ function generatePlayerStats(
     // penaltyGoals breakdown lights up once real data wires in; the
     // remaining fields (goalsInBox/etc, bigChancesCreated,
     // goalLineClearances) are defensive only — the active scorers
-    // (Vicente's / Cristiano's / Lionel's / Sergio's / Ngolo's /
+    // (Pep's / Cristiano's / Lionel's / Sergio's / Ngolo's /
     // Thibaut's) don't consume them.
     goalsInBox: 0,
     goalsOutsideBox: 0,

@@ -26,11 +26,11 @@
 
 UPDATE competitions
    SET is_active = false
- WHERE id = 'wc2026-lukas';
+ WHERE id = 's2627-lukas';
 
 UPDATE competitions
    SET is_active = true
- WHERE id = 'wc2026-sergios';
+ WHERE id = 's2627-sergios';
 
 -- ---- (2) Seed competition_rounds for Sergios ----------------------
 --
@@ -41,8 +41,8 @@ UPDATE competitions
 INSERT INTO competition_rounds
   (id, competition_id, round_label, round_number, stage, first_kickoff_at, lock_at)
 SELECT
-  'wc2026-sergios-' || r.label_lower AS id,
-  'wc2026-sergios'                   AS competition_id,
+  's2627-sergios-' || r.label_lower AS id,
+  's2627-sergios'                   AS competition_id,
   r.label                            AS round_label,
   r.round_number                     AS round_number,
   r.stage                            AS stage,
@@ -84,7 +84,7 @@ BEGIN
   UPDATE competition_prize_pools
      SET accrued_usdc = accrued_usdc + vicentes_share,
          updated_at = NOW()
-   WHERE competition_id = 'wc2026-vicentes';
+   WHERE competition_id = 's2627-peps';
 
   -- 5 active stat comps: Cristiano's / Lionel's / Sergio's / Ngolo's
   -- / Thibaut's. Luka's was retired in the scoring overhaul; Juninho's
@@ -93,11 +93,11 @@ BEGIN
      SET accrued_usdc = accrued_usdc + stat_share_each,
          updated_at = NOW()
    WHERE competition_id IN (
-     'wc2026-cristianos',
-     'wc2026-lionels',
-     'wc2026-sergios',
-     'wc2026-ngolos',
-     'wc2026-thibauts'
+     's2627-cristianos',
+     's2627-lionels',
+     's2627-sergios',
+     's2627-ngolos',
+     's2627-thibauts'
    );
 
   RETURN NEW;

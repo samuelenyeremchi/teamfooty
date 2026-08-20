@@ -760,3 +760,48 @@ accounting mismatch. Noted in the module header.
 
 **REVERSAL COST:** recoverable from git history, but reversing defeats
 the custody model.
+
+---
+
+## Where to pick this up
+
+Ranked by what blocks the most.
+
+1. **Client-side buy flow against `TeamFootyMarket`.** Everything
+   commercial waits on this. The contract is written and compiling; the
+   missing piece is a checkout the user signs, plus a
+   `setApprovalForAll` prompt at first listing. Until it lands, trades
+   record `pending_escrow` and DB ownership runs ahead of the chain.
+
+2. **Pack purchase.** `/api/pack` still hands out a pack without taking
+   payment. The schema for this landed (migration 073 — purchases,
+   weekly caps, release waves) and the maths is in `packs.ts`; the route
+   that ties them together does not exist.
+
+3. **Roster ingest.** `participating_clubs` is empty on every
+   competition, and `isCardEligibleIn` treats that as "nothing is
+   eligible". Nothing scores until the top-5 club list is loaded.
+
+4. **Solidity tests.** Three contracts hold real money and none of them
+   have a test suite. They compile and I have reasoned through them, but
+   that is not the same thing. This wants a proper suite and an audit.
+
+5. **Onboarding.** Still built around a free claim that no longer
+   exists. First-run drop-off has moved from "did they claim?" to "did
+   they fund?", which is a much harder step and worth instrumenting.
+
+6. **The practice-tournament engine.** ~700 lines modelling a 9-matchday
+   World Cup. Inert, but the largest piece of WC-era machinery left.
+   Delete or rebuild — a product call, so untouched.
+
+## Two things I'd want a second opinion on
+
+- **Entry 28** — the card's headline slot is empty on any pre-season
+  card now that ratings are gone. Removing the rating was right; leaving
+  a hole where the dominant element was probably isn't. It wants a
+  design pass, not an engineering one.
+
+- **Entry 11** — migration 071 deletes historical $TF spend rows and
+  rebases balances. Anyone who spent $TF on Forge tickets effectively
+  gets those points back. Defensible given tickets never shipped, but
+  it is destructive and worth a DB snapshot before applying.

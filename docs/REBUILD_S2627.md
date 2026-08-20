@@ -60,6 +60,14 @@ inputs yet. **Each is a blocker for taking real money.**
   nothing scores until it runs)
 - Solidity test suite — the contracts are compile-checked and reasoned
   about, **not tested**
+- **The practice-tournament engine is untouched and still WC-shaped.**
+  `practice-engine.ts` (694 lines), the practice cron, `wc2026-practice`
+  tournament rows and the bot seeding all model a 9-matchday World Cup
+  with a group stage and a knockout bracket. Nothing in the club season
+  has that shape. It is inert rather than broken — nothing calls it
+  during normal play — but it is the largest remaining piece of WC-era
+  machinery, and it is either deleted or rebuilt around league fixtures.
+  That is a product call, so it was left alone.
 
 ---
 

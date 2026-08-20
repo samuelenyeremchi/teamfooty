@@ -174,20 +174,26 @@ instrument, not just a scoreboard.
 
 Three SKUs replace the WC lineup. All paid.
 
-| Pack | Contents | Pool | Cadence | Supply |
+| Pack | Price | Contents | Pool | Cadence |
 |---|---|---|---|---|
-| **Starter Pack** | 11 cards, all positions | Released pool | Once per user | — |
-| **UCL Booster** | 11 cards, all positions | UCL-club players only | Once per user | TBD |
-| **Transfer Booster** | 4 cards, all positions | Released pool + new entrants | 1 per user per week, Thursdays | ~10% of active users, rounded |
+| **Starter Pack** | 0.0025 ETH (~$5) | 11 cards, all positions | Released pool | Once per user |
+| **UCL Pack** | 0.0025 ETH (~$5) | 11 cards, all positions | UCL-club players only | Once per user |
+| **Transfer Booster** | 0.0015 ETH (~$3) | 4 cards, all positions | Released pool + new entrants | 1 per user per week, Thursdays, capped |
+
+Prices are pre-launch placeholders and expected to move.
 
 - **Pull rates are the same across all three SKUs** — the existing
   World Class 2% / Elite 8% / First Team 25% / Squad 65%. The UCL
-  Booster's premium comes entirely from its *pool*, not its odds: UCL
+  Pack's premium comes entirely from its *pool*, not its odds: UCL
   squads skew high-rated, so identical odds over a stronger pool
   yields a stronger pack.
 - **Starter Pack** keeps the existing composition rules: guarantee one
   of each position, fill the rest by rank-weighted roll, rebalance
   toward a valid formation.
+- **UCL Pack** (renamed from "UCL Booster" — it is not a booster, it
+  behaves like the Starter Pack) is a one-time buy. After that, UCL
+  players come from the open market or from Transfer Boosters. No
+  separate UCL booster SKU — **one Transfer Booster type only**.
 - **Transfer Booster** at 4 cards / all positions maps *exactly* onto
   the four positional guarantees `generatePack()` already enforces —
   composition is deterministic (1 GK, 1 DEF, 1 MID, 1 FWD) and only
@@ -275,10 +281,12 @@ Two things fall out of this:
    1,000-user milestone.** A 100-player fallback (if art is the
    constraint) still supports ~670 users — comfortably past the
    first 100-user goal.
-2. **The drip is the scaling mechanism.** Reaching 10,000 users means
-   growing to roughly the whole top-5 population. Release waves should
-   therefore be **paced against user growth, not a calendar** — drip
-   when supply headroom gets thin, not on a fixed schedule.
+2. **The drip is the scaling mechanism, paced by growth.** Reaching
+   10,000 users means growing to roughly the whole top-5 population.
+   **Release waves are paced against user growth, not a calendar** —
+   drip when supply headroom gets thin, not on a fixed schedule.
+   Thursday is the *delivery* cadence; wave *size* is driven by
+   headroom. (Decided.)
 
 **Where equal counts eventually strains.** 50 genuinely "world class"
 players in the top 5 leagues is defensible. 370 is not — you would be
@@ -286,6 +294,36 @@ diluting the label to keep the ratio. When that breaks, the honest
 move is to let World Class become the genuinely scarce tier rather
 than inflate it, and treat early-user access to WC cards as a real
 historical advantage rather than an engineered one.
+
+### Revenue shape
+
+At the placeholder prices, per user per season: **~37 cards for
+~0.0107 ETH (~$21)** — 11 starter + 11 UCL + ~15 booster cards.
+
+| Users | Primary pack revenue | of which recurring (boosters) |
+|---|---|---|
+| 100 | ~$2,100 | ~$1,100 |
+| 1,000 | ~$21,400 | ~$11,400 |
+| 10,000 | ~$214,000 | ~$114,000 |
+
+**Starter and UCL Packs are once-per-user**, so past the first season
+a cohort's only repeat spend is Transfer Boosters. Revenue growth is
+therefore driven by *new users*, not by existing ones — worth knowing
+when the growth steps are being planned.
+
+Run `npx tsx scripts/model-economy.ts` to regenerate any of this
+against changed prices, caps or growth steps (`--eth-usd` overrides
+the ETH price assumption).
+
+### Forge — deferred past launch
+
+The whole Forge feature (burn / combine / replace, and the tickets
+that feed it) is **not in the launch scope**. It gets picked up after.
+
+This also defers the supply conflict noted in the blast-radius
+section — combine mints DB-only today and may have no headroom to
+mint a World Class output once those copies exist. That rule needs
+settling before Forge is un-greyed, not before launch.
 
 ### Forge tickets — greyed out, not shipping day one
 
@@ -549,10 +587,13 @@ window map onto a bigger wave?
   there may be no headroom to mint a World Class result once those
   copies exist. Needs a rule — reserved supply, burned-headroom only,
   or restricted output classes.
-- **Pack pricing** across all three SKUs, in ETH.
-- **UCL Booster supply cap** — capped, or open? If capped, the idea
-  on the table is splitting Transfer Boosters into two kinds (league
-  and UCL) rather than one.
+- **Does the operator take a cut of the marketplace fee?** The 5% fee
+  currently routes **100%** to the rewards pool
+  (`REWARDS_FEE_SHARE = 1`). That split existed purely to keep the
+  operator out of pool-betting territory under the old $TF framing —
+  a constraint that no longer applies. As it stands, primary pack
+  sales are the only operator revenue, and two of the three SKUs are
+  once-per-user. This is the biggest open commercial question.
 - **"Active user" definition + snapshot timing** for the weekly
   Transfer Booster cap.
 - **Card prices in ETH or a stable?** ETH-denominated listings swing

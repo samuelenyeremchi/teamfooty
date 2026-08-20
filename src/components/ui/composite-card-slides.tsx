@@ -16,7 +16,7 @@
 
 import Link from "next/link"
 import { ChevronRight } from "lucide-react"
-import { type Player, type PlayerCard, type Position, type SubPosition, type MatchLogEvent, RANK_LABELS, RANK_COLORS } from "@/types"
+import { type Player, type PlayerCard, type Position, type SubPosition, type MatchLogEvent, RANK_LABELS, RANK_COLORS, RANK_TIER } from "@/types"
 import { PlayerCardComponent } from "./player-card"
 import { cn } from "@/lib/utils"
 import { getPlayerMeta } from "@/data/player-meta"
@@ -65,7 +65,7 @@ function HeaderBand({ card }: { card: PlayerCard }) {
   return (
     <div className="flex items-center gap-3 pb-2.5 border-b border-card-border/60">
       <div className={cn("serif tab text-3xl leading-none font-normal", rank.text)}>
-        {player.rating}
+        {RANK_TIER[player.rank]}
       </div>
       <div className="w-px h-7 bg-card-border" />
       <div className="flex-1 min-w-0">

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient, getAnonClient } from "@/lib/supabase-server"
 import { getPlayerById } from "@/data/players"
 import { calculateSquadStrength } from "@/lib/scoring"
+import type { PlayerRank } from "@/types"
 import { logger } from "@/lib/logger"
 
 // GET /api/managers/top?limit=10
@@ -99,9 +100,9 @@ export async function GET(req: NextRequest) {
               if (!c) return null
               const p = getPlayerById(c.player_id)
               if (!p) return null
-              return { id: c.id, player: { rating: p.rating } }
+              return { id: c.id, player: { rank: p.rank } }
             })
-            .filter((x): x is { id: string; player: { rating: number } } => !!x)
+            .filter((x): x is { id: string; player: { rank: PlayerRank } } => !!x)
         : []
       const benchIds = (squad?.bench && Array.isArray(squad.bench)) ? squad.bench : []
       const benchCards = benchIds
@@ -111,9 +112,9 @@ export async function GET(req: NextRequest) {
           if (!c) return null
           const p = getPlayerById(c.player_id)
           if (!p) return null
-          return { id: c.id, player: { rating: p.rating } }
+          return { id: c.id, player: { rank: p.rank } }
         })
-        .filter((x): x is { id: string; player: { rating: number } } => !!x)
+        .filter((x): x is { id: string; player: { rank: PlayerRank } } => !!x)
       const squadStrength = calculateSquadStrength(starterCards, benchCards, squad?.captain_card_id ?? null)
 
       return {

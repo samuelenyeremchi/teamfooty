@@ -351,13 +351,11 @@ export function MobilePitchSlot({
             color: rankColor,
           }}
         >
-          {displayValue === undefined
-            ? card.player.rating
-            : displayValue === null
-              ? "—"
-              : Number.isInteger(displayValue)
-                ? displayValue
-                : displayValue.toFixed(1)}
+          {displayValue === undefined || displayValue === null
+            ? "—"
+            : Number.isInteger(displayValue)
+              ? displayValue
+              : displayValue.toFixed(1)}
         </div>
       </div>
 

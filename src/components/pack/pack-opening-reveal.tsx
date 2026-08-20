@@ -242,10 +242,15 @@ function rankLabel(rank: PlayerRank): string {
   } as const)[rank]
 }
 
+// Rarity chip on a reveal. Reads the class, not the rating — the
+// sub-tier split at rating 92 is gone with ratings, and class is what
+// actually governs pull odds anyway.
+//
+// Percentages mirror CLASS_PULL_RATE in lib/packs.ts. They are the
+// *advertised* rates; once a class sells out, fallback means realised
+// rates drift below them. See docs/REBUILD_S2627.md.
 function getPullChip(player: Player): string | null {
-  if (player.rank === "world-class") {
-    return player.rating >= 92 ? "Top 0.4% pull" : "Top 2% pull"
-  }
+  if (player.rank === "world-class") return "Top 2% pull"
   if (player.rank === "elite") return "Top 8% pull"
   return null
 }

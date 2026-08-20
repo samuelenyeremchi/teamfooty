@@ -16,7 +16,7 @@ import { ArrowUp, ArrowDown } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 // New canonical sort keys. Legacy aliases (floor-low, floor-high,
-// rating, last-round, total-points, goals, etc.) remain valid in
+// class, last-round, total-points, goals, etc.) remain valid in
 // URL params for back-compat — see normalizeSort() below.
 export type SortKey =
   // Market — direction toggle
@@ -46,7 +46,7 @@ const SECTIONS: { label: string; rows: AxisRow[] }[] = [
     label: "Market",
     rows: [
       { axis: "floor",  label: "Floor",  mode: "direction" },
-      { axis: "rating", label: "Rating", mode: "direction" },
+      { axis: "rating", label: "Class", mode: "direction" },
     ],
   },
   {

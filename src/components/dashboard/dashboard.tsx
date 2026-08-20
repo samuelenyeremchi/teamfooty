@@ -382,7 +382,7 @@ export function Dashboard() {
                     // works if the endpoint fails — but in practice the
                     // empty-state branch covers pre-tournament.
                     const player = "player" in entry ? entry.player : entry
-                    const points = "points" in entry ? entry.points : Math.round(player.rating / 9)
+                    const points = "points" in entry ? entry.points : 0
                     return (
                       <button
                         key={player.id}

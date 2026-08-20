@@ -7,7 +7,7 @@
 // route when the row pre-dates per-player data.
 
 import { ShoppingCart } from "lucide-react"
-import type { PlayerRank } from "@/types"
+import { PlayerRank, RANK_TIER } from "@/types"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/ui/empty-state"
 import { cn } from "@/lib/utils"
@@ -62,7 +62,7 @@ export function RecentSalesRail({ sales, loading, openingCardId, onClick }: Rece
                 className="w-8 h-8 mono tab rounded-md flex items-center justify-center text-[11px] font-bold"
                 style={{ background: rankBgVar[tone], color: rankFgVar[tone] }}
               >
-                {sale.rating}
+                {RANK_TIER[sale.rank as PlayerRank]}
               </div>
               <div>
                 <div className="text-[14px] text-text-primary font-medium">{sale.playerName}</div>

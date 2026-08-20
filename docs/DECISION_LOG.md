@@ -405,3 +405,71 @@ adding or renaming a rank meant touching every consumer. Keying by rank
 means new ranks flow through.
 
 **REVERSAL COST:** low — one consumer (`pack-opening.tsx`) destructures it.
+
+## 27. Class tier (T1–T4) replaces the rating chip everywhere
+
+Four surfaces showed a bare rating number in a rank-coloured square:
+the composite card slide, the marketplace activity feed, the recent
+sales rail, and the pitch slot.
+
+All now show `RANK_TIER` — T1/T2/T3/T4. It is an existing concept in
+the codebase, fits the same square, and pairs with the colour the chip
+already carried. So "class by colour plus a label" is consistent across
+every surface rather than only on the card.
+
+**REVERSAL COST:** low.
+
+## 28. The card's headline slot is now often empty
+
+The giant number on `PlayerCard` used to default to `player.rating`.
+It now renders whatever metric the surface passes (points, average
+points) and an em-dash when there is none.
+
+**This leaves a hole.** That slot was the card's dominant element and
+is now empty on any pre-season card. I did not invent a replacement
+layout — restructuring the card so name and art lead is a design call,
+not an engineering one. Flagged with a NOTE in `player-card.tsx`.
+
+**⚠ Worth a design pass before launch.** The card currently reads as
+"something is missing" rather than "clean".
+
+**REVERSAL COST:** n/a — the removal is correct; the layout question
+is open.
+
+## 29. Barter weight is class-derived, not rating-derived
+
+`cardWeight()` took `(rating, rank)` and multiplied. It now takes
+`(rank)` and reads `CLASS_POINTS`.
+
+**Why:** the barter builder shows users a weight guide. Computing it
+from a number they can no longer see anywhere would make it
+unexplainable. Class is on every card, so the guide is now something a
+user can reason about.
+
+**Side effect:** relative barter values shift. Previously a high-rated
+Elite could out-weigh a low-rated World Class; now class strictly
+dominates. That is arguably more legible, but it does change what
+trades the guide considers fair.
+
+**REVERSAL COST:** low, but re-deriving the old numbers means
+reintroducing ratings to a surface.
+
+## 30. Marketplace "Rating" sort becomes "Class"
+
+Label and comparator change; the `rating-high` / `rating-low` **keys
+stay** because they are persisted in URLs and shared links would break.
+`RANK_ORDER` was added to `types` for the comparator.
+
+**REVERSAL COST:** trivial, though the key/label mismatch is a small
+wart worth cleaning up in a dedicated pass.
+
+## 31. Removed `getStatDisplay` and the six-stat grid
+
+The PAC/SHO/PAS/DRI/DEF/PHY band is gone from the card, along with the
+helper and its `StatDisplayEntry` type.
+
+`Player.stats` is **retained** — class assignment reads it
+(`scripts/apply-star-overrides.ts`), so the data stays even though it
+no longer renders.
+
+**REVERSAL COST:** low — helper recoverable from git history.

@@ -18,6 +18,7 @@ import { X as XIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { compAccent, DEFAULT_COMP_ID } from "@/lib/competitions-meta"
 import { formatCurrency } from "@/lib/utils"
+import { txExplorerUrl } from "@/lib/contracts"
 
 export interface SettlementDetail {
   id: string
@@ -161,7 +162,7 @@ export function SettlementDetailModal({ detail, onClose }: SettlementDetailModal
               </p>
               {detail.txHash && (
                 <a
-                  href={`https://sepolia.basescan.org/tx/${detail.txHash}`}
+                  href={txExplorerUrl(detail.txHash)}
                   target="_blank"
                   rel="noreferrer noopener"
                   className="inline-block text-[11px] hover:opacity-80 transition-opacity mt-1.5"

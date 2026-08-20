@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
       }
 
       // Batch register only unregistered players. Throttle between
-      // batches to stay under RPC rate limits — Base Sepolia's public
+      // batches to stay under RPC rate limits — the public
       // endpoint and most free tiers cap around 5-10 req/sec, and
       // each batch fires multiple eth_* calls (nonce read, write,
       // receipt). 500ms gap keeps us safe.
@@ -110,7 +110,7 @@ export async function POST(req: NextRequest) {
         batches: results.length,
         txHashes: results,
         note: failed > 0
-          ? "Some batches failed — typically RPC rate-limit. Set BASE_SEPOLIA_RPC_URL to a private endpoint (Alchemy / QuickNode) and re-run; idempotent."
+          ? "Some batches failed — typically RPC rate-limit. Set RPC_URL to a private endpoint and re-run; idempotent."
           : undefined,
       })
     } catch (err) {

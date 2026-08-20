@@ -6,7 +6,7 @@
 // chain catch up:
 //
 //   1. NFT leg   — transfer the ERC-1155 card seller → buyer
-//   2. USDC legs — split the buyer's testnet USDC two ways:
+//   2. USDG legs — split the buyer's USDG two ways:
 //        • seller    (price - 5% fee)        ← 95% of price
 //        • pool      (5% fee × REWARDS_FEE_SHARE = 5% of price)
 //
@@ -33,7 +33,7 @@
 // and is treated as a last resort.
 
 import type { SupabaseClient } from "@supabase/supabase-js"
-import { transferMockUsdc, transferCard, mintCardToUser, getAdminAddress } from "@/lib/chain"
+import { transferUsdg, transferCard, mintCardToUser, getAdminAddress } from "@/lib/chain"
 import { CONTRACTS } from "@/lib/contracts"
 import { MARKETPLACE_FEE_RATE, REWARDS_FEE_SHARE } from "@/lib/utils"
 import { logger } from "@/lib/logger"
@@ -53,7 +53,7 @@ export type OnChainSettleResult = {
 // (the seller doesn't actually hold the token on-chain, e.g. their pack mint
 // silently failed), mint to the seller and retry the transfer. This avoids
 // the "check balance, then act" pattern that kept tripping over public RPC
-// stale reads on Base Sepolia.
+// stale reads on public RPC endpoints.
 //
 // Only fall back to mint-to-buyer if both the seller-mint AND the retry fail
 // — that's a genuine impossibility (supply exhausted, contract paused, owner
@@ -141,7 +141,7 @@ async function mintDirectToBuyer(
 //   (3) platform treasury (legacy split — REWARDS_FEE_SHARE = 1 means platformShare = 0
 //                          and the leg is a no-op. Kept structurally for reversibility.)
 // All three legs use MockUSDC's `adminTransfer` (which is what
-// `transferMockUsdc` wraps) so we don't need the buyer to pre-approve
+// `transferUsdg` wraps) so we don't need the buyer to pre-approve
 // any contract — the testnet shortcut. In S26/27 with real USDC, the
 // buyer would approve the pool + treasury once and we'd switch to
 // pull-style transfers.
@@ -176,7 +176,7 @@ async function settleTrade(db: SupabaseClient, buyerId: string, sellerId: string
   }
 
   // ── Leg 1: seller share (the only mandatory leg). ──
-  const sellerLeg = await transferMockUsdc(buyerWallet, sellerWallet, sellerAmount)
+  const sellerLeg = await transferUsdg(buyerWallet, sellerWallet, sellerAmount)
   if (sellerLeg.txHash) txHashes.push(sellerLeg.txHash)
   if (!sellerLeg.success) {
     errors.push(`seller: ${sellerLeg.error ?? "failed"}`)
@@ -197,7 +197,7 @@ async function settleTrade(db: SupabaseClient, buyerId: string, sellerId: string
   //          if the pool contract isn't deployed on this environment. ──
   const rewardsPoolAddress = CONTRACTS.rewardsPool.address
   if (rewardsPoolAddress && rewardsPoolAddress !== "0x0000000000000000000000000000000000000000" && prizeShare > 0) {
-    const poolLeg = await transferMockUsdc(buyerWallet, rewardsPoolAddress, prizeShare, { noWait: true })
+    const poolLeg = await transferUsdg(buyerWallet, rewardsPoolAddress, prizeShare, { noWait: true })
     if (poolLeg.txHash) txHashes.push(poolLeg.txHash)
     if (!poolLeg.success) {
       errors.push(`pool: ${poolLeg.error ?? "failed"}`)
@@ -215,7 +215,7 @@ async function settleTrade(db: SupabaseClient, buyerId: string, sellerId: string
   if (platformShare > 0) {
     const treasuryAddress = process.env.PLATFORM_TREASURY_ADDRESS
     if (treasuryAddress && treasuryAddress.startsWith("0x")) {
-      const treasuryLeg = await transferMockUsdc(buyerWallet, treasuryAddress, platformShare, { noWait: true })
+      const treasuryLeg = await transferUsdg(buyerWallet, treasuryAddress, platformShare, { noWait: true })
       if (treasuryLeg.txHash) txHashes.push(treasuryLeg.txHash)
       if (!treasuryLeg.success) {
         errors.push(`treasury: ${treasuryLeg.error ?? "failed"}`)

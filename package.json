@@ -12,7 +12,6 @@
     "test:ui": "vitest --ui",
     "compile": "npx hardhat compile",
     "deploy:cards": "tsx scripts/deploy-cards.ts",
-    "deploy:prize-pool": "tsx scripts/deploy-prize-pool.ts",
     "deploy:rewards-pool": "tsx scripts/deploy-rewards-pool.ts",
     "scrape:wc-squads": "tsx scripts/scrape-wc-squads.ts",
     "map:api-football-ids": "tsx scripts/build-api-football-id-map.ts",

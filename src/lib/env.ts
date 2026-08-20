@@ -28,9 +28,9 @@ const publicSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.string().default(""),
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().default(""),
   NEXT_PUBLIC_CHAIN_ID: z.string().regex(/^\d+$/, "must be numeric").default("8453"),
-  NEXT_PUBLIC_BASE_RPC_URL: z.string().default("https://mainnet.base.org"),
+
   NEXT_PUBLIC_CARDS_CONTRACT: z.string().default(""),
-  NEXT_PUBLIC_MOCK_USDC_CONTRACT: z.string().default(""),
+  NEXT_PUBLIC_USDG_CONTRACT: z.string().default(""),
   NEXT_PUBLIC_REWARDS_POOL_CONTRACT: z.string().default(""),
   NEXT_PUBLIC_VAPID_PUBLIC_KEY: z.string().default(""),
 })
@@ -40,9 +40,8 @@ const parsed = publicSchema.safeParse({
   NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
   NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
   NEXT_PUBLIC_CHAIN_ID: process.env.NEXT_PUBLIC_CHAIN_ID,
-  NEXT_PUBLIC_BASE_RPC_URL: process.env.NEXT_PUBLIC_BASE_RPC_URL,
   NEXT_PUBLIC_CARDS_CONTRACT: process.env.NEXT_PUBLIC_CARDS_CONTRACT,
-  NEXT_PUBLIC_MOCK_USDC_CONTRACT: process.env.NEXT_PUBLIC_MOCK_USDC_CONTRACT,
+  NEXT_PUBLIC_USDG_CONTRACT: process.env.NEXT_PUBLIC_USDG_CONTRACT,
   NEXT_PUBLIC_REWARDS_POOL_CONTRACT: process.env.NEXT_PUBLIC_REWARDS_POOL_CONTRACT,
   NEXT_PUBLIC_VAPID_PUBLIC_KEY: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,
 })
@@ -85,7 +84,6 @@ export const env = {
   },
   chain: {
     id: parseInt(parsed.data.NEXT_PUBLIC_CHAIN_ID, 10),
-    rpcUrl: parsed.data.NEXT_PUBLIC_BASE_RPC_URL,
   },
 } as const
 

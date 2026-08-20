@@ -1,5 +1,5 @@
-// Contract addresses and ABIs for on-chain interaction
-// Deployed to Base Sepolia on April 3, 2026
+// Contract addresses and ABIs for on-chain interaction.
+// Target chain is Robinhood Chain — see ACTIVE_CHAIN at the bottom.
 
 export const CONTRACTS = {
   playerCards: {
@@ -353,8 +353,11 @@ export const CONTRACTS = {
       },
     ] as const,
   },
-  mockUsdc: {
-    address: (process.env.NEXT_PUBLIC_MOCK_USDC_CONTRACT || "0x0000000000000000000000000000000000000000") as `0x${string}`,
+  // USDG — Paxos-issued, natively on Robinhood Chain. Settlement
+  // currency for packs, listings, the marketplace fee and the
+  // rewards pool. Standard 6-decimal ERC-20.
+  usdg: {
+    address: (process.env.NEXT_PUBLIC_USDG_CONTRACT || "0x0000000000000000000000000000000000000000") as `0x${string}`,
     decimals: 6,
     abi: [
       {
@@ -426,21 +429,67 @@ export function isRewardsPoolDeployed(): boolean {
   return CONTRACTS.rewardsPool.address !== ZERO_ADDRESS
 }
 
-export function isMockUsdcDeployed(): boolean {
-  return CONTRACTS.mockUsdc.address !== ZERO_ADDRESS
+export function isUsdgConfigured(): boolean {
+  return CONTRACTS.usdg.address !== ZERO_ADDRESS
 }
 
-// Base Sepolia (testnet) for development
-export const BASE_SEPOLIA = {
-  id: 84532,
-  name: "Base Sepolia",
-  network: "base-sepolia",
+// Robinhood Chain — Arbitrum Orbit L2, EVM-equivalent, ETH for gas.
+//
+// Two networks. Which one is live is driven by NEXT_PUBLIC_CHAIN_ID so
+// a preview deploy can point at testnet while production points at
+// mainnet, without a code change. Default is testnet — shipping a
+// misconfigured env should land on the network where mistakes are free,
+// not the one holding real USDG.
+//
+// Settlement is USDG (Paxos, natively issued on this chain). Gas is
+// ETH but sponsored via an ERC-4337 paymaster, so users never hold it.
+
+export const ROBINHOOD_MAINNET = {
+  id: 4663,
+  name: "Robinhood Chain",
+  network: "robinhood",
   nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
   rpcUrls: {
-    default: { http: ["https://sepolia.base.org"] },
-    public: { http: ["https://sepolia.base.org"] },
+    default: { http: ["https://rpc.mainnet.chain.robinhood.com"] },
+    public: { http: ["https://rpc.mainnet.chain.robinhood.com"] },
   },
   blockExplorers: {
-    default: { name: "BaseScan", url: "https://sepolia.basescan.org" },
+    default: { name: "Blockscout", url: "https://robinhoodchain.blockscout.com" },
   },
 } as const
+
+export const ROBINHOOD_TESTNET = {
+  id: 46630,
+  name: "Robinhood Chain Testnet",
+  network: "robinhood-testnet",
+  nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+  rpcUrls: {
+    default: { http: ["https://rpc.testnet.chain.robinhood.com"] },
+    public: { http: ["https://rpc.testnet.chain.robinhood.com"] },
+  },
+  blockExplorers: {
+    default: { name: "Blockscout", url: "https://testnet.robinhoodchain.blockscout.com" },
+  },
+} as const
+
+/** The chain this deployment talks to. Testnet unless CHAIN_ID says
+ *  otherwise — see the note above on failing safe. */
+export const ACTIVE_CHAIN =
+  process.env.NEXT_PUBLIC_CHAIN_ID === String(ROBINHOOD_MAINNET.id)
+    ? ROBINHOOD_MAINNET
+    : ROBINHOOD_TESTNET
+
+export function isMainnet(): boolean {
+  return ACTIVE_CHAIN.id === ROBINHOOD_MAINNET.id
+}
+
+/** Explorer URL for a transaction hash on the active chain. UI links
+ *  should go through this rather than hardcoding a host. */
+export function txExplorerUrl(txHash: string): string {
+  return `${ACTIVE_CHAIN.blockExplorers.default.url}/tx/${txHash}`
+}
+
+/** Explorer URL for an address on the active chain. */
+export function addressExplorerUrl(address: string): string {
+  return `${ACTIVE_CHAIN.blockExplorers.default.url}/address/${address}`
+}

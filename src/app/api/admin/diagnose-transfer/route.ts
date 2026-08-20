@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { getAdminAddress, getAdminWalletClient, getPublicClient } from "@/lib/chain"
-import { CONTRACTS, BASE_SEPOLIA } from "@/lib/contracts"
+import { CONTRACTS, ACTIVE_CHAIN } from "@/lib/contracts"
 import { BaseError, ContractFunctionRevertedError, encodeFunctionData, toFunctionSelector } from "viem"
 import { requireAdmin } from "@/lib/admin-auth"
 import { enforceRateLimit } from "@/lib/rate-limit"
@@ -32,8 +32,8 @@ export async function POST(req: NextRequest) {
   const adminAddress = getAdminAddress()
 
   const result: Record<string, unknown> = {
-    chain: BASE_SEPOLIA.name,
-    chainId: BASE_SEPOLIA.id,
+    chain: ACTIVE_CHAIN.name,
+    chainId: ACTIVE_CHAIN.id,
     cardsContract: CONTRACTS.playerCards.address,
     adminIsConfigured: Boolean(adminAddress),
   }

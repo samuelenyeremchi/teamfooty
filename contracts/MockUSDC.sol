@@ -7,7 +7,11 @@ import "@openzeppelin/contracts/access/Ownable.sol";
 /// @title MockUSDC — Testnet USD Coin for TeamFooty
 /// @notice Simple ERC-20 with 6 decimals (like real USDC).
 ///         Only the platform (owner) can mint and burn.
-///         Used for marketplace trades on Base Sepolia testnet.
+///         LOCAL / TEST ONLY. Production settles in USDG (Paxos-issued,
+///         natively on Robinhood Chain), which we do not deploy or
+///         control. This contract is retained purely as a stand-in for
+///         local testing and any environment without a USDG deployment.
+///         Never point NEXT_PUBLIC_USDG_CONTRACT at this on mainnet.
 contract MockUSDC is ERC20, Ownable {
     uint8 private constant _DECIMALS = 6;
 

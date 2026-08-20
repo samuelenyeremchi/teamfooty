@@ -40,7 +40,7 @@ const ContentSecurityPolicy = [
     "https://auth.privy.io https://*.privy.io https://*.rpc.privy.systems",
     "https://*.supabase.co wss://*.supabase.co",
     "https://*.ingest.sentry.io https://*.ingest.us.sentry.io",
-    "https://mainnet.base.org https://sepolia.base.org",
+    "https://rpc.mainnet.chain.robinhood.com https://rpc.testnet.chain.robinhood.com",
     "https://relay.walletconnect.com wss://relay.walletconnect.com",
     "https://*.walletconnect.com https://*.walletconnect.org",
     "wss://*.walletconnect.com wss://*.walletconnect.org",

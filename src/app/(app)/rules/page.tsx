@@ -276,7 +276,7 @@ export default function RulesPage() {
             the rounds that matter more count for more.
           </p>
 
-          <Subhead>How many places get paid (USDC)</Subhead>
+          <Subhead>How many places get paid</Subhead>
           <table className="w-full text-sm mt-1 border border-border-subtle rounded-md overflow-hidden">
             <thead className="bg-surface-elevated">
               <tr>

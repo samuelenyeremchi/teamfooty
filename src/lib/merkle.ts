@@ -15,7 +15,7 @@ import { keccak256, encodePacked } from "viem"
 export type Hex = `0x${string}`
 
 /** Build a leaf hash for (claimant, cumulative) — matches the pool
- *  contract's leaf format. `cumulative` is in token base units (USDC =
+ *  contract's leaf format. `cumulative` is in token base units (USDG =
  *  6 decimals), passed as a bigint. */
 export function leafFor(claimant: Hex, cumulative: bigint): Hex {
   return keccak256(encodePacked(["address", "uint256"], [claimant, cumulative]))

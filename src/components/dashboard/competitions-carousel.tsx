@@ -219,7 +219,7 @@ function CompSlide({
           {/* Rewards pool denominated in USDG (funded by marketplace
               currency). Underlying API field `prizePool` is the USD
               accrual of marketplace fees, denominated in USDG via
-              the 777:1 display peg so users see the unit they'll
+              pool contract, denominated in USDG so users see the unit they'll
               actually receive at season-end. */}
           <SlideStat label="Rewards Pool" value={data ? formatUsdg(data.prizePool, { compact: true }) : "—"} large />
           <SlideStat label="Active Mgrs" value={data && data.activeManagers > 0 ? data.activeManagers.toLocaleString() : "—"} large />

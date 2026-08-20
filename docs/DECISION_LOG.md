@@ -473,3 +473,33 @@ helper and its `StatDisplayEntry` type.
 no longer renders.
 
 **REVERSAL COST:** low — helper recoverable from git history.
+
+## 32. Unreferenced files left in place, not deleted
+
+Three files have no importers:
+
+- `src/lib/use-drawer-portfolio.ts` — orphaned by the Cards/Profile IA split
+- `src/components/profile/trade-tab.tsx` (249 lines) — same
+- `src/lib/__tests__/scoring-stress-test.ts` — a standalone runnable, not dead
+
+All three compile clean and none reference removed concepts. Deleting
+UI that might be reinstated is a product call, so they're flagged
+rather than removed.
+
+**REVERSAL COST:** n/a — nothing was done.
+
+## 33. Build verified as far as fake credentials allow
+
+`npm run build` compiles, passes TypeScript, and prerenders 44 of 90
+pages before failing on `/how-to-play` with "invalid Privy app ID".
+
+**I checked this is not my doing:** restoring the original
+`privy-provider.tsx` from before the rebuild produces the identical
+error. It's the placeholder Privy credential, not the chain or
+sponsorship config.
+
+Verified clean throughout: `tsc --noEmit` 0 errors, `eslint` 0 errors
+(2 pre-existing `<img>` warnings), 150 tests passing.
+
+**Still unverified:** anything needing real credentials — a full
+prerender, Privy auth, Supabase queries, and every chain path.

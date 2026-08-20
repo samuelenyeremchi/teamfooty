@@ -45,7 +45,7 @@ export function TodoBar() {
     return [
       {
         key: "claim",
-        label: "Claim your free pack",
+        label: "Get your Starter Pack",
         href: "/shop",
         cta: "Claim",
         show: !hasClaimed,

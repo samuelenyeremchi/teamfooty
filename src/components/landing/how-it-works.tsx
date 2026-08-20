@@ -15,7 +15,7 @@ type Step = {
 const steps: Step[] = [
   {
     number: "01",
-    title: "Claim your free pack",
+    title: "Buy a Starter Pack",
     description:
       "Buy a Starter Pack for 5 USDG and get 11 player cards covering every position — enough to field a full squad immediately. One per account.",
     Icon: Package,

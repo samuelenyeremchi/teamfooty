@@ -1,7 +1,7 @@
 // On-chain swap helpers for the barter route.
 //
 // A barter is a two-way NFT swap: each side hands over a set of cards.
-// Settlement just executes both directions on-chain. There is no USDC
+// Settlement just executes both directions on-chain. There is no USDG
 // leg (barters are 0% fee — that's the whole point of barters), so this
 // is simpler than the marketplace settlement: NFT in, NFT out.
 //

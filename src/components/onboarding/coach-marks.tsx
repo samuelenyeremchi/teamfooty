@@ -46,7 +46,7 @@ const STEPS: Step[] = [
   {
     Icon: Package,
     tint: "var(--brand)",
-    title: "Claim your free pack",
+    title: "Buy a Starter Pack",
     body: "11 player cards, one per account. The starting squad you'll build across all six competitions.",
     cta: { label: "Claim my pack", href: "/shop" },
   },

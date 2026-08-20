@@ -154,7 +154,7 @@ async function rankedUsersForComp(
   return ranked
 }
 
-/** Convert a USDC dollar amount to 6-decimal token units. */
+/** Convert a whole USDG amount to 6-decimal token units. */
 function toUnits(usdc: number): bigint {
   return BigInt(Math.round(usdc * 1_000_000))
 }

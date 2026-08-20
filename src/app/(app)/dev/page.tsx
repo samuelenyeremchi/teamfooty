@@ -140,7 +140,7 @@ export default function DevPage() {
       <div className="bg-card border border-card-border rounded-lg p-6 mb-6">
         <h3 className="text-lg font-bold text-foreground mb-2">Mock Tournament Simulation</h3>
         <p className="text-muted text-sm mb-4">
-          Simulates a mini 8-team World Cup (FR, BR, AR, GB, DE, ES, PT, NL).
+          Simulates a mini 8-team tournament (FR, BR, AR, GB, DE, ES, PT, NL).
           Generates random match results and calculates fantasy points for your squad.
         </p>
 
@@ -205,7 +205,7 @@ export default function DevPage() {
         <h3 className="text-lg font-bold text-foreground mb-4">E2E Test Checklist</h3>
         <div className="space-y-2 text-sm">
           <CheckItem label="Sign in (Privy modal opens)" done={isAuthenticated} />
-          <CheckItem label="Claim free pack (11 cards)" done={hasClaimed} />
+          <CheckItem label="Buy Starter Pack (11 cards)" done={hasClaimed} />
           <CheckItem label="View cards in collection" done={cards.length > 0} />
           <CheckItem label="Build squad (assign 8 starters)" done={!!squad.gk && !!squad.fwd1} />
           <CheckItem label="Select captain" done={!!squad.captainCardId} />

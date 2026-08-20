@@ -13,7 +13,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "TeamFooty",
     short_name: "TeamFooty",
     description:
-      "Fantasy football for the FIFA World Cup 2026. Claim your free pack, build a squad, trade for unnoticed gems.",
+      "Year-round fantasy football with cards you own. Grab a Starter Pack, build a squad, trade for unnoticed gems.",
     start_url: "/",
     display: "standalone",
     orientation: "portrait",

@@ -42,7 +42,7 @@ export function Hero() {
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mb-12">
           <Link href="/shop">
             <Button size="lg" className="w-full sm:w-auto">
-              Claim your free pack
+              Get a Starter Pack
             </Button>
           </Link>
         </div>
@@ -74,7 +74,7 @@ export function Hero() {
 
         {/* Social proof — display face on the numerics so they read as
             headlines, not ad copy. Tabular for alignment. "Free to play"
-            dropped — made redundant by the "Claim your free pack" CTA
+            dropped — made redundant by the "Get a Starter Pack" CTA
             above and the step 1 copy in How it works. */}
         <div className="mt-16 flex flex-col sm:flex-row items-center justify-center gap-8 text-muted">
           <div className="flex items-center gap-2">

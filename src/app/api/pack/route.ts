@@ -54,7 +54,7 @@ async function resolveWalletAddress(
   return null
 }
 
-// POST /api/pack — claim a free pack
+// POST /api/pack — issue a Starter Pack
 // Creates 11 player_cards rows in Supabase
 export async function POST(req: NextRequest) {
   // Parse body up front so the rate-limit can bucket by userId, not IP.

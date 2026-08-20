@@ -141,7 +141,7 @@ export default function TeamPage() {
         <div className="text-6xl mb-6">&#9917;</div>
         <h2 className="text-3xl font-black text-foreground mb-4">No Cards Yet</h2>
         <p className="text-muted mb-8">
-          Claim your free pack first to get player cards, then come back to build your team.
+          Get a Starter Pack first to pick up player cards, then come back and build your team.
         </p>
         <Button size="lg" onClick={() => router.push("/shop")}>
           Claim Free Pack

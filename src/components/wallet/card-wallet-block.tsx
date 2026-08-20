@@ -1,6 +1,6 @@
 "use client"
 
-// Cards-tab wallet strip: Card Portfolio (cards floor) + Cash (USDC
+// Cards-tab wallet strip: Card Portfolio (cards floor) + Cash (USDG
 // trading balance) side-by-side, with grayed Deposit/Withdraw
 // buttons under each. The two together represent the user's
 // real-money asset position on the platform — what they could
@@ -60,7 +60,7 @@ export function CardWalletBlock() {
       <WalletCell
         label="Cash"
         value={data ? formatUsd(data.cash) : null}
-        sub="USDC trading balance"
+        sub="USDG balance"
         align="right"
         action={{
           label: "Withdraw",

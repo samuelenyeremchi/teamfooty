@@ -305,7 +305,7 @@ export function Dashboard() {
             <span className="text-primary">M</span>
           </div>
           <div className="mono uppercase text-muted mt-1.5" style={{ fontSize: 10, letterSpacing: "0.14em" }}>
-            Jun 11 · 2026 · World Cup opens
+            2026/27 season opens
           </div>
         </div>
       </div>

@@ -10,7 +10,7 @@ import { logger } from "@/lib/logger"
 //                  current marketplace floor price. Cards whose
 //                  player has no active listings count as 0 — we
 //                  don't fabricate a notional value.
-//   * cash       — users.balance (USDC trading balance; faucet-seeded during onboarding)
+//   * cash       — users.balance (USDG balance; see the transitional note in /api/balance)
 //   * total      — cardsFloor + cash, the headline portfolio number
 //
 // Two batched queries (cards + listings) so the cost stays flat

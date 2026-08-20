@@ -29,7 +29,7 @@
 //               the consumer (see ClaimPack). Uses
 //               /brand/gold_pack.png.
 //
-// Default variant for free pack claims is controlled by the
+// Default variant for Starter Packs is controlled by the
 // `NEXT_PUBLIC_PACK_VARIANT` env var so the operator can flip from
 // practice → newsprint on the WC kickoff date without code edits.
 // Set to "newsprint" in Vercel env on or before June 11, 2026.
@@ -70,7 +70,7 @@ const VARIANT_ALT: Record<PackVariant, string> = {
   clear: "Coming-soon pack — design TBA",
 }
 
-/** Default pack variant for free pack claims. Operator-controlled via
+/** Default pack variant for Starter Packs. Operator-controlled via
  *  NEXT_PUBLIC_PACK_VARIANT — set "practice" pre-WC, "newsprint" once
  *  the tournament opens on June 11, 2026. Anything else falls back
  *  to practice. */

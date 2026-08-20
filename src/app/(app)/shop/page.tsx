@@ -18,7 +18,7 @@
 // marketplace from being eaten by promotional pack chrome and
 // stops shop from blurring into a generic "stuff you can buy" feed.
 //
-// Every "Claim free pack" CTA in the app routes here. /pack and the
+// Every "Starter Pack" CTA in the app routes here. /pack and the
 // old /profile claim flow both redirect into this page so there's
 // one canonical path for users.
 
@@ -116,7 +116,7 @@ export default function ShopPage() {
     ? "Already claimed"
     : claiming
     ? "Generating…"
-    : "Claim free pack"
+    : "Buy Starter Pack · 5 USDG"
 
   return (
     <>

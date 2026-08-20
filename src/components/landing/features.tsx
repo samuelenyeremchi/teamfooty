@@ -8,7 +8,7 @@ export function Features() {
       <div className="max-w-6xl mx-auto">
         {/* The Six Competitions — landing-only showcase. Each comp gets
             a one-line description; tiles route into onboarding via the
-            primary "Claim your free pack" CTA above. */}
+            primary "Get a Starter Pack" CTA above. */}
         <div className="mb-20">
           <h3 className="font-display text-2xl sm:text-3xl font-bold text-foreground text-center mb-3 tracking-tight">
             The competitions

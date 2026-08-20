@@ -939,7 +939,7 @@ function OnboardingGatesScreen() {
     },
     {
       name: "CoachMarks (OnboardingGate body)",
-      what: "First-run coach marks tour. 4 sequential cards orienting a brand-new user — claim pack → six comps → trade for fit → mock-USDC payouts. OnboardingGate is just a thin store-gated wrapper around this.",
+      what: "First-run coach marks tour. 4 sequential cards orienting a brand-new user — buy pack → six comps → trade for fit → USDG payouts. OnboardingGate is just a thin store-gated wrapper around this.",
       trigger: "Logged in + onboardingCompleted=false. The wrapper mounts CoachMarks; CoachMarks owns the visual surface.",
       launchEl: <LaunchBtn onClick={() => setShowCoachMarks(true)}>Launch tour</LaunchBtn>,
       note: "CTA buttons on each step deep-link to /profile, /team, /marketplace, /rules — clicking those navigates away from the preview. Dismissing via Esc / X / final-step Done returns to the preview shell.",

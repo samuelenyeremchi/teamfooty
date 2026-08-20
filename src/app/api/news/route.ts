@@ -317,7 +317,7 @@ function wcCountdownTile(): NewsItem {
       id: "info-wc-live",
       type: "seasonal",
       player: null, verb: "", context: "",
-      seasonalHeadline: "FIFA World Cup '26 is live — track fixtures + standings on the Fixtures tab",
+      seasonalHeadline: "The 2026/27 season is live — track fixtures + standings on the Fixtures tab",
       weight: 20,
     }
   }
@@ -328,7 +328,7 @@ function wcCountdownTile(): NewsItem {
     id: "info-wc-countdown",
     type: "seasonal",
     player: null, verb: "", context: "",
-    seasonalHeadline: `FIFA World Cup '26 kicks off in ${detail}`,
+    seasonalHeadline: `The 2026/27 season kicks off in ${detail}`,
     weight: 20,
   }
 }

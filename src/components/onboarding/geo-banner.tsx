@@ -14,7 +14,7 @@ import { useEffect, useState } from "react"
  *
  * No hard block — purely informational per the sprint plan. Legal review
  * is post-sprint; this just ensures nobody signs up thinking there's a
- * cash jackpot during the World Cup.
+ * cash jackpot.
  */
 
 const FLAGGED_COUNTRIES = new Set(["DE", "GB", "UK"])

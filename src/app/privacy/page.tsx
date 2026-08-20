@@ -42,7 +42,7 @@ export default function PrivacyPage() {
         <Section id="who-we-are" title="Who we are">
           <p>
             TeamFooty (&quot;we&quot;, &quot;us&quot;) is a fantasy football game built around tradeable
-            player cards, operated for the duration of the FIFA World Cup 2026 and onward.
+            player cards, operated across the 2026/27 season and onward.
             Contact: <a href={`mailto:${CONTACT_EMAIL}`} className="text-foreground underline">{CONTACT_EMAIL}</a>.
           </p>
         </Section>

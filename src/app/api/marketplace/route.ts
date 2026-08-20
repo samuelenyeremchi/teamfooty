@@ -36,7 +36,7 @@ function resolveExpiresAt(durationDays: unknown): string {
 }
 
 // On-chain settlement helpers (settleTradeOnChain + recordTradeOnChainResult,
-// plus the private NFT/USDC helpers they wrap) live in ./settlement.ts so
+// plus the private NFT/USDG helpers they wrap) live in ./settlement.ts so
 // this file can stay focused on the dispatch + per-action handlers.
 
 // GET /api/marketplace — fetch active listings (public)
@@ -114,7 +114,7 @@ export async function GET(_req: NextRequest) {
     }).filter(Boolean)
 
     // Sum trade volume + the 10% fee (90% of which accrues to the USDG
-    // rewards pool at the 777:1 rate). The `platform_fee` field on the
+    // rewards pool). The `platform_fee` field on the
     // trades row is the historical name for the full fee — kept for
     // back-compat with existing reporting. Computing both here keeps
     // the GET handler self-contained even if the platform_revenue running-
@@ -370,7 +370,7 @@ export async function POST(req: NextRequest) {
           }).eq("id", result.trade_id)
         }
 
-        // On-chain settlement — NFT first (most critical), then USDC.
+        // On-chain settlement — NFT first (most critical), then USDG.
         // Result is recorded on the trade row so failures are retryable.
         const onChain = await settleTradeOnChain(db, cardId, result.seller_id || sellerId, userId, price)
         await recordTradeOnChainResult(db, result.trade_id, onChain)
@@ -842,7 +842,7 @@ export async function POST(req: NextRequest) {
       }
 
       // RETRY on-chain settlement for a trade whose DB swap committed but
-      // whose NFT/USDC transfers failed. Callable by either buyer or seller.
+      // whose NFT/USDG transfers failed. Callable by either buyer or seller.
       // Idempotent — already-settled trades return early with a flag.
       case "retry-on-chain-trade": {
         const { tradeId } = body

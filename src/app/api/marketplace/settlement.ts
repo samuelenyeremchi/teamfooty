@@ -37,7 +37,7 @@ import { CONTRACTS } from "@/lib/contracts"
 import { MARKETPLACE_FEE_RATE, REWARDS_FEE_SHARE } from "@/lib/utils"
 import { logger } from "@/lib/logger"
 
-/** Aggregated outcome of a trade's on-chain half (NFT + USDC). Persisted on
+/** Aggregated outcome of a trade's on-chain half (NFT + USDG). Persisted on
  *  the trade row so failures are retryable, mirroring migration 020's pattern
  *  for barter. */
 export type OnChainSettleResult = {
@@ -229,14 +229,14 @@ async function settleTrade(db: SupabaseClient, buyerId: string, sellerId: string
   // The trade is "successful" if the seller leg landed. Fee-leg
   // failures are non-blocking — the DB already credited
   // platform_fee + prize_pool_contribution to the trade row, so
-  // any orphaned USDC sitting in buyer wallets can be reconciled
+  // any orphaned USDG sitting in buyer wallets can be reconciled
   // later by an admin sweep.
   return { success: errors.length === 0, txHashes, errors }
 }
 
 /** Run both legs of a trade's on-chain settlement and aggregate the result.
  *  `cardFromId`/`cardToId` are the card-transfer direction; `usdcFromId`/
- *  `usdcToId` are the USDC direction (usually the mirror image). */
+ *  `usdcToId` are the USDG direction (usually the mirror image). */
 export async function settleTradeOnChain(
   db: SupabaseClient,
   cardId: string,
@@ -260,7 +260,7 @@ export async function settleTradeOnChain(
     out.errors.push(`nft threw: ${String(e)}`)
   }
 
-  // USDC legs (3 of them: seller / pool / treasury). Sequential after
+  // USDG legs (3 of them: seller / pool / treasury). Sequential after
   // NFT to avoid admin-wallet nonce races. settleTrade returns its own
   // arrays of tx hashes + errors so we just merge into `out`.
   try {

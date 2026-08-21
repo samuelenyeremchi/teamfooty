@@ -381,6 +381,26 @@ describe("TeamFootyCards", () => {
   })
 
   describe("ownership handover", () => {
+    it("cannot be renounced", async () => {
+      // Pause + renounce, in either order, freezes every card ever
+      // minted in its holder's wallet permanently — `unpause` is
+      // owner-only and there would be no owner. Ownable2Step doesn't
+      // cover this: it guards transfers because the recipient must
+      // accept, and renouncing has no recipient.
+      const { cards } = await loadFixture(deployFixture)
+      await expect(cards.read.renounceOwnership()).to.be.rejectedWith("renounce disabled")
+    })
+
+    it("still registers players after a handover", async () => {
+      // The reason renouncing matters: registration is how players
+      // enter circulation all season, and it is owner-only.
+      const { cards, other } = await loadFixture(deployFixture)
+      await cards.write.transferOwnership([other.account.address])
+      await cards.write.acceptOwnership({ account: other.account })
+      await cards.write.registerPlayer([999n, 5n], { account: other.account })
+      expect(await cards.read.maxSupply([999n])).to.equal(5n)
+    })
+
     it("is two-step — a mistyped address cannot orphan the contract", async () => {
       const { cards, owner, other } = await loadFixture(deployFixture)
       await cards.write.transferOwnership([other.account.address])

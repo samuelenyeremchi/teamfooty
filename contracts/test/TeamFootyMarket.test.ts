@@ -449,6 +449,23 @@ describe("TeamFootyMarket", () => {
     })
   })
 
+  describe("ownership", () => {
+    it("cannot be renounced", async () => {
+      // An owner-less market can never be unpaused, so pausing for an
+      // incident and then losing the owner strands every open listing.
+      const { market } = await loadFixture(deployFixture)
+      await expect(market.read.renounceOwnership()).to.be.rejectedWith("renounce disabled")
+    })
+
+    it("hands over in two steps", async () => {
+      const { market, owner, stranger } = await loadFixture(deployFixture)
+      await market.write.transferOwnership([stranger.account.address])
+      expect(await market.read.owner()).to.equal(getAddress(owner.account.address))
+      await market.write.acceptOwnership({ account: stranger.account })
+      expect(await market.read.owner()).to.equal(getAddress(stranger.account.address))
+    })
+  })
+
   describe("deployment guards", () => {
     it("refuses a fee above the ceiling at construction", async () => {
       const [owner, , , pool, treasury] = await hre.viem.getWalletClients()

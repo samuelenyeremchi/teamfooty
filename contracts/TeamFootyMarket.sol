@@ -264,6 +264,27 @@ contract TeamFootyMarket is Ownable2Step, Pausable, ReentrancyGuard {
         emit RecipientsUpdated(_rewardsPool, _treasury);
     }
 
+    // ── Ownership safety ──
+
+    /// @notice Disable Ownable.renounceOwnership.
+    ///
+    /// @dev Same reasoning as TeamFootyCards. Ownable2Step guards a
+    ///      transfer because the recipient must accept; renouncing has
+    ///      no recipient, so it is one unconfirmed call.
+    ///
+    ///      An owner-less market cannot be unpaused, so pausing it for
+    ///      an incident and then losing the owner would strand every
+    ///      open listing — sellers keep custody of their cards, but the
+    ///      only contract approved to move them stops working, and the
+    ///      fee rate and recipients freeze wherever they happened to be.
+    ///
+    ///      Less catastrophic than the cards contract (a frozen market
+    ///      is survivable; a frozen card is not) but there is no reason
+    ///      to leave the door open.
+    function renounceOwnership() public pure override {
+        revert("renounce disabled");
+    }
+
     /// @notice Halt listing and buying. Existing listings survive the
     ///         pause; they simply can't be filled until it lifts.
     function pause() external onlyOwner {

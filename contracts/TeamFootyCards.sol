@@ -171,6 +171,38 @@ contract TeamFootyCards is ERC1155, Ownable2Step, Pausable {
         _burnBatch(msg.sender, tokenIds, amounts);
     }
 
+    // ── Ownership safety ──
+
+    /// @notice Disable Ownable.renounceOwnership.
+    ///
+    /// @dev Renouncing this contract is the single most destructive
+    ///      call available on it, and it is one transaction with no
+    ///      confirmation step. Ownable2Step protects a TRANSFER — the
+    ///      new owner must accept — but renouncing has no counterparty
+    ///      to accept, so the two-step pattern doesn't cover it.
+    ///
+    ///      What an owner-less TeamFootyCards means:
+    ///
+    ///        - `registerPlayer` is owner-only, and registration is how
+    ///          players enter circulation across the season. No owner,
+    ///          no new players, ever. The drip stops permanently.
+    ///        - `setMinter` is owner-only, so a compromised minting key
+    ///          could never be revoked.
+    ///        - `unpause` is owner-only. Pause then renounce — in
+    ///          either order, by accident or by a compromised key — and
+    ///          every card ever minted is frozen in its holder's wallet
+    ///          forever. No transfer, no sale, no burn. The assets stay
+    ///          real and become permanently immovable.
+    ///        - `setRoyalty` is owner-only, so the royalty recipient
+    ///          could never be repointed if the splitter needed
+    ///          replacing.
+    ///
+    ///      Ownership still moves, through transferOwnership +
+    ///      acceptOwnership. It just cannot go nowhere.
+    function renounceOwnership() public pure override {
+        revert("renounce disabled");
+    }
+
     // ── Emergency pause ──
 
     function pause() external onlyOwner {

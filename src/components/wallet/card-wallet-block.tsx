@@ -1,17 +1,23 @@
 "use client"
 
-// Cards-tab wallet strip: Card Portfolio (cards floor) + Cash (USDG
-// trading balance) side-by-side, with grayed Deposit/Withdraw
-// buttons under each. The two together represent the user's
-// real-money asset position on the platform — what they could
-// actually liquidate if they sold their cards on the marketplace
-// and pulled the cash out.
+// Cards-tab wallet strip: what the user's cards are worth, and what
+// they actually hold.
 //
-// Lives on /cards (post-IA-pivot) instead of /profile. Points are
-// shown separately on /profile because points are a different
-// ledger (closed-loop in-game currency, not real-money) and
-// muddling them at the layout level would muddle the regulatory
-// framing.
+// ── The number this used to show ──
+//
+// "Cash / USDG balance" rendered `users.balance` — a faucet-funded
+// in-app ledger from the pre-USDG design, presented as though it were
+// the user's real holdings. It was never spendable and never
+// withdrawable; the Deposit and Withdraw buttons under it have always
+// been disabled, which is the tell.
+//
+// It now reads the wallet, the same way the funding step does. That is
+// the balance a pack purchase actually spends, so it is the only one
+// worth showing.
+//
+// Points live on /profile, deliberately apart: they are a loyalty
+// ledger with no exit, and putting them beside a real balance would
+// imply an exchange rate that doesn't exist.
 //
 // Mobile: two columns, action button below each cell.
 // Desktop: same two columns; gets more horizontal breathing room.
@@ -19,7 +25,9 @@
 import { useEffect, useState } from "react"
 import { ArrowDownToLine, ArrowUpFromLine } from "lucide-react"
 import { useAppStore } from "@/lib/store"
-import { cn } from "@/lib/utils"
+import { useChainWallet } from "@/lib/use-chain-wallet"
+import { unitsToUsdg } from "@/lib/chain-payments"
+import { cn, formatUsdg } from "@/lib/utils"
 
 interface PortfolioData {
   cardsFloor: number
@@ -29,7 +37,31 @@ interface PortfolioData {
 
 export function CardWalletBlock() {
   const { userId } = useAppStore()
+  const wallet = useChainWallet()
   const [data, setData] = useState<PortfolioData | null>(null)
+  const [usdg, setUsdg] = useState<number | null>(null)
+
+  // On-chain balance. Polled rather than fetched once because the user
+  // can top up in another tab and come back expecting to see it.
+  useEffect(() => {
+    if (!wallet.address) return
+    let cancelled = false
+    const read = async () => {
+      try {
+        const units = await wallet.usdgBalance()
+        if (!cancelled) setUsdg(unitsToUsdg(units))
+      } catch {
+        // Leave the last known value. Showing zero because one RPC
+        // call missed would tell someone their money has gone.
+      }
+    }
+    void read()
+    const t = setInterval(() => void read(), 30_000)
+    return () => {
+      cancelled = true
+      clearInterval(t)
+    }
+  }, [wallet])
 
   useEffect(() => {
     if (!userId) return
@@ -47,26 +79,31 @@ export function CardWalletBlock() {
     <div className="grid grid-cols-2 gap-3 md:gap-6">
       <WalletCell
         label="Card Portfolio"
-        value={data ? formatUsd(data.cardsFloor) : null}
+        value={data ? formatUsdg(data.cardsFloor) : null}
         sub="Floor value of owned cards"
         accent
         action={{
           label: "Deposit",
           icon: <ArrowDownToLine className="w-3.5 h-3.5" strokeWidth={2} />,
           disabled: true,
-          disabledHint: "Cash deposits ship with Season 26/27",
+          // There is nothing to deposit INTO. Cards and USDG both sit
+          // in the user's own wallet; funding it is a transfer from
+          // wherever they hold USDG, not an action this app performs.
+          disabledHint: "Send USDG to your wallet address to top up",
         }}
       />
       <WalletCell
-        label="Cash"
-        value={data ? formatUsd(data.cash) : null}
-        sub="USDG balance"
+        label="USDG"
+        value={usdg === null ? null : formatUsdg(usdg)}
+        sub="In your wallet"
         align="right"
         action={{
           label: "Withdraw",
           icon: <ArrowUpFromLine className="w-3.5 h-3.5" strokeWidth={2} />,
           disabled: true,
-          disabledHint: "Cash withdrawals ship with Season 26/27",
+          // Same reason. The funds are already the user's, in an
+          // address only they control.
+          disabledHint: "Your USDG is already in your own wallet",
         }}
       />
     </div>
@@ -126,8 +163,3 @@ function WalletCell({
   )
 }
 
-function formatUsd(n: number): string {
-  const rounded = Math.round(n * 100) / 100
-  if (Number.isInteger(rounded)) return `$${rounded.toLocaleString()}`
-  return `$${rounded.toFixed(2)}`
-}

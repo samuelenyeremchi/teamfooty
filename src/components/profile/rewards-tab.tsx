@@ -7,8 +7,8 @@
 // COMP_TYPES + MARKET_TYPES); this tab is now the home for
 // post-tournament reward packs the user has earned.
 //
-// Empty state is the default surface — there are no real WC rewards
-// in the DB until distribute-prizes runs after the WC final. The
+// Empty state is the default surface — no rewards exist in the DB
+// until distribute-prizes runs at season end. The
 // CTA in that state nudges users back to /leaderboard so they can
 // see the prize-tier map under the table.
 
@@ -91,7 +91,6 @@ export function RewardsTab() {
     <div className="space-y-4">
       <WalletRewards
         rewards={rewards ?? []}
-        tournamentShortName="WC '26"
         unlocksAt={unlocksAt}
       />
 

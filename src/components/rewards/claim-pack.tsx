@@ -3,15 +3,15 @@
 // Claim pack — the celebration card a winner sees in their wallet.
 //
 // Visual model
-// One pack design (gold) for every WC winner tier. Tier is communicated
+// One pack design (gold) for every winner tier. Tier is communicated
 // via a wax-seal badge layered on the top-right of the pack. The pack
 // art itself is identical across every tier — the seal is the only
 // differentiator.
 //
-// Claim flow (post-WC)
+// Claim flow
 //   queued    → user holds CTA
 //   sealed    → pack lives in their wallet, badge stamped, locked
-//   delivered → S26/27 kickoff opens the pack (separate flow)
+//   delivered → the pack opens at season end (separate flow)
 //
 // Claim does NOT chain into PackOpening — the pack stays sealed in
 // the wallet until S26/27 begins. The component owns presentation
@@ -28,10 +28,10 @@ import type { UiReward } from "@/types/rewards"
 
 interface ClaimPackProps {
   reward: UiReward
-  /** Tournament prefix for the meta-strip header (e.g. "WC '26"). */
+  /** Season label for the meta-strip header (e.g. "2026/27"). */
   tournamentShortName: string
   mode?: "card" | "hero"
-  unlockLabel?: string                // e.g. "Unlocks 26/27 kickoff"
+  unlockLabel?: string                // e.g. "Unlocks at season end"
   onClaim?: () => void
   className?: string
 }
@@ -40,7 +40,7 @@ export function ClaimPack({
   reward,
   tournamentShortName,
   mode = "card",
-  unlockLabel = "Unlocks at 26/27 kickoff",
+  unlockLabel = "Unlocks at season end",
   onClaim,
   className,
 }: ClaimPackProps) {
@@ -320,6 +320,6 @@ function contentsChips(reward: UiReward): string[] {
   const chips: string[] = [`${tier.cardCount} card${tier.cardCount === 1 ? "" : "s"}`]
   if (tier.eliteCount > 0) chips.push(`${tier.eliteCount} Elite${tier.eliteCount === 1 ? "" : "s"}`)
   if (tier.worldClassCount > 0) chips.push(`${tier.worldClassCount} World-Class`)
-  chips.push("Sealed until S26/27")
+  chips.push("Sealed until season end")
   return chips
 }

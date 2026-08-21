@@ -4,7 +4,7 @@
 //
 // What lives here: every gold pack a user has earned and claimed
 // from a finished tournament, sitting sealed until its scheduled
-// unlock (S26/27 kickoff for WC '26 rewards). Each pack renders the
+// unlock (season end). Each pack renders the
 // ClaimPack card; queued rewards still show the claim CTA, sealed
 // rewards show the locked-state banner.
 //
@@ -22,6 +22,7 @@
 import { ClaimPack } from "@/components/rewards/claim-pack"
 import type { UiReward } from "@/types/rewards"
 import { cn } from "@/lib/utils"
+import { SEASON_LABEL } from "@/data/leagues"
 import { logger } from "@/lib/logger"
 
 interface WalletRewardsProps {
@@ -49,7 +50,7 @@ async function postClaim(rewardId: string) {
 
 export function WalletRewards({
   rewards,
-  tournamentShortName = "WC '26",
+  tournamentShortName = SEASON_LABEL,
   unlocksAt,
   className,
 }: WalletRewardsProps) {
@@ -83,7 +84,7 @@ export function WalletRewards({
               key={`${r.id}-${r.status}`}
               reward={r}
               tournamentShortName={tournamentShortName}
-              unlockLabel={unlocksAt ? formatUnlockLabel(unlocksAt) : "Unlocks at 26/27 kickoff"}
+              unlockLabel={unlocksAt ? formatUnlockLabel(unlocksAt) : "Unlocks at season end"}
               onClaim={() => postClaim(r.id)}
             />
           ))}
@@ -100,8 +101,8 @@ function EmptyState() {
         No sealed packs yet
       </p>
       <p className="mt-2 text-[12px] text-text-quaternary leading-relaxed max-w-sm mx-auto">
-        Climb into the top 10% of the WC &apos;26 leaderboard to earn a sealed gold pack — the higher
-        you finish, the more it draws open at S26/27 kickoff.
+        Finish high enough in any competition to earn a sealed pack. The better you place, the
+        more it draws when it opens at the end of the season.
       </p>
     </div>
   )

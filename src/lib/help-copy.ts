@@ -41,9 +41,8 @@ const HELP_COPY: Record<string, HelpContent> = {
     intro: "Your card collection and the Forge.",
     bullets: [
       "Card Portfolio = floor value of your owned cards at marketplace prices (real money — sell cards on the marketplace to realise it).",
-      "Cash = your USDG balance for buying cards from other users.",
-      "Forge tab: combine 2-10 cards (or Forge tickets) for a chance at a higher-rank card. Burn down for guaranteed lower-rank pulls.",
-      "Forge tickets are previewed in the Shop but aren't available yet.",
+      "USDG = the balance in your own wallet. It buys packs and cards, and it never passes through us — you sign every payment.",
+      "Forge tab: combine 2-10 cards for a chance at a higher-rank card. Burn down for guaranteed lower-rank pulls.",
     ],
     link: { label: "Marketplace →", href: "/marketplace" },
   },
@@ -74,7 +73,7 @@ const HELP_COPY: Record<string, HelpContent> = {
     intro: "Per-comp rankings, updated live as matches finish.",
     bullets: [
       "Switch comps via the dropdown. Each has its own USDG pool and rankings.",
-      "Tabs split by round (MD1, MD2, ..., F) with Total accumulating across all rounds.",
+      "Overall accumulates across every gameweek; Last Round shows the most recent one on its own.",
       "Pool Share column previews your USDG payout if your rank holds.",
       "Top finishers split the season USDG pool for their competition.",
     ],
@@ -91,10 +90,9 @@ const HELP_COPY: Record<string, HelpContent> = {
   },
   forge: {
     title: "Card Forge (burn)",
-    intro: "Burn cards or use Forge tickets to transform your collection. Outcomes are chance-based.",
+    intro: "Burn cards to transform your collection. Outcomes are chance-based.",
     bullets: [
-      "Upward combine: burn 2-10 cards (or Forge tickets) for a chance at a higher-rank pull. Higher total weight = better odds.",
-      "Forge tickets would slot into combines as virtual cards, but aren't shipping yet.",
+      "Upward combine: burn 2-10 cards for a chance at a higher-rank pull. Higher total weight = better odds.",
       "Downward burn: break a card into 2-4 lower-rank cards — useful for filling out squad depth.",
       "Replace: swap a card for a same-rank random player. Burn is permanent.",
     ],
@@ -103,7 +101,7 @@ const HELP_COPY: Record<string, HelpContent> = {
     title: "Dashboard",
     intro: "Your status across all six competitions in one view.",
     bullets: [
-      "Countdown to kickoff or the next round-lock.",
+      "Countdown to the next gameweek lock.",
       "Carousel cycles through each comp — your points, rank, and the comp's USDG rewards pool.",
       "In-form players + top managers in the rails below.",
       "Recent sales tick as the marketplace fuels each comp's pool.",
@@ -113,7 +111,7 @@ const HELP_COPY: Record<string, HelpContent> = {
     title: "How to play",
     intro: "Three-part overview of the TeamFooty economy.",
     bullets: [
-      "Build & compete — claim a starter pack, build a squad across six competitions, score from real-match performance.",
+      "Build & compete — buy a Starter Pack, build a squad across six competitions, score from real-match performance.",
       "Earn points — daily streak, achievements, competing. Award-only, never expire.",
       "Trade — Marketplace is user-to-user; 10% fee paid by the seller. Cards sell for USDG.",
       "Operator never pays cash for outcomes — that's the entire structural point.",

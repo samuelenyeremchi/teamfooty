@@ -14,7 +14,7 @@ import type { Position, PlayerRank } from "@/types"
 // "In form" featured strip
 //
 // Cleared pre-tournament — the dashboard renders an empty state ("Opens
-// at first matchday") until the practice tournament cron writes real
+// at first gameweek") until the scoring pass writes real
 // last-round scores. When that lands the rail will source from a
 // backend route (/api/players/in-form or similar) ordered by
 // last-round comp points. Importing ALL_PLAYERS just to show static

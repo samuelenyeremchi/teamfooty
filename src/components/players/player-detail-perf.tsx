@@ -18,18 +18,8 @@ import { X as XIcon } from "lucide-react"
 import type { PlayerRank, Position } from "@/types"
 import { rankColor } from "@/components/ui/player-card"
 import { cn } from "@/lib/utils"
+import { roundLabel } from "@/lib/competitions-meta"
 import type { MatchLogEvent } from "@/types"
-
-export function matchdayLabel(md: number): string {
-  switch (md) {
-    case 4: return "R32"
-    case 5: return "R16"
-    case 6: return "QF"
-    case 7: return "SF"
-    case 8: return "F"
-    default: return `MD${md}`
-  }
-}
 
 export function PerformanceLogBars({
   events, rank, onTap,
@@ -77,7 +67,7 @@ export function PerformanceLogBars({
                   />
                 </div>
                 <p className="mono uppercase text-[9px] text-muted tracking-[0.06em] truncate w-full text-center">
-                  {matchdayLabel(e.matchday)}
+                  {roundLabel(e.matchday)}
                 </p>
                 {e.opponentTla && (
                   <p className="mono uppercase text-[8px] text-muted/60 tracking-[0.06em] truncate w-full text-center">
@@ -150,7 +140,7 @@ export function MatchPeek({
         <div className="px-4 py-3 border-b border-card-border flex items-center justify-between">
           <div>
             <p className="mono uppercase text-[10px] text-muted tracking-[0.14em]">
-              {matchdayLabel(event.matchday)}
+              {roundLabel(event.matchday)}
               {event.opponentTla && ` · vs ${event.opponentTla}`}
             </p>
             <p className="font-display text-lg text-foreground mt-0.5">

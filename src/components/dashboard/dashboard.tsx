@@ -200,7 +200,7 @@ export function Dashboard() {
   // map IDs to Player records via ALL_PLAYERS for rendering. The
   // backend ranks across all played matchdays (period=last-round so
   // the rail reflects the most recent action). Empty array pre-
-  // tournament — the rail renders its empty state until practice
+  // season — the rail renders its empty state until a gameweek
   // MD1 has fired and match_scores has rows.
   const [topByAxisIds, setTopByAxisIds] = useState<string[]>([])
   useEffect(() => {
@@ -227,7 +227,7 @@ export function Dashboard() {
   // In Form This Week: ranks by total_points sum on the latest
   // played matchday. Sourced from /api/players/in-form which
   // aggregates from match_scores. Empty pre-tournament; populates
-  // as soon as practice MD1 advances.
+  // as soon as the first gameweek scores.
   const [inFormEntries, setInFormEntries] = useState<Array<{ playerId: string; points: number }>>([])
   useEffect(() => {
     let cancelled = false
@@ -402,8 +402,8 @@ export function Dashboard() {
               ) : (
                 <EmptyState
                   icon={<Trophy />}
-                  title="Awaiting first matchday"
-                  description="Top performers appear here once practice matches start scoring."
+                  title="Awaiting first gameweek"
+                  description="Top performers appear here once the gameweek starts scoring."
                   size="sm"
                 />
               )}
@@ -459,7 +459,7 @@ export function Dashboard() {
                 <EmptyState
                   icon={<Trophy />}
                   title="Opens at kickoff"
-                  description="Last week's best managers appear here once matchdays start."
+                  description="Last week's best managers appear here once the season's gameweeks start scoring."
                   size="sm"
                 />
               )}
@@ -515,8 +515,8 @@ export function Dashboard() {
               ) : (
                 <EmptyState
                   icon={<Trophy />}
-                  title="Awaiting first matchday"
-                  description="Top stat earners appear here once practice matches start scoring."
+                  title="Awaiting first gameweek"
+                  description="Top stat earners appear here once the gameweek starts scoring."
                   size="sm"
                 />
               )}
@@ -579,7 +579,7 @@ export function Dashboard() {
             {!isAuthenticated && (
               <section className="tf-card p-5">
                 <h3 className="font-display text-[22px] mb-1">Join the game</h3>
-                <p className="text-muted text-[14px] mb-3.5">Free starter pack — one per account. 11 player cards across six competitions.</p>
+                <p className="text-muted text-[14px] mb-3.5">Starter Pack — 11 player cards for 5 USDG, one per account. Every position covered, playable in all six competitions.</p>
                 <Button onClick={login} className="w-full">Sign in</Button>
               </section>
             )}

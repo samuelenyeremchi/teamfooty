@@ -3,6 +3,11 @@ import { getServiceClient } from "@/lib/supabase-server"
 import { logger } from "@/lib/logger"
 import { enforceRateLimit } from "@/lib/rate-limit"
 import { ALL_PLAYERS } from "@/data/players"
+import { LEAGUES, SEASON_YEAR } from "@/data/leagues"
+// The shared normaliser. There were three copies of this in the repo
+// and two of them didn't transliterate Ø, ł or đ — so Ødegaard
+// silently failed to match while the ingest's copy succeeded.
+import { normalizeName } from "@/lib/player-ratings"
 
 // /api/cron/player-status
 //
@@ -11,7 +16,7 @@ import { ALL_PLAYERS } from "@/data/players"
 //   - INJURED / SUSPENDED card overlays
 //   - Injury + suspension entries in /api/news (home strip + News tab)
 //
-// Cadence: every 6h is plenty for routine WC injury news; closer to
+// Cadence: every 6h is plenty for routine injury news; closer to
 // match days the GH Actions workflow can tighten that. The current
 // vercel.json schedule is daily as a backup since Vercel Hobby caps
 // sub-daily there.
@@ -23,9 +28,10 @@ import { ALL_PLAYERS } from "@/data/players"
 //
 // Player mapping: api-football identifies players by numeric id. Our
 // seed roster uses string ids (e-fwd-1, s-mid-7, ...). If a seed
-// player has Player.apiFootballId set (one-time pre-WC mapping), we
+// player has Player.apiFootballId set (from `ingest:rosters
+// --link-ids`), we
 // match by id. Otherwise we fall back to normalised-name matching
-// against the player's full name + short name. The pre-WC mapping
+// against the player's full name + short name. The id mapping
 // script remains the right long-term fix but the fallback keeps the
 // sync useful while that lands.
 //
@@ -56,16 +62,6 @@ function mapStatus(apiType: string): "out" | "doubtful" | "suspended" {
   if (t.includes("missing")) return "out"
   if (t.includes("questionable") || t.includes("doubt")) return "doubtful"
   return "doubtful"
-}
-
-function normalizeName(s: string): string {
-  return s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")  // strip combining diacritics
-    .replace(/[.\-']/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase()
 }
 
 interface PlayerMatch {
@@ -121,28 +117,51 @@ export async function GET(req: NextRequest) {
   const db = getServiceClient()
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
 
-  // Pull bulk injuries for the tournament. ~750 players in the WC
-  // squad pool but the injury feed is usually small (dozens of rows
-  // at most) — no pagination needed.
-  let apiResponse: ApiInjuriesResponse
-  try {
-    const res = await fetch(`https://v3.football.api-sports.io/injuries?league=1&season=2026`, {
-      headers: { "x-apisports-key": apiKey },
-      // Skip Next's built-in fetch cache so the cron always sees
-      // fresh data; api-football's CDN is the rate-limit boundary.
-      cache: "no-store",
-    })
-    if (!res.ok) {
-      logger.error("api-football injuries fetch failed", { status: res.status })
-      return NextResponse.json({ error: `Upstream ${res.status}` }, { status: 502 })
+  // Injuries across the five domestic leagues.
+  //
+  // This asked `league=1` — API-Football's World Cup — which has been
+  // played. Every response was empty, so every player looked fit.
+  //
+  // One request per league. At six-hourly cadence that is 20 requests
+  // a day against a 100/day free-tier cap, which is affordable
+  // alongside the scoring pass because the scoring pass only spends
+  // anything on days fixtures were actually played.
+  //
+  // A league that fails is skipped, not fatal: four leagues' worth of
+  // injury data beats none.
+  const rows: ApiInjuryRow[] = []
+  const failedLeagues: number[] = []
+
+  for (const league of LEAGUES) {
+    try {
+      const res = await fetch(
+        `https://v3.football.api-sports.io/injuries?league=${league.id}&season=${SEASON_YEAR}`,
+        {
+          headers: { "x-apisports-key": apiKey },
+          // Skip Next's built-in fetch cache so the cron always sees
+          // fresh data; api-football's CDN is the rate-limit boundary.
+          cache: "no-store",
+        },
+      )
+      if (!res.ok) {
+        logger.warn("api-football injuries fetch failed", { league: league.id, status: res.status })
+        failedLeagues.push(league.id)
+        continue
+      }
+      const body = (await res.json()) as ApiInjuriesResponse
+      rows.push(...(body.response ?? []))
+    } catch (err) {
+      logger.warn("api-football injuries fetch threw", {
+        league: league.id,
+        error: err instanceof Error ? err.message : String(err),
+      })
+      failedLeagues.push(league.id)
     }
-    apiResponse = await res.json()
-  } catch (err) {
-    logger.error("api-football injuries fetch threw", { error: err instanceof Error ? err.message : String(err) })
-    return NextResponse.json({ error: "Upstream unreachable" }, { status: 502 })
   }
 
-  const rows = apiResponse.response ?? []
+  if (failedLeagues.length === LEAGUES.length) {
+    return NextResponse.json({ error: "Upstream unreachable" }, { status: 502 })
+  }
   const lookups = buildPlayerLookups()
 
   // Collapse to one row per seed player by taking the latest fixture

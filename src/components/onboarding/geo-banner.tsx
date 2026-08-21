@@ -116,12 +116,29 @@ export function GeoBanner({ previewMode }: { previewMode?: GeoBannerPreview } = 
   )
 }
 
+// ── These strings say what is true, and nothing more ──
+//
+// They used to read "TeamFooty is free-to-play and awards no cash
+// prizes during WC 2026 — rewards are exclusive packs + Elite cards."
+// Every clause of that is now false: packs are bought with USDG,
+// prize pools pay out in USDG, and there is no WC 2026 season.
+//
+// A stale disclaimer is worse than none. It is the one piece of copy a
+// user in a regulated market is entitled to rely on, and it was
+// telling them the opposite of how the product works.
+//
+// So these are now a plain statement of the model — packs cost money,
+// competitions pay money — with no claim about how any particular
+// jurisdiction classifies that. Describing the product accurately is
+// something this file can do; deciding whether it is a lottery in
+// Lower Saxony is not.
+
 function copyForCountry(country: string): string {
   if (country === "DE") {
-    return "Germany: gambling laws require age verification for prize competitions. TeamFooty is free-to-play and awards no cash prizes during WC 2026 — rewards are exclusive packs + Elite cards."
+    return "Germany: prize competitions are regulated and may require age verification. TeamFooty sells card packs for USDG, and competitions pay out in USDG from a pool funded by marketplace fees. Check your local rules before playing."
   }
   if (country === "GB" || country === "UK") {
-    return "UK: under the Gambling Act 2005, prize competitions are regulated. TeamFooty is free-to-play during WC 2026 — rewards are cards only, not cash."
+    return "UK: prize competitions are regulated under the Gambling Act 2005. TeamFooty sells card packs for USDG, and competitions pay out in USDG from a pool funded by marketplace fees. Check your local rules before playing."
   }
   return ""
 }
@@ -129,5 +146,5 @@ function copyForCountry(country: string): string {
 function copyForUsRegion(region: string): string {
   const names: Record<string, string> = { GA: "Georgia", AZ: "Arizona", NY: "New York" }
   const name = names[region] || region
-  return `${name}: fantasy-game rules vary by state. TeamFooty's WC 2026 season is free-to-play with card-only rewards — no cash prizes.`
+  return `${name}: fantasy-game rules vary by state. TeamFooty sells card packs for USDG, and competitions pay out in USDG from a pool funded by marketplace fees. Check your state's rules before playing.`
 }

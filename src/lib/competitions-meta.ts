@@ -204,3 +204,20 @@ export function compAccent(competitionId: string): string {
     default:                  return "var(--brand)"
   }
 }
+
+/**
+ * Display label for a round number.
+ *
+ * A round is a gameweek. This used to map 4→"R32", 5→"R16", 6→"QF",
+ * 7→"SF", 8→"F" and fall back to `MD${n}`, which against gameweek
+ * numbers rendered a season as `MD1 MD2 MD3 R32 R16 QF SF F MD9 MD10…`
+ * — a knockout bracket spliced into the middle of a league season. It
+ * read as data corruption because it was.
+ *
+ * The authoritative label lives on `competition_rounds.round_label` and
+ * should be preferred wherever a round row is to hand. This is the
+ * fallback for surfaces that only have a number.
+ */
+export function roundLabel(roundNumber: number): string {
+  return `GW${roundNumber}`
+}

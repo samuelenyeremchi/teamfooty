@@ -11,7 +11,7 @@ import { PositionScoring } from "@/components/rules/position-scoring"
 //   - Cards & Packs
 //   - Payouts (USDG rewards pool, top-N curve)
 //   - Marketplace (10% fee, split 90/10 pool/operator)
-//   - Burn / Combine / Replace (incl. Forge tickets)
+//   - Burn / Combine / Replace
 //
 // TOC sidebar (sticky desktop, collapsed dropdown mobile) per design
 // spec round 6. Each section has an anchor id matching its slug so
@@ -228,10 +228,29 @@ export default function RulesPage() {
         <Section id="how-it-works" title="How it works">
           <Subhead>Submission cadence</Subhead>
           <p className="text-sm text-text-secondary leading-relaxed">
-            One round per matchday: <strong>MD1, MD2, MD3</strong> (group
-            stage), <strong>R32, R16, QF, SF, F</strong> (knockouts). Eight
-            rounds total across the World Cup. Picks lock <strong>1 hour
-            before</strong> the round&apos;s first match kicks off.
+            One round per <strong>gameweek</strong> — GW1, GW2, GW3 and so
+            on. Picks lock <strong>1 hour before</strong> the gameweek&apos;s
+            first kickoff.
+          </p>
+          <p className="text-sm text-text-secondary leading-relaxed mt-2">
+            A gameweek is a week in which <strong>all five leagues play a
+            league matchday</strong>. The five don&apos;t share a calendar —
+            different matchday counts, different cup weekends, different
+            winter breaks — so weeks where they don&apos;t line up are
+            skipped rather than scored lopsided. That turns a ~38-matchday
+            season into roughly <strong>20–25 gameweeks</strong>.
+          </p>
+          <p className="text-sm text-text-secondary leading-relaxed mt-2">
+            Two consequences worth knowing. A gameweek is not a matchday:
+            GW7 might be La Liga&apos;s MD9 and the Bundesliga&apos;s MD8.
+            And gameweek numbers run consecutively while the dates between
+            them jump — a fortnight&apos;s gap in the calendar is a skipped
+            week, not a missing one.
+          </p>
+          <p className="text-sm text-text-secondary leading-relaxed mt-2">
+            The Champions League runs on its own published calendar and
+            isn&apos;t equalized — Carlo&apos;s Stoicism scores its matchdays
+            as they fall.
           </p>
           <Subhead>Pre-filled stat-comp picks</Subhead>
           <p className="text-sm text-text-secondary leading-relaxed">
@@ -271,7 +290,7 @@ export default function RulesPage() {
           <p className="text-sm text-text-secondary leading-relaxed">
             Rewards are paid out at the <strong>end of each season</strong>
             in <strong>USDG</strong>. League and stat competitions score
-            every matchday evenly. Carlo&apos;s Stoicism has two phases, so
+            every gameweek evenly. Carlo&apos;s Stoicism has two phases, so
             it weights <strong>40% league phase, 60% knockouts</strong> —
             the rounds that matter more count for more.
           </p>
@@ -350,8 +369,8 @@ export default function RulesPage() {
         {/* BURN -------------------------------------------------------- */}
         <Section id="burn" title="Burn, combine &amp; replace">
           <p className="text-sm text-text-secondary leading-relaxed">
-            <strong>Burn:</strong> Once the group stage ends, cards belonging
-            to eliminated teams can be burned for a knockout-team mini-pack.
+            <strong>Burn:</strong> Trade in cards you don&apos;t want for a
+            chance at something you do.
             <br />
             <strong>Combine:</strong> Burn 2–10 lower-rank cards for a chance
             at a higher-rank pull.

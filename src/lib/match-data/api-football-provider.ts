@@ -209,7 +209,8 @@ export class ApiFootballProvider implements MatchDataProvider {
    */
   async getCompletedFixtures({
     sinceDaysAgo = DEFAULT_WINDOW_DAYS,
-  }: { sinceDaysAgo?: number } = {}): Promise<FixtureSummary[]> {
+    leagueIds,
+  }: { sinceDaysAgo?: number; leagueIds?: number[] } = {}): Promise<FixtureSummary[]> {
     const now = Date.now()
     const from = new Date(now - sinceDaysAgo * 86_400_000).toISOString().slice(0, 10)
     // Tomorrow, not today: API-Football's date filter is inclusive on
@@ -218,8 +219,13 @@ export class ApiFootballProvider implements MatchDataProvider {
     const to = new Date(now + 86_400_000).toISOString().slice(0, 10)
 
     const out: FixtureSummary[] = []
+    // One request per league, so scoping this matters: six a run at
+    // hourly cadence is 144 requests a day against a 100/day free-tier
+    // cap. The pipeline passes only the leagues with something to
+    // score.
+    const targets = leagueIds?.length ? leagueIds : SCORED_LEAGUE_IDS
 
-    for (const leagueId of SCORED_LEAGUE_IDS) {
+    for (const leagueId of targets) {
       try {
         const data = await this.fetchPath<FixturesResponse>(
           `/fixtures?league=${leagueId}&season=${SEASON_YEAR}&status=FT&from=${from}&to=${to}`,

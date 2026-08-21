@@ -172,7 +172,7 @@ function CompSlide({
 }) {
   const accent = compAccent(comp.id)
   const isLineup = comp.kind === "lineup"
-  const roundLabel = data?.currentRoundLabel ?? "Pre-tournament"
+  const roundLabel = data?.currentRoundLabel ?? "Season not started"
   const isLive = Boolean(data?.currentRoundLabel)
 
   return (

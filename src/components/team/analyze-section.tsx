@@ -19,7 +19,7 @@ import { ChevronDown } from "lucide-react"
 import { MatchLogChart, type MatchLogChartEvent } from "@/components/ui/match-log-chart"
 import { MatchPeek } from "@/components/players/player-detail-perf"
 import { useAppStore } from "@/lib/store"
-import { type CompMeta } from "@/lib/competitions-meta"
+import { type CompMeta, roundLabel } from "@/lib/competitions-meta"
 import type { PlayerCard, MatchLogEvent } from "@/types"
 import { cn } from "@/lib/utils"
 
@@ -64,17 +64,6 @@ interface AnalyzeSectionProps {
    */
   mockMatchLogProvider?: (playerId: string) => MatchLogRow[]
   className?: string
-}
-
-function matchdayLabel(md: number): string {
-  switch (md) {
-    case 4: return "R32"
-    case 5: return "R16"
-    case 6: return "QF"
-    case 7: return "SF"
-    case 8: return "F"
-    default: return `MD${md}`
-  }
 }
 
 export function AnalyzeSection({ comp, cards: cardsProp, mockMatchLogProvider, className }: AnalyzeSectionProps) {
@@ -209,7 +198,7 @@ export function AnalyzeSection({ comp, cards: cardsProp, mockMatchLogProvider, c
 
   const events: MatchLogChartEvent[] = played.map((r) => ({
     matchId: r.matchId,
-    label: matchdayLabel(r.matchday),
+    label: roundLabel(r.matchday),
     opponentTla: r.opponentTla,
     totalPoints: r.totalPoints,
   }))

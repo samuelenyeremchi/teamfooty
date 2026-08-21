@@ -265,7 +265,7 @@ export function PreTournamentState({ hasClaimed }: { hasClaimed: boolean }) {
         title="Leaderboard opens at kickoff"
         description={
           days > 0
-            ? `${days} day${days === 1 ? "" : "s"} to go. Submit your picks before MD1 to compete.`
+            ? `${days} day${days === 1 ? "" : "s"} to go. Submit your picks before GW1 to compete.`
             : `${hours} hour${hours === 1 ? "" : "s"} to kickoff. Submit your picks now.`
         }
         action={
@@ -274,7 +274,7 @@ export function PreTournamentState({ hasClaimed }: { hasClaimed: boolean }) {
               <Button variant="outline" size="sm">Customize your picks</Button>
             </Link>
           ) : (
-            <Link href="/profile">
+            <Link href="/shop">
               <Button size="sm">Buy a pack</Button>
             </Link>
           )

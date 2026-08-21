@@ -97,16 +97,27 @@ async function processLiveMatches(): Promise<ScoringResult> {
     return { matchesScored: 0, playersScored: 0, failedRows: 0 }
   }
 
-  const fixtures = await provider.getCompletedFixtures()
+  // ---- Which leagues are worth asking about ----
+  //
+  // The calendar already knows what has kicked off, and reading it is
+  // free. The provider's fixture sweep is one request per league, so
+  // at hourly cadence asking about all six is 144 requests a day
+  // against a 100/day free-tier cap — spent mostly on Tuesdays when
+  // nobody played.
+  //
+  // So: find fixtures that have kicked off, long enough ago to have
+  // finished, and aren't scored yet. If there are none, this pass
+  // costs nothing at all. If there are some, only their leagues get
+  // swept.
+  const pending = await findPendingFixtures(db)
+  if (pending.leagueIds.length === 0) {
+    return { matchesScored: 0, playersScored: 0, failedRows: 0 }
+  }
+
+  const fixtures = await provider.getCompletedFixtures({ leagueIds: pending.leagueIds })
   if (fixtures.length === 0) return { matchesScored: 0, playersScored: 0, failedRows: 0 }
 
-  // Everything already scored, in one query rather than one per
-  // fixture. On a busy gameweek that is fifty round trips saved.
-  const { data: scoredRows } = await db
-    .from("match_scores")
-    .select("match_id")
-    .in("match_id", fixtures.map((f) => f.id))
-  const alreadyScored = new Set((scoredRows ?? []).map((r) => String(r.match_id)))
+  const alreadyScored = pending.scoredFixtureIds
 
   // Our players, indexed by club. A fixture between two clubs we hold
   // no players for is skipped before it costs a request.
@@ -194,6 +205,53 @@ async function processLiveMatches(): Promise<ScoringResult> {
   })
 
   return { matchesScored, playersScored, failedRows, fixturesOutsideGameweeks }
+}
+
+/**
+ * Fixtures that have kicked off, are old enough to have finished, and
+ * have no score rows yet — plus the leagues they belong to.
+ *
+ * Entirely from our own tables. The point is to answer "is there
+ * anything to do?" without spending a single upstream request, because
+ * most cron runs land on an evening when nobody played.
+ */
+async function findPendingFixtures(
+  db: NonNullable<ReturnType<typeof getDB>>,
+): Promise<{ leagueIds: number[]; scoredFixtureIds: Set<string> }> {
+  // A match takes ~2 hours. Anything that kicked off less than that
+  // ago is still being played, and asking for its stats gets a
+  // half-finished row we would then have to overwrite.
+  const finishedBy = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString()
+  const windowStart = new Date(Date.now() - 14 * 86_400_000).toISOString()
+
+  const { data, error } = await db
+    .from("season_gameweek_fixtures")
+    .select("fixture_id, league_id")
+    .lte("kickoff_at", finishedBy)
+    .gte("kickoff_at", windowStart)
+
+  if (error || !data || data.length === 0) {
+    return { leagueIds: [], scoredFixtureIds: new Set() }
+  }
+
+  const candidates = data as Array<{ fixture_id: number; league_id: number }>
+  const ids = candidates.map((f) => String(f.fixture_id))
+
+  const { data: scoredRows } = await db
+    .from("match_scores")
+    .select("match_id")
+    .in("match_id", ids)
+  const scoredFixtureIds = new Set((scoredRows ?? []).map((r) => String(r.match_id)))
+
+  const leagueIds = [
+    ...new Set(
+      candidates
+        .filter((f) => !scoredFixtureIds.has(String(f.fixture_id)))
+        .map((f) => f.league_id),
+    ),
+  ]
+
+  return { leagueIds, scoredFixtureIds }
 }
 
 /**

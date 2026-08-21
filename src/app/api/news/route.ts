@@ -3,6 +3,7 @@ import { getServiceClient, getAnonClient } from "@/lib/supabase-server"
 import { getPlayerById } from "@/data/players"
 import { SEASON_START, isSeasonUnderway } from "@/lib/utils"
 import { logger } from "@/lib/logger"
+import { roundLabel } from "@/lib/competitions-meta"
 
 // GET /api/news?userId=<id?>&all=<1?>
 //
@@ -204,8 +205,8 @@ export async function GET(req: NextRequest) {
         player: shapePlayer(player),
         verb: goals === 3 ? "scored a hat-trick" : `scored ${goals}`,
         context: r.opponent_tla
-          ? `vs ${r.opponent_tla} · ${matchdayLabel(Number(r.matchday))}`
-          : matchdayLabel(Number(r.matchday)),
+          ? `vs ${r.opponent_tla} · ${roundLabel(Number(r.matchday))}`
+          : roundLabel(Number(r.matchday)),
         weight: 10,
       })
     }
@@ -227,17 +228,6 @@ function daysBetween(from: Date, to: Date): number {
   return Math.max(0, Math.ceil(ms / (24 * 60 * 60_000)))
 }
 
-function matchdayLabel(md: number): string {
-  switch (md) {
-    case 4: return "R32"
-    case 5: return "R16"
-    case 6: return "QF"
-    case 7: return "SF"
-    case 8: return "3rd"
-    case 9: return "Final"
-    default: return `MD${md}`
-  }
-}
 
 function shapePlayer(p: {
   id: string; shortName: string; nationality: string;

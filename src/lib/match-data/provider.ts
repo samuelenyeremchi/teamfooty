@@ -141,7 +141,13 @@ export interface MatchDataProvider {
    * anything already in match_scores, but it still has to fetch the
    * list first, and on a metered API that is the expensive half.
    */
-  getCompletedFixtures(opts?: { sinceDaysAgo?: number }): Promise<FixtureSummary[]>
+  getCompletedFixtures(opts?: {
+    sinceDaysAgo?: number
+    /** Only sweep these leagues. The pipeline passes the ones that
+     *  actually have an unscored finished fixture, which on a normal
+     *  day is one or two rather than all six. */
+    leagueIds?: number[]
+  }): Promise<FixtureSummary[]>
 
   /** Build per-player stats for a fixture. Given the list of players we
    *  care about (i.e., players on anyone's squad whose team is involved),

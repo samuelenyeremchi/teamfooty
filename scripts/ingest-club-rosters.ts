@@ -87,6 +87,7 @@ import {
 import { matchClubs, normalizeClubName, type ApiClub } from "../src/lib/club-matching"
 import { nationNameToIso } from "../src/lib/fifa-codes"
 import type { Position, PlayerRank, SubPosition } from "../src/types"
+import { findTokenIdCollisions } from "../src/lib/token-id"
 
 dotenv.config({ path: ".env.local" })
 
@@ -607,6 +608,30 @@ async function main() {
   }
 
   console.log(`\n${requestsSpent} API-Football request(s) spent this run.`)
+
+  // ── Token id collision check ──
+  //
+  // Every player in the seed gets a permanent ERC-1155 token id from
+  // `playerIdToTokenId`. Two players landing on the same id share a
+  // supply cap and are indistinguishable in any wallet — and there is
+  // no fix once either has been minted, because `registerPlayer`
+  // refuses to re-register and the cap can never be raised.
+  //
+  // 31 bits against a few thousand players makes this unlikely, not
+  // impossible. It costs nothing to check here, and here is the last
+  // point at which the fix is "change a player id" rather than
+  // "migrate on-chain state", which is not a thing.
+  const collisions = findTokenIdCollisions(seed)
+  if (collisions.length > 0) {
+    console.error(`\n✗ ${collisions.length} token id collision(s) — seed NOT written.\n`)
+    for (const c of collisions) {
+      console.error(`  token ${c.tokenId}: ${c.playerIds.join(", ")}`)
+    }
+    console.error(
+      "\nGive one of each pair a different player id (a suffix is enough) and re-run.",
+    )
+    process.exit(1)
+  }
 
   const report = {
     seasonYear: SEASON_YEAR,

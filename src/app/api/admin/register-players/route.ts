@@ -6,20 +6,11 @@ import { logger } from "@/lib/logger"
 import { errorResponse } from "@/lib/api-errors"
 import { requireAdmin } from "@/lib/admin-auth"
 import { enforceRateLimit } from "@/lib/rate-limit"
+import { playerIdToTokenId } from "@/lib/token-id"
 
 // Up to ~5 min — 1616 player-existence reads + 33 batches of write
 // txs with throttle pushes well past the 60 sec Pro-tier default.
 export const maxDuration = 300
-
-// Deterministic token ID from player ID (must match mint API logic)
-function playerIdToTokenId(playerId: string): number {
-  let hash = 0
-  for (let i = 0; i < playerId.length; i++) {
-    hash = ((hash << 5) - hash) + playerId.charCodeAt(i)
-    hash |= 0
-  }
-  return Math.abs(hash)
-}
 
 // POST /api/admin/register-players — register all players on the ERC-1155 contract
 // Skips already-registered players. Safe to call multiple times.

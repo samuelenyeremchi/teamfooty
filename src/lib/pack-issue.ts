@@ -30,27 +30,16 @@ import { mintCardsForUser } from "./chain"
 import { areContractsDeployed } from "./contracts"
 import { grantAchievement } from "./achievements"
 import { logger } from "./logger"
+import { playerIdToTokenId } from "./token-id"
 import type { PackSku } from "./packs"
 import type { getServiceClient } from "./supabase-server"
 
 type Db = NonNullable<ReturnType<typeof getServiceClient>>
 
-/**
- * Deterministic token id from a player id.
- *
- * Must match the mint API and the on-chain player registration — the
- * three compute it independently, and a divergence mints cards nobody
- * can trade. Kept as a plain function rather than a lookup so it can't
- * drift with a stale table.
- */
-export function playerIdToTokenId(playerId: string): number {
-  let hash = 0
-  for (let i = 0; i < playerId.length; i++) {
-    hash = (hash << 5) - hash + playerId.charCodeAt(i)
-    hash |= 0
-  }
-  return Math.abs(hash)
-}
+// Re-exported so existing importers don't move. The definition lives
+// in token-id.ts, alone, because registration and minting agreeing on
+// it is not optional.
+export { playerIdToTokenId }
 
 /**
  * The buyer's wallet, from the database.

@@ -5,6 +5,7 @@ import { enforceRateLimit } from "@/lib/rate-limit"
 import { logger } from "@/lib/logger"
 import { errorResponse } from "@/lib/api-errors"
 import { mintCardsForUser } from "@/lib/chain"
+import { playerIdToTokenId } from "@/lib/token-id"
 import { mintSchema, parseBody } from "@/lib/api-schemas"
 
 // POST /api/mint — mint cards on-chain after pack claim.
@@ -12,14 +13,6 @@ import { mintSchema, parseBody } from "@/lib/api-schemas"
 // or when the on-chain mint partially failed, the frontend calls this once
 // the wallet is available.
 
-function playerIdToTokenId(playerId: string): number {
-  let hash = 0
-  for (let i = 0; i < playerId.length; i++) {
-    hash = ((hash << 5) - hash) + playerId.charCodeAt(i)
-    hash |= 0
-  }
-  return Math.abs(hash)
-}
 
 export async function POST(req: NextRequest) {
   const rl = await enforceRateLimit(req, "mint")

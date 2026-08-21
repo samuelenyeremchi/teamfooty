@@ -1346,3 +1346,81 @@ by `nationalityCode` against football-data.org TLAs and derives a
 matchday from a bracket. It needs to read `season_gameweek_fixtures`
 and match by club. Until then the equalized calendar is a schedule
 nothing scores into.
+
+---
+
+## 60. The seed was written and never read
+
+Found while answering a question about an unrelated file.
+`npm run ingest:rosters` wrote `src/data/players-s2627.json`. Nothing
+imported it. `ALL_PLAYERS` still came from `wc26-provisional.json` —
+a thousand national-team players with no `clubId`.
+
+So running the ingest changed nothing. Entry 52 identified exactly this
+problem, built the whole pipeline to fix it, and left the last import
+unchanged. Every card stayed ineligible for every competition.
+
+**Fixed, and the fallback made loud.** The hand-typed roster survives so
+the app renders without an ingest, but it warns at import that those
+players have no club and nothing is eligible for anything. A silently
+national roster in a club competition looks fine right up until nothing
+scores — which is how this survived a whole session.
+
+**The ingest now emits a complete `Player`.** The JSON is imported and
+cast, so a missing field is a blank card rather than a type error:
+
+- `nationalityCode` from a nation-name → ISO map covering all 105
+  nationalities in the top five leagues. EA writes "Holland", "Korea
+  Republic", "Congo DR", "Cape Verde Islands".
+- `stats` from EA's six-stat block, with keepers read off the GK
+  columns. EA leaves PAC…PHY blank for goalkeepers, so the naive read
+  gives every keeper a row of zeros.
+- `subPosition` from EA's granular code. Without it every midfielder
+  defaults to CM and Salah renders as a central midfielder.
+
+**REVERSAL COST:** n/a.
+
+---
+
+## 61. Scoring reads the calendar, and one function was eating the season
+
+The live pipeline matched players by `nationalityCode` against
+football-data.org's team codes and derived a round from a bracket. Both
+had to go: players belong to clubs, and a round is a gameweek that
+cannot be derived from a fixture at all.
+
+**The bug underneath it.** `classifyMatchday` bucketed matchdays 1-3 as
+group, 4-9 as knockout, and warned-and-discarded anything else. Fed
+gameweek numbers it silently dropped every point earned from gameweek
+10 onward out of users' totals — most of a season, gone, with a log
+line.
+
+There is no split to make. The domestic competitions are one long league
+phase, and the only two-phase comp reads its round's real stage from
+`competition_rounds`. The function is deleted. So is the
+`qualified_to_knockouts_at` stamp, which would have marked every card
+"qualified" in gameweek 4.
+
+**A fixture with no gameweek scores nowhere, deliberately.** It fell in
+a week the five leagues didn't align. The pass counts them and logs
+them; making that an error would invite a "fix" that scores a lopsided
+round.
+
+**Player matching moved out of the provider** so it could be tested —
+attributing a goal to the wrong player is exactly what needs tests. It
+also revealed a second normaliser: the provider had its own copy that
+didn't transliterate Ø, ł or đ, so Ødegaard failed to match while the
+ingest's copy succeeded. Same bug as entry 55, in a file I hadn't
+looked at.
+
+**football-data.org is gone as a provider.** Its ids live in a different
+space from every id in this app. Two providers would mean a translation
+table nothing keeps honest — the drift the "use API-Football ids
+verbatim" decision was taken to avoid.
+
+**⚠ The UCL still scores nowhere.** `season_gameweek_fixtures` is
+domestic-only by construction: it is keyed to the gameweek calendar,
+and the UCL deliberately isn't equalized. Carlo's has rounds; nothing
+maps a UCL fixture to one. That is the next gap.
+
+**REVERSAL COST:** high.

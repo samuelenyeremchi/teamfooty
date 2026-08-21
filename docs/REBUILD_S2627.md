@@ -41,6 +41,8 @@ Verified after each change: `tsc --noEmit` clean, `eslint` 0 errors,
 | **Fixtures** | Rebuilt on the gameweek calendar. `/api/fixtures` replaces `/api/tournament` |
 | **Onboarding** | Leads with funding; live balance completes the step when USDG lands |
 | **Practice engine** | Deleted, along with the bots and the WC preview harness. Migration 078 |
+| **Roster wiring** | `players-s2627.json` IS `ALL_PLAYERS`. Every player carries clubId, flag, stats and role |
+| **Live scoring** | Club fixtures → gameweeks. Players matched by club, not nationality |
 
 ### Written but not run
 
@@ -65,12 +67,12 @@ taken.
 
 ### Not started
 
-- **The live scoring pipeline is still World Cup shaped.** It matches
-  players by `nationalityCode` against football-data.org TLAs and
-  derives a matchday from a bracket table. It needs to read
-  `season_gameweek_fixtures` and match by club. **This is the largest
-  remaining gap** — until it lands, the equalized calendar is a
-  schedule that nothing scores into.
+- **The UCL doesn't score yet.** `season_gameweek_fixtures` holds
+  domestic fixtures only — it is keyed to the gameweek calendar, and
+  the UCL deliberately isn't equalized. Carlo's Stoicism has rounds
+  (`s2627-carlos-md1`…, plus knockouts) but nothing maps a UCL fixture
+  to one, so continental fixtures currently score nowhere. **This is
+  the largest remaining gap.**
 - Private league UI
 - Solidity test suite — the contracts are compile-checked and reasoned
   about, **not tested**

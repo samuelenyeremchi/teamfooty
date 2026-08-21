@@ -13,6 +13,8 @@ import { mintCardToUser, getPublicClient } from "@/lib/chain"
 import { CONTRACTS, areContractsDeployed } from "@/lib/contracts"
 import { settleTradeOnChain, recordTradeOnChainResult, type OnChainSettleResult } from "./settlement"
 import { grantAchievement } from "@/lib/achievements"
+import { verifyMarketSale, verifyMarketListing, isMarketDeployed } from "@/lib/chain-market"
+import { unitsToUsdg } from "@/lib/chain-payments"
 
 // Allow up to 60s for on-chain operations (Vercel default is 10s)
 export const maxDuration = 60
@@ -287,6 +289,201 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: true, expiresAt })
       }
 
+      // ── On-chain listing and settlement ──
+      //
+      // Cards live in their holder's wallet and the server has no way
+      // to move them: `adminTransfer` was removed from the cards
+      // contract because it could seize anyone's card. So the chain
+      // acts first and the database records what happened.
+      //
+      // `list` above still writes the app-side offer. `confirm-listing`
+      // is what makes it real: the seller has approved the market and
+      // called `list`, and this attaches the listing id the contract
+      // returned. Until that id exists the offer cannot be bought,
+      // which is honest — there is nothing on-chain to fill.
+
+      case "confirm-listing": {
+        const { cardId, listingId, txHash, price, durationDays } = body
+
+        if (!isMarketDeployed()) {
+          return NextResponse.json(
+            { error: "The marketplace contract isn't configured on this deployment." },
+            { status: 503 },
+          )
+        }
+
+        const { data: card } = await db
+          .from("player_cards")
+          .select("owner_id, token_id")
+          .eq("id", cardId)
+          .single()
+        if (!card) return NextResponse.json({ error: "Card not found" }, { status: 404 })
+        if (card.owner_id !== userId) {
+          return NextResponse.json({ error: "You don't own this card" }, { status: 403 })
+        }
+
+        const { data: seller } = await db
+          .from("users")
+          .select("wallet_address")
+          .eq("id", userId)
+          .single()
+
+        const listed = await verifyMarketListing({
+          txHash,
+          listingId: BigInt(listingId),
+          expectedSeller: seller?.wallet_address ?? "",
+          expectedTokenId: card.token_id,
+        })
+        if (!listed.ok) {
+          return NextResponse.json(
+            { error: listed.message ?? "Couldn't verify that listing.", code: listed.reason },
+            { status: listed.reason === "no_receipt" ? 202 : 400 },
+          )
+        }
+
+        const expiresAt = resolveExpiresAt(durationDays)
+        const { error: updateErr } = await db
+          .from("player_cards")
+          .update({
+            is_listed: true,
+            list_price: price,
+            list_expires_at: expiresAt,
+            chain_listing_id: Number(listingId),
+          })
+          .eq("id", cardId)
+          .eq("owner_id", userId)
+
+        if (updateErr) {
+          // The unique index on chain_listing_id is doing its job:
+          // a listing id already attached to another card means the
+          // client is confused about which card it listed.
+          return supabaseErrorResponse(updateErr, "Listing confirmation failed", { cardId, listingId })
+        }
+
+        await grantAchievement(userId, "first_marketplace").catch((err) => {
+          logger.warn("first_marketplace achievement grant failed", { userId, error: String(err) })
+        })
+
+        return NextResponse.json({ success: true, listingId, expiresAt })
+      }
+
+      case "settle-purchase": {
+        const { cardId, listingId, txHash } = body
+
+        if (!isMarketDeployed()) {
+          return NextResponse.json(
+            { error: "The marketplace contract isn't configured on this deployment." },
+            { status: 503 },
+          )
+        }
+
+        const { data: card } = await db
+          .from("player_cards")
+          .select("owner_id, token_id, list_price, chain_listing_id, player_id")
+          .eq("id", cardId)
+          .single()
+        if (!card) return NextResponse.json({ error: "Card not found" }, { status: 404 })
+
+        // Wallets from the database on both sides. The buyer's is what
+        // the `Sold` event has to name; the seller's is the cross-check
+        // that our record and the chain's listing are the same thing.
+        const { data: wallets } = await db
+          .from("users")
+          .select("id, wallet_address")
+          .in("id", [userId, card.owner_id])
+        const buyerWallet = wallets?.find((w) => w.id === userId)?.wallet_address
+        const sellerWallet = wallets?.find((w) => w.id === card.owner_id)?.wallet_address
+
+        if (!buyerWallet) {
+          return NextResponse.json(
+            { error: "Your wallet isn't ready yet. Try again in a moment." },
+            { status: 409 },
+          )
+        }
+
+        const sale = await verifyMarketSale({
+          txHash,
+          listingId: BigInt(listingId),
+          expectedBuyer: buyerWallet,
+          expectedSeller: sellerWallet ?? null,
+          expectedTokenId: card.token_id,
+        })
+        if (!sale.ok) {
+          logger.info("settle-purchase: sale rejected", {
+            cardId, listingId, userId, reason: sale.reason,
+          })
+          return NextResponse.json(
+            { error: sale.message ?? "Couldn't verify that purchase.", code: sale.reason },
+            { status: sale.reason === "no_receipt" ? 202 : 400 },
+          )
+        }
+
+        // The price recorded is the one the contract actually charged,
+        // not the one in `list_price`. They should agree; if they have
+        // drifted, the chain is the one that moved money.
+        const paidUsdg = unitsToUsdg(sale.sale!.price)
+
+        const { data: rpcResult, error: rpcErr } = await db.rpc("settle_onchain_purchase", {
+          p_buyer_id: userId,
+          p_card_id: cardId,
+          p_listing_id: Number(listingId),
+          p_price: paidUsdg,
+          p_tx_hash: txHash.toLowerCase(),
+        })
+        if (rpcErr) {
+          return supabaseErrorResponse(rpcErr, "settle_onchain_purchase RPC error", { cardId, userId })
+        }
+
+        const result = rpcResult as {
+          success?: boolean
+          code?: string
+          already_settled?: boolean
+          trade_id?: string
+          seller_id?: string
+          player_id?: string
+        }
+
+        if (!result?.success) {
+          // The card moved on-chain regardless. Log loudly: this is a
+          // state where the buyer holds the token and the database
+          // disagrees, and it needs a human.
+          logger.error("settle-purchase: chain succeeded but DB refused", {
+            cardId, listingId, userId, txHash, code: result?.code,
+          })
+          return NextResponse.json(
+            {
+              error:
+                "Your purchase went through on-chain but we couldn't record it. Your card is safe — contact support with this transaction.",
+              code: result?.code,
+              txHash,
+            },
+            { status: 409 },
+          )
+        }
+
+        if (result.already_settled) {
+          return NextResponse.json({ success: true, tradeId: result.trade_id, alreadySettled: true })
+        }
+
+        const playerName = getPlayerById(result.player_id || card.player_id || "")?.shortName || "card"
+        adjustBartersForRemovedCard(db, cardId).catch((e) =>
+          logger.warn("Post-buy barter cleanup failed", { cardId, error: String(e) }),
+        )
+        await notifyCardSold(result.seller_id || card.owner_id, playerName, paidUsdg, {
+          cardId, playerId: result.player_id, playerName,
+        }).catch((e) => logger.warn("Post-buy seller notification failed", { error: String(e) }))
+        await notifyCardBought(userId, playerName, paidUsdg, {
+          cardId, playerId: result.player_id, playerName,
+        }).catch((e) => logger.warn("Post-buy buyer notification failed", { error: String(e) }))
+
+        return NextResponse.json({
+          success: true,
+          tradeId: result.trade_id,
+          price: paidUsdg,
+          txHash,
+        })
+      }
+
       case "update-price": {
         const { cardId, price, durationDays } = body
         if (!cardId || !price || price < 0.01 || price > 99999.99) {
@@ -319,66 +516,29 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: true })
       }
 
+      // Retired. This is the database-first purchase: debit
+      // `users.balance`, move the card, then make the chain agree
+      // afterwards via owner-only `adminTransfer`.
+      //
+      // Both halves of that are gone. `adminTransfer` was removed from
+      // the cards contract because it could move any holder's cards
+      // without their approval, and `users.balance` is a faucet-funded
+      // in-app number, not money — settlement is USDG now. Left
+      // enabled, this action would hand out real cards for a balance
+      // anyone can top up.
+      //
+      // Answered rather than deleted, so an old client gets an
+      // explanation instead of "Unknown action".
       case "buy": {
-        const { cardId, sellerId, price } = body
-        if (!cardId || !sellerId || !price) return NextResponse.json({ error: "Missing fields" }, { status: 400 })
-
-        if (sellerId === userId) return NextResponse.json({ error: "Can't buy your own card" }, { status: 400 })
-
-        // Atomic purchase via Postgres RPC — handles all race conditions in a single transaction
-        const { data: rpcResult, error: rpcErr } = await db.rpc("execute_card_purchase", {
-          p_buyer_id:       userId,
-          p_card_id:        cardId,
-          p_expected_price: price,
-          p_max_cards:      30,
-        })
-
-        if (rpcErr) {
-          // Structured error so schema drift / cast issues / missing
-          // columns surface as code + message + hint rather than the
-          // opaque "Purchase failed" blank the user used to see. In prod
-          // the body omits details/hint (handled by helper).
-          return supabaseErrorResponse(rpcErr, "execute_card_purchase RPC error", {
-            cardId, buyerId: userId,
-          })
-        }
-
-        const result = rpcResult as { success?: boolean; error?: string; code?: string; trade_id?: string; seller_id?: string; player_id?: string }
-
-        if (!result?.success) {
-          const statusMap: Record<string, number> = {
-            CARD_NOT_FOUND: 404, NOT_LISTED: 400, OWN_CARD: 400,
-            PRICE_CHANGED: 409, INSUFFICIENT_BALANCE: 400, CARD_LIMIT: 400,
-          }
-          const status = statusMap[result?.code || ""] || 400
-          return NextResponse.json({ error: result?.error || "Purchase failed" }, { status })
-        }
-
-        // Post-purchase side effects (fire-and-forget — not in the critical path)
-        const playerName = getPlayerById(result.player_id || "")?.shortName || "card"
-        adjustBartersForRemovedCard(db, cardId).catch((e) => logger.warn("Post-buy barter cleanup failed", { cardId, error: String(e) }))
-        const buyCardCtx = { cardId, playerId: result.player_id, playerName }
-        await notifyCardSold(result.seller_id || sellerId, playerName, price, buyCardCtx).catch((e) => logger.warn("Post-buy seller notification failed", { error: String(e) }))
-        await notifyCardBought(userId, playerName, price, buyCardCtx).catch((e) => logger.warn("Post-buy buyer notification failed", { error: String(e) }))
-
-        // Flag the trade row pending on-chain so a crash before settle still
-        // leaves a breadcrumb the retry sweep can pick up.
-        if (result.trade_id) {
-          await db.from("trades").update({
-            on_chain_status: "pending",
-            on_chain_attempt_count: 1,
-          }).eq("id", result.trade_id)
-        }
-
-        // On-chain settlement — NFT first (most critical), then USDG.
-        // Result is recorded on the trade row so failures are retryable.
-        const onChain = await settleTradeOnChain(db, cardId, result.seller_id || sellerId, userId, price)
-        await recordTradeOnChainResult(db, result.trade_id, onChain)
-        if (!onChain.success) {
-          logger.error("Buy DB committed but on-chain failed — retry pending", { tradeId: result.trade_id, errors: onChain.errors })
-        }
-
-        return NextResponse.json({ success: true, tradeId: result.trade_id, onChain })
+        logger.warn("marketplace: legacy buy action called", { userId })
+        return NextResponse.json(
+          {
+            error:
+              "This version of the app can't buy cards. Refresh the page — purchases are settled on-chain now.",
+            code: "LEGACY_BUY_RETIRED",
+          },
+          { status: 410 },
+        )
       }
 
       // OFFERS (player-level)

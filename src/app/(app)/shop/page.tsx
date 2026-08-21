@@ -1,190 +1,246 @@
 "use client"
 
-// /shop — single source of truth for pack acquisition.
+// /shop — where packs are bought.
 //
-// Three sections:
-//   1. Starter Pack    — active. WC2026 free claim today; future S26/27
-//                        starter purchase. Owns the full claim flow:
-//                        button → /api/pack → PackOpening overlay →
-//                        onComplete routes to /team.
-//   2. Europe Booster  — locked. UCL pack for the 2026/27 UEFA season.
-//   3. Transfer Booster — locked. Mid-season mini-pack tied to the
-//                         European transfer windows.
+// Three SKUs, all paid, nothing free:
 //
-// Why this is its own surface: the marketplace is a continuous
-// economy (hundreds of listings, daily activity); pack drops are
-// occasional events with 2-3 windows per year. Different cadence,
-// different emotional pitch — keeping them separate stops the
-// marketplace from being eaten by promotional pack chrome and
-// stops shop from blurring into a generic "stuff you can buy" feed.
+//   Starter Pack      11 cards, 5 USDG, once per account
+//   UCL Pack          11 cards, 5 USDG, once per account, UCL clubs only
+//   Transfer Booster  4 cards, 3 USDG, Thursdays, capped supply
 //
-// Every "Starter Pack" CTA in the app routes here. /pack and the
-// old /profile claim flow both redirect into this page so there's
-// one canonical path for users.
+// ── Buying is three steps, not one ──
+//
+// The old flow was a button that called an API and got cards back.
+// That worked because the cards were free. They aren't: the server
+// holds no privileged role on USDG and cannot pull funds, so the money
+// has to move under the user's own signature.
+//
+//   quote   the server reserves the slot and says what to pay
+//   pay     the user signs a USDG transfer in their wallet
+//   claim   the server verifies the hash on-chain and deals the cards
+//
+// `usePackPurchase` owns all three. The only thing this page has to
+// get right is what it shows between them, and one thing it must never
+// do is lose a payment: if the claim doesn't land, the transaction
+// hash is still worth a pack, so the hook keeps it and the banner at
+// the top of this page offers to redeem it.
+//
+// Why this is its own surface rather than part of the marketplace: the
+// marketplace is a continuous economy, pack drops are occasional
+// events. Different cadence, different pitch.
 
 import { useRouter } from "next/navigation"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useAppStore } from "@/lib/store"
 import { useAuth } from "@/lib/auth"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { Pack } from "@/types"
 import { PackOpening } from "@/components/pack/pack-opening"
 import { PackSection } from "@/components/shop/pack-section"
-import { TicketSection } from "@/components/shop/ticket-section"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
+import { PACK_SKUS, type PackSkuId } from "@/lib/packs"
+import { usePackPurchase, stageLabel, type IssuedPack } from "@/lib/use-pack-purchase"
+import { isDropOpen, dropOpensAt } from "@/lib/week-key"
+import { formatUsdg } from "@/lib/utils"
 
 export default function ShopPage() {
   const router = useRouter()
   const authFetch = useAuthFetch()
   const { isAuthenticated, login } = useAuth()
-  const { hasClaimed, currentPack, claimPack, openPack } = useAppStore()
+  const { userId, openPack, absorbPack } = useAppStore()
 
+  const purchase = usePackPurchase(authFetch)
   const [showOpening, setShowOpening] = useState(false)
-  const [localPack, setLocalPack] = useState<Pack | null>(currentPack)
-  const [claiming, setClaiming] = useState(false)
-  const [claimMsg, setClaimMsg] = useState<string | null>(null)
+  const [localPack, setLocalPack] = useState<Pack | null>(null)
+  const [activeSku, setActiveSku] = useState<PackSkuId | null>(null)
+  const [owned, setOwned] = useState<Set<PackSkuId>>(new Set())
 
-  // Claim flow lifted verbatim from the legacy /profile handler so the
-  // user-visible behaviour (status messages, retry semantics, route
-  // after open) doesn't shift. Only the host page changed.
-  const handleClaim = async () => {
-    if (!isAuthenticated) { login(); return }
-    if (hasClaimed) return
-    setClaiming(true)
-    setClaimMsg("Generating your pack…")
-    try {
-      // The store's claimPack uses the server's userId. Privy's auth
-      // sync may still be in flight on a fresh sign-in — wait briefly
-      // for the userId to land before firing the claim.
-      if (!useAppStore.getState().userId) {
-        setClaimMsg("Setting up your account…")
-        for (let i = 0; i < 10; i++) {
-          await new Promise((r) => setTimeout(r, 500))
-          if (useAppStore.getState().userId) break
-        }
+  // Which SKUs this account has already bought. Read from the server
+  // rather than inferred from local state — the once-per-account rule
+  // is enforced by an index, and the shop should agree with it before
+  // the user finds out by being refused.
+  useEffect(() => {
+    if (!isAuthenticated || !userId) return
+    let cancelled = false
+    ;(async () => {
+      try {
+        const res = await authFetch(`/api/pack/owned?userId=${userId}`)
+        if (!res.ok) return
+        const data = (await res.json()) as { skus?: PackSkuId[] }
+        if (!cancelled && Array.isArray(data.skus)) setOwned(new Set(data.skus))
+      } catch {
+        // A failed read leaves every SKU buyable; the server refuses
+        // the ones that aren't. Better than greying out a pack the
+        // user can actually have.
       }
-      const result = await claimPack(authFetch)
-      if (result.success && result.pack) {
-        setLocalPack(result.pack)
-        setClaimMsg(null)
-        setShowOpening(true)
-      } else {
-        setClaimMsg(`Failed: ${result.error || "Unknown error"}`)
-        setTimeout(() => setClaimMsg(null), 5000)
-      }
-    } catch (err) {
-      setClaimMsg(`Error: ${err instanceof Error ? err.message : String(err)}`)
-      setTimeout(() => setClaimMsg(null), 5000)
-    } finally {
-      setClaiming(false)
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [authFetch, isAuthenticated, userId])
+
+  const handleBuy = async (sku: PackSkuId) => {
+    if (!isAuthenticated) {
+      login()
+      return
+    }
+    if (!userId) return
+
+    setActiveSku(sku)
+    const issued = await purchase.buy(sku, userId)
+    if (issued) {
+      await deliver(issued)
+      setOwned((prev) => new Set(prev).add(sku))
+    }
+  }
+
+  const handleResume = async () => {
+    const issued = await purchase.resumePending()
+    if (issued) await deliver(issued)
+  }
+
+  /** Hand the cards to the store — which puts them in the collection,
+   *  retries any unfinished mint and seeds stat-comp picks — then open
+   *  them. */
+  const deliver = async (issued: IssuedPack) => {
+    const result = await absorbPack(issued.cards, authFetch)
+    if (result.pack) {
+      setLocalPack(result.pack)
+      setShowOpening(true)
     }
   }
 
   const handleOpenComplete = () => {
     openPack()
     setShowOpening(false)
-    setClaimMsg(null)
-    // After opening, the natural next step is the team builder —
-    // matches the old /profile flow.
+    purchase.reset()
+    setActiveSku(null)
     router.push("/team")
   }
 
-  // Pack-opening overlay (full-bleed) takes over the page during the
-  // sealed → reveal → competitions sequence.
   if (showOpening && localPack) {
     return <PackOpening pack={localPack} onComplete={handleOpenComplete} />
   }
 
-  // Signed-out shoppers see a sign-in wall — claiming requires an
-  // account (so the server can attach pack ownership + Privy wallet).
   if (!isAuthenticated) {
     return (
       <>
-        <PageHeader breadcrumb="Pack store" title="Shop" subtitle="Claim packs, drop event packs, mini-pack drops." />
+        <PageHeader
+          breadcrumb="Pack store"
+          title="Shop"
+          subtitle="Starter packs, UCL packs, Thursday transfer drops."
+        />
         <div className="px-5 md:px-10 pt-6 pb-16 max-w-2xl mx-auto text-center">
-          <p className="text-muted text-sm mb-5">Sign in to claim your free starter pack.</p>
-          <Button size="lg" onClick={login}>Sign in</Button>
+          <p className="text-muted text-sm mb-5">Sign in to buy packs.</p>
+          <Button size="lg" onClick={login}>
+            Sign in
+          </Button>
         </div>
       </>
     )
   }
 
-  // Starter pack state machine for the section's CTA.
-  const starterState: "active" | "claimed" = hasClaimed ? "claimed" : "active"
-  const starterCta = hasClaimed
-    ? "Already claimed"
-    : claiming
-    ? "Generating…"
-    : "Buy Starter Pack · 5 USDG"
+  const busy = ["quoting", "awaiting-signature", "confirming", "claiming"].includes(purchase.stage)
+  const status = purchase.error ?? stageLabel(purchase.stage)
+
+  // A payment made but not yet redeemed — from a closed tab, a dropped
+  // connection, a reload mid-claim. It is worth exactly one pack, and
+  // it is the user's money, so it gets the top of the page.
+  const pending = purchase.pending
+
+  const sublineFor = (sku: PackSkuId): string | null =>
+    activeSku === sku ? status : null
+
+  const dropOpen = isDropOpen()
 
   return (
     <>
       <PageHeader
         breadcrumb="Pack store"
         title="Shop"
-        subtitle="Starter packs, booster drops, transfer-window mini-packs."
+        subtitle="Starter packs, UCL packs, Thursday transfer drops."
       />
       <div className="px-5 md:px-10 pt-6 pb-16 max-w-3xl mx-auto flex flex-col gap-5">
+        {pending && !showOpening && (
+          <div className="rounded-lg border border-rank-worldclass/40 bg-rank-worldclass/5 p-4 text-sm">
+            <p className="font-bold mb-1">You have a pack waiting</p>
+            <p className="text-muted mb-3">
+              A payment went through but the cards weren&apos;t dealt. Nothing is lost — redeem it
+              now.
+            </p>
+            <Button size="sm" onClick={handleResume} disabled={busy}>
+              {busy ? "Redeeming…" : "Redeem my pack"}
+            </Button>
+          </div>
+        )}
 
-        {/* ---- 1. Starter Pack ----------------------------------------
-            Active during WC2026 (free, one-per-account). Reactivates
-            for paid purchase at S26/27 launch — same section, same
-            slot, just changes from the free claim CTA to a
-            store-checkout CTA. */}
         <PackSection
-          eyebrow="Free starter pack"
-          title="Starter Pack"
-          description="11 player cards. One per account during Season Zero. Build your squad across all six competitions, then trade for fit."
-          state={starterState}
+          eyebrow="Starter pack"
+          title={PACK_SKUS.starter.label}
+          description={PACK_SKUS.starter.description}
+          state={owned.has("starter") ? "claimed" : "active"}
           variant="practice"
-          ctaLabel={starterCta}
-          ctaDisabled={claiming}
-          onCta={handleClaim}
-          subline={claimMsg}
-          meta={
-            <div className="flex gap-1.5 text-[10px] flex-wrap justify-center md:justify-start">
-              <span className="bg-rank-worldclass/10 text-rank-worldclass px-2 py-0.5 rounded-full font-bold">
-                2% World Class
-              </span>
-              <span className="bg-rank-elite/10 text-rank-elite px-2 py-0.5 rounded-full font-bold">
-                8% Elite
-              </span>
-              <span className="bg-rank-firstteam/10 text-rank-firstteam px-2 py-0.5 rounded-full font-bold">
-                25% First Team
-              </span>
-            </div>
+          ctaLabel={
+            owned.has("starter")
+              ? "Bought"
+              : `Buy · ${formatUsdg(PACK_SKUS.starter.price)}`
           }
+          ctaDisabled={busy}
+          onCta={() => handleBuy("starter")}
+          subline={sublineFor("starter")}
+          meta={<PullRates />}
         />
 
-        {/* ---- 2. Europe Booster (locked) ----------------------------
-            Uses the "clear" pack variant (blank silhouette) so the
-            unreleased product reads as a placeholder slot rather than
-            a finished design we haven't committed to yet. */}
         <PackSection
           eyebrow="Booster pack"
-          title="Europe Booster"
-          description="UCL pack for the 2026/27 UEFA Champions League season. Every player on every UCL club, weighted by rank."
-          state="locked"
+          title={PACK_SKUS.ucl.label}
+          description={PACK_SKUS.ucl.description}
+          state={owned.has("ucl") ? "claimed" : "active"}
           variant="clear"
+          ctaLabel={owned.has("ucl") ? "Bought" : `Buy · ${formatUsdg(PACK_SKUS.ucl.price)}`}
+          ctaDisabled={busy}
+          onCta={() => handleBuy("ucl")}
+          subline={sublineFor("ucl")}
+          meta={<PullRates />}
         />
 
-        {/* 3. Transfer Booster (locked) */}
+        {/* The Transfer Booster is the only SKU with a window. Outside
+            it the section stays visible with the next drop time rather
+            than disappearing — the cadence is part of the product. */}
         <PackSection
-          eyebrow="Mini-pack"
-          title="Transfer Booster"
-          description="Mid-season mini-pack drops during the European summer + January transfer windows. Refresh your squad with newly-signed players."
-          state="locked"
+          eyebrow="Mini-pack · Thursdays"
+          title={PACK_SKUS.transfer.label}
+          description={PACK_SKUS.transfer.description}
+          state={dropOpen ? "active" : "locked"}
           variant="clear"
+          lockedTag={`Next drop ${dropOpensAt().toUTCString().slice(0, 16)}`}
+          ctaLabel={`Buy · ${formatUsdg(PACK_SKUS.transfer.price)}`}
+          ctaDisabled={busy}
+          onCta={() => handleBuy("transfer")}
+          subline={sublineFor("transfer")}
+          meta={<PullRates />}
         />
-
-        {/* ---- 4. Forge tickets — locked preview ---------------------
-            Three tiers (Wood/Bronze/Silver) that would slot into Forge
-            combines as virtual cards. Forge is out of launch scope, so
-            this row is presentational: no price, no Buy. It stays
-            visible so the slot reads as a coming attraction. */}
-        <TicketSection />
       </div>
     </>
+  )
+}
+
+/** Pull rates are identical across every SKU — a pack's premium is its
+ *  player pool, not better odds. Shown on all three so nobody has to
+ *  take that on trust. */
+function PullRates() {
+  return (
+    <div className="flex gap-1.5 text-[10px] flex-wrap justify-center md:justify-start">
+      <span className="bg-rank-worldclass/10 text-rank-worldclass px-2 py-0.5 rounded-full font-bold">
+        2% World Class
+      </span>
+      <span className="bg-rank-elite/10 text-rank-elite px-2 py-0.5 rounded-full font-bold">
+        8% Elite
+      </span>
+      <span className="bg-rank-firstteam/10 text-rank-firstteam px-2 py-0.5 rounded-full font-bold">
+        25% First Team
+      </span>
+    </div>
   )
 }

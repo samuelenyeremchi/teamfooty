@@ -69,7 +69,13 @@ interface AppState {
   logout: () => void
   setUser: (userId: string, displayName: string) => void
   setSidebarOpen: (open: boolean) => void
-  claimPack: (fetchFn?: (url: string, options?: RequestInit) => Promise<Response>) => Promise<{ success: boolean; error?: string; pack?: Pack }>
+  /** Take delivery of a pack that has already been paid for and dealt.
+   *  The purchase itself lives in usePackPurchase — see the note on the
+   *  implementation. */
+  absorbPack: (
+    cards: Array<{ id: string; playerId: string; mintNumber: number }>,
+    fetchFn?: (url: string, options?: RequestInit) => Promise<Response>,
+  ) => Promise<{ success: boolean; error?: string; pack?: Pack }>
   openPack: () => void
   setSquadSlot: (slot: string, cardId: string | null) => void
   setCaptain: (cardId: string | null) => void
@@ -170,41 +176,25 @@ export const useAppStore = create<AppState>()(
         set({ pointsBalance: balance })
       },
 
-      claimPack: async (fetchFn) => {
-        try {
-          const doFetch = fetchFn || fetch
-          const state = get()
-          if (state.hasClaimed) return { success: false, error: "Pack already claimed" }
+      // Take delivery of a pack that has already been bought and
+      // dealt.
+      //
+      // This used to be `claimPack`: it called /api/pack and got cards
+      // back, because packs were free. They aren't — the money moves
+      // under the buyer's own signature and the purchase flow lives in
+      // usePackPurchase, which owns quoting, paying and claiming. By
+      // the time this runs the cards exist and are owned; all that is
+      // left is the local state and the two follow-ups that make the
+      // pack usable.
+      absorbPack: async (cards, fetchFn) => {
+        const doFetch = fetchFn || fetch
+        const userId = get().userId
+        if (!userId) return { success: false, error: "Must be signed in" }
+        if (cards.length === 0) return { success: false, error: "Empty pack" }
 
-          const userId = state.userId
-          if (!userId) return { success: false, error: "Must be signed in to claim" }
-
-          const res = await doFetch("/api/pack", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ userId, walletAddress: state.walletAddress || null }),
-          })
-
-          let data: Record<string, unknown>
-          try {
-            data = await res.json()
-          } catch {
-            return { success: false, error: `Server returned ${res.status}: not valid JSON` }
-          }
-
-          if (!res.ok || !data.success) {
-            const errorMsg = typeof data.error === "string" ? data.error : JSON.stringify(data)
-            return { success: false, error: errorMsg || `Server error ${res.status}` }
-          }
-
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const packData = data as any
-          if (!packData.pack?.cards?.length) {
-            return { success: false, error: `Unexpected server response: ${JSON.stringify(data).slice(0, 200)}` }
-          }
-
-          const { getPlayerById } = await import("@/data/players")
-          const serverCards = packData.pack.cards.map((c: { id: string; playerId: string; mintNumber: number }) => {
+        const { getPlayerById } = await import("@/data/players")
+        const resolved = cards
+          .map((c) => {
             const player = getPlayerById(c.playerId)
             if (!player) return null
             return {
@@ -216,58 +206,60 @@ export const useAppStore = create<AppState>()(
               isListed: false,
               acquiredAt: new Date(),
             }
-          }).filter(Boolean) as PlayerCard[]
-
-          if (serverCards.length === 0) {
-            return { success: false, error: "No valid cards returned from server" }
-          }
-
-          const pack: Pack = {
-            id: packData.pack.id || `pack-${Date.now()}`,
-            userId,
-            cards: serverCards,
-            claimedAt: new Date(),
-            isOpened: false,
-          }
-
-          set({
-            currentPack: pack,
-            packOpened: false,
-            hasClaimed: true,
-            cards: serverCards,
           })
+          .filter(Boolean) as PlayerCard[]
 
-          // Queue minting in background (use auth fetch if available).
-          // Failures here strand cards in DB without an on-chain counterpart;
-          // the admin remint-cards reconciliation pass cleans them up, but we
-          // want the console signal so we can tell "normal retry" from "wide
-          // outage" on incident calls.
-          const wallet = get().walletAddress
-          doFetch("/api/mint", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ userId, cardIds: serverCards.map((c) => c.id), walletAddress: wallet || "pending" }),
-          }).catch((e) => {
-            console.warn("store.claimPack: background mint rejected", e)
-          })
-
-          // Seed stat-comp picks via the heuristic. Fire-and-forget — the
-          // user lands on the pack-open "competitions" phase with their
-          // pre-fills visible. A failure here just leaves stat-comp slots
-          // empty; the user can fill them manually on /team. Pep's
-          // is intentionally NOT pre-filled (user-driven by design).
-          doFetch("/api/picks/prefill", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ userId }),
-          }).catch((e) => {
-            console.warn("store.claimPack: stat-comp prefill rejected", e)
-          })
-
-          return { success: true, pack }
-        } catch (err) {
-          return { success: false, error: err instanceof Error ? err.message : String(err) }
+        // A player id the client doesn't recognise means the seed and
+        // the server have drifted. The card is real and owned either
+        // way, so this is a display problem, not a failed purchase.
+        if (resolved.length === 0) {
+          return { success: false, error: "Your cards were dealt but this build doesn't recognise them. Refresh." }
         }
+
+        const pack: Pack = {
+          id: `pack-${Date.now()}`,
+          userId,
+          cards: resolved,
+          claimedAt: new Date(),
+          isOpened: false,
+        }
+
+        set((state) => ({
+          currentPack: pack,
+          packOpened: false,
+          hasClaimed: true,
+          cards: [...resolved, ...state.cards],
+        }))
+
+        // Retry the on-chain mint if the purchase left any card
+        // unminted — a wallet that hadn't finished provisioning, say.
+        // Fire-and-forget: the cards are owned in the database
+        // regardless, and /api/mint is idempotent.
+        doFetch("/api/mint", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userId,
+            cardIds: resolved.map((c) => c.id),
+            walletAddress: get().walletAddress || "pending",
+          }),
+        }).catch((e) => {
+          console.warn("store.absorbPack: background mint rejected", e)
+        })
+
+        // Seed stat-comp picks via the heuristic, so the user lands on
+        // the pack-open "competitions" phase with pre-fills visible. A
+        // failure just leaves those slots empty. Pep's is deliberately
+        // NOT pre-filled — that one is meant to be a choice.
+        doFetch("/api/picks/prefill", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userId }),
+        }).catch((e) => {
+          console.warn("store.absorbPack: stat-comp prefill rejected", e)
+        })
+
+        return { success: true, pack }
       },
 
       openPack: () => {

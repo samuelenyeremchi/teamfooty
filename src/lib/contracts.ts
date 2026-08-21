@@ -387,6 +387,124 @@ export const CONTRACTS = {
   // USDG — Paxos-issued, natively on Robinhood Chain. Settlement
   // currency for packs, listings, the marketplace fee and the
   // rewards pool. Standard 6-decimal ERC-20.
+  // TeamFootyMarket — escrow-free listings settled in USDG.
+  //
+  // Cards never leave the seller's wallet. A listing is a record plus a
+  // standing ERC-1155 approval, and `buy` moves the card and splits the
+  // payment in one transaction. That is the whole reason this contract
+  // exists: the alternative was an owner-only `adminTransfer` on the
+  // cards contract, which could move anyone's cards without asking.
+  //
+  // Both legs are pull-based, so a buy needs TWO approvals in place:
+  // the seller's `setApprovalForAll` on the cards (checked at list
+  // time and again at buy time) and the buyer's USDG allowance to this
+  // address. `isFillable` reports whether the seller's half still
+  // holds, so a listing whose card moved on can be greyed out rather
+  // than offered and reverted.
+  market: {
+    address: (process.env.NEXT_PUBLIC_MARKET_CONTRACT || "0x0000000000000000000000000000000000000000") as `0x${string}`,
+    abi: [
+      {
+        name: "list",
+        type: "function",
+        stateMutability: "nonpayable",
+        inputs: [
+          { name: "tokenId", type: "uint256" },
+          { name: "amount", type: "uint256" },
+          { name: "price", type: "uint256" },
+        ],
+        outputs: [{ name: "listingId", type: "uint256" }],
+      },
+      {
+        name: "cancel",
+        type: "function",
+        stateMutability: "nonpayable",
+        inputs: [{ name: "listingId", type: "uint256" }],
+        outputs: [],
+      },
+      // maxPrice is not optional in practice. Without it a listing
+      // re-priced between the client reading it and the transaction
+      // landing would fill at the new price, silently.
+      {
+        name: "buy",
+        type: "function",
+        stateMutability: "nonpayable",
+        inputs: [
+          { name: "listingId", type: "uint256" },
+          { name: "maxPrice", type: "uint256" },
+        ],
+        outputs: [],
+      },
+      {
+        name: "listings",
+        type: "function",
+        stateMutability: "view",
+        inputs: [{ name: "", type: "uint256" }],
+        outputs: [
+          { name: "seller", type: "address" },
+          { name: "tokenId", type: "uint256" },
+          { name: "amount", type: "uint256" },
+          { name: "price", type: "uint256" },
+          { name: "active", type: "bool" },
+        ],
+      },
+      {
+        name: "isFillable",
+        type: "function",
+        stateMutability: "view",
+        inputs: [{ name: "listingId", type: "uint256" }],
+        outputs: [{ name: "", type: "bool" }],
+      },
+      {
+        name: "quote",
+        type: "function",
+        stateMutability: "view",
+        inputs: [{ name: "price", type: "uint256" }],
+        outputs: [
+          { name: "sellerProceeds", type: "uint256" },
+          { name: "poolFee", type: "uint256" },
+          { name: "treasuryFee", type: "uint256" },
+        ],
+      },
+      { name: "feeBps", type: "function", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint16" }] },
+      { name: "poolShareBps", type: "function", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint16" }] },
+      { name: "nextListingId", type: "function", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] },
+      {
+        name: "Listed",
+        type: "event",
+        inputs: [
+          { name: "listingId", type: "uint256", indexed: true },
+          { name: "seller", type: "address", indexed: true },
+          { name: "tokenId", type: "uint256", indexed: true },
+          { name: "amount", type: "uint256", indexed: false },
+          { name: "price", type: "uint256", indexed: false },
+        ],
+      },
+      {
+        name: "Cancelled",
+        type: "event",
+        inputs: [
+          { name: "listingId", type: "uint256", indexed: true },
+          { name: "seller", type: "address", indexed: true },
+        ],
+      },
+      {
+        name: "Sold",
+        type: "event",
+        inputs: [
+          { name: "listingId", type: "uint256", indexed: true },
+          { name: "seller", type: "address", indexed: true },
+          { name: "buyer", type: "address", indexed: true },
+          { name: "tokenId", type: "uint256", indexed: false },
+          { name: "amount", type: "uint256", indexed: false },
+          { name: "price", type: "uint256", indexed: false },
+          { name: "sellerProceeds", type: "uint256", indexed: false },
+          { name: "poolFee", type: "uint256", indexed: false },
+          { name: "treasuryFee", type: "uint256", indexed: false },
+        ],
+      },
+    ] as const,
+  },
   usdg: {
     address: (process.env.NEXT_PUBLIC_USDG_CONTRACT || "0x0000000000000000000000000000000000000000") as `0x${string}`,
     decimals: 6,

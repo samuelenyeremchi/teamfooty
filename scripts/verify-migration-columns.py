@@ -10,7 +10,7 @@ catch it — the first feedback is an error partway through a script.
 
 This builds a column inventory by parsing every migration up to 070,
 then checks CREATE INDEX / COMMENT ON COLUMN / INSERT INTO in the newer
-ones against it.
+ones (071 and up) against it.
 
 Run:  python3 scripts/verify-migration-columns.py
 
@@ -20,14 +20,14 @@ exist) and will miss cleverer ones. Silence is not proof the migration
 is correct, only that its column names resolve.
 """
 # Build a column inventory from migrations 001..070, then check every
-# table.column my new migrations (071..074) reference against it.
+# table.column the newer migrations (071 and up) reference against it.
 import re, glob, os
 
 MIG = "supabase/migrations"
 old = sorted(f for f in glob.glob(f"{MIG}/*.sql")
              if re.match(r"0(0\d|[1-6]\d|70)_", os.path.basename(f)))
 new = sorted(f for f in glob.glob(f"{MIG}/*.sql")
-             if re.match(r"07[1-4]_", os.path.basename(f)))
+             if re.match(r"07[1-9]_|08\d_", os.path.basename(f)))
 
 cols = {}   # table -> set(columns)
 
@@ -87,6 +87,21 @@ for f in new:
         t, c = m.group(1).lower(), m.group(2).lower()
         if t in cols and c not in cols[t]:
             problems.append((os.path.basename(f), f"COMMENT ON {t}.{c}"))
+    # UPDATE table SET col = ..., col = ...
+    #
+    # Added after 077, which does most of its work inside plpgsql UPDATE
+    # statements — exactly where a guessed column name hides. The body
+    # runs to the first WHERE / RETURNING / semicolon.
+    for m in re.finditer(r"UPDATE\s+(\w+)\s+SET\s+(.*?)(?:\bWHERE\b|\bRETURNING\b|;)", s, re.I | re.S):
+        t = m.group(1).lower()
+        if t not in cols: continue
+        for assign in m.group(2).split(","):
+            cm = re.match(r"\s*(\w+)\s*=", assign)
+            if not cm: continue
+            c = cm.group(1).lower()
+            if c not in cols[t]:
+                problems.append((os.path.basename(f), f"UPDATE {t} SET {c}"))
+
     # INSERT INTO table (cols)
     for m in re.finditer(r"INSERT INTO\s+(\w+)\s*\(([^)]*)\)", s, re.I):
         t = m.group(1).lower()
@@ -100,4 +115,4 @@ if problems:
     print("PROBLEMS:")
     for f, p in problems: print(f"  {f}: {p}")
 else:
-    print("No unknown column references in 071-074.")
+    print("No unknown column references in 071+.")

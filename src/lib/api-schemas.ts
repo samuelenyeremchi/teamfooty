@@ -28,6 +28,10 @@ const positiveNumber = z.number().positive()
 // the resolveExpiresAt clamp inside marketplace/route.ts (1h–365d).
 const durationDays = z.number().min(1 / 24).max(365)
 
+/** A 32-byte transaction hash. Validated here so a malformed one is a
+ *  400 rather than an RPC round trip that comes back "no receipt". */
+const txHash = z.string().regex(/^0x[0-9a-fA-F]{64}$/, "Not a transaction hash")
+
 // MARKETPLACE
 //
 // `.strict()` on the base propagates through `.extend()` so every
@@ -46,6 +50,24 @@ export const marketplaceSchemas = {
   "update-price": marketplaceBase.extend({ action: z.literal("update-price"), cardId: uuid, price: positiveNumber, durationDays: durationDays.optional() }),
   cancel: marketplaceBase.extend({ action: z.literal("cancel"), cardId: uuid }),
   buy: marketplaceBase.extend({ action: z.literal("buy"), cardId: uuid, sellerId: uuid, price: positiveNumber }),
+  // On-chain flow. `confirm-listing` records the listing id the market
+  // contract handed the seller; `settle-purchase` records a sale the
+  // buyer already made. Both take a transaction hash, and neither
+  // trusts anything else in the body — see src/lib/chain-market.ts.
+  "confirm-listing": marketplaceBase.extend({
+    action: z.literal("confirm-listing"),
+    cardId: uuid,
+    listingId: z.string().regex(/^\d+$/, "listingId must be a whole number"),
+    txHash: txHash,
+    price: positiveNumber,
+    durationDays: durationDays.optional(),
+  }),
+  "settle-purchase": marketplaceBase.extend({
+    action: z.literal("settle-purchase"),
+    cardId: uuid,
+    listingId: z.string().regex(/^\d+$/, "listingId must be a whole number"),
+    txHash: txHash,
+  }),
   offer: marketplaceBase.extend({
     action: z.literal("offer"),
     cardId: uuid.optional(),

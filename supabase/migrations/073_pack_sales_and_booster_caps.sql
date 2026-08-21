@@ -23,6 +23,10 @@
 -- left rather than being sold a pack that doesn't exist.
 --
 -- Apply manually in the Supabase SQL editor, after 072.
+--
+-- Every COMMENT / REVOKE / GRANT below names its argument list. An
+-- unqualified function name is ambiguous the moment a second overload
+-- exists, which is how 071 broke on first run.
 
 -- =====================================================================
 -- 1. pack_purchases
@@ -164,13 +168,13 @@ BEGIN
   );
 END $$;
 
-COMMENT ON FUNCTION claim_booster_slot IS
+COMMENT ON FUNCTION claim_booster_slot(UUID, TEXT, NUMERIC) IS
   'Reserve one Transfer Booster slot for a user in a given week. Row-locks the week so concurrent buyers cannot oversell. Returns a pending pack_purchases row; the caller settles payment and flips status.';
 
-REVOKE EXECUTE ON FUNCTION claim_booster_slot FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION claim_booster_slot FROM anon;
-REVOKE EXECUTE ON FUNCTION claim_booster_slot FROM authenticated;
-GRANT  EXECUTE ON FUNCTION claim_booster_slot TO service_role;
+REVOKE EXECUTE ON FUNCTION claim_booster_slot(UUID, TEXT, NUMERIC) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION claim_booster_slot(UUID, TEXT, NUMERIC) FROM anon;
+REVOKE EXECUTE ON FUNCTION claim_booster_slot(UUID, TEXT, NUMERIC) FROM authenticated;
+GRANT  EXECUTE ON FUNCTION claim_booster_slot(UUID, TEXT, NUMERIC) TO service_role;
 
 -- =====================================================================
 -- 5. release_booster_slot
@@ -209,13 +213,13 @@ BEGIN
   RETURN TRUE;
 END $$;
 
-COMMENT ON FUNCTION release_booster_slot IS
+COMMENT ON FUNCTION release_booster_slot(UUID) IS
   'Return an unpaid booster slot to the pool. Called when payment fails or a checkout is abandoned.';
 
-REVOKE EXECUTE ON FUNCTION release_booster_slot FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION release_booster_slot FROM anon;
-REVOKE EXECUTE ON FUNCTION release_booster_slot FROM authenticated;
-GRANT  EXECUTE ON FUNCTION release_booster_slot TO service_role;
+REVOKE EXECUTE ON FUNCTION release_booster_slot(UUID) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION release_booster_slot(UUID) FROM anon;
+REVOKE EXECUTE ON FUNCTION release_booster_slot(UUID) FROM authenticated;
+GRANT  EXECUTE ON FUNCTION release_booster_slot(UUID) TO service_role;
 
 -- =====================================================================
 -- 6. RLS

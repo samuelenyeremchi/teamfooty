@@ -835,3 +835,33 @@ Ranked by what blocks the most.
   rebases balances. Anyone who spent $TF on Forge tickets effectively
   gets those points back. Defensible given tickets never shipped, but
   it is destructive and worth a DB snapshot before applying.
+
+
+## 49. Migration 071 broke on first run — ambiguous function name
+
+**Symptom:** `ERROR: 42725: function name "claim_streak" is not unique`.
+
+**Cause, mine:** migration 070 created
+`claim_streak(UUID, TIMESTAMPTZ DEFAULT NOW())` — two arguments. My 071
+wrote `DROP FUNCTION IF EXISTS claim_streak(UUID)`, which matches a
+*different* signature, so it dropped nothing. The `CREATE` then added a
+second overload, and every unqualified `COMMENT ON FUNCTION` /
+`REVOKE ... ON FUNCTION` after it became ambiguous.
+
+It would also have failed at call time: with both overloads live, a
+one-argument call can't be resolved.
+
+**Fix:** drop every overload by name via a `pg_proc` loop rather than
+guessing signatures, and give every `COMMENT` / `REVOKE` / `GRANT` an
+explicit argument list. Applied to 071 and pre-emptively to 073.
+
+**Note:** older migrations (014, 015, 070) also use unqualified function
+names. They worked because each function was unique when they ran, and
+they are already applied — left alone rather than rewriting applied
+history. The pattern is a latent trap for anyone adding an overload.
+
+**Lesson worth keeping:** in Postgres a function's identity is name +
+argument types. Any DDL that names a function without its arguments is
+only correct while that name happens to be unique.
+
+**REVERSAL COST:** n/a — bug fix.

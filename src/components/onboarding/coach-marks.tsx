@@ -46,7 +46,7 @@ const STEPS: Step[] = [
   {
     Icon: Package,
     tint: "var(--brand)",
-    title: "Claim your free pack",
+    title: "Buy a Starter Pack",
     body: "11 player cards, one per account. The starting squad you'll build across all six competitions.",
     cta: { label: "Claim my pack", href: "/shop" },
   },
@@ -54,7 +54,7 @@ const STEPS: Step[] = [
     Icon: UsersIcon,
     tint: "var(--rank-firstteam)",
     title: "Six competitions, one inventory",
-    body: "Each card works in every comp. Build Vicente's Patience lineup, pick goalscorers for Cristiano's Verdict, busy GKs for Thibaut's Wall, etc. Stat-comp picks are pre-filled — customize on TEAM.",
+    body: "Each card works in every comp. Build Pep's Madness lineup, pick goalscorers for Cristiano's Verdict, busy GKs for Thibaut's Wall, etc. Stat-comp picks are pre-filled — customize on TEAM.",
     cta: { label: "Customize my picks", href: "/team" },
   },
   {
@@ -67,8 +67,8 @@ const STEPS: Step[] = [
   {
     Icon: Trophy,
     tint: "var(--rank-worldclass)",
-    title: "Earn $TF, win cards",
-    body: "Top finishers in each comp split the season's $TF rewards pool plus Forge tickets and packs. $TF buys packs and tickets in the Store; your cash exit is selling cards on the open marketplace.",
+    title: "Play for the pool",
+    body: "Top finishers in each competition split that comp's USDG rewards pool, funded by 90% of every marketplace fee. Separately, points accrue for showing up — streaks, achievements, milestones — and never expire.",
     cta: { label: "See the rules", href: "/rules" },
   },
 ]

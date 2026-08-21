@@ -13,7 +13,7 @@
 //      generated display names + zero balance.
 //   2. For each bot, run the same pack-claim flow real users go
 //      through (writes a card row per pack player + a packs row).
-//   3. Build a synthetic Vicente's squad — call buildBotSquad()
+//   3. Build a synthetic Pep's squad — call buildBotSquad()
 //      to pick 8 best starters + 3 bench by rating, set the
 //      highest-rated starter as captain.
 //   4. Call /api/picks/prefill style heuristic for the 5 stat comps.
@@ -30,6 +30,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { logger } from "@/lib/logger"
 import { generatePack } from "@/lib/pack-generator"
+import { PACK_SKUS } from "@/lib/packs"
+import { ALL_PLAYERS } from "@/data/players"
 import { pickBestForComp } from "@/lib/competition-heuristic"
 import { getStarterSlotKeys } from "@/lib/formations"
 import type { PlayerCard } from "@/types"
@@ -69,7 +71,7 @@ function generateBotId(seed: number): string {
   return `bot-${seed.toString().padStart(5, "0")}`
 }
 
-// Squad-build heuristic for Vicente's
+// Squad-build heuristic for Pep's
 //
 // Picks 8 best starters by rating respecting the 1-3-3-1 formation
 // (1 GK, 3 DEF, 3 MID, 1 FWD), then 3 bench off the next-best of
@@ -196,7 +198,7 @@ export async function POST(req: NextRequest) {
       summary.spawned++
 
       // 2. Generate + claim a pack.
-      const pack = generatePack(userId)
+      const pack = generatePack(userId, PACK_SKUS.starter, { pool: ALL_PLAYERS })
       const cards: PlayerCard[] = pack.cards
       const { error: packErr } = await db.from("packs").insert({
         id: `pack-${userId}`,
@@ -225,7 +227,7 @@ export async function POST(req: NextRequest) {
       await db.from("users").update({ has_claimed: true }).eq("id", userId)
       summary.packsClaimed++
 
-      // 3. Build Vicente's squad.
+      // 3. Build Pep's squad.
       const cardsWithPlayer: PlayerCard[] = cards.map((c, idx) => ({
         ...c,
         id: cardRows[idx].id,
@@ -249,7 +251,7 @@ export async function POST(req: NextRequest) {
       // 4. Pre-fill stat-comp picks via existing heuristic. Lookup
       // the first round per comp + insert starter picks. Bench picks
       // skipped for bots — kept simple.
-      const STAT_COMPS = ["wc2026-cristianos", "wc2026-lionels", "wc2026-sergios", "wc2026-ngolos", "wc2026-thibauts"]
+      const STAT_COMPS = ["s2627-cristianos", "s2627-lionels", "s2627-ngolos", "s2627-thibauts"]
       for (const compId of STAT_COMPS) {
         const result = pickBestForComp(cardsWithPlayer, compId)
         if (!result || result.starters.length === 0) continue

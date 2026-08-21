@@ -23,18 +23,18 @@ export function Hero() {
         {/* Badge */}
         <div className="inline-flex items-center gap-2 bg-primary/10 border border-primary/20 rounded-full px-4 py-1.5 mb-8">
           <span className="w-2 h-2 bg-primary rounded-full animate-pulse" />
-          <span className="text-primary text-sm font-medium">FIFA World Cup 2026</span>
+          <span className="text-primary text-sm font-medium">2026/27 season</span>
         </div>
 
         {/* Headline — display face. Tighter tracking + slightly compressed
             leading so the two-line hero reads as one block. */}
         <h1 className="font-display text-4xl sm:text-6xl lg:text-7xl font-bold text-foreground mb-4 leading-[1.05] tracking-tight">
           Six ways to win the{" "}
-          <span className="gradient-text">World Cup.</span>
+          <span className="gradient-text">season.</span>
         </h1>
 
         <p className="text-lg sm:text-xl text-muted max-w-2xl mx-auto mb-8 leading-relaxed">
-          Claim your free pack of 11 players. Build a lineup to dominate or chase stats. Earn $TF and exclusive cards across six competitions, then trade your collection on the open marketplace.
+          Grab a Starter Pack of 11 players. Build a lineup to dominate or chase stats across six competitions, play for a share of the USDG rewards pool, and trade your collection on the open marketplace.
         </p>
 
         {/* CTA buttons — sentence case across the board, primary CTA
@@ -42,7 +42,7 @@ export function Hero() {
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mb-12">
           <Link href="/shop">
             <Button size="lg" className="w-full sm:w-auto">
-              Claim your free pack
+              Get a Starter Pack
             </Button>
           </Link>
         </div>
@@ -74,7 +74,7 @@ export function Hero() {
 
         {/* Social proof — display face on the numerics so they read as
             headlines, not ad copy. Tabular for alignment. "Free to play"
-            dropped — made redundant by the "Claim your free pack" CTA
+            dropped — made redundant by the "Get a Starter Pack" CTA
             above and the step 1 copy in How it works. */}
         <div className="mt-16 flex flex-col sm:flex-row items-center justify-center gap-8 text-muted">
           <div className="flex items-center gap-2">
@@ -83,8 +83,8 @@ export function Hero() {
           </div>
           <div className="hidden sm:block w-px h-8 bg-card-border" />
           <div className="flex items-center gap-2">
-            <span className="font-display text-2xl font-semibold text-foreground tabular">48</span>
-            <span className="text-sm">World Cup teams</span>
+            <span className="font-display text-2xl font-semibold text-foreground tabular">98</span>
+            <span className="text-sm">clubs across Europe</span>
           </div>
         </div>
       </div>

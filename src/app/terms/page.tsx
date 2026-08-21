@@ -1,4 +1,4 @@
-// Terms of Service — rewritten for the $TF closed-loop economy.
+// Terms of Service — S26/27 rebuild: USDG settlement, points ledger.
 //
 // LEGAL POSTURE:
 //   - Operator is registered in Anjouan (or another permissive
@@ -14,8 +14,8 @@
 //   - Claim period: 1 year from accrual. Beats US 4-year
 //     contractual default and matches typical offshore norms.
 //   - No operator cash payouts for competition outcomes. All
-//     rewards in non-redeemable $TF + tradeable cards. Cash exit
-//     is user-to-user via the marketplace (operator takes 5% fee).
+//     rewards in USDG funded by marketplace fees; cards are the
+//     user's property and trade user-to-user (10% fee, 90/10 split).
 //   - Geofenced jurisdictions enumerated. Users in any other
 //     market self-attest they're permitted to use the service.
 //
@@ -101,11 +101,11 @@ export default function TermsPage() {
         <Section id="definitions" title="3. Definitions">
           <List>
             <li><strong>Account</strong> — a registered user account on the Service.</li>
-            <li><strong>Cards</strong> — ERC-1155 player collectibles minted on the Base blockchain.</li>
-            <li><strong>$TF</strong> — a non-tradable, non-withdrawable in-game currency. 777 $TF equals USD 1 of in-Store credit, for display only.</li>
-            <li><strong>Forge Tickets</strong> — virtual combine inputs (Wood, Bronze, Silver) purchased with $TF.</li>
+            <li><strong>Cards</strong> — ERC-1155 player collectibles minted on Robinhood Chain.</li>
+            <li><strong>Points</strong> — a non-tradable, non-withdrawable record of in-game activity. Points have no cash value and cannot be spent, converted or transferred.</li>
+            <li><strong>USDG</strong> — a US-dollar-denominated stablecoin issued by Paxos and used for all payments, listings, fees and Rewards within the Service.</li>
             <li><strong>Marketplace</strong> — the in-Service venue where users buy, sell, offer on, and barter Cards with one another.</li>
-            <li><strong>Rewards</strong> — in-game value awarded by TeamFooty (e.g. $TF, Forge Tickets, packs). Rewards are not money.</li>
+            <li><strong>Rewards</strong> — USDG paid to top finishers in a competition at season-end, funded by the Rewards Pool.</li>
             <li><strong>Services</strong> — the TeamFooty website, applications, APIs, and all related software and content.</li>
           </List>
         </Section>
@@ -183,8 +183,8 @@ export default function TermsPage() {
           </p>
           <p>
             <strong>We do not pay cash for competition outcomes.</strong> All Rewards
-            issued by TeamFooty are in-game items ($TF, Forge Tickets, packs, exclusive
-            Cards). $TF is closed-loop and has no inherent cash value: it is
+            issued by TeamFooty are USDG and Cards. Points are not Rewards and have
+            no cash value: they are
             non-tradable, non-withdrawable, and only spendable inside the in-app Store.
             Users may independently realise the market value of their Cards by listing
             them on the Marketplace, where other users purchase them; TeamFooty&apos;s
@@ -198,21 +198,21 @@ export default function TermsPage() {
           </p>
         </Section>
 
-        <Section id="tf" title="8. $TF: in-game currency">
+        <Section id="points" title="8. Points">
           <List>
-            <li>$TF is not a token, not a coin, not a digital asset, and not on-chain. It is a ledger entry maintained by us inside the Service.</li>
-            <li>$TF is awarded as Rewards for in-game activity (sign-in streaks, achievements, competition standings, Forge fortune).</li>
-            <li>$TF is non-tradable, non-withdrawable, non-transferable, and non-redeemable for fiat or cryptocurrency. The 777 $TF = USD 1 conversion is a display ratio used only inside the in-app Store to price packs, Forge Tickets, and tournament entries.</li>
-            <li>$TF balances do not earn interest. Unused $TF expires only if your Account is closed or terminated. We may reset $TF balances to zero at the conclusion of an experimental tournament or beta period upon prior notice.</li>
+            <li>Points are not a token, not a coin, not a digital asset, and not on-chain. They are a ledger entry maintained by us inside the Service.</li>
+            <li>Points are awarded for in-game activity (sign-in streaks, achievements, competition participation).</li>
+            <li>Points are non-tradable, non-withdrawable, non-transferable, and non-redeemable for fiat or cryptocurrency. There is no mechanism to spend or convert them.</li>
+            <li>Point balances do not earn interest and confer no entitlement to any future distribution. We may reset balances to zero at the conclusion of an experimental tournament or beta period upon prior notice.</li>
           </List>
         </Section>
 
         <Section id="marketplace" title="9. Marketplace, fees, and ownership">
           <List>
             <li>You may list, buy, sell, make offers on, and barter Cards through the in-app Marketplace.</li>
-            <li>Cash trades carry a <strong>5% Marketplace fee</strong> on the sale price, deducted automatically and paid by the seller. The fee accrues to the per-competition Rewards Pool at the 777:1 $TF rate and to TeamFooty as operating revenue, as described in <a href="/rules" className="text-foreground underline">/rules</a>.</li>
+            <li>Cash trades carry a <strong>10% Marketplace fee</strong> on the sale price, deducted automatically and paid by the seller. 90% of the fee accrues to the per-competition Rewards Pools and 10% to TeamFooty as operating revenue, as described in <a href="/rules" className="text-foreground underline">/rules</a>.</li>
             <li>Barter trades (Card-for-Card with no cash leg) are fee-free.</li>
-            <li>Cards are ERC-1155 tokens minted on the Base blockchain. The on-chain record is the source of truth for Card ownership. Blockchain transactions are public, permanent, and not reversible; we cannot undo a transaction once it is confirmed.</li>
+            <li>Cards are ERC-1155 tokens minted on Robinhood Chain. The on-chain record is the source of truth for Card ownership. Blockchain transactions are public, permanent, and not reversible; we cannot undo a transaction once it is confirmed.</li>
             <li>We may list Cards from a platform reserve to seed Marketplace liquidity. Platform listings are clearly marked.</li>
           </List>
           <p>
@@ -225,7 +225,7 @@ export default function TermsPage() {
 
         <Section id="rewards" title="10. Rewards and pools">
           <p>
-            Top finishers in each competition share a Rewards Pool comprised of $TF,
+            Top finishers in each competition share a Rewards Pool denominated in USDG,
             Forge Tickets, packs, and exclusive non-tradable Cards. The distribution
             curve, eligibility, and payout schedule are published in advance of each
             season at <a href="/rules" className="text-foreground underline">/rules</a> and

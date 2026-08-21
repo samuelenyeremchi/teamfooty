@@ -111,13 +111,13 @@ export function AgeGate() {
         <CheckTile
           checked={tosOk}
           onChange={setTosOk}
-          title="No cash prizes from the operator"
+          title="How rewards work"
           sub={
             <>
-              Rewards are paid in <span className="text-text-primary font-medium">$TF</span>{" "}
-              — closed-loop in-game currency — plus Forge tickets and packs. The
-              operator never pays cash for competition outcomes; you realise cash
-              value by selling cards on the open marketplace.
+              Competition rewards are paid in{" "}
+              <span className="text-text-primary font-medium">USDG</span>, funded
+              by marketplace fees. Cards are yours to trade on the open
+              marketplace at whatever the market pays.
             </>
           }
         />

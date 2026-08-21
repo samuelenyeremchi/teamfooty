@@ -114,7 +114,7 @@ export function ClaimPack({
       </p>
 
       {/* Pack art with on-pack wax-seal badge overlay. The badge
-          carries the *competition* abbreviation (e.g. "V's P") +
+          carries the *competition* abbreviation (e.g. "P's M") +
           tier — not the tournament short name. Each comp has its own
           leaderboard so each pack belongs to one comp; the badge is
           how a winner reads which comp they earned it from. Falls
@@ -173,7 +173,7 @@ export function ClaimPack({
  * is the only signal of which competition + tier the pack belongs to.
  *
  * Visually it's a circular gold disc with two-line text:
- *   line 1 — comp abbreviation (e.g. "V's P", "T's W")
+ *   line 1 — comp abbreviation (e.g. "P's M", "T's W")
  *   line 2 — tier label        (e.g. "Winner", "Top 10")
  */
 function OnPackBadge({

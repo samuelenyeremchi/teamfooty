@@ -5,8 +5,8 @@
 // Reads the full catalog + per-user unlock state from
 // /api/achievements and renders a grid of tiles split into
 // "Unlocked" and "Locked" sections. Unlocked tiles show the
-// unlock timestamp + $TF reward earned. Locked tiles show the
-// $TF reward as a target so the user knows what's at stake.
+// unlock timestamp + points earned. Locked tiles show the points
+// reward as a target so the user knows what's at stake.
 //
 // Categories (onboarding / streak / forge / competition /
 // collection) drive a subtle icon-color hint per tile.
@@ -24,14 +24,14 @@ import {
 import type { LucideIcon } from "lucide-react"
 import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
-import { formatTf } from "@/lib/tf-display"
+import { formatPoints } from "@/lib/points-display"
 import { cn } from "@/lib/utils"
 
 interface Achievement {
   id: string
   title: string
   description: string
-  tfReward: number
+  pointsReward: number
   category: string
   displayOrder: number
   unlocked: boolean
@@ -87,7 +87,7 @@ export function AchievementsGallery() {
 
   const unlocked = achievements.filter((a) => a.unlocked)
   const locked = achievements.filter((a) => !a.unlocked)
-  const totalTfEarned = unlocked.reduce((sum, a) => sum + a.tfReward, 0)
+  const totalPointsEarned = unlocked.reduce((sum, a) => sum + a.pointsReward, 0)
 
   return (
     <section className="bg-card border border-card-border rounded-lg p-5 md:p-6">
@@ -97,7 +97,7 @@ export function AchievementsGallery() {
             Achievements
           </h2>
           <p className="mono text-[10px] text-muted tracking-[0.14em] uppercase mt-0.5">
-            {unlocked.length} of {achievements.length} unlocked · {formatTf(totalTfEarned, { compact: true })} earned
+            {unlocked.length} of {achievements.length} unlocked · {formatPoints(totalPointsEarned, { compact: true })} pts earned
           </p>
         </div>
       </div>
@@ -176,14 +176,14 @@ function Tile({ achievement }: { achievement: Achievement }) {
           {achievement.description}
         </p>
       </div>
-      {achievement.tfReward > 0 && (
+      {achievement.pointsReward > 0 && (
         <p
           className={cn(
             "mono tab text-[11px] mt-auto",
             achievement.unlocked ? "text-primary" : "text-muted",
           )}
         >
-          {formatTf(achievement.tfReward)}
+          {formatPoints(achievement.pointsReward)}
         </p>
       )}
     </div>

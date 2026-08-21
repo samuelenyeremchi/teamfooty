@@ -6,10 +6,9 @@ import { ACTIVE_COMPETITIONS, type CompMeta, compAccent } from "@/lib/competitio
 import { useAppStore } from "@/lib/store"
 import { calculateSquadStrength } from "@/lib/scoring"
 import { getStarterSlotKeys } from "@/lib/formations"
-import { SeasonZeroBadge } from "@/components/ui/season-zero-badge"
 import type { PlayerCard } from "@/types"
 import { cn } from "@/lib/utils"
-import { TF_PER_USD, formatTf } from "@/lib/tf-display"
+import { formatUsdg } from "@/lib/utils"
 
 interface CompSlideData {
   prizePool: number
@@ -217,21 +216,20 @@ function CompSlide({
         </div>
 
         <div className="border-t border-border-subtle pt-3 md:pt-4 grid grid-cols-2 gap-3">
-          {/* Rewards pool denominated in $TF (closed-loop in-game
+          {/* Rewards pool denominated in USDG (funded by marketplace
               currency). Underlying API field `prizePool` is the USD
-              accrual of marketplace fees; we display it in $TF via
-              the 777:1 display peg so users see the unit they'll
+              accrual of marketplace fees, denominated in USDG via
+              pool contract, denominated in USDG so users see the unit they'll
               actually receive at season-end. */}
-          <SlideStat label="Rewards Pool" value={data ? formatTf(data.prizePool * TF_PER_USD, { compact: true }) : "—"} large />
+          <SlideStat label="Rewards Pool" value={data ? formatUsdg(data.prizePool, { compact: true }) : "—"} large />
           <SlideStat label="Active Mgrs" value={data && data.activeManagers > 0 ? data.activeManagers.toLocaleString() : "—"} large />
         </div>
         <div className="mt-2">
-          <SeasonZeroBadge size="xs" />
         </div>
 
         <div className="border-t border-border-subtle/40 mt-3 md:mt-4 pt-3" />
 
-        {/* Vicente's gets a 3-col bottom row (Your Pts · Rank · Squad
+        {/* Pep's gets a 3-col bottom row (Your Pts · Rank · Squad
             Str) — the squad-strength readout is a meaningful pre-
             tournament signal that's already calculated upstream and
             was previously thrown away. Stat comps stay 2-col; they

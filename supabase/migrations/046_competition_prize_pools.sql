@@ -45,14 +45,14 @@ INSERT INTO competition_prize_pools (competition_id)
 SELECT id
   FROM competitions
  WHERE id IN (
-   'wc2026-vicentes',
-   'wc2026-cristianos',
-   'wc2026-lionels',
-   'wc2026-lukas',
-   'wc2026-ngolos',
-   'wc2026-thibauts',
-   'wc2026-juninhos',
-   'wc2026-sergios'
+   's2627-peps',
+   's2627-cristianos',
+   's2627-lionels',
+   's2627-lukas',
+   's2627-ngolos',
+   's2627-thibauts',
+   's2627-juninhos',
+   's2627-sergios'
  )
 ON CONFLICT (competition_id) DO NOTHING;
 

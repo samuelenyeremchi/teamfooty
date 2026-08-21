@@ -23,7 +23,7 @@ export function ShareProfileButton({ userId }: ShareProfileButtonProps) {
     }
     const url = `${window.location.origin}/u/${userId}`
     const title = "My TeamFooty profile"
-    const text = "Check out my TeamFooty squad for World Cup 2026"
+    const text = "Check out my TeamFooty squad for the 2026/27 season"
 
     // Native share when available (mobile Safari, Chrome Android)
     if (typeof nav.share === "function") {

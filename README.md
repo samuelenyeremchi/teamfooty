@@ -1,13 +1,17 @@
 # TeamFooty
 
-Fantasy football for the FIFA World Cup 2026, with tradeable player cards on Base L2.
+Year-round fantasy football with tradeable player cards on Robinhood Chain.
 
-Claim a free pack, build a squad of 8 starters in a 1-3-3-1, and compete across six parallel competitions ("comps") that score the same matchdays through different lenses — total points, in-form last round, goals, assists, passing, defending, etc. Marketplace fees fund a rewards pool that pays out at end-of-tournament in exclusive packs and 1-of-1 Elite cards.
+Buy a Starter Pack, build a squad, and compete across six parallel
+competitions that score the same matchdays through different lenses.
+Marketplace fees fund per-competition rewards pools that pay out in
+USDG at season-end.
 
-WC 2026 is "Season Zero" — non-cash. Players see a $ figure as a preview; payouts ship as cards. From the 2026/27 club season onwards the same pool starts paying out cash.
-
-**Launch target:** late May 2026, ~1–2 weeks before kickoff (June 11, 2026).
-**Repo:** `wizardroyal/teamfooty` (private during build).
+**Currently being rebuilt for the 2026/27 club season.** The original
+build targeted the 2026 World Cup and stalled a few weeks before
+kickoff. See **`docs/REBUILD_S2627.md`** for what is changing and why,
+and **`docs/DECISION_LOG.md`** for calls made during the rebuild that
+are worth a second opinion.
 
 ## Stack
 
@@ -15,15 +19,48 @@ WC 2026 is "Season Zero" — non-cash. Players see a $ figure as a preview; payo
 |---|---|---|
 | Framework | Next.js 16 (App Router, TS) | Turbopack dev, Server Components where possible |
 | Styling | Tailwind v4 | CSS-based config in `globals.css`, no `tailwind.config.js` |
-| Auth + wallets | Privy | Embedded wallets, gas sponsored via Base Paymaster |
-| Blockchain | Base Sepolia (testnet for WC) | ERC-1155 cards, viem for client calls |
+| Auth + wallets | Privy | Embedded wallets, or connect your own |
+| Blockchain | Robinhood Chain (Arbitrum Orbit L2) | ERC-1155 cards, viem for client calls |
+| Settlement | USDG | Paxos-issued, natively on Robinhood Chain |
+| Gas | Sponsored (ERC-4337 / EIP-7702) | Users hold USDG only |
 | DB | Supabase (Postgres) | RPC transactions for marketplace + scoring |
 | Cache + rate limits | Upstash Redis | |
-| Sports data | football-data.org (free) → API-Football (paid post-WC) | Goals + assists + cards from API; per-player defensive stats estimated until paid tier |
+| Sports data | API-Football | Squads, fixtures, per-player match stats |
 | Hosting | Vercel | |
 | Errors | Sentry | |
 
-The crypto layer is invisible by design — users sign in with email or Google, never see a wallet address, gas is sponsored. Cards are real ERC-1155 tokens but the marketplace lives in the app.
+## Competitions
+
+Two lineup comps and four stat comps, all scoring the same real
+matches:
+
+| Comp | Format | Scope |
+|---|---|---|
+| **Pep's Madness** | 8 starters + 3 bench, captain ×1.5 | Top 5 European leagues, unified |
+| **Carlo's Stoicism** | Same lineup format | UEFA Champions League |
+| **Cristiano's Verdict** | Pick 3 | Goals |
+| **Lionel's Needle** | Pick 3 | Assists |
+| **Ngolo's Shield** | Pick 3 | Tackles / interceptions / blocks |
+| **Thibaut's Wall** | Pick 2, GK-only | Saves / pen saves / clean sheets |
+
+One collection plays all six — a card in your Pep's XI still counts in
+Cristiano's, and in Carlo's if their club is in Europe.
+
+## Economy
+
+- **Packs** — Starter (11 cards, 5 USDG, once), UCL Pack (11 UCL-club
+  cards, 5 USDG, once), Transfer Booster (4 cards, 3 USDG, Thursdays,
+  supply-capped). Nothing is free.
+- **Card supply is hard-capped per player**: 20 World Class / 80 Elite
+  / 250 First Team / 650 Squad. Caps are permanent once a player is
+  registered on-chain.
+- **Marketplace fee** — 10% per cash trade, paid by the seller. 90%
+  funds the rewards pools, 10% is operator revenue.
+- **Points** are a separate loyalty ledger — award-only, never spent or
+  converted, and deliberately not the same thing as competition scores.
+
+Run `npm run model:economy` to see supply, pool-size and revenue
+projections against the current constants.
 
 ## Project layout
 
@@ -46,7 +83,7 @@ src/
 │   ├── notifications/ onboarding/  # Cross-cutting flows
 │   └── providers/                  # Theme + auth-sync providers
 ├── lib/                            # Server + isomorphic helpers
-│   ├── scoring.ts + scoring/       # Per-comp scorers (Vicente's, Cristiano's, Lionel's, …)
+│   ├── scoring.ts + scoring/       # Per-comp scorers (lineup, Cristiano's, Lionel's, …)
 │   ├── chain.ts contracts.ts       # viem wrappers
 │   ├── marketplace.ts              # Client-side marketplace API wrapper
 │   ├── api-auth.ts admin-auth.ts   # JWT verify + admin secret check + audit log
@@ -63,13 +100,14 @@ docs/                               # Design specs, roadmap, runbooks
 
 ## Game rules quick reference
 
-- 1 free pack per user (11 cards, auto-opens 2h after claim)
-- Max 30 cards per user (anti-hoard cap; was 22, expanded post-pivot)
-- 1-3-3-1 starting XI + 3 bench. Only starters earn points.
-- Captain pick: 1.5× points
-- Marketplace fee: 6% per cash trade → 1% platform + 5% rewards pool
+- Starter Pack: 11 cards, 5 USDG, one per account
+- Max 30 cards per user (anti-hoard cap)
+- Lineup comps: 8 starters + 3 bench. Only starters earn points.
+- Captain pick: 1.5× points (lineup comps only)
+- Marketplace fee: 10% per cash trade → 9% rewards pools + 1% operator
 - Six comps run in parallel; each scores the same matches through a different lens
-- Group stage 35% / knockout 65% weighting in lifetime leaderboards
+- Stage weighting is per-competition: flat for league comps, 40/60
+  league-phase/knockout for Carlo's
 
 The full scoring formulas live in `src/lib/scoring/*.ts` — one file per comp, with the file header explaining what that comp rewards.
 
@@ -105,10 +143,10 @@ npm run test:ui         # Vitest UI
 
 npm run compile             # Hardhat — compile Solidity contracts
 npm run deploy:cards        # Deploy TeamFootyCards
-npm run deploy:prize-pool   # Deploy the (legacy) prize pool contract
 npm run deploy:rewards-pool # Deploy TeamFootyRewardsPool
 
-npm run scrape:wc-squads    # Refresh WC2026 player seed from public sources
+npm run model:economy       # Supply / pool-size / revenue projections
+npm run seed:api-football   # Refresh the player seed
 ```
 
 `scripts/` holds one-off operational jobs; they're standalone `tsx` scripts, not part of the runtime app.
@@ -116,7 +154,6 @@ npm run scrape:wc-squads    # Refresh WC2026 player seed from public sources
 ## Branching + deploys
 
 - `main` — protected. PRs only.
-- `deployprizepool` — current active integration branch.
 - Feature branches: `<author>/<topic>`.
 
 Vercel deploys preview builds on every PR push. `main` deploys to production.
@@ -126,7 +163,9 @@ Vercel deploys preview builds on every PR push. `main` deploys to production.
 - `CONTRIBUTING.md` — code conventions, commit format, PR rules
 - `DEPLOY.md` — production deploy runbook
 - `OPERATIONS_RUNBOOK.md` — incident playbooks (settlement, payout, recovery)
-- `docs/ROADMAP.md` — phase-by-phase build plan
+- `docs/REBUILD_S2627.md` — what the 2026/27 rebuild changes, and why
+- `docs/DECISION_LOG.md` — calls made without sign-off during the rebuild
+- `docs/ROADMAP.md` — phase-by-phase build plan (WC-era; historical)
 - `docs/DESIGN_SPECS.md` — design system + token reference
 - `docs/REWARDS_POOL.md` — pool mechanics + per-comp split math
 

@@ -35,13 +35,13 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "TeamFooty | Play Fantasy. Own Your Players.",
   description:
-    "Claim your pack. Build your squad. Trade for unnoticed gems. Compete for exclusive cards. Fantasy football for the FIFA World Cup 2026 — with cards you actually own.",
+    "Grab a pack. Build your squad. Trade for unnoticed gems. Compete across six competitions for a share of the rewards pool — with cards you actually own.",
   keywords: [
     "fantasy football",
-    "world cup 2026",
+    "premier league",
+    "champions league",
     "tradeable players",
     "player cards",
-    "FIFA",
     "fantasy sports",
   ],
   metadataBase: new URL("https://teamfooty.app"),
@@ -54,16 +54,16 @@ export const metadata: Metadata = {
   openGraph: {
     title: "TeamFooty | Play Fantasy. Own Your Players.",
     description:
-      "Claim your pack. Build your squad. Trade for unnoticed gems. Compete for exclusive Elite cards.",
+      "Grab a pack. Build your squad. Trade for unnoticed gems. Compete for a share of the rewards pool.",
     type: "website",
     siteName: "TeamFooty",
     url: "https://teamfooty.app",
   },
   twitter: {
     card: "summary_large_image",
-    title: "TeamFooty | Fantasy Football World Cup 2026",
+    title: "TeamFooty | Fantasy football, cards you own",
     description:
-      "Claim your free pack. Build. Trade. Compete. FIFA World Cup 2026.",
+      "Grab a pack. Build. Trade. Compete. 2026/27 season.",
   },
 };
 

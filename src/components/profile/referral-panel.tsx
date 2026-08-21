@@ -61,7 +61,7 @@ export function ReferralPanel({ userId }: { userId: string | null }) {
     }
     const shareData = {
       title: "Play TeamFooty with me",
-      text: "Free fantasy football for the World Cup — claim a pack, build a squad, climb the leaderboard.",
+      text: "Fantasy football with cards you actually own — grab a pack, build a squad, climb the leaderboard.",
       url,
     }
     if (typeof nav.share === "function") {

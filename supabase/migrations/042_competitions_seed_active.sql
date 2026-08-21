@@ -9,7 +9,7 @@
 -- This migration:
 --   1. Adds `is_active BOOLEAN` so the UI can hide placeholder comps.
 --   2. Seeds the 8 WC competition rows. The legacy 'wc2026' row from
---      migration 027 is preserved and renamed to 'wc2026-vicentes' is
+--      migration 027 is preserved and renamed to 's2627-peps' is
 --      kept *separate* — we don't repurpose the umbrella row, we add
 --      eight scoped rows alongside it. Squads / picks / scores /
 --      pools / leaderboards reference the scoped ids.
@@ -52,14 +52,14 @@ COMMENT ON COLUMN competitions.is_active IS
 
 INSERT INTO competitions (id, name, type, season_id, start_date, end_date, is_public, is_active)
 VALUES
-  ('wc2026-vicentes',   'Vicente''s Patience',    'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, true),
-  ('wc2026-cristianos', 'Cristiano''s Verdict',   'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, true),
-  ('wc2026-lionels',    'Lionel''s Needle',       'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, true),
-  ('wc2026-lukas',      'Luka''s Lenses',         'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, true),
-  ('wc2026-ngolos',     'Ngolo''s Shield',        'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, true),
-  ('wc2026-thibauts',   'Thibaut''s Wall',        'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, true),
-  ('wc2026-juninhos',   'Juninho''s Gambit',      'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, false),
-  ('wc2026-sergios',    'Sergio''s Gamble',       'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, false)
+  ('s2627-peps',   'Vicente''s Patience',    'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, true),
+  ('s2627-cristianos', 'Cristiano''s Verdict',   'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, true),
+  ('s2627-lionels',    'Lionel''s Needle',       'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, true),
+  ('s2627-lukas',      'Luka''s Lenses',         'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, true),
+  ('s2627-ngolos',     'Ngolo''s Shield',        'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, true),
+  ('s2627-thibauts',   'Thibaut''s Wall',        'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, true),
+  ('s2627-juninhos',   'Juninho''s Gambit',      'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, false),
+  ('s2627-sergios',    'Sergio''s Gamble',       'world_cup', 'wc2026', DATE '2026-06-11', DATE '2026-07-19', true, false)
 ON CONFLICT (id) DO NOTHING;
 
 -- ---- Backfill competition_entries for existing users ----
@@ -87,12 +87,12 @@ BEGIN
       FROM users u
       CROSS JOIN competitions c
      WHERE c.id IN (
-       'wc2026-vicentes',
-       'wc2026-cristianos',
-       'wc2026-lionels',
-       'wc2026-lukas',
-       'wc2026-ngolos',
-       'wc2026-thibauts'
+       's2627-peps',
+       's2627-cristianos',
+       's2627-lionels',
+       's2627-lukas',
+       's2627-ngolos',
+       's2627-thibauts'
      )
     ON CONFLICT (user_id, competition_id) DO NOTHING;
   END IF;

@@ -30,14 +30,16 @@ type Phase = "sealed" | "opening" | "revealing" | "complete" | "competitions"
  *                  ./pack-opening-reveal.tsx.
  *   complete     — grid summary of all cards + "Continue" CTA
  *   competitions — 6-comp tile grid showing prefill status; primary
- *                  CTA "Build my Vicente's →" fires onComplete which
+ *                  CTA "Build my Pep's →" fires onComplete which
  *                  routes user to /team. Lives in
  *                  ./pack-opening-competitions.tsx.
  */
 export function PackOpening({ pack, onComplete }: PackOpeningProps) {
   const [phase, setPhase] = useState<Phase>("sealed")
   const [currentIndex, setCurrentIndex] = useState(0)
-  const { worldClassCount, eliteCount } = calculatePackValue(pack)
+  const rankCounts = calculatePackValue(pack)
+  const worldClassCount = rankCounts["world-class"]
+  const eliteCount = rankCounts["elite"]
 
   const handleOpen = () => {
     setPhase("opening")

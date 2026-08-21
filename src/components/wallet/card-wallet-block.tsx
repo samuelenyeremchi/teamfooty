@@ -1,14 +1,14 @@
 "use client"
 
-// Cards-tab wallet strip: Card Portfolio (cards floor) + Cash (USDC
+// Cards-tab wallet strip: Card Portfolio (cards floor) + Cash (USDG
 // trading balance) side-by-side, with grayed Deposit/Withdraw
 // buttons under each. The two together represent the user's
 // real-money asset position on the platform — what they could
 // actually liquidate if they sold their cards on the marketplace
 // and pulled the cash out.
 //
-// Lives on /cards (post-IA-pivot) instead of /profile. $TF balance
-// is shown separately on /profile because $TF is a different
+// Lives on /cards (post-IA-pivot) instead of /profile. Points are
+// shown separately on /profile because points are a different
 // ledger (closed-loop in-game currency, not real-money) and
 // muddling them at the layout level would muddle the regulatory
 // framing.
@@ -60,7 +60,7 @@ export function CardWalletBlock() {
       <WalletCell
         label="Cash"
         value={data ? formatUsd(data.cash) : null}
-        sub="USDC trading balance"
+        sub="USDG balance"
         align="right"
         action={{
           label: "Withdraw",

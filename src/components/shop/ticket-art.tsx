@@ -21,7 +21,10 @@
 // they always render their active form.
 
 import { cn } from "@/lib/utils"
-import type { TicketTier } from "@/lib/tf-display"
+/** Forge ticket tiers. Declared here rather than imported: Forge is
+ *  out of launch scope, so this component and the greyed shop row are
+ *  the only surfaces that still reference tiers at all. */
+export type TicketTier = "wood" | "bronze" | "silver"
 
 interface TicketArtProps {
   tier: TicketTier

@@ -49,7 +49,7 @@ export default function TeamPage() {
   // (via CompDropdown) + which sub-component renders below.
   const comp = getCompMeta(selectedCompId)
 
-  // Auto-dismiss save toast (only relevant on Vicente's; stat comps
+  // Auto-dismiss save toast (only relevant on Pep's; stat comps
   // surface their own status row).
   useEffect(() => {
     if (saveToast === "saved") {
@@ -63,7 +63,7 @@ export default function TeamPage() {
   }, [saveToast])
 
   // Fetch rounds whenever comp changes. Stat comps need round + lock
-  // info; Vicente's also benefits (lock countdown chip alongside the
+  // info; Pep's also benefits (lock countdown chip alongside the
   // existing builder header) but currently only StatCompPicker reads it.
   useEffect(() => {
     let cancelled = false
@@ -85,7 +85,7 @@ export default function TeamPage() {
     return () => { cancelled = true }
   }, [selectedCompId])
 
-  // Vicente's-only: build initial squad shape from store. allSlots is
+  // Pep's-only: build initial squad shape from store. allSlots is
   // declared inside the memo callback so it's not part of the dep
   // array (top-level const would create a new array each render and
   // bust the memo).
@@ -106,7 +106,7 @@ export default function TeamPage() {
     }
   }, [squad, cards])
 
-  // Squad strength for Vicente's details band. Hoisted above the
+  // Squad strength for Pep's details band. Hoisted above the
   // empty-state early return so React's rules-of-hooks rule is
   // satisfied — every render path calls these memos in the same order.
   const squadStrength = useMemo(() => {
@@ -127,7 +127,7 @@ export default function TeamPage() {
     return calculateSquadStrength(starters, benchCards, squad.captainCardId ?? null)
   }, [cards, squad])
 
-  // Captain name for Vicente's details band. Same hoist rationale.
+  // Captain name for Pep's details band. Same hoist rationale.
   const captainName = useMemo(() => {
     if (!squad.captainCardId) return null
     const c = cards.find((card) => card.id === squad.captainCardId)
@@ -141,7 +141,7 @@ export default function TeamPage() {
         <div className="text-6xl mb-6">&#9917;</div>
         <h2 className="text-3xl font-black text-foreground mb-4">No Cards Yet</h2>
         <p className="text-muted mb-8">
-          Claim your free pack first to get player cards, then come back to build your team.
+          Get a Starter Pack first to pick up player cards, then come back and build your team.
         </p>
         <Button size="lg" onClick={() => router.push("/shop")}>
           Claim Free Pack
@@ -150,9 +150,9 @@ export default function TeamPage() {
     )
   }
 
-  // Vicente's save (existing flow, unchanged behaviour)
+  // Pep's save (existing flow, unchanged behaviour)
 
-  const handleSaveVicentes = async (newSquad: Squad) => {
+  const handleSaveLineup = async (newSquad: Squad) => {
     setSaveToast("saving")
     setSaveError(null)
     const allSlotKeys = ["gk", "def1", "def2", "def3", "def4", "mid1", "mid2", "mid3", "mid4", "fwd1", "fwd2", "fwd3"]
@@ -229,12 +229,12 @@ export default function TeamPage() {
               Analyze sit below. */}
           <TeamBuilder
             cards={cards}
-            onSave={handleSaveVicentes}
+            onSave={handleSaveLineup}
             initialSquad={initialSquad}
             compId={comp.id}
             detailsBand={
               <DetailsBand
-                variant="vicentes"
+                variant="lineup"
                 fields={{
                   lastRoundPoints: null,
                   currentRoundLabel: currentRoundLabel,
@@ -289,7 +289,7 @@ export default function TeamPage() {
         </div>
       )}
 
-      {/* Save toast — Vicente's only */}
+      {/* Save toast — Lineup comps only */}
       {saveToast && comp?.kind === "lineup" && (
         <div className="fixed top-20 left-1/2 z-50 toast-animate">
           <div className={`px-4 py-2 rounded-lg shadow-lg flex items-center gap-2 text-sm font-medium ${

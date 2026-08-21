@@ -80,7 +80,7 @@ export async function fetchListings(): Promise<{ listings: ListingData[]; stats:
 // AUTHENTICATED ACTIONS
 
 /** Structured on-chain settlement result, mirrored from the server. When
- *  `success` is false, the DB committed but the NFT/USDC transfer didn't —
+ *  `success` is false, the DB committed but the NFT/USDG transfer didn't —
  *  the UI should offer a retry. */
 interface OnChainResult {
   success: boolean
@@ -93,7 +93,7 @@ interface MarketplaceActionResult {
   error?: string
   /** Trade row id, present on buy/accept-offer/fill-open-offer responses. */
   tradeId?: string
-  /** Aggregated NFT + USDC settlement outcome. */
+  /** Aggregated NFT + USDG settlement outcome. */
   onChain?: OnChainResult
 }
 

@@ -1,5 +1,5 @@
 /**
- * Deploy TeamFootyRewardsPool.sol to Base Sepolia.
+ * Deploy TeamFootyRewardsPool.sol to Robinhood Chain.
  *
  * Same pattern as deploy-prize-pool.ts. Constructor is (token, owner) —
  * the season-end timestamp from the legacy PrizePool isn't part of
@@ -11,8 +11,8 @@
  *
  * Required env (.env.local):
  *   ADMIN_PRIVATE_KEY              — wallet that pays gas to deploy.
- *   NEXT_PUBLIC_MOCK_USDC_CONTRACT — token the pool holds + pays out
- *                                    (reuse the existing Sepolia
+ *   NEXT_PUBLIC_USDG_CONTRACT — token the pool holds + pays out
+ *                                 (USDG — not deployed by us
  *                                    MockUSDC).
  *   PRIZE_POOL_OWNER               — Safe multi-sig that owns the pool.
  *                                    Reused from the legacy deploy
@@ -24,7 +24,7 @@
  */
 import { createWalletClient, createPublicClient, http, isHex, isAddress, getAddress } from "viem"
 import { privateKeyToAccount } from "viem/accounts"
-import { baseSepolia } from "viem/chains"
+import { ACTIVE_CHAIN } from "../src/lib/contracts"
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import * as dotenv from "dotenv"
@@ -38,9 +38,9 @@ async function main() {
   const key = (raw.startsWith("0x") ? raw : `0x${raw}`) as `0x${string}`
   if (!isHex(key) || key.length !== 66) throw new Error("ADMIN_PRIVATE_KEY must be 32 bytes of hex")
 
-  const tokenAddr = process.env.NEXT_PUBLIC_MOCK_USDC_CONTRACT
+  const tokenAddr = process.env.NEXT_PUBLIC_USDG_CONTRACT
   if (!tokenAddr || !isAddress(tokenAddr) || tokenAddr === "0x0000000000000000000000000000000000000000") {
-    throw new Error("NEXT_PUBLIC_MOCK_USDC_CONTRACT must be set to the deployed MockUSDC address")
+    throw new Error("NEXT_PUBLIC_USDG_CONTRACT must be set to the USDG token address on this chain")
   }
 
   const ownerAddr = process.env.PRIZE_POOL_OWNER
@@ -52,8 +52,8 @@ async function main() {
   }
 
   const account = privateKeyToAccount(key)
-  const publicClient = createPublicClient({ chain: baseSepolia, transport: http() })
-  const walletClient = createWalletClient({ account, chain: baseSepolia, transport: http() })
+  const publicClient = createPublicClient({ chain: ACTIVE_CHAIN, transport: http() })
+  const walletClient = createWalletClient({ account, chain: ACTIVE_CHAIN, transport: http() })
 
   const artifactPath = resolve("artifacts/contracts/TeamFootyRewardsPool.sol/TeamFootyRewardsPool.json")
   let artifact: { abi: unknown[]; bytecode: `0x${string}` }
@@ -67,7 +67,7 @@ async function main() {
   }
 
   console.log("▸ TeamFootyRewardsPool deploy")
-  console.log("  network        :", baseSepolia.name)
+  console.log("  network        :", ACTIVE_CHAIN.name)
   console.log("  deployer       :", account.address)
   console.log("  token (USDC)   :", getAddress(tokenAddr))
   console.log("  owner (Safe)   :", getAddress(ownerAddr))
@@ -103,7 +103,7 @@ async function main() {
   console.log(`  1. Set NEXT_PUBLIC_REWARDS_POOL_CONTRACT=${receipt.contractAddress} in .env.local + Vercel`)
   console.log("  2. Redeploy the Next app so settleTrade routes the 5% rewards slice here")
   console.log("  3. (Optional) Verify on Basescan for public source visibility:")
-  console.log(`     npx hardhat verify --network baseSepolia ${receipt.contractAddress} ` +
+  console.log(`     npx hardhat verify --network robinhood ${receipt.contractAddress} ` +
     `${getAddress(tokenAddr)} ${getAddress(ownerAddr)}`)
 }
 

@@ -18,7 +18,7 @@ import { useAuthFetch } from "@/lib/auth-fetch"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import { cn } from "@/lib/utils"
-import type { PlayerRank, Position } from "@/types"
+import { PlayerRank, Position, RANK_TIER } from "@/types"
 
 type ActivityScope = "all" | "mine"
 type ActivitySince = "24h" | "7d" | "all"
@@ -165,7 +165,7 @@ export function ActivityFeed() {
         />
       )}
 
-      {/* Trade list. Each row: rating chip · player+meta · price+rel-time.
+      {/* Trade list. Each row: class-tier chip · player+meta · price+rel-time.
           Buyer / seller surfaced beneath the player line so the row reads
           as a one-line story. */}
       {trades && trades.length > 0 && (
@@ -192,7 +192,7 @@ export function ActivityFeed() {
                   className="w-11 h-11 mono tab font-display flex items-center justify-center text-[16px] font-bold"
                   style={{ color: rankColor, border: `1.25px solid ${rankColor}`, background: "var(--surface-raised)" }}
                 >
-                  {t.rating}
+                  {RANK_TIER[t.rank]}
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-baseline gap-2">

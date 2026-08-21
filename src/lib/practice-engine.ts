@@ -59,7 +59,7 @@ export interface PracticePlayerStats {
   playerId: string
   position: Position
   stats: RawMatchStats                    // 31-field row written to match_scores
-  points: number                          // Vicente's points pre-captain
+  points: number                          // Pep's points pre-captain
   opponentTla: string                     // FIFA TLA of the opponent
 }
 
@@ -471,7 +471,7 @@ function generatePlayerStats(
   const penaltySaves = position === "GK" && Math.random() < 0.05 ? 1 : 0
   const goalsConceded = position === "GK" ? teamConceded : 0
 
-  // Defensive — Ngolo's + Vicente's DEF/MID + Sergio's neutral
+  // Defensive — Ngolo's + Pep's DEF/MID + Sergio's neutral
   const tacklesWon =
     position === "DEF" ? Math.floor(Math.random() * 5) :
     position === "MID" ? Math.floor(Math.random() * 3) :
@@ -483,7 +483,7 @@ function generatePlayerStats(
     position === "DEF" ? Math.floor(Math.random() * 3) :
     position === "MID" ? Math.floor(Math.random() * 1) : 0
 
-  // Creative / attacking — Lionel's + Vicente's MID/FWD
+  // Creative / attacking — Lionel's + Pep's MID/FWD
   const keyPasses =
     position === "MID" ? Math.floor(Math.random() * 4) :
     position === "FWD" ? Math.floor(Math.random() * 3) :
@@ -616,7 +616,7 @@ export function generateMatch(input: {
     })
   }
 
-  // MOTM = highest Vicente's points in the match. The scoring engine
+  // MOTM = highest Pep's points in the match. The scoring engine
   // no longer counts MOTM as a bonus, but composite cards / news
   // strip / player detail still surface the flag if it's set.
   if (playerStats.length > 0) {

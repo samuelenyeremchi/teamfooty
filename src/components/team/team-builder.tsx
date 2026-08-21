@@ -23,7 +23,7 @@ interface TeamBuilderProps {
     bench: (PlayerCard | null)[]
     captainCardId: string | null
   }
-  /** Vicente's comp id — wires the in-pitch Lineup Fill toggle to the
+  /** lineup comp id — wires the in-pitch Lineup Fill toggle to the
    *  right per-comp localStorage key. Optional so the builder still
    *  works without it (toggle is hidden in that case). */
   compId?: string
@@ -80,7 +80,7 @@ function buildSlots(formation: FormationConfig): Slot[] {
 
 export function TeamBuilder({ cards, onSave, initialSquad, compId, detailsBand }: TeamBuilderProps) {
   // Per-comp pitch accent — Sprint-1 token consumed via the helper.
-  // Vicente's reads brand-acid; future stat-comp pitches (if/when
+  // Pep's reads brand-acid; future stat-comp pitches (if/when
   // they reuse this builder) inherit their own accent. Falls back
   // to DEFAULT_COMP_ID's accent when no compId is supplied so the
   // chrome never goes unlit.

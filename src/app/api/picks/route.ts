@@ -8,7 +8,7 @@ import { getRound, isRoundLocked } from "@/lib/competition-rounds"
 
 // Picks API for stat competitions.
 //
-// Vicente's Patience uses /api/squad (existing). This endpoint covers
+// Pep's Madness uses /api/squad (existing). This endpoint covers
 // the five stat comps (Cristiano's, Lionel's, Luka's, Ngolo's,
 // Thibaut's) plus future comps registered in PICK_CONFIG below.
 //
@@ -34,11 +34,10 @@ interface SlotConfig {
 }
 
 const PICK_CONFIG: Record<string, SlotConfig> = {
-  "wc2026-cristianos": { starters: ["pick_1", "pick_2", "pick_3"], bench: ["bench_1", "bench_2"] },
-  "wc2026-lionels":    { starters: ["pick_1", "pick_2", "pick_3"], bench: ["bench_1", "bench_2"] },
-  "wc2026-sergios":    { starters: ["pick_1", "pick_2", "pick_3"], bench: ["bench_1", "bench_2"] },
-  "wc2026-ngolos":     { starters: ["pick_1", "pick_2", "pick_3"], bench: ["bench_1", "bench_2"] },
-  "wc2026-thibauts":   { starters: ["pick_1", "pick_2"],            bench: ["bench_1"] },
+  "s2627-cristianos": { starters: ["pick_1", "pick_2", "pick_3"], bench: ["bench_1", "bench_2"] },
+  "s2627-lionels":    { starters: ["pick_1", "pick_2", "pick_3"], bench: ["bench_1", "bench_2"] },
+  "s2627-ngolos":     { starters: ["pick_1", "pick_2", "pick_3"], bench: ["bench_1", "bench_2"] },
+  "s2627-thibauts":   { starters: ["pick_1", "pick_2"],            bench: ["bench_1"] },
 }
 
 const ALL_VALID_SLOTS = new Set(
@@ -204,7 +203,7 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: `You don't own ${unowned.length} of the picked cards` }, { status: 403 })
     }
 
-    if (compId === "wc2026-thibauts") {
+    if (compId === "s2627-thibauts") {
       // GKs are single-position by invariant — primary `position`
       // is authoritative for the goalkeeper check. Multi-position
       // only applies to outfield overlap (MID/DEF/FWD), never GK.

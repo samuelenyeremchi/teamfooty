@@ -4,13 +4,13 @@
 // Its on-chain semantics:
 //   - Marketplace funds it via direct ERC-20 transfer (we use
 //     transferMockUsdc to the pool address, no `notifyDeposit` call
-//     needed for the WC mock-USDC path — the pool just sees its
+//     needed — the pool just sees its
 //     balanceOf increase).
 //   - Owner publishes per-cycle settlements (`settleCycle`) which
 //     snapshot the balance, allocate per-comp, transfer the platform
 //     overflow slice, and store merkle roots.
 //   - Anyone can call `claim(claimant, ...)` on behalf of an entitled
-//     user. The worker uses this to auto-drop USDC earnings; users can
+//     user. The worker uses this to auto-drop USDG earnings; users can
 //     also self-claim from their wallet.
 //   - Owner sweeps unclaimed remainders after the 90-day delay.
 
@@ -155,7 +155,7 @@ export async function claimRewardsOnBehalf(
   }
 }
 
-/** View the live pool balance in USDC units (returns the dollar amount). */
+/** Live pool balance, returned as a whole-token USDG amount. */
 export async function readRewardsPoolBalance(): Promise<number> {
   if (!isRewardsPoolDeployed()) return 0
   try {
@@ -172,7 +172,7 @@ export async function readRewardsPoolBalance(): Promise<number> {
   }
 }
 
-/** Read a per-comp alloc tuple. Returns USDC dollars for amount/paidOut. */
+/** Read a per-comp alloc tuple. Returns whole USDG for amount/paidOut. */
 export async function readCompAlloc(
   cycleId: `0x${string}`,
   compId: `0x${string}`,

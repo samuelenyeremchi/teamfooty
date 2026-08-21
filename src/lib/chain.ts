@@ -1,4 +1,4 @@
-// Foundation layer for server-side on-chain operations on Base Sepolia.
+// Foundation layer for server-side on-chain operations on Robinhood Chain.
 //
 // This file owns:
 //   - Admin account caching (so viem's nonceManager keeps state across
@@ -11,14 +11,19 @@
 // Domain operations live in sibling files and re-export through this
 // barrel so existing callers (`from "@/lib/chain"`) don't have to change:
 //
-//   chain-usdc.ts    — MockUSDC mint + transfer
-//   chain-cards.ts   — ERC-1155 player card transfer/mint/batch
+//   chain-cards.ts   — ERC-1155 player card minting
+//
+// There is no chain-usdc.ts any more. It wrapped MockUSDC's
+// `adminTransfer`, which real USDG does not implement — we hold no
+// privileged role on a Paxos-issued token. Value moves through
+// TeamFootyMarket, where the buyer approves the market and the
+// contract pulls and splits payment atomically with the card leg.
 //   chain-rewards.ts — TeamFootyRewardsPool settle/claim/read
 
 import { createWalletClient, createPublicClient, http } from "viem"
 import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts"
 import { nonceManager as viemNonceManager } from "viem/nonce"
-import { BASE_SEPOLIA } from "./contracts"
+import { ACTIVE_CHAIN } from "./contracts"
 import { logger } from "./logger"
 
 function getAdminKey(): `0x${string}` | null {
@@ -54,7 +59,7 @@ function getAdminAccount(): PrivateKeyAccount | null {
 // We wrap the SUBMIT only (writeContract), not the receipt wait:
 // once a tx is in mempool, viem already has the next nonce queued;
 // blocking the next submit on an unmined receipt would force every
-// admin op to a ~5s critical path on Sepolia. Mempool conflicts
+// admin op onto a multi-second critical path. Mempool conflicts
 // (one of two concurrent submits racing for the same nonce) are
 // what bite us, and serial submission eliminates that.
 //
@@ -64,7 +69,7 @@ function getAdminAccount(): PrivateKeyAccount | null {
 // This is per-serverless-instance. Multiple Lambda instances each
 // have their own queue; for true cross-instance correctness on
 // mainnet we'd need a Redis lock or move to a dedicated tx relayer.
-// For Sepolia + WC scale it's enough.
+// For testnet + early-scale it's enough.
 
 let _adminTxQueue: Promise<unknown> = Promise.resolve()
 let _adminTxInflight = 0
@@ -99,8 +104,8 @@ export function getAdminWalletClient() {
   if (!account) return null
   return createWalletClient({
     account,
-    chain: BASE_SEPOLIA,
-    transport: http(process.env.BASE_SEPOLIA_RPC_URL),
+    chain: ACTIVE_CHAIN,
+    transport: http(process.env.RPC_URL),
   })
 }
 
@@ -112,8 +117,8 @@ export function getAdminAddress(): string | null {
 
 export function getPublicClient() {
   return createPublicClient({
-    chain: BASE_SEPOLIA,
-    transport: http(process.env.BASE_SEPOLIA_RPC_URL),
+    chain: ACTIVE_CHAIN,
+    transport: http(process.env.RPC_URL),
   })
 }
 
@@ -122,8 +127,7 @@ export function getPublicClient() {
 // Existing callers import from "@/lib/chain" directly — keep that
 // working without sweeping every import site by re-exporting here.
 
-export { mintMockUsdc, transferMockUsdc } from "./chain-usdc"
-export { transferCard, mintCardToUser, mintCardsForUser, transferCardsBatch } from "./chain-cards"
+export { mintCardToUser, mintCardsForUser } from "./chain-cards"
 export {
   simulateClaim,
   settleRewardsCycle,

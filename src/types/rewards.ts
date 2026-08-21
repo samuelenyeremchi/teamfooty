@@ -20,7 +20,7 @@ export interface UiReward {
   tournamentId: string
   /**
    * The competition this reward came from — drives the wax-seal
-   * badge label (e.g. "V's P" for Vicente's Patience). Null on
+   * badge label (e.g. "P's M" for Pep's Madness). Null on
    * legacy tournament-level rewards from before per-comp settlement;
    * renderers fall back to a generic tournament prefix.
    */

@@ -28,7 +28,7 @@ import { logger } from "@/lib/logger"
 //     identifiers, not user-meaningful and risky to surface
 //   - other users' rows (counter-parties on trades / barters surface
 //     by display name only, never by privy_id or wallet)
-//   - on-chain mint history — already permanent on Base, queryable by
+//   - on-chain mint history — already permanent on-chain, queryable by
 //     anyone via the contract address
 //
 // Rate-limit: 'mutation' (60/min) — generous since clicking 'export'

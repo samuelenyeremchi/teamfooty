@@ -15,30 +15,30 @@ type Step = {
 const steps: Step[] = [
   {
     number: "01",
-    title: "Claim your free pack",
+    title: "Buy a Starter Pack",
     description:
-      "Sign up and get 11 random player cards instantly — plus a $TF starter grant for your first sign-in. One free starter pack per user.",
+      "Buy a Starter Pack for 5 USDG and get 11 player cards covering every position — enough to field a full squad immediately. One per account.",
     Icon: Package,
   },
   {
     number: "02",
     title: "Six competitions, one squad",
     description:
-      "Same players work in different competitions. Your striker in Vicente's Patience can still be fielded in Cristiano's Verdict. It's up to you to select the best men for the job.",
+      "Same players work in different competitions. Your striker in Pep's Madness can still be fielded in Cristiano's Verdict. It's up to you to select the best men for the job.",
     Icon: Users,
   },
   {
     number: "03",
     title: "Trade for fit",
     description:
-      "Buy, sell, barter — one marketplace serves all six competitions. 5% fee on cash trades feeds each comp's $TF rewards pool. Barter is zero-fee.",
+      "Buy, sell, barter — one marketplace serves all six competitions. 10% fee on cash trades, of which 90% feeds the rewards pool. Barter is zero-fee.",
     Icon: Repeat,
   },
   {
     number: "04",
-    title: "Earn $TF, win cards",
+    title: "Win USDG and cards",
     description:
-      "Top finishers in each comp split the season $TF rewards pool plus exclusive non-tradable cards. $TF buys packs, Forge tickets, and tournament entries. Cards you don't want sell on the open marketplace — that's your cash exit.",
+      "Top finishers in each competition split that comp's USDG rewards pool, funded by marketplace fees all season. Cards you don't want sell on the open marketplace at whatever the market will pay.",
     Icon: Trophy,
   },
 ]

@@ -1,25 +1,59 @@
+// Pack generation.
+//
+// One generator, three SKUs. What differs between them is captured in
+// `PackSku` (size, price, candidate pool) plus the composition rules
+// below — not in three near-identical functions.
+//
+// ── The pool is an argument, not a module constant ──
+//
+// Players are released in waves rather than all at once: the season
+// opens with a limited pool and Transfer Boosters bring the rest into
+// circulation over time. So "which players can this pack contain" is
+// runtime state.
+//
+// The previous version built its rank pools once at module load from
+// ALL_PLAYERS, which cannot express that. Instead the caller passes
+// the candidate players in, and this file stays a pure function —
+// no DB reads, no chain reads, fully testable. Resolving "what is
+// released right now" belongs to the caller.
+//
+// ── Composition ──
+//
+// Every pack guarantees one of each position (GK/DEF/MID/FWD), then
+// fills remaining slots by rank-weighted roll. Packs of 5+ additionally
+// rebalance toward a fieldable formation (≥3 DEF, ≥3 MID) so a first
+// pack can put out a valid XI without immediate trading.
+//
+// The 4-card Transfer Booster lands exactly on the four positional
+// guarantees, so its composition is deterministic — only rank rolls.
+// That is why it is four cards and not three.
+
 import { type Player, type PlayerRank, type Position, type PlayerCard, type Pack } from "@/types"
-import { ALL_PLAYERS } from "@/data/players"
+import { CLASS_PULL_RATE, RANKS, type PackSku } from "./packs"
 
-// Pack generation algorithm — V2 with correct pull rates
-// Pull rates per card: WC 2%, Elite 8%, First Team 25%, Squad Player 65%
-// Guarantees: 1 GK, 1 DEF, 1 MID, 1 FWD minimum
-// Constraints: max 2 per nationality, max 2 GK, no duplicate players
+/** Max copies of one club's players in a single pack. Replaces the
+ *  WC-era max-2-per-nationality rule: in club football the equivalent
+ *  concentration risk is opening a pack that is half one squad. */
+const MAX_PER_CLUB = 2
 
-const PULL_RATES: { rank: PlayerRank; weight: number }[] = [
-  { rank: "world-class", weight: 2 },
-  { rank: "elite", weight: 8 },
-  { rank: "first-team", weight: 25 },
-  { rank: "squad-player", weight: 65 },
-]
+/** Max goalkeepers per pack. Two is already one more than any
+ *  formation needs. */
+const MAX_GK = 2
 
-// Build rank pools once at module load
-const RANK_POOLS: Record<PlayerRank, Player[]> = {
-  "world-class": ALL_PLAYERS.filter((p) => p.rank === "world-class"),
-  "elite": ALL_PLAYERS.filter((p) => p.rank === "elite"),
-  "first-team": ALL_PLAYERS.filter((p) => p.rank === "first-team"),
-  "squad-player": ALL_PLAYERS.filter((p) => p.rank === "squad-player"),
+/** Packs at least this size get formation rebalancing. Below it there
+ *  aren't enough slots for ≥3 DEF and ≥3 MID to be meaningful. */
+const REBALANCE_MIN_CARDS = 5
+
+const GUARANTEED_POSITIONS: Position[] = ["GK", "DEF", "MID", "FWD"]
+
+export interface GeneratePackOptions {
+  /** Candidate players for this pack — the released pool, already
+   *  filtered to the SKU's scope (e.g. UCL clubs for the UCL Pack)
+   *  and with sold-out players removed. */
+  pool: Player[]
 }
+
+// ── Randomness helpers ──
 
 function weightedRandom<T>(items: T[], weights: number[]): T {
   const totalWeight = weights.reduce((sum, w) => sum + w, 0)
@@ -41,39 +75,71 @@ function shuffleArray<T>(arr: T[]): T[] {
 }
 
 function rollRank(): PlayerRank {
-  return weightedRandom(
-    PULL_RATES.map((r) => r.rank),
-    PULL_RATES.map((r) => r.weight)
-  )
+  return weightedRandom(RANKS, RANKS.map((r) => CLASS_PULL_RATE[r]))
 }
 
+// ── Constraints ──
+
 interface PackConstraints {
-  nationalityCounts: Record<string, number>
+  clubCounts: Record<string, number>
   positionCounts: Record<Position, number>
   rankCounts: Record<PlayerRank, number>
   selectedPlayerIds: Set<string>
 }
 
+function newConstraints(): PackConstraints {
+  return {
+    clubCounts: {},
+    positionCounts: { GK: 0, DEF: 0, MID: 0, FWD: 0 },
+    rankCounts: { "world-class": 0, "elite": 0, "first-team": 0, "squad-player": 0 },
+    selectedPlayerIds: new Set(),
+  }
+}
+
+/** Club key for concentration limits. Players without a clubId fall
+ *  back to nationality so the limit still bites during the pre-ingest
+ *  window when clubId isn't populated — better an approximate limit
+ *  than none. */
+function clubKey(player: Player): string {
+  return player.clubId ?? player.nationalityCode
+}
+
 function canAddPlayer(player: Player, constraints: PackConstraints): boolean {
-  if ((constraints.nationalityCounts[player.nationalityCode] || 0) >= 2) return false
-  if (player.position === "GK" && (constraints.positionCounts["GK"] || 0) >= 2) return false
   if (constraints.selectedPlayerIds.has(player.id)) return false
+  if ((constraints.clubCounts[clubKey(player)] ?? 0) >= MAX_PER_CLUB) return false
+  if (player.position === "GK" && constraints.positionCounts.GK >= MAX_GK) return false
   return true
 }
 
 function addToConstraints(player: Player, constraints: PackConstraints): void {
-  constraints.nationalityCounts[player.nationalityCode] = (constraints.nationalityCounts[player.nationalityCode] || 0) + 1
-  constraints.positionCounts[player.position] = (constraints.positionCounts[player.position] || 0) + 1
-  constraints.rankCounts[player.rank] = (constraints.rankCounts[player.rank] || 0) + 1
+  const key = clubKey(player)
+  constraints.clubCounts[key] = (constraints.clubCounts[key] ?? 0) + 1
+  constraints.positionCounts[player.position]++
+  constraints.rankCounts[player.rank]++
   constraints.selectedPlayerIds.add(player.id)
 }
 
+// ── Selection ──
+
+type RankPools = Record<PlayerRank, Player[]>
+
+function buildRankPools(pool: Player[]): RankPools {
+  const pools: RankPools = {
+    "world-class": [],
+    "elite": [],
+    "first-team": [],
+    "squad-player": [],
+  }
+  for (const p of pool) pools[p.rank]?.push(p)
+  return pools
+}
+
 function pickFromPool(
-  pool: Player[],
+  candidates: Player[],
   position: Position | null,
-  constraints: PackConstraints
+  constraints: PackConstraints,
 ): Player | null {
-  const eligible = pool.filter((p) => {
+  const eligible = candidates.filter((p) => {
     if (position && p.position !== position) return false
     return canAddPlayer(p, constraints)
   })
@@ -81,106 +147,107 @@ function pickFromPool(
   return eligible[Math.floor(Math.random() * eligible.length)]
 }
 
-// Try to pick a player of a given rank and position, falling back through ranks
+// Pick a player of the rolled rank, falling back through other ranks
+// if that one can't be satisfied.
+//
+// ⚠ Fallback makes realised pull rates diverge from advertised ones
+// whenever a rank is exhausted — and with hard per-card supply caps,
+// exhaustion is expected rather than hypothetical. World Class runs dry
+// first. Surfacing live remaining-supply per class in the UI, rather
+// than a static rate card, is the honest answer; see
+// docs/REBUILD_S2627.md. Falling back downward (cheapest first) at
+// least means exhaustion never inflates what a pack is worth.
 function pickPlayerWithFallback(
+  pools: RankPools,
   rank: PlayerRank,
   position: Position | null,
-  constraints: PackConstraints
+  constraints: PackConstraints,
 ): Player | null {
-  // Try the rolled rank first
-  const player = pickFromPool(RANK_POOLS[rank], position, constraints)
-  if (player) return player
+  const direct = pickFromPool(pools[rank], position, constraints)
+  if (direct) return direct
 
-  // Fallback: try other ranks (prefer lower ranks to not inflate value)
   const fallbackOrder: PlayerRank[] = ["squad-player", "first-team", "elite", "world-class"]
   for (const fbRank of fallbackOrder) {
     if (fbRank === rank) continue
-    const fb = pickFromPool(RANK_POOLS[fbRank], position, constraints)
+    const fb = pickFromPool(pools[fbRank], position, constraints)
     if (fb) return fb
   }
   return null
 }
 
-export function generatePack(userId: string, _totalPacksClaimed: number = 0): Pack {
-  const constraints: PackConstraints = {
-    nationalityCounts: {},
-    positionCounts: { GK: 0, DEF: 0, MID: 0, FWD: 0 },
-    rankCounts: { "world-class": 0, "elite": 0, "first-team": 0, "squad-player": 0 },
-    selectedPlayerIds: new Set(),
+/** Swap a non-essential card for one at `position`, keeping the same
+ *  rank so rebalancing never changes a pack's value. Returns false if
+ *  no swap was possible. */
+function rebalanceToward(
+  position: Position,
+  minimum: number,
+  selected: Player[],
+  pools: RankPools,
+  constraints: PackConstraints,
+): void {
+  const count = () => selected.filter((p) => p.position === position).length
+
+  while (count() < minimum) {
+    // Only take from a position that has slack — never strip the GK,
+    // and never drop another position below its own floor.
+    const swapIdx = selected.findIndex((p) => {
+      if (p.position === "GK" || p.position === position) return false
+      const others = selected.filter((s) => s.position === p.position).length
+      return others > (p.position === "DEF" || p.position === "MID" ? minimum : 1)
+    })
+    if (swapIdx < 0) return
+
+    const outgoing = selected[swapIdx]
+    const replacement = pickFromPool(pools[outgoing.rank], position, constraints)
+    if (!replacement) return
+
+    constraints.selectedPlayerIds.delete(outgoing.id)
+    const key = clubKey(outgoing)
+    constraints.clubCounts[key] = Math.max(0, (constraints.clubCounts[key] ?? 1) - 1)
+    constraints.positionCounts[outgoing.position]--
+    constraints.rankCounts[outgoing.rank]--
+
+    selected[swapIdx] = replacement
+    addToConstraints(replacement, constraints)
   }
+}
 
-  const selectedPlayers: Player[] = []
+// ── Entry point ──
 
-  // Step 1: Guarantee positional minimums (1 GK, 1 DEF, 1 MID, 1 FWD)
-  // Each guaranteed slot still rolls rank by pull rates
-  const guaranteedPositions: Position[] = ["GK", "DEF", "MID", "FWD"]
-  for (const pos of guaranteedPositions) {
-    const rank = rollRank()
-    const player = pickPlayerWithFallback(rank, pos, constraints)
+export function generatePack(
+  userId: string,
+  sku: PackSku,
+  options: GeneratePackOptions,
+): Pack {
+  const pools = buildRankPools(options.pool)
+  const constraints = newConstraints()
+  const selected: Player[] = []
+
+  // 1. Positional guarantees — one of each, rank still rolled.
+  for (const position of GUARANTEED_POSITIONS) {
+    if (selected.length >= sku.cards) break
+    const player = pickPlayerWithFallback(pools, rollRank(), position, constraints)
     if (player) {
-      selectedPlayers.push(player)
+      selected.push(player)
       addToConstraints(player, constraints)
     }
   }
 
-  // Step 2: Fill remaining slots (up to 11 total) with rank-weighted random picks
-  while (selectedPlayers.length < 11) {
-    const rank = rollRank()
-    const player = pickPlayerWithFallback(rank, null, constraints)
-    if (player) {
-      selectedPlayers.push(player)
-      addToConstraints(player, constraints)
-    } else {
-      break // no eligible players left (shouldn't happen with 170 players)
-    }
+  // 2. Fill the rest by rank-weighted roll, any position.
+  while (selected.length < sku.cards) {
+    const player = pickPlayerWithFallback(pools, rollRank(), null, constraints)
+    if (!player) break // pool exhausted — ship a short pack rather than loop
+    selected.push(player)
+    addToConstraints(player, constraints)
   }
 
-  // Step 3: Formation rebalancing — ensure enough DEF and MID for 1-3-3-1
-  const posCount = { GK: 0, DEF: 0, MID: 0, FWD: 0 }
-  selectedPlayers.forEach((p) => posCount[p.position]++)
-
-  // Need at least 3 DEF
-  while (posCount.DEF < 3) {
-    const swapIdx = selectedPlayers.findIndex(
-      (p) => p.position !== "GK" && p.position !== "DEF" &&
-        posCount[p.position] > (p.position === "MID" ? 3 : 1)
-    )
-    if (swapIdx < 0) break
-    const replacement = pickFromPool(
-      RANK_POOLS[selectedPlayers[swapIdx].rank] || ALL_PLAYERS.filter((p) => p.rank === selectedPlayers[swapIdx].rank),
-      "DEF",
-      constraints
-    )
-    if (!replacement) break
-    posCount[selectedPlayers[swapIdx].position]--
-    constraints.selectedPlayerIds.delete(selectedPlayers[swapIdx].id)
-    selectedPlayers[swapIdx] = replacement
-    addToConstraints(replacement, constraints)
-    posCount.DEF++
+  // 3. Formation feasibility, for packs big enough to field an XI.
+  if (sku.cards >= REBALANCE_MIN_CARDS) {
+    rebalanceToward("DEF", 3, selected, pools, constraints)
+    rebalanceToward("MID", 3, selected, pools, constraints)
   }
 
-  // Need at least 3 MID
-  while (posCount.MID < 3) {
-    const swapIdx = selectedPlayers.findIndex(
-      (p) => p.position !== "GK" && p.position !== "MID" &&
-        posCount[p.position] > (p.position === "DEF" ? 3 : 1)
-    )
-    if (swapIdx < 0) break
-    const replacement = pickFromPool(
-      RANK_POOLS[selectedPlayers[swapIdx].rank] || ALL_PLAYERS.filter((p) => p.rank === selectedPlayers[swapIdx].rank),
-      "MID",
-      constraints
-    )
-    if (!replacement) break
-    posCount[selectedPlayers[swapIdx].position]--
-    constraints.selectedPlayerIds.delete(selectedPlayers[swapIdx].id)
-    selectedPlayers[swapIdx] = replacement
-    addToConstraints(replacement, constraints)
-    posCount.MID++
-  }
-
-  // Convert to PlayerCards
-  const cards: PlayerCard[] = shuffleArray(selectedPlayers).map((player) => ({
+  const cards: PlayerCard[] = shuffleArray(selected).map((player) => ({
     id: `card-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
     playerId: player.id,
     player,
@@ -199,13 +266,13 @@ export function generatePack(userId: string, _totalPacksClaimed: number = 0): Pa
   }
 }
 
-export function calculatePackValue(pack: Pack): { worldClassCount: number; eliteCount: number; firstTeamCount: number; squadPlayerCount: number } {
-  let worldClassCount = 0, eliteCount = 0, firstTeamCount = 0, squadPlayerCount = 0
-  pack.cards.forEach((card) => {
-    if (card.player.rank === "world-class") worldClassCount++
-    else if (card.player.rank === "elite") eliteCount++
-    else if (card.player.rank === "first-team") firstTeamCount++
-    else squadPlayerCount++
-  })
-  return { worldClassCount, eliteCount, firstTeamCount, squadPlayerCount }
+export function calculatePackValue(pack: Pack): Record<PlayerRank, number> {
+  const counts: Record<PlayerRank, number> = {
+    "world-class": 0,
+    "elite": 0,
+    "first-team": 0,
+    "squad-player": 0,
+  }
+  for (const card of pack.cards) counts[card.player.rank]++
+  return counts
 }

@@ -2,7 +2,7 @@
 
 // Stat-comp picker — the team-page UI for the 5 active stat comps.
 //
-// Lineup shape varies per comp (3+2 vs 2+1 for Thibaut's). Vicente's
+// Lineup shape varies per comp (3+2 vs 2+1 for Thibaut's). Pep's
 // is NOT rendered here — that comp keeps the existing TeamBuilder
 // component, which has formation logic + captain pick + 1-3-3-1 pitch.
 //
@@ -216,10 +216,10 @@ export function StatCompPicker({ comp, roundId, lockAt }: StatCompPickerProps) {
     <div className="px-5 md:px-10 pt-2 pb-16 space-y-6">
       {/* Lineup — green pitch with mowed-turf stripes; jersey
           silhouettes for empty slots. Same visual language as
-          Vicente's pitch so stat comps feel like fielding a team
+          Pep's pitch so stat comps feel like fielding a team
           rather than picking from a list. Lineup Fill toggle sits
           top-right ABOVE the lineup box, mirroring its placement on
-          Vicente's pitch (top-left there, top-right here per spec). */}
+          Pep's pitch (top-left there, top-right here per spec). */}
       <section>
         <div className="flex items-end justify-between mb-2.5">
           <div className="eyebrow">Lineup</div>
@@ -257,7 +257,7 @@ export function StatCompPicker({ comp, roundId, lockAt }: StatCompPickerProps) {
           />
           <div className="pitch-stripes absolute inset-0 opacity-50" aria-hidden />
           {/* Center-circle accent — same broadcast vocabulary as
-              the Vicente's pitch. */}
+              the Pep's pitch. */}
           <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 flex justify-center pointer-events-none" aria-hidden>
             <div className="w-32 h-32 rounded-full border border-white/10" />
           </div>
@@ -294,7 +294,7 @@ export function StatCompPicker({ comp, roundId, lockAt }: StatCompPickerProps) {
       </section>
 
       {/* Bench — sits below the pitch per spec. Same footprint as
-          Vicente's bench (w-24 dashed boxes with "Bench N" labels;
+          Pep's bench (w-24 dashed boxes with "Bench N" labels;
           no jersey silhouette). */}
       <section>
         <div className="eyebrow mb-2.5">Bench</div>

@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
   //   * id matches (rewardId)
   //   * the row belongs to the authenticated user
   //   * it's still queued (idempotency / replay protection)
-  //   * it's a pack-style reward, not a USDC distribution (those
+  //   * it's a pack-style reward, not a USDG distribution (those
   //     flow through /api/admin/payout, not this endpoint)
   const nowIso = new Date().toISOString()
   const { data: updated, error: updErr } = await db
@@ -133,7 +133,7 @@ export async function POST(req: NextRequest) {
 
   if (!updated) {
     // No matching queued row — either the id is wrong, belongs to
-    // someone else, was already delivered, or is a USDC type. All
+    // someone else, was already delivered, or is a USDG type. All
     // three are indistinguishable to the client by design; we don't
     // leak which row exists.
     return NextResponse.json(

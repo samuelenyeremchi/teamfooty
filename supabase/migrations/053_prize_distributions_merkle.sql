@@ -10,7 +10,7 @@
 --   * cycle_id_bytes32   — the on-chain cycle key (e.g.
 --                          keccak256("wc2026")). Stored hex with 0x
 --                          prefix; the pool contract reads bytes32.
---   * comp_id_bytes32    — keccak256("wc2026-vicentes") etc.
+--   * comp_id_bytes32    — keccak256("s2627-peps") etc.
 --   * cumulative_usdc    — full lifetime entitlement for this user
 --                          under the active root. Diff-claim semantics
 --                          mean an amended root with a higher value
@@ -80,7 +80,7 @@ END $$;
 COMMENT ON COLUMN prize_distributions.cycle_id_bytes32 IS
   'On-chain bytes32 cycle key passed to pool.claim() — e.g. keccak256("wc2026") as 0x-hex.';
 COMMENT ON COLUMN prize_distributions.comp_id_bytes32 IS
-  'On-chain bytes32 comp key — e.g. keccak256("wc2026-vicentes") as 0x-hex.';
+  'On-chain bytes32 comp key — e.g. keccak256("s2627-peps") as 0x-hex.';
 COMMENT ON COLUMN prize_distributions.cumulative_usdc IS
   'Lifetime cumulative entitlement under the active merkle root. Diff-claim semantics in the contract: claim amount = cumulative - claimedByUser.';
 COMMENT ON COLUMN prize_distributions.merkle_proof IS

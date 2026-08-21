@@ -12,8 +12,8 @@
     "test:ui": "vitest --ui",
     "compile": "npx hardhat compile",
     "deploy:cards": "tsx scripts/deploy-cards.ts",
-    "deploy:prize-pool": "tsx scripts/deploy-prize-pool.ts",
     "deploy:rewards-pool": "tsx scripts/deploy-rewards-pool.ts",
+    "deploy:market": "tsx scripts/deploy-market.ts",
     "scrape:wc-squads": "tsx scripts/scrape-wc-squads.ts",
     "map:api-football-ids": "tsx scripts/build-api-football-id-map.ts",
     "lookup:api-football-team-ids": "tsx scripts/lookup-api-football-team-ids.ts",
@@ -22,7 +22,8 @@
     "override:stars": "tsx scripts/apply-star-overrides.ts",
     "enrich:sofifa-browser": "tsx scripts/enrich-from-sofifa-browser.ts",
     "enrich:fc26": "tsx scripts/enrich-from-fc26-csv.ts",
-    "smoke:api-football-ratings": "tsx scripts/smoke-test-api-football-ratings.ts"
+    "smoke:api-football-ratings": "tsx scripts/smoke-test-api-football-ratings.ts",
+    "model:economy": "tsx scripts/model-economy.ts"
   },
   "dependencies": {
     "@privy-io/react-auth": "^3.18.0",

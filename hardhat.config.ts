@@ -14,9 +14,9 @@ const config: HardhatUserConfig = {
       // handle, and the Yul IR pipeline doesn't hit that ceiling.
       // Slightly slower compile, identical runtime semantics. Note:
       // toggling this changes bytecode output for ALL contracts in
-      // this repo, so re-verifying on Basescan post-flip is required
-      // for already-deployed contracts (Cards, MockUSDC, etc.) if
-      // you ever re-deploy them.
+      // this repo, so re-verifying on the explorer post-flip is
+      // required for already-deployed contracts if you ever
+      // re-deploy them.
       viaIR: true,
     },
   },

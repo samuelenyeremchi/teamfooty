@@ -46,7 +46,7 @@ import { PRACTICE_T1_SCHEDULE, fifaToDisplayName, type MatchdayConfig } from "@/
 import { fifaToIso } from "@/lib/fifa-codes"
 import { applyPracticeInjuries } from "@/lib/practice-injuries"
 import { logger } from "@/lib/logger"
-import { WORLD_CUP_START } from "@/lib/utils"
+import { SEASON_START } from "@/lib/utils"
 
 export const maxDuration = 60
 
@@ -158,11 +158,11 @@ export async function GET(req: NextRequest) {
   // live API-Football provider takes over; practice cron must not
   // continue writing synthetic rows under matchday 1-9 that would
   // collide with real matchday 1-9 fixtures.
-  if (Date.now() >= WORLD_CUP_START.getTime()) {
+  if (Date.now() >= SEASON_START.getTime()) {
     return NextResponse.json({
       status: "halted",
       reason: "WC '26 has started — practice cron is date-gated",
-      wcStartIso: WORLD_CUP_START.toISOString(),
+      wcStartIso: SEASON_START.toISOString(),
     })
   }
 

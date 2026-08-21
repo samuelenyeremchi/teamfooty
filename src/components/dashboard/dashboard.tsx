@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import { usePrizePool } from "@/lib/use-prize-pool"
 import { ALL_PLAYERS } from "@/data/players"
-import { WORLD_CUP_START, getCountdown } from "@/lib/utils"
+import { SEASON_START, getCountdown } from "@/lib/utils"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TodoBar } from "@/components/dashboard/todo-bar"
 import { HotNewsCarousel } from "@/components/dashboard/hot-news-carousel"
@@ -71,10 +71,10 @@ export function Dashboard() {
   const [selectedCard, setSelectedCard] = useState<PlayerCard | null>(null)
   const [openingCard, setOpeningCard] = useState<string | null>(null)
   // Top Rated axis (8 stats, design spec round 2 §5). Default Points
-  // (Vicente's). Switching axes changes the ranking + sub-sentence;
+  // (Pep's). Switching axes changes the ranking + sub-sentence;
   // pre-tournament data falls back to position-affinity × rating.
   const [topRatedAxis, setTopRatedAxis] = useState<TopRatedAxis>("goals")
-  // Comp scope for the Wunderkinds rail. Default Vicente's; toggling
+  // Comp scope for the Wunderkinds rail. Default Pep's; toggling
   // changes which comp's top managers display (and where "View all"
   // routes). Backend support for per-comp manager queries lives in a
   // follow-up — for now the dropdown updates state, scopes the link.
@@ -154,7 +154,7 @@ export function Dashboard() {
   type SquadRec = Record<string, string | null | unknown>
   const squadRec = squad as SquadRec
   const startersAssigned = starterSlots.filter((s) => squadRec[s] != null).length
-  const countdown = getCountdown(WORLD_CUP_START)
+  const countdown = getCountdown(SEASON_START)
 
   useEffect(() => {
     let cancelled = false
@@ -305,7 +305,7 @@ export function Dashboard() {
             <span className="text-primary">M</span>
           </div>
           <div className="mono uppercase text-muted mt-1.5" style={{ fontSize: 10, letterSpacing: "0.14em" }}>
-            Jun 11 · 2026 · World Cup opens
+            2026/27 season opens
           </div>
         </div>
       </div>
@@ -318,12 +318,12 @@ export function Dashboard() {
       {/* Comps carousel — full-bleed across the viewport, unrounded.
           v5 hero scoreboard: per-comp accent stripe on the left edge,
           live-pulse round dot, comp name lit in the comp colour, and
-          a 3-col bottom row for Vicente's that surfaces Squad Str
+          a 3-col bottom row for Pep's that surfaces Squad Str
           alongside Your Pts + Rank. Drops Best Performance and View
           All per the post-pivot spec. */}
       <CompetitionsCarousel />
 
-      {/* Daily streak chip — primary $TF earn surface. Sits above the
+      {/* Daily streak chip — primary points earn surface. Sits above the
           one-thing chip so the claim CTA is the first thing the user
           sees on returning. Hides for signed-out users and shrinks
           to a passive pill on days the user has already claimed. */}
@@ -382,7 +382,7 @@ export function Dashboard() {
                     // works if the endpoint fails — but in practice the
                     // empty-state branch covers pre-tournament.
                     const player = "player" in entry ? entry.player : entry
-                    const points = "points" in entry ? entry.points : Math.round(player.rating / 9)
+                    const points = "points" in entry ? entry.points : 0
                     return (
                       <button
                         key={player.id}

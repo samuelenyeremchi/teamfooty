@@ -1,4 +1,4 @@
-// Payout worker — drains queued mock-USDC settlements via on-chain
+// Payout worker — drains queued USDG settlements via on-chain
 // merkle claims against TeamFootyRewardsPool.
 //
 // Reads prize_distributions rows where reward_type='usdc' AND

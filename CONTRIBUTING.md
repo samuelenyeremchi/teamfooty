@@ -4,7 +4,7 @@ These are the conventions the codebase has settled on. Following them keeps PRs 
 
 ## Branching
 
-- Branch off `deployprizepool` (current integration branch) unless told otherwise.
+- Branch off `main` unless told otherwise.
 - Naming: `<author>/<topic>`.
 - One feature per branch. Don't pile unrelated cleanups onto a feature branch — open a separate `chore:` PR.
 

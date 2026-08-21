@@ -38,7 +38,7 @@ import { FootballPitchIcon } from "./icons/football-pitch"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
-import { formatTf } from "@/lib/tf-display"
+import { formatPoints } from "@/lib/points-display"
 import { Button } from "./button"
 import { ThemeToggle } from "./theme-toggle"
 import { UserAvatar } from "./user-avatar"
@@ -113,13 +113,13 @@ function SidebarBody({ surface }: SidebarBodyProps) {
   const { isAuthenticated, displayName, login, logout } = useAuth()
   const avatarUrl = useAppStore((s) => s.avatarUrl)
   const userId = useAppStore((s) => s.userId)
-  const tfBalance = useAppStore((s) => s.tfBalance)
+  const pointsBalance = useAppStore((s) => s.pointsBalance)
 
   return (
     <>
       {isAuthenticated && (
         // Avatar + display name row doubles as a "go to profile" link
-        // (Twitter/X-style header tap). Single $TF readout on the
+        // (Twitter/X-style header tap). Single points readout on the
         // right — the sidebar is the at-a-glance "is my account
         // alive?" surface, and the closed-loop currency is the
         // primary signal there. Card portfolio + cash live on the
@@ -136,7 +136,7 @@ function SidebarBody({ surface }: SidebarBodyProps) {
             </span>
           </GuardedLink>
           <span className="mono tab text-[13px] text-primary shrink-0">
-            {tfBalance != null ? formatTf(tfBalance, { compact: true }) : "—"}
+            {pointsBalance != null ? formatPoints(pointsBalance, { compact: true }) : "—"}
           </span>
         </div>
       )}

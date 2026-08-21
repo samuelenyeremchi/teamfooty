@@ -42,7 +42,7 @@ export default function PrivacyPage() {
         <Section id="who-we-are" title="Who we are">
           <p>
             TeamFooty (&quot;we&quot;, &quot;us&quot;) is a fantasy football game built around tradeable
-            player cards, operated for the duration of the FIFA World Cup 2026 and onward.
+            player cards, operated across the 2026/27 season and onward.
             Contact: <a href={`mailto:${CONTACT_EMAIL}`} className="text-foreground underline">{CONTACT_EMAIL}</a>.
           </p>
         </Section>
@@ -74,8 +74,8 @@ export default function PrivacyPage() {
               error reports.
             </li>
             <li>
-              <strong>On-chain records:</strong> when your cards mint on Base, your wallet
-              address and the card token IDs become public on the Base blockchain. We
+              <strong>On-chain records:</strong> when your cards mint on Robinhood Chain, your wallet
+              address and the card token IDs become public on Robinhood Chain. We
               cannot delete, edit, or hide those records — that&apos;s the nature of public
               ledgers.
             </li>
@@ -125,9 +125,9 @@ export default function PrivacyPage() {
 
         <Section id="on-chain" title="On-chain data is permanent">
           <p>
-            When you claim a pack, the matching ERC-1155 cards are minted on Base, with
+            When you buy a pack, the matching ERC-1155 cards are minted on Robinhood Chain, with
             your embedded wallet address as the recipient. That mint and any subsequent
-            trades are recorded permanently on the public Base blockchain. We can&apos;t
+            trades are recorded permanently on the public Robinhood Chain. We can&apos;t
             delete or edit those records, and they&apos;re visible to anyone using a block
             explorer. If you want a deeper level of privacy on-chain, do not use the
             marketplace.

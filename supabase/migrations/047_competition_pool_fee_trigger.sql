@@ -7,7 +7,7 @@
 --
 --   Total fee per trade: 6% of trade.price
 --     1.0% → platform_revenue                                (existing)
---     1.5% → wc2026-vicentes pool                            (this migration)
+--     1.5% → s2627-peps pool                            (this migration)
 --     0.5% × 5 → 5 active stat-comp pools                    (this migration)
 --     0.5% × 2 → platform_revenue (placeholder absorption)   (this migration)
 --
@@ -88,18 +88,18 @@ BEGIN
   UPDATE competition_prize_pools
      SET accrued_usdc = accrued_usdc + vicentes_share,
          updated_at = NOW()
-   WHERE competition_id = 'wc2026-vicentes';
+   WHERE competition_id = 's2627-peps';
 
   -- 5 active stat comps (NOT Juninho's / Sergio's — those accrue $0)
   UPDATE competition_prize_pools
      SET accrued_usdc = accrued_usdc + stat_share_each,
          updated_at = NOW()
    WHERE competition_id IN (
-     'wc2026-cristianos',
-     'wc2026-lionels',
-     'wc2026-lukas',
-     'wc2026-ngolos',
-     'wc2026-thibauts'
+     's2627-cristianos',
+     's2627-lionels',
+     's2627-lukas',
+     's2627-ngolos',
+     's2627-thibauts'
    );
 
   RETURN NEW;

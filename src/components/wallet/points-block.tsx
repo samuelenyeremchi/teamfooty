@@ -1,21 +1,21 @@
 "use client"
 
-// Profile-tab progression strip: $TF balance as the centerpiece +
-// streak + achievements count + season placement. The "what have
-// you earned" pane.
+// Profile-tab progression strip: points balance as the centerpiece +
+// streak + achievements count + season placement. The "what have you
+// earned" pane.
 //
-// $TF lives here (not on /cards) because it's the closed-loop
-// in-game currency — your progression unit, not your real-money
-// asset position. The split mirrors the regulatory shield: Cards
-// = tradeable property side; $TF + streak + achievements = closed-
-// loop progression side.
+// Points live here rather than on /cards because they're a
+// progression unit, not an asset position. Cards are the tradeable
+// property side; points, streak and achievements are the progression
+// side. Points accrue and never leave — there is no spend path — so
+// they belong next to the other things you accumulate by showing up.
 
 import { useEffect, useState } from "react"
 import { Flame, Award, Trophy } from "lucide-react"
 import Link from "next/link"
 import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
-import { formatTf } from "@/lib/tf-display"
+import { formatPoints } from "@/lib/points-display"
 import { cn } from "@/lib/utils"
 
 interface StreakState {
@@ -33,10 +33,10 @@ interface AchievementsResp {
   totalCount?: number
 }
 
-const STREAK_DENOMINATOR = 30 // matches STREAK_MAX_DAY in tf-display.ts
+const STREAK_DENOMINATOR = 30 // matches STREAK_MAX_DAY in points-display.ts
 
-export function TfBalanceBlock() {
-  const { userId, tfBalance } = useAppStore()
+export function PointsBlock() {
+  const { userId, pointsBalance } = useAppStore()
   const authFetch = useAuthFetch()
   const [streak, setStreak] = useState<StreakState | null>(null)
   const [unlockedCount, setUnlockedCount] = useState<number | null>(null)
@@ -48,7 +48,7 @@ export function TfBalanceBlock() {
     // authFetch (not plain fetch) — the streak endpoint is
     // auth-gated; plain fetch 401s in production and the cell
     // would render "Day undefined" off the error response.
-    authFetch(`/api/tf/streak?userId=${encodeURIComponent(userId)}`)
+    authFetch(`/api/points/streak?userId=${encodeURIComponent(userId)}`)
       .then((r) => r.json())
       .then((d: StreakState) => {
         // Defensive: only accept payloads that look like StreakState.
@@ -90,8 +90,8 @@ export function TfBalanceBlock() {
   return (
     <div className="grid grid-cols-3 gap-3 md:gap-6">
       <Cell
-        label="$TF Balance"
-        value={tfBalance != null ? formatTf(tfBalance, { compact: true }) : "—"}
+        label="Points"
+        value={pointsBalance != null ? formatPoints(pointsBalance, { compact: true }) : "—"}
         sub="In-game currency"
         accent
         href="/how-to-play"

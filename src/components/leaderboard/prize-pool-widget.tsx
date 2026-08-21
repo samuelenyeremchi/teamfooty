@@ -2,7 +2,7 @@
 
 // Per-competition rewards pool widget.
 //
-// Renders the comp's accrued $TF (5% USD marketplace fees × 777),
+// Renders the comp's accrued USDG (90% of marketplace fees),
 // paid-out total, and "Top N paid" derived from active-user count.
 // Used on /leaderboard and (optionally) on the team-page comp
 // summary card. Same component, two render sizes ("full" /
@@ -10,13 +10,12 @@
 //
 // Live-ish — reads from /api/competition-pool which serves the
 // trade-fee trigger's running total in USD. The widget converts to
-// $TF for display at the 777:1 peg. Polled on a 30s interval to
+// USDG for display. Polled on a 30s interval to
 // catch new accrual.
 
 import { useEffect, useState } from "react"
-import { SeasonZeroBadge } from "@/components/ui/season-zero-badge"
 import { cn } from "@/lib/utils"
-import { TF_PER_USD, formatTf } from "@/lib/tf-display"
+import { formatUsdg } from "@/lib/utils"
 
 interface PoolData {
   accruedUsdc: number
@@ -111,8 +110,8 @@ export function PrizePoolWidget({ compId, size = "full", initialData, className 
   }
 
   // Underlying field is USD accrued from 5% marketplace fees; convert
-  // to $TF for display at the closed-loop peg.
-  const accrued = formatTf(Math.floor(data.accruedUsdc * TF_PER_USD), { compact: true })
+  // as USDG — dollar-pegged, so no conversion step.
+  const accrued = formatUsdg(data.accruedUsdc, { compact: true })
   const placesLabel = data.placesPaid > 0
     ? `Top ${data.placesPaid.toLocaleString()} paid`
     : "Pool seeding"
@@ -160,10 +159,9 @@ export function PrizePoolWidget({ compId, size = "full", initialData, className 
             {accrued}
           </div>
           <div className="mt-2">
-            <SeasonZeroBadge size="xs" />
           </div>
           <p className="text-[11px] text-muted mt-2 leading-snug max-w-[42ch]">
-            Distributed at season-end as $TF + Forge tickets + packs to top finishers. $TF buys packs, Forge tickets, and tournament entries.
+            Distributed at season-end to top finishers in this competition, funded by 90% of every marketplace fee.
           </p>
         </div>
       </div>

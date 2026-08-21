@@ -13,6 +13,26 @@ export function formatCurrency(amount: number): string {
   }).format(amount)
 }
 
+/** Format a USDG amount. USDG is dollar-pegged, so this renders as a
+ *  dollar figure with the unit made explicit — users are paying in a
+ *  token, and hiding that behind a bare "$" would misrepresent what
+ *  leaves their wallet.
+ *
+ *  `compact` drops the cents for headline figures (pool totals,
+ *  leaderboard tiles) where two decimals are noise. */
+export function formatUsdg(amount: number, opts: { compact?: boolean } = {}): string {
+  const n = Number.isFinite(amount) ? amount : 0
+  if (opts.compact) {
+    if (Math.abs(n) >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M USDG`
+    if (Math.abs(n) >= 10_000) return `${(n / 1_000).toFixed(0)}k USDG`
+    return `${Math.round(n).toLocaleString()} USDG`
+  }
+  return `${n.toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} USDG`
+}
+
 /** Diacritic-insensitive lowercase fold for search queries + targets.
  *  Searching "Guler" should match "Güler", "Yildiz" should match
  *  "Yıldız", "Turkey" should match "Türkiye", "Vinicius" should match
@@ -92,43 +112,85 @@ export function formatRelativeExpiry(iso: string | null | undefined): string | n
   return `expires in ${mins}m`
 }
 
-// Opening match: Mexico v opponent at Estadio Azteca, Thursday June 11,
-// 2026 — 3:00pm ET (EDT, UTC-4) → 19:00 UTC.
-export const WORLD_CUP_START = new Date("2026-06-11T19:00:00Z")
+// Season start — first matchday of the 2026/27 top-5 league season.
+// Drives the landing/dashboard countdown. Placeholder date; set from
+// the real fixture list once the season calendar is ingested.
+export const SEASON_START = new Date("2026-08-14T18:00:00Z")
 
 // Game balance constants
-export const FAUCET_AMOUNT = 100 // $100 trading credit — one-time per user during onboarding
 export const MAX_CARDS_PER_USER = 30
 
-// Marketplace fee — 5% per cash trade. The entire 5% accrues to the
-// per-competition $TF rewards pool at the 777:1 USD→$TF rate (see
-// the /rules page). No portion is routed separately to a
-// "platform" wallet — keeping the operator out of pool-betting
-// territory requires the fee be earmarked entirely for the rewards
-// mechanism. Operator revenue is the fee itself, denominated in
-// USD, which then converts to closed-loop $TF for distribution.
+// ── Marketplace fee ──
 //
-// REWARDS_FEE_SHARE is left at 1.0 (100%) so settlement.ts paths
-// don't need to special-case "no platform leg" — keeping the
-// constant in place keeps the math obvious and reversible if we
-// ever want to split fees again.
-export const MARKETPLACE_FEE_RATE = 0.05
-export const REWARDS_FEE_SHARE  = 1
-
-// Leaderboard weighting — group stage vs knockout. WC has a single
-// settlement cycle at end-of-final; weights sum to 1.0 and apply to
-// every comp (Vicente's + 5 active stat comps).
-export const SCORING_WEIGHT_GROUP = 0.40
-export const SCORING_WEIGHT_KNOCKOUT = 0.60
+// 10% per trade, borne by the seller: the buyer pays the list price,
+// the seller receives 90%, and the fee is routed on out of the buyer's
+// payment.
+//
+// The fee splits 90/10 — 9% of trade value funds the rewards pool, 1%
+// is operator revenue. This replaced an earlier 5%-entirely-to-pool
+// split that existed to keep the operator clear of pool-betting
+// exposure under the $TF framing, not for any product reason.
+//
+// Worth revisiting if volume comes in thin: a 10% fee only out-earns a
+// 5% one if trading holds above half the volume it would otherwise
+// have had, and the category norm (Sorare, MFL, Top Shot) is 5%. Run
+// `npm run model:economy` for the sensitivity table.
+export const MARKETPLACE_FEE_RATE = 0.10
+/** Share of the fee routed to the rewards pool. Remainder → operator. */
+export const REWARDS_FEE_SHARE = 0.90
 
 export const CAPTAIN_MULTIPLIER = 1.5
 
-// WC2026 cycle + comp basis-point shares for settleCycle().
-//   sum(comp shares) + PLATFORM_OVERFLOW_BPS = 10_000 (100%)
-// Re-export so the admin settle endpoint and any UI projection use the
-// same source of truth as the on-chain call.
-export const WC2026_CYCLE_KEY = "wc2026"
-export const WC2026_VICENTES_BPS = 3000          // 1.5 / 5.0  → Vicente's Patience
-export const WC2026_STAT_COMP_BPS = 1000         // 0.5 / 5.0  → each of 5 active stat comps
-export const WC2026_PLATFORM_OVERFLOW_BPS = 2000 // 1.0 / 5.0  → Juninho's + Sergio's absorbed to platform during WC
+// ── Stage weighting ──
+//
+// The WC build had one global 40/60 group/knockout split because every
+// comp scored the same tournament. That doesn't survive the club
+// season: Pep's and the stat comps run over a ~38-matchday league with
+// no stage boundary at all, while Carlo's has a genuine two-phase
+// shape (UCL league phase → knockouts).
+//
+// So weighting is per-competition. Comps with a single stage get 1.0
+// on both terms, which makes the weighted score a plain sum — safer
+// than zeroing the unused term, since a stray knockout row would
+// silently vanish rather than being counted.
+export interface StageWeights {
+  /** Weight on regular / league-phase points. */
+  first: number
+  /** Weight on knockout points. Equal to `first` for single-stage comps. */
+  second: number
+}
+
+const FLAT: StageWeights = { first: 1, second: 1 }
+
+/** Two-phase comps only. Knockouts carry more than the league phase —
+ *  same 40/60 shape the WC build used, for the same reason. */
+const TWO_PHASE: StageWeights = { first: 0.40, second: 0.60 }
+
+const STAGE_WEIGHTS: Record<string, StageWeights> = {
+  "s2627-carlos": TWO_PHASE,
+}
+
+/** Stage weights for a competition. Single-stage (flat) is the default,
+ *  so a new comp behaves sanely without needing an entry here. */
+export function getStageWeights(compId: string): StageWeights {
+  return STAGE_WEIGHTS[compId] ?? FLAT
+}
+
+// ── Rewards-pool settlement shares ──
+//
+// Basis points per competition for settleCycle(). Must sum to 10_000.
+//
+// platformShareBps is 0: the operator takes its cut at trade time via
+// REWARDS_FEE_SHARE, so everything reaching the pool contract belongs
+// to players. Splitting again at settlement would double-charge.
+//
+// Pep's takes the largest share as the flagship — biggest player pool,
+// most entrants. Carlo's is smaller: UCL eligibility gates entry, so
+// fewer players compete for it. Stat comps split the remainder evenly.
+export const CYCLE_KEY = "s2627"
+export const PEPS_BPS = 3000            // Pep's Madness — top-5 league lineup comp
+export const CARLOS_BPS = 2000          // Carlo's Stoicism — UCL lineup comp
+export const STAT_COMP_BPS = 1250       // each of 4 active stat comps
+export const PLATFORM_OVERFLOW_BPS = 0  // operator cut happens at trade time
+
 // Rate limiting lives in src/lib/rate-limit.ts — per-preset limits there.

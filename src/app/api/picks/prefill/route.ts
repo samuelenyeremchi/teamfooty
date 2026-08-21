@@ -19,18 +19,17 @@ import type { PlayerCard } from "@/types"
 // (user_id, comp_id, round_id, slot). A re-run preserves any picks the
 // user has already customized. Safe to call multiple times.
 //
-// Vicente's is intentionally skipped — that comp is user-driven from
+// Pep's is intentionally skipped — that comp is user-driven from
 // pack-open onward.
 //
 // Body: { userId }
 // Response: { success: true, prefilled: { [compId]: count } }
 
 const STAT_COMPS = [
-  "wc2026-cristianos",
-  "wc2026-lionels",
-  "wc2026-sergios",
-  "wc2026-ngolos",
-  "wc2026-thibauts",
+  "s2627-cristianos",
+  "s2627-lionels",
+  "s2627-ngolos",
+  "s2627-thibauts",
 ] as const
 
 const SLOT_NAMES = ["pick_1", "pick_2", "pick_3"] as const
@@ -129,7 +128,7 @@ export async function POST(req: NextRequest) {
 
     const result = pickBestForComp(inventory, compId)
     if (!result) {
-      // Vicente's or placeholder — heuristic returns null. Should not
+      // Pep's or placeholder — heuristic returns null. Should not
       // happen for STAT_COMPS but defensive.
       prefilledCounts[compId] = 0
       continue

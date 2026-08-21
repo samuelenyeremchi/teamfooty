@@ -23,7 +23,7 @@ import { adminSettleSchema, parseBody } from "@/lib/api-schemas"
 //   - All comps:   { results: SettlementResult[] }
 //
 // The payouts written here go straight to prize_distributions with
-// status='queued'. The payout worker drains the queue via MockUSDC
+// status='queued'. The payout worker drains the queue via USDG
 // transfers. This endpoint does NOT push on-chain — clean separation
 // between "compute and queue" and "execute".
 

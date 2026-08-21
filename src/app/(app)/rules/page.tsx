@@ -2,15 +2,15 @@ import { cn } from "@/lib/utils"
 import { PageHeader } from "@/components/ui/page-header"
 import { PositionScoring } from "@/components/rules/position-scoring"
 
-// /rules — post-$TF-pivot reframe.
+// /rules — S26/27 rebuild reframe.
 //
 // Scope:
 //   - The Game (multi-use cards thesis, year-round + tournament play)
 //   - Six competitions (one section per comp + scoring table)
 //   - How it works (rounds, locks, pre-fill)
 //   - Cards & Packs
-//   - Payouts ($TF rewards pool, top-N curve, cards-as-cash-exit)
-//   - Marketplace (5% fee, all converts to $TF pool at 777:1)
+//   - Payouts (USDG rewards pool, top-N curve)
+//   - Marketplace (10% fee, split 90/10 pool/operator)
 //   - Burn / Combine / Replace (incl. Forge tickets)
 //
 // TOC sidebar (sticky desktop, collapsed dropdown mobile) per design
@@ -33,7 +33,7 @@ export default function RulesPage() {
       <PageHeader
         breadcrumb="How the game works"
         title="Rules & scoring"
-        subtitle="One pack, six competitions, $TF rewards + cards."
+        subtitle="One collection, six competitions, USDG rewards."
       />
 
       <div className="px-5 md:px-10 pt-5 md:pt-6 pb-16 max-w-6xl mx-auto md:flex md:gap-8">
@@ -73,38 +73,37 @@ export default function RulesPage() {
         {/* THE GAME ----------------------------------------------------- */}
         <Section id="the-game" title="The game">
           <p className="text-sm text-text-secondary leading-relaxed">
-            TeamFooty has six competitions running across the World Cup. One
-            free pack of 11 cards lets you compete in all of them. Each card
-            works in every competition — Mbappé can play in Vicente&apos;s
-            lineup, be used as a goalscorer for Cristiano&apos;s Verdict, an
-            assister for Lionel&apos;s Needle, or a card-magnet for
-            Sergio&apos;s Gamble.
+            TeamFooty runs six competitions across Europe&apos;s top five
+            leagues and the Champions League. One Starter Pack of 11 cards
+            lets you compete in all of them. Each card works in every
+            competition — Mbappé can anchor your Pep&apos;s lineup, be your
+            goalscorer in Cristiano&apos;s Verdict, your assister in
+            Lionel&apos;s Needle, and if his club is in Europe he plays in
+            Carlo&apos;s Stoicism too.
           </p>
           <Subhead>Multi-use cards</Subhead>
           <p className="text-sm text-text-secondary leading-relaxed">
             One inventory, six competitions. A busy GK on a mid-tier team can
             outscore a clean-sheet GK in Thibaut&apos;s Wall. A defender who
-            barely registers in Vicente&apos;s Patience can lead the board
-            in Sergio&apos;s Gamble if he picks up enough cards. Trade for
-            the players who fit how you want to win.
+            barely registers in Pep&apos;s Madness can lead the board in
+            Ngolo&apos;s Shield if he tackles enough. Trade for the players
+            who fit how you want to win.
           </p>
-          <Subhead>$TF rewards · year-round</Subhead>
+          <Subhead>USDG rewards · year-round</Subhead>
           <p className="text-sm text-text-secondary leading-relaxed">
-            Season rewards are paid in <strong>$TF</strong> — a closed-loop
-            in-game currency, plus <strong>Forge tickets</strong>,{" "}
-            <strong>packs</strong>, and exclusive non-tradable cards. $TF
-            buys packs, Forge tickets, and tournament entries in the in-app
-            Store; it never converts back to fiat. The cash exit is the
-            secondary <strong>marketplace</strong> — list your pack-pulled
-            cards there and other users buy them in USDC on Base. The
-            operator never pays cash for outcomes.
+            Season rewards are paid in <strong>USDG</strong>, funded by the
+            marketplace fee — 90% of every fee goes into the competition
+            pools. Top finishers in each comp split their pool at
+            season-end. Separately, your cards are yours: list them on the
+            <strong> marketplace</strong> and other players buy them in
+            USDG at whatever the market pays.
           </p>
         </Section>
 
         {/* COMPETITIONS ------------------------------------------------- */}
         <Section id="competitions" title="Competitions">
           <CompCard
-            name="Vicente's Patience"
+            name="Pep's Madness"
             kind="Lineup competition"
             blurb="Build a lineup. 8 starters + 3 bench. Captain earns 1.5×."
             position="Open · all positions"
@@ -154,6 +153,20 @@ export default function RulesPage() {
           </CompCard>
 
           <CompCard
+            name="Carlo's Stoicism"
+            kind="Lineup competition"
+            blurb="The same lineup format, played over the Champions League. You need an XI whose clubs are in Europe."
+            position="Open · all positions"
+            slots="8 starters + 3 bench"
+            captain={true}
+            rows={[
+              ["Same scoring as Pep's Madness", "—"],
+              ["League phase weighting", "40%"],
+              ["Knockout weighting", "60%"],
+            ]}
+          />
+
+          <CompCard
             name="Cristiano's Verdict"
             kind="Stat competition"
             blurb="Pick the goalscorers. Open-play goals score more than penalties."
@@ -174,18 +187,6 @@ export default function RulesPage() {
             rows={[
               ["Assist (any kind)", "+4"],
               ["Key pass", "+1"],
-            ]}
-          />
-
-          <CompCard
-            name="Sergio's Gamble"
-            kind="Stat competition"
-            blurb="Pick the card-magnet defenders. The price of playing on the edge."
-            position="Open · all positions"
-            slots="3 starters + 2 bench"
-            rows={[
-              ["Yellow card earned", "+2"],
-              ["Red card earned", "+5"],
             ]}
           />
 
@@ -240,7 +241,7 @@ export default function RulesPage() {
             Cristiano&apos;s, best assisters to Lionel&apos;s, etc. Customize
             anytime before the round-lock.
           </p>
-          <Subhead>Captain (Vicente&apos;s only)</Subhead>
+          <Subhead>Captain (lineup comps only)</Subhead>
           <p className="text-sm text-text-secondary leading-relaxed">
             Pick one starter as captain. Their points are multiplied by 1.5×.
             Stat competitions are captain-free.
@@ -250,10 +251,10 @@ export default function RulesPage() {
         {/* CARDS & PACKS ----------------------------------------------- */}
         <Section id="cards-packs" title="Cards &amp; packs">
           <div className="grid grid-cols-2 gap-3 text-sm mb-2">
-            <Stat label="Starter pack" value="11 cards · free, 1 per account" />
-            <Stat label="Booster packs" value="$9.99 / $49.99" />
-            <Stat label="Card cap" value="22 cards" />
-            <Stat label="Forge tickets" value="Wood 1,554 · Bronze 11,655 · Silver 77,700 $TF" />
+            <Stat label="Starter Pack" value="11 cards · 5 USDG · 1 per account" />
+            <Stat label="UCL Pack" value="11 UCL-club cards · 5 USDG · 1 per account" />
+            <Stat label="Transfer Booster" value="4 cards · 3 USDG · Thursdays, limited" />
+            <Stat label="Card cap" value="30 cards" />
           </div>
           <Subhead>Player ranks &amp; pull rates</Subhead>
           <div className="grid grid-cols-2 gap-2 text-sm">
@@ -268,17 +269,14 @@ export default function RulesPage() {
         <Section id="payouts" title="Rewards">
           <Subhead>End-of-season payout</Subhead>
           <p className="text-sm text-text-secondary leading-relaxed">
-            Rewards are paid out at the <strong>end of each season</strong>.
-            During tournament play (WC, UCL knockouts) performance is
-            weighted: <strong>40% group stage, 60% knockouts</strong>.
-            Rewards are denominated in <strong>$TF</strong> (in-game
-            currency) and accompanied by <strong>Forge tickets, packs,
-            and exclusive non-tradable cards</strong>. The operator never
-            pays cash for outcomes; you realise cash value by selling
-            pack-pulled and reward cards on the secondary marketplace.
+            Rewards are paid out at the <strong>end of each season</strong>
+            in <strong>USDG</strong>. League and stat competitions score
+            every matchday evenly. Carlo&apos;s Stoicism has two phases, so
+            it weights <strong>40% league phase, 60% knockouts</strong> —
+            the rounds that matter more count for more.
           </p>
 
-          <Subhead>How many places get paid (USDC)</Subhead>
+          <Subhead>How many places get paid</Subhead>
           <table className="w-full text-sm mt-1 border border-border-subtle rounded-md overflow-hidden">
             <thead className="bg-surface-elevated">
               <tr>
@@ -328,8 +326,9 @@ export default function RulesPage() {
             </thead>
             <tbody>
               {[
-                ["Total fee on cash trades", "5.0%"],
-                ["Allocated to $TF rewards pools (× 777)", "5.0%"],
+                ["Total fee on cash trades", "10.0%"],
+                ["To competition rewards pools", "9.0%"],
+                ["To TeamFooty", "1.0%"],
                 ["Barter (card-for-card) fee", "0%"],
               ].map(([a, b], i) => (
                 <tr key={i} className="border-t border-border-subtle">
@@ -340,7 +339,7 @@ export default function RulesPage() {
             </tbody>
           </table>
           <p className="text-sm text-text-secondary leading-relaxed mt-3">
-            The full 5% USD fee converts to $TF at the 777:1 rate and feeds the per-competition rewards pools. Platform revenue is the fee measured in USD; routing the entire conversion to the $TF pool is the structural distinction that keeps the operator out of pool-betting territory — TeamFooty never holds cash earmarked as prize money.
+            The fee is paid by the seller: list at 100 USDG and 90 lands in your wallet. Nine tenths of the fee splits across the six competition rewards pools; the remaining tenth is TeamFooty&apos;s revenue.
           </p>
           <p className="text-sm text-text-secondary leading-relaxed mt-3">
             <strong>Barters are zero-fee.</strong> Card-for-card trades pay
@@ -427,7 +426,7 @@ function CompCard({
   captain?: boolean
   rows: [string, string][]
   /** Optional content rendered below the universal scoring table — used
-   *  by Vicente's Patience to add the position-tabbed scoring without
+   *  by Pep's Madness to add the position-tabbed scoring without
    *  bloating every other comp card. */
   children?: React.ReactNode
 }) {

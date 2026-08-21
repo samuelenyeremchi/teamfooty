@@ -43,6 +43,7 @@ import { LockCountdown } from "@/components/team/lock-countdown"
 import { LockBanner, type LockBannerRound } from "@/components/ui/lock-banner"
 import { PackOpening } from "@/components/pack/pack-opening"
 import { generatePack } from "@/lib/pack-generator"
+import { PACK_SKUS } from "@/lib/packs"
 import { CompositeCardModal } from "@/components/ui/composite-card-modal"
 import { SettlementDetailModal, type SettlementDetail } from "@/components/profile/settlement-detail-modal"
 import { AgeGate } from "@/components/onboarding/age-gate"
@@ -887,7 +888,7 @@ function OnboardingGatesScreen() {
     setWelcomePreview({
       shouldShow: true,
       daysAway: 14,
-      displayName: "Vicente",
+      displayName: "Pep",
       items: [
         { id: "1", type: "settlement", title: "Group stage settled", message: "You earned $4.80 in Luka's Vision · #18 of 5,103", glyph: "settlement" },
         { id: "2", type: "alert", title: "Mbappé locked you in", message: "MD3 vs ESP starts in 2h", glyph: "alert" },
@@ -938,7 +939,7 @@ function OnboardingGatesScreen() {
     },
     {
       name: "CoachMarks (OnboardingGate body)",
-      what: "First-run coach marks tour. 4 sequential cards orienting a brand-new user — claim pack → six comps → trade for fit → mock-USDC payouts. OnboardingGate is just a thin store-gated wrapper around this.",
+      what: "First-run coach marks tour. 4 sequential cards orienting a brand-new user — buy pack → six comps → trade for fit → USDG payouts. OnboardingGate is just a thin store-gated wrapper around this.",
       trigger: "Logged in + onboardingCompleted=false. The wrapper mounts CoachMarks; CoachMarks owns the visual surface.",
       launchEl: <LaunchBtn onClick={() => setShowCoachMarks(true)}>Launch tour</LaunchBtn>,
       note: "CTA buttons on each step deep-link to /profile, /team, /marketplace, /rules — clicking those navigates away from the preview. Dismissing via Esc / X / final-step Done returns to the preview shell.",
@@ -1043,8 +1044,8 @@ function SettlementModalScreen() {
       label: "Final · winner",
       detail: {
         id: "settle_winner",
-        compId: "wc2026-vicentes",
-        compName: "Vicente's Patience",
+        compId: "s2627-peps",
+        compName: "Pep's Madness",
         phase: "final",
         rank: 1,
         amountUsdc: 4250.00,
@@ -1060,7 +1061,7 @@ function SettlementModalScreen() {
       label: "Final · paid (mid)",
       detail: {
         id: "settle_mid",
-        compId: "wc2026-cristianos",
+        compId: "s2627-cristianos",
         compName: "Cristiano's Verdict",
         phase: "final",
         rank: 247,
@@ -1077,7 +1078,7 @@ function SettlementModalScreen() {
       label: "Group stage · paid",
       detail: {
         id: "settle_group_paid",
-        compId: "wc2026-sergios",
+        compId: "s2627-sergios",
         compName: "Sergio's Gamble",
         phase: "group",
         rank: 18,
@@ -1094,7 +1095,7 @@ function SettlementModalScreen() {
       label: "Outside paying ranks",
       detail: {
         id: "settle_outside",
-        compId: "wc2026-lionels",
+        compId: "s2627-lionels",
         compName: "Lionel's Needle",
         phase: "final",
         rank: 1842,
@@ -1242,7 +1243,7 @@ function PackOpeningScreen() {
   const [pack, setPack] = useState<ReturnType<typeof generatePack> | null>(null)
 
   const launch = () => {
-    setPack(generatePack(`preview-${Date.now()}`))
+    setPack(generatePack(`preview-${Date.now()}`, PACK_SKUS.starter, { pool: ALL_PLAYERS }))
   }
 
   return (

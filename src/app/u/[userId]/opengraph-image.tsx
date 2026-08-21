@@ -110,7 +110,7 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ use
               fontWeight: 600,
             }}
           >
-            World Cup 2026
+            2026/27 season
           </span>
         </div>
 
@@ -208,7 +208,7 @@ function brandedFallback() {
           <span style={{ color: "#22c55e" }}>Footy</span>
         </div>
         <span style={{ marginTop: 16, color: "#8b94a8", fontSize: 22 }}>
-          Fantasy football · World Cup 2026
+          Fantasy football · 2026/27 season
         </span>
       </div>
     ),

@@ -47,6 +47,16 @@ export function getPlayerPositions(player: { position: Position; positions?: Pos
 // V2: Ranks replace rarities — reflect real-world player quality, change over time
 export type PlayerRank = "world-class" | "elite" | "first-team" | "squad-player"
 
+/** Rank ordering, strongest first. Use for sorting anything by class —
+ *  sorting by rating no longer works as a proxy now that ratings are
+ *  backend-only and never shown. */
+export const RANK_ORDER: Record<PlayerRank, number> = {
+  "world-class": 4,
+  "elite": 3,
+  "first-team": 2,
+  "squad-player": 1,
+}
+
 export const RANK_LABELS: Record<PlayerRank, string> = {
   "world-class": "World Class",
   "elite": "Elite",
@@ -173,60 +183,12 @@ interface PlayerStats {
   physical: number
 }
 
-// Display labels are position-dependent. Outfield cards show the classic FIFA
-// six (PAC/SHO/PAS/DRI/DEF/PHY). Goalkeepers show the GK-specific six
-// (DIV/HAN/KIC/REF/SPD/POS).
-//
-// IMPORTANT: this is a label-only swap, not a semantic remap. The underlying
-// PlayerStats numeric values are POSITIONAL — slot 0 always renders as the
-// first label (PAC for outfield, DIV for GK), regardless of what the seed
-// author "meant" by it. For Season Zero we don't have real per-player
-// attribute data anyway, so the values are placeholders. When authoring GK
-// seed data, treat the slots as { pace=diving, shooting=handling,
-// passing=kicking, dribbling=reflexes, defending=speed, physical=positioning }
-// so the rendered numbers reflect GK-relevant skills.
-//
-// When a paid stats feed lands we'll author real per-GK stats into the same
-// six-slot shape and this nuance disappears.
-interface StatDisplayEntry {
-  /** Short label rendered on the card (3 chars, caps). */
-  label: string
-  /** Full name shown in tooltips / modal tooltips. */
-  fullName: string
-  /** Numeric value 0-99. */
-  value: number
-}
 
-const OUTFIELD_LABELS: readonly [string, string][] = [
-  ["PAC", "Pace"],
-  ["SHO", "Shooting"],
-  ["PAS", "Passing"],
-  ["DRI", "Dribbling"],
-  ["DEF", "Defending"],
-  ["PHY", "Physical"],
-]
-
-const GK_LABELS: readonly [string, string][] = [
-  ["DIV", "Diving"],
-  ["HAN", "Handling"],
-  ["KIC", "Kicking"],
-  ["REF", "Reflexes"],
-  ["SPD", "Speed"],
-  ["POS", "Positioning"],
-]
-
-export function getStatDisplay(player: Player): StatDisplayEntry[] {
-  const labels = player.position === "GK" ? GK_LABELS : OUTFIELD_LABELS
-  const values = [
-    player.stats.pace,
-    player.stats.shooting,
-    player.stats.passing,
-    player.stats.dribbling,
-    player.stats.defending,
-    player.stats.physical,
-  ]
-  return labels.map(([label, fullName], i) => ({ label, fullName, value: values[i] }))
-}
+// The six-stat display (PAC/SHO/PAS/DRI/DEF/PHY) is gone. Ratings and
+// their component stats are backend-only now: they assign a card's
+// class and never reach the card face, where colour plus the printed
+// class name carry rarity. `Player.stats` is retained because class
+// assignment reads it — see scripts/apply-star-overrides.ts.
 
 interface RankHistoryEntry {
   season: string          // e.g. "World Cup 2026", "2026/27 Season"

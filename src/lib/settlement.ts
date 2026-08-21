@@ -265,7 +265,7 @@ export async function settleAllActiveCompetitions(
     .from("competitions")
     .select("id")
     .eq("is_active", true)
-    .like("id", "wc2026-%")
+    .like("id", "s2627-%")
 
   const compIds = ((comps ?? []) as { id: string }[]).map((c) => c.id)
 

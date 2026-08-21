@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { generatePack } from "@/lib/pack-generator"
+import { ALL_PLAYERS } from "@/data/players"
+import { filterPoolForSku, canFillPack } from "@/lib/player-pool"
+import { PACK_SKUS } from "@/lib/packs"
 
 export const maxDuration = 60
 import { verifyAuth } from "@/lib/api-auth"
@@ -51,7 +54,7 @@ async function resolveWalletAddress(
   return null
 }
 
-// POST /api/pack — claim a free pack
+// POST /api/pack — issue a Starter Pack
 // Creates 11 player_cards rows in Supabase
 export async function POST(req: NextRequest) {
   // Parse body up front so the rate-limit can bucket by userId, not IP.
@@ -116,8 +119,29 @@ export async function POST(req: NextRequest) {
       .select("id", { count: "exact", head: true })
       .eq("has_claimed_pack", true)
 
-    // Generate pack
-    const pack = generatePack(userId, totalPacks || 0)
+    // Generate pack.
+    //
+    // ⚠ TRANSITIONAL: the candidate pool is the whole roster, minus
+    // nothing. Release waves and sold-out filtering are resolved by
+    // filterPoolForSku() but nothing populates their inputs yet —
+    // there is no release table and supply isn't read back from chain.
+    // Passing `releasedPlayerIds: null` is the documented
+    // "release tracking not configured" path, which keeps dev and demo
+    // working. Wire the real inputs before selling packs for money.
+    const sku = PACK_SKUS.starter
+    const pool = filterPoolForSku(sku, {
+      all: ALL_PLAYERS,
+      releasedPlayerIds: null,
+      uclClubIds: new Set(),
+      soldOutPlayerIds: new Set(),
+    })
+    if (!canFillPack(sku, pool)) {
+      return NextResponse.json(
+        { error: "Not enough players in circulation to fill a pack" },
+        { status: 503 },
+      )
+    }
+    const pack = generatePack(userId, sku, { pool })
 
     // Insert cards — let Supabase generate UUIDs
     // Marketplace lockout on new cards (disabled for testing — set to 0)

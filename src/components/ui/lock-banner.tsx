@@ -220,7 +220,7 @@ export function LockBannerLive({ className }: { className?: string }) {
     let cancelled = false
     // DEFAULT_COMP_ID inlined here to avoid pulling competitions-meta
     // into this file's import graph; the value is stable.
-    fetch(`/api/competition-rounds?compId=wc2026-vicentes`)
+    fetch(`/api/competition-rounds?compId=s2627-peps`)
       .then((r) => r.json())
       .then((d: { rounds?: ApiRoundInfo[] }) => {
         if (cancelled) return

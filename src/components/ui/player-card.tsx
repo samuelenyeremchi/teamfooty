@@ -1,7 +1,7 @@
 "use client"
 
 import { useRef, useState, useSyncExternalStore } from "react"
-import { Player, PlayerCard as PlayerCardType, PlayerRank, RANK_LABELS, RANK_TIER, getStatDisplay } from "@/types"
+import { Player, PlayerCard as PlayerCardType, PlayerRank, RANK_LABELS, RANK_TIER } from "@/types"
 import { cn } from "@/lib/utils"
 import { getNationGradient } from "@/lib/nation-colors"
 import { usePlayerOverlay } from "@/lib/player-overlay-context"
@@ -88,11 +88,14 @@ interface PlayerCardProps {
    *  and cheap. Tilt intensity scales with rank — World Class shimmers
    *  most, Squad barely. Respects prefers-reduced-motion. */
   tiltable?: boolean
-  /** Override the giant rating number with a different metric. Used by
-   *  the Team builder pitch when the user toggles the metric to "avg
-   *  points" — same card chrome, the big number swaps. Pass `null` to
-   *  render an em-dash (pre-tournament / no-data state). When unset
-   *  the card falls back to player.rating. */
+  /** The metric shown in the card's headline slot — points, average
+   *  points, whatever the surface is ranking by.
+   *
+   *  There is no default. Player ratings used to fill this slot, but
+   *  ratings are backend-only now: they assign a class and never reach
+   *  the card face, where colour and the printed class name carry
+   *  rarity instead. Unset or `null` renders an em-dash, which is the
+   *  honest pre-season state — a card genuinely has no points yet. */
   displayValue?: number | null
   /** Card status overlay. Dims the card body and stamps a rotated
    *  label centre-card in the appropriate signal colour. `detail`
@@ -265,7 +268,6 @@ export function PlayerCardComponent({
   // Keeping the band at sm anchors the card with FIFA-card-style
   // ability rows; the labels go very small (~6px) but the values
   // (~11px) read fine on a 96-px card.
-  const showStats = true
   const isWC = rank === "world-class"
   // Tilt + foil parallax. Returns identity values when disabled or when
   // the user prefers reduced motion — handlers stay attached but the
@@ -313,7 +315,7 @@ export function PlayerCardComponent({
 
   const Tag = (onClick ? "button" : "div") as "button" | "div"
   const interactiveProps = onClick
-    ? { type: "button" as const, "aria-label": `${player.shortName}, ${player.nationality}, rated ${player.rating}` }
+    ? { type: "button" as const, "aria-label": `${player.shortName}, ${player.nationality}, ${RANK_LABELS[player.rank]}` }
     : {}
 
   // Mint number, padded for cert-style readout. When no owned card
@@ -565,9 +567,16 @@ export function PlayerCardComponent({
         )}
       </div>
 
-      {/* GIANT RATING — Anton tabular with offset shadow. Sized to
-          ~30% of card width via fontSize 56*scale; far smaller than the
-          prototype's 130*scale, but still the dominant element. */}
+      {/* HEADLINE METRIC — Anton tabular with offset shadow, sized to
+          ~30% of card width. Shows whatever the surface is ranking by
+          (points, average points); an em-dash before any match is
+          played.
+
+          NOTE: this slot used to hold the player rating and was the
+          card's dominant element. With ratings gone it is empty far
+          more often, which leaves the composition top-heavy on a
+          pre-season card. The visual hierarchy wants a design pass —
+          the name and art should probably lead now. */}
       <div
         className="absolute z-[3]"
         style={{ left: contentLeft + 8 * scale, top: 32 * scale }}
@@ -586,13 +595,11 @@ export function PlayerCardComponent({
             textTransform: "none",
           }}
         >
-          {displayValue === undefined
-            ? player.rating
-            : displayValue === null
-              ? "—"
-              : Number.isInteger(displayValue)
-                ? displayValue
-                : displayValue.toFixed(1)}
+          {displayValue === undefined || displayValue === null
+            ? "—"
+            : Number.isInteger(displayValue)
+              ? displayValue
+              : displayValue.toFixed(1)}
         </span>
       </div>
 
@@ -725,57 +732,6 @@ export function PlayerCardComponent({
         )}
       </div>
 
-      {/* BOTTOM STAT BAND — tier-tinted, ink text. The strongest signal
-          on the card and the move that gives it the diecut/scoreboard
-          identity. Hidden at sm where the type would compress below
-          legibility. */}
-      {showStats && (
-        <div
-          className="absolute z-10 grid grid-cols-6"
-          style={{
-            left: frame,
-            right: frame,
-            bottom: frame,
-            height: 30 * scale,
-            background: tColor,
-            color: "var(--ink)",
-          }}
-        >
-          {getStatDisplay(player).map((stat, i) => (
-            <div
-              key={stat.label}
-              className="flex flex-col items-center justify-center"
-              style={{
-                borderRight: i < 5 ? "1px solid rgba(11,11,12,0.18)" : "none",
-                padding: `${2 * scale}px 0`,
-              }}
-              title={stat.fullName}
-            >
-              <span
-                className="mono"
-                style={{
-                  fontSize: 7.5 * scale,
-                  fontWeight: 800,
-                  letterSpacing: "0.04em",
-                }}
-              >
-                {stat.label}
-              </span>
-              <span
-                className="font-display tab"
-                style={{
-                  fontSize: 14 * scale,
-                  lineHeight: 0.95,
-                  marginTop: 1 * scale,
-                  textTransform: "none",
-                }}
-              >
-                {stat.value}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
 
       {/* LISTED — thin diagonal banner cutting end-to-end across the
           bottom-right corner, both ends clipped/folded by the card's

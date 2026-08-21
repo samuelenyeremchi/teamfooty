@@ -1,5 +1,7 @@
 import { Position } from "@/types"
-import { CAPTAIN_MULTIPLIER, SCORING_WEIGHT_GROUP, SCORING_WEIGHT_KNOCKOUT } from "@/lib/utils"
+import { CAPTAIN_MULTIPLIER, getStageWeights } from "@/lib/utils"
+import { CLASS_POINTS } from "@/lib/packs"
+import type { PlayerRank } from "@/types"
 
 // Fantasy scoring engine based on real player performance
 // Position-specific scoring rewards each role for what they do best
@@ -33,7 +35,7 @@ export interface RawMatchStats {
   errorsLeadingToGoal: number
   manOfTheMatch: boolean
   // Paid-API-only fields (default 0 until API-Football paid tier
-  // is wired). The 6-comp pivot scorers consume these; Vicente's
+  // is wired). The 6-comp pivot scorers consume these; Pep's
   // scoring (calculateMatchPoints) ignores them. Defaulting to 0 keeps
   // mock data + free-tier fixtures working — those comps just score 0
   // for every match until real data arrives.
@@ -116,39 +118,62 @@ export function applyCaptainMultiplier(points: number, isCaptain: boolean): numb
   return isCaptain ? points * CAPTAIN_MULTIPLIER : points
 }
 
+// Combine a user's first-stage and knockout points into one figure,
+// weighted by the competition's stage shape. Single-stage comps (the
+// league and every stat comp) weight both terms at 1.0, making this a
+// plain sum; only two-phase comps like Carlo's actually skew.
+//
+// `compId` is optional. Omitting it means flat weighting, which is what
+// the cross-competition user rollup wants — that aggregate spans comps
+// with different stage shapes, so applying any one comp's skew to it
+// would be meaningless.
 export function calculateWeightedScore(
   groupStagePoints: number,
-  knockoutPoints: number
+  knockoutPoints: number,
+  compId?: string,
 ): number {
-  return Math.round((groupStagePoints * SCORING_WEIGHT_GROUP + knockoutPoints * SCORING_WEIGHT_KNOCKOUT) * 10) / 10
+  const w = getStageWeights(compId ?? "")
+  return Math.round((groupStagePoints * w.first + knockoutPoints * w.second) * 10) / 10
 }
 
 // Squad Strength — a single 0–1000 quality score for a managed squad.
-// Replaces the old "Squad Value" $-figure on the home + team views.
 //
-// Composition:
-//   starters[i].rating         — full weight per starter (only starters earn points)
-//   captain (if any) bonus     — +50% of the captain's rating (captain = 1.5× points)
-//   bench[i].rating × 0.30     — bench depth contributes meaningfully but discounted
+// Reads class, not rating. Ratings are backend-only now (they assign a
+// card's class and never surface), so squad quality is expressed as a
+// sum of per-class point values.
 //
-// The raw total is then scaled by ~1.075 so a hypothetical max squad
-// (8 starters × 99 + captain bonus + 3 bench × 99) lands at ~1000.
-// Result is clamped to [0, 1000] and rounded — the UI shows the bare
-// number ("550"), no denominator.
+// Composition, unchanged from the rating-based version:
+//   starters[i]            — full weight (only starters earn points)
+//   captain, if any        — +50% of their value (mirrors the 1.5×)
+//   bench[i]               — × 0.30, so depth counts but is discounted
+//
+// A perfect squad — 8 World Class starters, World Class captain,
+// 3 World Class bench — totals 940 raw, so the scale factor lands it
+// on ~1000. Clamped and rounded; the UI shows the bare number.
 export function calculateSquadStrength(
-  starters: { id: string; player: { rating: number } }[],
-  bench: { id: string; player: { rating: number } }[] = [],
+  starters: { id: string; player: { rank: PlayerRank } }[],
+  bench: { id: string; player: { rank: PlayerRank } }[] = [],
   captainCardId: string | null = null,
 ): number {
   if (starters.length === 0) return 0
-  const starterSum = starters.reduce((sum, c) => sum + c.player.rating, 0)
+  const value = (c: { player: { rank: PlayerRank } }) => CLASS_POINTS[c.player.rank] ?? 0
+
+  const starterSum = starters.reduce((sum, c) => sum + value(c), 0)
   const captain = captainCardId ? starters.find((c) => c.id === captainCardId) : null
-  const captainBonus = captain ? captain.player.rating * 0.5 : 0
-  const benchSum = bench.reduce((sum, c) => sum + c.player.rating * 0.3, 0)
-  const raw = starterSum + captainBonus + benchSum
-  const scaled = Math.round(raw * 1.075)
+  const captainBonus = captain ? value(captain) * 0.5 : 0
+  const benchSum = bench.reduce((sum, c) => sum + value(c) * 0.3, 0)
+
+  const scaled = Math.round((starterSum + captainBonus + benchSum) * SQUAD_STRENGTH_SCALE)
   return Math.max(0, Math.min(1000, scaled))
 }
+
+/** Lands a maximum squad (8 + captain + 3 bench, all World Class) on
+ *  1000. Derived rather than hardcoded so retuning CLASS_POINTS keeps
+ *  the ceiling intact. */
+const SQUAD_STRENGTH_SCALE =
+  1000 / (8 * CLASS_POINTS["world-class"]
+        + CLASS_POINTS["world-class"] * 0.5
+        + 3 * CLASS_POINTS["world-class"] * 0.3)
 
 // Canonical tournament stage derived from a matchday integer.
 // Group stage matchdays are 1–3; knockout matchdays 4–9 (R32, R16,

@@ -4,7 +4,7 @@
 //
 // GET ?userId=xxx → {
 //   achievements: [
-//     { id, title, description, tfReward, category, displayOrder,
+//     { id, title, description, pointsReward, category, displayOrder,
 //       unlocked: bool, unlockedAt: iso | null }, ...
 //   ],
 //   unlockedCount,
@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
   const db = getServiceClient()
   if (!db) return NextResponse.json({ achievements: [], unlockedCount: 0, totalCount: 0 })
 
-  // Ownership check — mirrors /api/tf and /api/balance.
+  // Ownership check — mirrors /api/points and /api/balance.
   if (auth.privyId && auth.privyId !== "unverified") {
     const { data: authUser } = await db.from("users").select("id").eq("privy_id", auth.privyId).single()
     if (!authUser || authUser.id !== userId) {
@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
     // Catalog (all active rows).
     const { data: catalog, error: catErr } = await db
       .from("achievements")
-      .select("id, title, description, tf_reward, category, display_order, is_active")
+      .select("id, title, description, points_reward, category, display_order, is_active")
       .eq("is_active", true)
       .order("display_order", { ascending: true })
 
@@ -72,7 +72,7 @@ export async function GET(req: NextRequest) {
       id: a.id as string,
       title: a.title as string,
       description: a.description as string,
-      tfReward: Number(a.tf_reward ?? 0),
+      pointsReward: Number(a.points_reward ?? 0),
       category: a.category as string,
       displayOrder: Number(a.display_order ?? 0),
       unlocked: unlockedMap.has(a.id as string),

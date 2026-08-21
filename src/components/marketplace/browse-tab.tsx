@@ -19,6 +19,7 @@ import { PlayerCardComponent } from "@/components/ui/player-card"
 import { cn, matchesSearch } from "@/lib/utils"
 import { type PlayerBrowseStats, EMPTY_BROWSE_STATS } from "@/lib/player-browse-stats"
 import type { Position, PlayerRank } from "@/types"
+import { RANK_ORDER } from "@/types"
 import type { ListingData } from "@/lib/marketplace"
 import { SortMenu, getSortLabel, type SortKey } from "./sort-menu"
 import { MarketPlayerRow } from "./player-row"
@@ -281,9 +282,9 @@ export function BrowseTab({
                   return b.listings[0].price - a.listings[0].price
                 }
                 case "rating-high":
-                  return b.player.rating - a.player.rating
+                  return RANK_ORDER[b.player.rank] - RANK_ORDER[a.player.rank]
                 case "rating-low":
-                  return a.player.rating - b.player.rating
+                  return RANK_ORDER[a.player.rank] - RANK_ORDER[b.player.rank]
                 case "points-all":
                 case "points-last-round":
                   // "Match Points" sort — total fantasy points

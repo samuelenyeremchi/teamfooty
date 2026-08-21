@@ -7,7 +7,7 @@ import { adminPayoutSchema, parseBody } from "@/lib/api-schemas"
 
 // POST /api/admin/payout
 //
-// Drain queued mock-USDC payouts from prize_distributions onto the
+// Drain queued USDG payouts from prize_distributions onto the
 // chain. Idempotent — only rows with status='queued' are processed,
 // and failures leave rows queued for retry.
 //

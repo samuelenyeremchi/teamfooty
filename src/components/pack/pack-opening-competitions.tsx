@@ -4,9 +4,9 @@
 //
 // Shown after the user has finished revealing their 11 cards. Renders a
 // 2x3 grid of the active WC competitions with their per-comp prefill
-// status (Vicente's = "build it yourself"; stat comps = "Pre-filled" or
+// status (Pep's = "build it yourself"; stat comps = "Pre-filled" or
 // "Trade for fits" depending on whether the heuristic produced picks).
-// Two CTAs both fire onContinue (primary = "Build my Vicente's →";
+// Two CTAs both fire onContinue (primary = "Build my Pep's →";
 // secondary = "Skip — I'll set up later"); the parent decides where to
 // route afterwards.
 //
@@ -31,7 +31,7 @@ export function CompetitionsHandoff({ onContinue }: { onContinue: () => void }) 
   const { userId, cards } = useAppStore()
   const authFetch = useAuthFetch()
   // Per-comp prefill picks (pulled from /api/picks once mint + prefill
-  // have settled server-side). Vicente's stays empty by design.
+  // have settled server-side). Pep's stays empty by design.
   const [picksByComp, setPicksByComp] = useState<Record<string, string[]>>({})
 
   useEffect(() => {
@@ -129,7 +129,7 @@ export function CompetitionsHandoff({ onContinue }: { onContinue: () => void }) 
         className="flex flex-col items-center gap-3"
       >
         <Button onClick={onContinue} size="lg" className="min-w-[220px]">
-          Build my Vicente&apos;s →
+          Build my Pep&apos;s →
         </Button>
         <button
           type="button"
@@ -143,7 +143,7 @@ export function CompetitionsHandoff({ onContinue }: { onContinue: () => void }) 
   )
 }
 
-// CompetitionTile — one card in the 2x3 grid. Vicente's gets an Empty /
+// CompetitionTile — one card in the 2x3 grid. Pep's gets an Empty /
 // "build it yourself" badge; stat comps get the Pre-filled badge + mini
 // cards.
 

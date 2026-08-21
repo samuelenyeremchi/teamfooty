@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest"
 import type { RawMatchStats } from "../scoring"
 import {
-  scoreVicentes,
+  scoreLineup,
   scoreCristianos,
   scoreLionels,
   scoreSergios,
@@ -10,6 +10,7 @@ import {
   getScorer,
   ACTIVE_SCORER_COMP_IDS,
 } from "./index"
+import { ACTIVE_COMPETITIONS } from "../competitions-meta"
 import type { Position } from "@/types"
 
 // Per-comp scoring rules from the WC '26 spec. Each test is one event
@@ -30,9 +31,9 @@ function zeroStats(position: Position = "MID", minutesPlayed: number = 90): RawM
   }
 }
 
-describe("scoreVicentes — wraps legacy fantasy scoring", () => {
+describe("scoreLineup — wraps legacy fantasy scoring", () => {
   it("matches calculateMatchPoints for a 90-minute appearance", () => {
-    expect(scoreVicentes(zeroStats("MID", 90))).toBe(2)
+    expect(scoreLineup(zeroStats("MID", 90))).toBe(2)
   })
 
   it("awards position-weighted goals (FWD = 4, MID = 5, DEF = 6, GK = 10)", () => {
@@ -41,46 +42,46 @@ describe("scoreVicentes — wraps legacy fantasy scoring", () => {
     const defGoal = zeroStats("DEF"); defGoal.goals = 1
     const gkGoal = zeroStats("GK"); gkGoal.goals = 1
     // appearance (2) + goal value
-    expect(scoreVicentes(fwdGoal)).toBeCloseTo(2 + 4)
-    expect(scoreVicentes(midGoal)).toBeCloseTo(2 + 5)
-    expect(scoreVicentes(defGoal)).toBeCloseTo(2 + 6)
-    expect(scoreVicentes(gkGoal)).toBeCloseTo(2 + 10)
+    expect(scoreLineup(fwdGoal)).toBeCloseTo(2 + 4)
+    expect(scoreLineup(midGoal)).toBeCloseTo(2 + 5)
+    expect(scoreLineup(defGoal)).toBeCloseTo(2 + 6)
+    expect(scoreLineup(gkGoal)).toBeCloseTo(2 + 10)
   })
 
   it("ignores dropped Opta-only fields", () => {
     const s = zeroStats("DEF"); s.goals = 1; s.clearances = 10; s.errorsLeadingToGoal = 1
     // appearance (2) + DEF goal (6) — clearances + errorsLeadingToGoal dropped
-    expect(scoreVicentes(s)).toBeCloseTo(2 + 6)
+    expect(scoreLineup(s)).toBeCloseTo(2 + 6)
   })
 
   it("MID 85%+ pass completion gives +1", () => {
     const s = zeroStats("MID", 90); s.passCompletionPct = 87
     // appearance (2) + 85%+ bonus (1)
-    expect(scoreVicentes(s)).toBeCloseTo(3)
+    expect(scoreLineup(s)).toBeCloseTo(3)
   })
 
   it("FWD shot on target is +1 each", () => {
     const s = zeroStats("FWD", 90); s.shotsOnTarget = 3
     // appearance (2) + 3 × +1
-    expect(scoreVicentes(s)).toBeCloseTo(5)
+    expect(scoreLineup(s)).toBeCloseTo(5)
   })
 
   it("FWD successful dribble is +1 each", () => {
     const s = zeroStats("FWD", 90); s.dribblesCompleted = 4
     // appearance (2) + 4 × +1
-    expect(scoreVicentes(s)).toBeCloseTo(6)
+    expect(scoreLineup(s)).toBeCloseTo(6)
   })
 
   it("MID tackle won + interception each +0.5", () => {
     const s = zeroStats("MID", 90); s.tacklesWon = 4; s.interceptions = 3
     // appearance (2) + 4 × 0.5 + 3 × 0.5
-    expect(scoreVicentes(s)).toBeCloseTo(5.5)
+    expect(scoreLineup(s)).toBeCloseTo(5.5)
   })
 
   it("no MOTM bonus", () => {
     const s = zeroStats("FWD", 90); s.manOfTheMatch = true
     // appearance only — MOTM dropped from scoring
-    expect(scoreVicentes(s)).toBeCloseTo(2)
+    expect(scoreLineup(s)).toBeCloseTo(2)
   })
 })
 
@@ -224,28 +225,49 @@ describe("scoreThibauts — GK actions", () => {
 
 describe("scoring registry", () => {
   it("getScorer returns the correct scorer for each active comp", () => {
-    expect(getScorer("wc2026-vicentes")).toBe(scoreVicentes)
-    expect(getScorer("wc2026-cristianos")).toBe(scoreCristianos)
-    expect(getScorer("wc2026-lionels")).toBe(scoreLionels)
-    expect(getScorer("wc2026-sergios")).toBe(scoreSergios)
-    expect(getScorer("wc2026-ngolos")).toBe(scoreNgolos)
-    expect(getScorer("wc2026-thibauts")).toBe(scoreThibauts)
+    expect(getScorer("s2627-peps")).toBe(scoreLineup)
+    expect(getScorer("s2627-carlos")).toBe(scoreLineup)
+    expect(getScorer("s2627-cristianos")).toBe(scoreCristianos)
+    expect(getScorer("s2627-lionels")).toBe(scoreLionels)
+    expect(getScorer("s2627-ngolos")).toBe(scoreNgolos)
+    expect(getScorer("s2627-thibauts")).toBe(scoreThibauts)
   })
 
-  it("returns null for placeholder comps (Juninho's Gambit, Luka's Lenses)", () => {
-    expect(getScorer("wc2026-juninhos")).toBeNull()
-    expect(getScorer("wc2026-lukas")).toBeNull()
+  it("shares one scorer across both lineup comps", () => {
+    // Pep's and Carlo's differ in which fixtures feed them, not in how
+    // a performance is valued. Two copies could drift; one cannot.
+    expect(getScorer("s2627-peps")).toBe(getScorer("s2627-carlos"))
+  })
+
+  it("returns null for parked comps", () => {
+    expect(getScorer("s2627-sergios")).toBeNull()
+    expect(getScorer("s2627-juninhos")).toBeNull()
+    expect(getScorer("s2627-lukas")).toBeNull()
+  })
+
+  it("keeps Sergio's scorer importable even though it is unregistered", () => {
+    // Parking is a registry omission, not a deletion — reviving the
+    // comp should stay a one-line change.
+    expect(typeof scoreSergios).toBe("function")
   })
 
   it("returns null for unknown comp ids", () => {
     expect(getScorer("nonexistent")).toBeNull()
   })
 
-  it("ACTIVE_SCORER_COMP_IDS lists exactly the 6 active WC comps", () => {
+  it("ACTIVE_SCORER_COMP_IDS lists exactly the 6 live comps", () => {
     expect(ACTIVE_SCORER_COMP_IDS).toHaveLength(6)
-    expect(ACTIVE_SCORER_COMP_IDS).toContain("wc2026-vicentes")
-    expect(ACTIVE_SCORER_COMP_IDS).toContain("wc2026-sergios")
-    expect(ACTIVE_SCORER_COMP_IDS).not.toContain("wc2026-juninhos")
-    expect(ACTIVE_SCORER_COMP_IDS).not.toContain("wc2026-lukas")
+    expect(ACTIVE_SCORER_COMP_IDS).toContain("s2627-peps")
+    expect(ACTIVE_SCORER_COMP_IDS).toContain("s2627-carlos")
+    expect(ACTIVE_SCORER_COMP_IDS).not.toContain("s2627-sergios")
+    expect(ACTIVE_SCORER_COMP_IDS).not.toContain("s2627-juninhos")
+    expect(ACTIVE_SCORER_COMP_IDS).not.toContain("s2627-lukas")
+  })
+
+  it("agrees with competitions-meta on which comps are live", () => {
+    // The two lists are maintained separately; drift between them
+    // means a comp renders in the UI but never scores, or vice versa.
+    const activeMetaIds = ACTIVE_COMPETITIONS.map((c) => c.id).sort()
+    expect([...ACTIVE_SCORER_COMP_IDS].sort()).toEqual(activeMetaIds)
   })
 })

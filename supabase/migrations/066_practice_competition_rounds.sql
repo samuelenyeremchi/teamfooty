@@ -78,11 +78,11 @@ CROSS JOIN (
     ('F',   'f',   1009, 'knockout', TIMESTAMPTZ '2026-05-24 18:00:00+00')
 ) AS r(label, label_lower, round_number, stage, first_kickoff_at)
 WHERE c.id IN (
-  'wc2026-vicentes',
-  'wc2026-cristianos',
-  'wc2026-lionels',
-  'wc2026-sergios',
-  'wc2026-ngolos',
-  'wc2026-thibauts'
+  's2627-peps',
+  's2627-cristianos',
+  's2627-lionels',
+  's2627-sergios',
+  's2627-ngolos',
+  's2627-thibauts'
 )
 ON CONFLICT (id) DO NOTHING;

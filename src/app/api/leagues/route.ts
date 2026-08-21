@@ -13,7 +13,7 @@ import { errorResponse, supabaseErrorResponse } from "@/lib/api-errors"
 //
 // Mode is locked at creation:
 //   * casual — barter only; league_trades.type='cash' rejected elsewhere
-//   * open   — cash trades allowed (via MockUSDC on Base Sepolia)
+//   * open   — cash trades allowed (settled in USDG)
 export async function POST(req: NextRequest) {
   const rl = await enforceRateLimit(req, "mutation")
   if (rl) return rl

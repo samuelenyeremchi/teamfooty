@@ -1,5 +1,5 @@
 /**
- * Deploy TeamFootyCards.sol to Base Sepolia with the admin wallet.
+ * Deploy TeamFootyCards.sol to Robinhood Chain with the admin wallet.
  *
  * Run:
  *   npm run compile
@@ -13,7 +13,7 @@
  */
 import { createWalletClient, createPublicClient, http, isHex } from "viem"
 import { privateKeyToAccount } from "viem/accounts"
-import { baseSepolia } from "viem/chains"
+import { ACTIVE_CHAIN } from "../src/lib/contracts"
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import * as dotenv from "dotenv"
@@ -32,8 +32,8 @@ async function main() {
   if (!isHex(key) || key.length !== 66) throw new Error("ADMIN_PRIVATE_KEY must be 32 bytes of hex")
 
   const account = privateKeyToAccount(key)
-  const publicClient = createPublicClient({ chain: baseSepolia, transport: http() })
-  const walletClient = createWalletClient({ account, chain: baseSepolia, transport: http() })
+  const publicClient = createPublicClient({ chain: ACTIVE_CHAIN, transport: http() })
+  const walletClient = createWalletClient({ account, chain: ACTIVE_CHAIN, transport: http() })
 
   // Load the Hardhat build output. Fails loudly if you forgot `npm run compile`.
   const artifactPath = resolve("artifacts/contracts/TeamFootyCards.sol/TeamFootyCards.json")
@@ -49,7 +49,7 @@ async function main() {
 
   const balance = await publicClient.getBalance({ address: account.address })
   console.log(`Deployer:       ${account.address}`)
-  console.log(`Balance:        ${Number(balance) / 1e18} ETH (Base Sepolia)`)
+  console.log(`Balance:        ${Number(balance) / 1e18} ETH (${ACTIVE_CHAIN.name})`)
   console.log(`Base URI:       ${BASE_URI}`)
   console.log(`Royalty recv:   ${account.address} (deployer — change later via setRoyalty)`)
   console.log(`Bytecode size:  ${(artifact.bytecode.length - 2) / 2} bytes`)

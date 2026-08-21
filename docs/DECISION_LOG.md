@@ -1,0 +1,807 @@
+# Autonomous decision log
+
+Decisions taken without sign-off during the S26/27 rebuild build-out,
+recorded so they can be reviewed and reversed cheaply.
+
+Each entry states what was decided, why, what it would cost to change,
+and where in the code it lives. **Everything here is a proposal that
+shipped** — none of it is load-bearing enough that reversing it is
+expensive, unless the entry says otherwise.
+
+Settled decisions (the ones made with sign-off) live in
+`docs/REBUILD_S2627.md`. This file is only the calls made while nobody
+was available to ask.
+
+Format: newest last. `REVERSAL COST` is the honest estimate of undoing it.
+
+---
+
+## 1. Testnet is the default chain, not mainnet
+
+`ACTIVE_CHAIN` resolves to Robinhood testnet (46630) unless
+`NEXT_PUBLIC_CHAIN_ID` is exactly `4663`.
+
+**Why:** a missing or fat-fingered env var should land on the network
+where mistakes are free rather than the one holding real USDG. The
+failure mode of the opposite default — prod config silently absent,
+app transacts on mainnet — is much worse than the inverse.
+
+**REVERSAL COST:** one line in `src/lib/contracts.ts`.
+
+## 2. Deleted the legacy prize-pool deploy script
+
+`scripts/deploy-prize-pool.ts` and its `deploy:prize-pool` npm entry are
+gone. It deployed `TeamFootyPrizePool`, superseded by
+`TeamFootyRewardsPool` before the WC build stalled — the README already
+labelled it "(legacy)".
+
+`contracts/TeamFootyPrizePool.sol` is left in place; deleting a contract
+that may still hold state on a live chain is not a call to make
+unilaterally.
+
+**REVERSAL COST:** `git revert`. The script is recoverable from history.
+
+## 3. Retired the onboarding faucet (POST /api/balance → 410)
+
+The one-time $100 play-money faucet is gone, along with `mintMockUsdc`.
+
+**Why:** two independent reasons. USDG is Paxos-issued so we cannot mint
+it — there is no privileged role to call. And the rebuild is all-paid,
+so free starting credit contradicts the funnel decision regardless.
+
+Returns 410 (not 404) so a stale client gets "deliberately removed"
+rather than "misrouted". `users.balance` and the GET read are untouched
+for now — they become an on-chain USDG read when escrow lands, and
+ripping them out early would break the marketplace mid-migration.
+
+**REVERSAL COST:** moderate. The DB-side RPC (`claim_season_zero_faucet`,
+migration 023) is untouched, so restoring means restoring the handler,
+not the schema.
+
+## 4. Kept MockUSDC.sol, relabelled as test-only
+
+Production settles in real USDG. MockUSDC is retained as a local-testing
+stand-in for environments with no USDG deployment, with a header warning
+never to point `NEXT_PUBLIC_USDG_CONTRACT` at it on mainnet.
+
+**Why not delete:** local and CI testing still needs an ERC-20 we can
+mint into test wallets. Deleting it would mean re-inventing one.
+
+**REVERSAL COST:** delete the file.
+
+## 5. `transferUsdg` left in place but marked non-functional
+
+The marketplace settlement path still calls `adminTransfer`, which real
+USDG does not implement. It is retained so the code compiles while the
+escrow contract is built, with a loud header on both the function and
+its module saying it cannot work against real USDG.
+
+**Why not fix now:** fixing it *is* the escrow contract — the whole
+custody rework. Stubbing something that pretends to work would be worse
+than a compile-time-honest placeholder.
+
+**⚠ This is the one entry that is genuinely load-bearing:** the
+marketplace must not be pointed at mainnet USDG until this is replaced.
+
+## 6. Settlement share split across the six comps
+
+`settleCycle` basis points, summing to 10,000:
+
+| Comp | BPS | Share |
+|---|---|---|
+| Pep's Madness | 3000 | 30% |
+| Carlo's Stoicism | 2000 | 20% |
+| Cristiano's / Lionel's / Ngolo's / Thibaut's | 1250 each | 12.5% each |
+
+**Why this shape:** Pep's is the flagship — top-5 pool, most entrants,
+the comp most people play. Carlo's is gated behind UCL eligibility so
+fewer players compete for it, which argues for a smaller pot rather
+than an equal one. The four stat comps split the remainder evenly
+since nothing distinguishes them from each other.
+
+`PLATFORM_OVERFLOW_BPS` is now **0**, down from 2000. Under the old
+model the operator's cut came out at settlement; it now comes out at
+trade time via `REWARDS_FEE_SHARE`. Taking a second cut at settlement
+would double-charge players.
+
+**REVERSAL COST:** four constants in `src/lib/utils.ts`. Nothing
+downstream hardcodes the ratios — `compShareBps` is the only reader and
+the sum is asserted before anything goes on-chain.
+
+## 7. Stage weighting is per-competition, not global
+
+`SCORING_WEIGHT_GROUP` / `SCORING_WEIGHT_KNOCKOUT` (a global 40/60) are
+replaced by `getStageWeights(compId)`.
+
+- **Single-stage comps** (Pep's, all four stat comps) → `{1, 1}`, so the
+  weighted score is a plain sum. A ~38-matchday league has no stage
+  boundary to weight.
+- **Carlo's** → `{0.40, 0.60}`. UCL genuinely has two phases, and
+  knockouts should count for more.
+- **Unknown comp id** → flat, so adding a comp doesn't require touching
+  this table to behave sanely.
+
+Flat is `{1, 1}` rather than `{1, 0}` deliberately: zeroing the unused
+term would make a stray knockout row silently vanish instead of being
+counted. `calculateWeightedScore`'s `compId` is optional, and omitting
+it means flat — which is what the cross-comp user rollup in
+`scoring-pipeline.ts` wants, since applying any single comp's skew to an
+aggregate spanning all of them would be meaningless.
+
+**REVERSAL COST:** low. One map in `src/lib/utils.ts`.
+
+## 8. `SEASON_START` placeholder date
+
+`WORLD_CUP_START` (June 11 2026) becomes `SEASON_START`, currently
+`2026-08-14T18:00:00Z`.
+
+**This is a guess** — a plausible top-5 opening weekend, not a real
+fixture. It drives the landing and dashboard countdowns. Set it from
+the real calendar once fixtures are ingested.
+
+**REVERSAL COST:** one line.
+
+## 9. New module `src/lib/packs.ts` as the card-economy source of truth
+
+Pack SKUs, per-class supply caps, pull rates and class points now live
+in one client-safe module, consumed by the shop, the pack generator and
+`scripts/model-economy.ts` alike. The model previously restated the
+constants; it now imports them, because a model that drifts from the
+code it models is worse than no model.
+
+`packs.spec.ts` asserts the **cap ÷ pull-rate proportionality** —
+the property that makes every class exhaust together instead of World
+Class running dry ~40x early. Change a cap without its rate and the
+suite says so.
+
+`weeklyBoosterSupply` floors at 1 pack for a non-zero user base:
+10% of a handful of early users rounds toward zero, and a Thursday drop
+containing no packs would read as broken rather than scarce.
+
+**REVERSAL COST:** low, but this is now imported in several places.
+
+## 10. $TF becomes a points ledger, not nothing
+
+The biggest judgement call in the sweep. $TF is removed, but the
+mechanics it powered (daily streak, achievements) are kept and now
+award **points** instead.
+
+**Why points rather than deleting the mechanics:** you said the points
+system is the carrot — people play anticipating a future airdrop. A
+streak that awards nothing is just a counter, and deleting streaks and
+achievements outright would throw away the retention loop along with
+the currency.
+
+**Why a separate ledger from competition scores:** `competition_scores`
+determines USDG payouts. If a login streak fed the same ledger, rewards
+become farmable by showing up rather than by playing well. The two must
+never merge, and the code says so in both modules.
+
+**Shape difference from $TF:** points are **award-only**. No spend, no
+store, no conversion, no cash-out — so there is no debit path, no
+overdraw case and no insufficient-balance error. `points_award` rejects
+non-positive amounts outright.
+
+Files: `src/lib/points.ts` (server), `src/lib/points-display.ts`
+(client-safe), migration `071_points_replaces_tf.sql`.
+
+**REVERSAL COST:** high if reversed after the migration runs — 071
+renames tables, drops negative ledger rows and rebases balances. Before
+the migration runs, it is just code.
+
+## 11. Migration 071 deletes historical $TF spend rows
+
+`points_transactions` tightens its CHECK to `amount > 0`, so the old
+negative (spend) rows are deleted and every balance is rebased to the
+sum of surviving rows.
+
+**Why:** a points ledger that contains spends is lying about what
+points are. Keeping them would mean either a constraint that permits
+negatives forever, or balances that don't reconcile against their
+ledger.
+
+**Consequence:** anyone who spent $TF on Forge tickets effectively gets
+those points back, since the debit disappears. Given tickets are
+unshipped and the whole currency is being retired, that seemed better
+than preserving a spend history for a thing that no longer exists.
+
+**REVERSAL COST:** the deleted rows are gone. Take a DB snapshot before
+applying 071 if that history matters.
+
+## 12. Forge tickets removed from code, not just hidden
+
+The shop row stays as a greyed preview, but `tickets.ts`,
+`/api/tf/tickets`, the `forge_tickets` table and the ticket input path
+in `/api/burn` and the Forge tab are all deleted.
+
+**Why:** tickets were bought with $TF. With no currency there is no
+purchase path, so the code was unreachable — and unreachable code that
+looks live is worse than no code. The combine mechanic itself is
+untouched and still works on owned cards.
+
+**Also:** the burn schema now requires `cardIds` of 2–10. It previously
+allowed an empty array because tickets could stand in for cards.
+
+**REVERSAL COST:** moderate. Recoverable from git history, but 071
+drops `forge_tickets`, so the table would need recreating.
+
+## 13. Dropped `rewards_pool` and `SeasonZeroBadge`
+
+The `rewards_pool` table mirrored a $TF-denominated pool; rewards now
+accrue on-chain in USDG in `TeamFootyRewardsPool`, so it mirrored
+nothing. `SeasonZeroBadge` was the "this is in-game currency, not
+fiat" disclosure pip — with real USDG rewards it asserted something
+false.
+
+**REVERSAL COST:** low for the badge (git history). The table drop is
+in 071.
+
+## 14. `formatUsdg` shows the unit rather than a bare `$`
+
+USDG amounts render as `1,412.00 USDG`, not `$1,412.00`.
+
+**Why:** users are paid in a token. Rendering it as a bare dollar sign
+would imply a fiat balance they can withdraw to a bank, which is not
+what it is. The peg makes the number identical either way, so the only
+thing the unit costs is a few characters.
+
+**REVERSAL COST:** one function in `src/lib/utils.ts`.
+
+## 15. Both lineup comps share one scorer
+
+`vicentes.ts` becomes `lineup.ts` exporting `scoreLineup`, registered
+for **both** `s2627-peps` and `s2627-carlos`.
+
+**Why:** Pep's and Carlo's differ in which fixtures feed them, not in
+how a performance is valued. A goal is worth the same in the league and
+in Europe. Two copies of identical scoring could drift; one cannot.
+`scorers.spec.ts` asserts they resolve to the same function.
+
+**REVERSAL COST:** low — split the file if the two ever need to diverge.
+
+## 16. Comp ids renamed `wc2026-*` → `s2627-*`
+
+`wc2026-vicentes` → `s2627-peps`, and so on. Applied across code and
+migrations.
+
+**Not renamed:** `wc2026-practice` and the plain `wc2026` tournament
+row. The practice-tournament engine is WC-shaped machinery I haven't
+touched, and renaming its ids without reworking it would be cosmetic.
+It's a candidate for deletion, but that's a bigger call than a rename.
+
+**REVERSAL COST:** mechanical but wide. Migration 072 deactivates the
+WC rows rather than deleting them, so history survives either way.
+
+## 17. Sergio's parked via three separate omissions
+
+Sergio's Gamble is inactive in `competitions-meta`, absent from the
+scorer registry, and `null` in the heuristic config — but its scorer
+file, its stat weights and its analyze-section case all remain.
+
+**Why the asymmetry:** reviving it should be re-adding lines, not
+re-deriving logic. `scorers.spec.ts` asserts both that it is
+unregistered and that `scoreSergios` is still importable, so the
+parked state is itself tested.
+
+Added a drift guard: a spec asserts `ACTIVE_SCORER_COMP_IDS` matches
+`ACTIVE_COMPETITIONS`. Those two lists are maintained separately, and
+divergence means a comp renders in the UI but never scores, or scores
+without appearing — both silent.
+
+**REVERSAL COST:** trivial.
+
+## 18. `competition_rounds.stage` gains 'league'
+
+The CHECK was `('group','knockout')`, which a ~38-matchday league
+cannot satisfy. Now `('league','group','knockout')`.
+
+`'group'` is retained purely so historical WC rows stay valid.
+Settlement buckets `'league'` and `'group'` together — structurally
+they are the same thing (the phase before knockouts, or the whole
+season for comps that never have them) and only `'knockout'` is
+weighted apart.
+
+**REVERSAL COST:** low, but migration 072 must run before any league
+round is inserted.
+
+## 19. `participating_clubs` seeded empty, on purpose
+
+Migration 072 inserts the comps with `participating_clubs = '[]'`, to
+be filled by roster ingest.
+
+`isCardEligibleIn` treats an empty list on a domestic/continental comp
+as a **setup error** — nothing is eligible — rather than "everyone
+eligible". So until ingest runs, no card scores.
+
+**That is the intended failure mode.** Silently scoring every player in
+Europe because a config array was empty would be far worse than
+visibly scoring none.
+
+**REVERSAL COST:** n/a — this is existing helper behaviour, just
+depended on deliberately.
+
+## 20. Carlo's gets UCL blue-violet; parked comps go grey
+
+New tokens `--c-peps` (inherits the old Vicente's brand green) and
+`--c-carlos` (#7d8cff dark / #4f5fd6 light). Sergio's moves from purple
+to the same muted grey as the other parked comps.
+
+**Why blue-violet:** recognisably European without being UEFA's actual
+mark, and far enough from Cristiano's orange and Ngolo's green to stay
+distinguishable in the comp switcher.
+
+**REVERSAL COST:** two lines per theme in `globals.css`.
+
+## 21. The pack pool is an argument, not a module constant
+
+`generatePack(userId, sku, { pool })`. The candidate players are passed
+in rather than read from `ALL_PLAYERS` at module load.
+
+**Why:** release waves make "which players can appear" runtime state,
+and a module-load constant cannot express that. Passing the pool in
+also keeps the generator pure — no DB, no chain, fully testable — and
+puts "what is released right now" where it belongs, with the caller.
+
+A spec asserts a pack never reaches past the pool it was given. Without
+that, release waves would be decorative.
+
+**REVERSAL COST:** low, but every call site now passes a SKU and a pool.
+
+## 22. Max-2-per-nationality becomes max-2-per-club
+
+Club football's equivalent of the WC concentration rule. `clubKey()`
+falls back to nationality when `clubId` is unset, so the limit still
+bites during the pre-ingest window — an approximate limit beats none.
+
+**REVERSAL COST:** one constant and one function.
+
+## 23. Pack sales refuse rather than ship short
+
+`canFillPack()` is checked before payment; `/api/pack` returns 503 when
+the pool can't cover the SKU.
+
+**Why:** a pack that ships short because the pool ran dry is a refund
+conversation. Refusing the sale isn't. The generator still degrades
+gracefully (returns a short pack rather than looping forever) as a
+backstop, and a spec covers that path.
+
+**REVERSAL COST:** trivial.
+
+## 24. `filterPoolForSku` returns empty rather than widening
+
+A UCL Pack with no ingested club list yields **no pool**, so the sale is
+refused — rather than falling back to the full roster.
+
+**Why:** selling a "UCL pack" of arbitrary players is a worse failure
+than having nothing to sell. Same reasoning as leaving
+`participating_clubs` empty in migration 072.
+
+**REVERSAL COST:** one early return.
+
+## 25. Pack sale path is wired but not fed
+
+`/api/pack` calls `filterPoolForSku` with `releasedPlayerIds: null`,
+`uclClubIds` empty and `soldOutPlayerIds` empty — the documented
+"tracking not configured" path, which behaves as "everything released".
+
+**Why:** the seam is built and tested, but nothing populates it yet.
+There is no release-wave table, and on-chain supply isn't read back, so
+sold-out players aren't excluded. Inventing that schema unprompted felt
+like more scope than the seam warranted.
+
+**⚠ Load-bearing:** wire the real inputs before packs are sold for
+money. Until then a pack can contain an unreleased or sold-out player.
+Marked with a warning comment at the call site.
+
+**REVERSAL COST:** n/a — this is unfinished work, not a decision to undo.
+
+## 26. `calculatePackValue` returns a rank-keyed record
+
+Was `{ worldClassCount, eliteCount, firstTeamCount, squadPlayerCount }`,
+now `Record<PlayerRank, number>`.
+
+**Why:** the old shape hardcoded four ranks in its field names, so
+adding or renaming a rank meant touching every consumer. Keying by rank
+means new ranks flow through.
+
+**REVERSAL COST:** low — one consumer (`pack-opening.tsx`) destructures it.
+
+## 27. Class tier (T1–T4) replaces the rating chip everywhere
+
+Four surfaces showed a bare rating number in a rank-coloured square:
+the composite card slide, the marketplace activity feed, the recent
+sales rail, and the pitch slot.
+
+All now show `RANK_TIER` — T1/T2/T3/T4. It is an existing concept in
+the codebase, fits the same square, and pairs with the colour the chip
+already carried. So "class by colour plus a label" is consistent across
+every surface rather than only on the card.
+
+**REVERSAL COST:** low.
+
+## 28. The card's headline slot is now often empty
+
+The giant number on `PlayerCard` used to default to `player.rating`.
+It now renders whatever metric the surface passes (points, average
+points) and an em-dash when there is none.
+
+**This leaves a hole.** That slot was the card's dominant element and
+is now empty on any pre-season card. I did not invent a replacement
+layout — restructuring the card so name and art lead is a design call,
+not an engineering one. Flagged with a NOTE in `player-card.tsx`.
+
+**⚠ Worth a design pass before launch.** The card currently reads as
+"something is missing" rather than "clean".
+
+**REVERSAL COST:** n/a — the removal is correct; the layout question
+is open.
+
+## 29. Barter weight is class-derived, not rating-derived
+
+`cardWeight()` took `(rating, rank)` and multiplied. It now takes
+`(rank)` and reads `CLASS_POINTS`.
+
+**Why:** the barter builder shows users a weight guide. Computing it
+from a number they can no longer see anywhere would make it
+unexplainable. Class is on every card, so the guide is now something a
+user can reason about.
+
+**Side effect:** relative barter values shift. Previously a high-rated
+Elite could out-weigh a low-rated World Class; now class strictly
+dominates. That is arguably more legible, but it does change what
+trades the guide considers fair.
+
+**REVERSAL COST:** low, but re-deriving the old numbers means
+reintroducing ratings to a surface.
+
+## 30. Marketplace "Rating" sort becomes "Class"
+
+Label and comparator change; the `rating-high` / `rating-low` **keys
+stay** because they are persisted in URLs and shared links would break.
+`RANK_ORDER` was added to `types` for the comparator.
+
+**REVERSAL COST:** trivial, though the key/label mismatch is a small
+wart worth cleaning up in a dedicated pass.
+
+## 31. Removed `getStatDisplay` and the six-stat grid
+
+The PAC/SHO/PAS/DRI/DEF/PHY band is gone from the card, along with the
+helper and its `StatDisplayEntry` type.
+
+`Player.stats` is **retained** — class assignment reads it
+(`scripts/apply-star-overrides.ts`), so the data stays even though it
+no longer renders.
+
+**REVERSAL COST:** low — helper recoverable from git history.
+
+## 32. Unreferenced files left in place, not deleted
+
+Three files have no importers:
+
+- `src/lib/use-drawer-portfolio.ts` — orphaned by the Cards/Profile IA split
+- `src/components/profile/trade-tab.tsx` (249 lines) — same
+- `src/lib/__tests__/scoring-stress-test.ts` — a standalone runnable, not dead
+
+All three compile clean and none reference removed concepts. Deleting
+UI that might be reinstated is a product call, so they're flagged
+rather than removed.
+
+**REVERSAL COST:** n/a — nothing was done.
+
+## 33. Build verified as far as fake credentials allow
+
+`npm run build` compiles, passes TypeScript, and prerenders 44 of 90
+pages before failing on `/how-to-play` with "invalid Privy app ID".
+
+**I checked this is not my doing:** restoring the original
+`privy-provider.tsx` from before the rebuild produces the identical
+error. It's the placeholder Privy credential, not the chain or
+sponsorship config.
+
+Verified clean throughout: `tsc --noEmit` 0 errors, `eslint` 0 errors
+(2 pre-existing `<img>` warnings), 150 tests passing.
+
+**Still unverified:** anything needing real credentials — a full
+prerender, Privy auth, Supabase queries, and every chain path.
+
+## 34. `adminTransfer` deleted from the cards contract
+
+`adminTransfer` and `adminBatchTransfer` are gone. They were owner-only
+functions that moved tokens out of any address without approval.
+
+**Why they existed:** every wallet was a custodial embedded wallet and
+the assets were testnet play-money, so the platform was already the
+custodian in practice.
+
+**Why they can't stay:** users bring their own wallets and pay real
+money. An owner who can seize any card is a permanent honeypot for the
+admin key, and a reason for anyone who reads the contract not to buy.
+
+Transfers now go through standard ERC-1155 approvals. **This is what
+breaks the current settlement path** — `transferUsdg` and the card leg
+in `settlement.ts` both depend on admin transfer, and the marketplace
+cannot settle until it is repointed at the escrow contract.
+
+**REVERSAL COST:** n/a. Restoring them would defeat the purpose.
+
+## 35. Minting split from ownership
+
+Added a `minters` mapping. Previously `onlyOwner` gated both minting and
+pausing/metadata.
+
+**Why:** the pack-sale backend needs a hot key that mints. That key
+should not also be able to pause the contract or repoint the metadata
+URI. Owner grants and revokes; owner still mints.
+
+**REVERSAL COST:** low.
+
+## 36. Pack purchase rules stay off-chain
+
+`mintPack` has no per-address claim limit. The old contract enforced
+one free pack per wallet via `hasClaimed`.
+
+**Why:** "one Starter per account, weekly booster caps, ~10% of actives"
+is shop policy that will change between seasons. Encoding it in an
+immutable contract means redeploying to change a shop rule. The contract
+enforces the thing that must never bend — supply caps — and leaves
+policy to the layer that can change.
+
+**⚠ Consequence:** nothing on-chain stops a compromised minter key from
+minting unlimited packs, up to supply. Supply is still bounded, so the
+blast radius is "cards distributed wrongly", not "infinite cards".
+
+**REVERSAL COST:** would need a redeploy.
+
+## 37. `MAX_FEE_BPS` set to 1500 (15%)
+
+Immutable ceiling on the market fee, against a 10% launch rate.
+
+**Why 15%:** high enough to leave room to raise the fee if 10% turns
+out to be under-priced, low enough that the ceiling still means
+something. Setting it at 10% would mean any increase needs a new
+contract and migrating every live listing; setting it at 100% would
+make the guarantee worthless.
+
+A spec asserts the live fee stays under the ceiling and that there is
+headroom, since the contract would reject a `setFee` above it and the
+ceiling cannot be raised to catch up.
+
+**REVERSAL COST:** high after deploy — it is immutable.
+
+## 38. Listings are escrow-free
+
+`list()` does not move the card. The seller keeps it and grants an
+approval; `buy()` verifies ownership and approval at execution time.
+
+**Why:** a listed card stays in the seller's wallet, visible, usable in
+their squad, and revocable by pulling the approval. Escrowing would
+make listing feel like giving the card away.
+
+**Trade-off:** a listing can go stale if the seller moves the card or
+revokes approval. `buy` reverts rather than half-settling, and
+`isFillable()` lets the UI grey those out. Nothing prevents listing the
+same copy twice — only the first fills. Every approval-based market
+behaves this way.
+
+**REVERSAL COST:** moderate — escrow is a different contract shape.
+
+## 39. The market does NOT implement ERC1155Receiver
+
+Deliberately omitted, so a card sent to the market by mistake reverts
+rather than being accepted and trapped forever.
+
+**REVERSAL COST:** trivial to add — but adding it creates the trap.
+
+## 40. Fee arithmetic duplicated in TS, pinned by tests
+
+`src/lib/trade-fees.ts` mirrors `TeamFootyMarket.quote()`.
+
+**Why duplicate at all:** the UI must show a seller their proceeds
+before the trade. The alternative is an RPC round-trip per listing.
+
+**How drift is prevented:** both compute `treasuryFee` as the
+*remainder* (`fee - poolFee`) rather than its own multiplication. That
+is what makes the three legs sum to exactly the price with no dust —
+computing it independently leaves rounding crumbs the contract's
+transfers can't account for. `trade-fees.spec.ts` asserts the no-dust
+property across a matrix of prices, fee rates and splits.
+
+TS works in bigint base units, not floats, for the same reason.
+
+**REVERSAL COST:** low, but the duplication is real — if the contract's
+formula changes, this must change with it.
+
+## 41. TS target bumped ES2017 → ES2020
+
+Needed for bigint literals in the fee maths. Next 16 and every browser
+it targets support ES2020; the old target predated bigint entirely.
+
+Note: `tsconfig.tsbuildinfo` caches the old target, so a stale
+incremental cache reports the error after the fix. Clear it if it
+lingers.
+
+**REVERSAL COST:** trivial, but the fee maths would need `BigInt()`
+calls instead of literals.
+
+## 42. Solidity verified via npm `solc`, not Hardhat
+
+`npx hardhat compile` fails here — the sandbox proxy 403s on
+`binaries.soliditylang.org`, so Hardhat can't fetch the compiler.
+
+Both contracts were compiled with the npm `solc@0.8.24` package
+directly (same version, same optimizer + viaIR settings as
+`hardhat.config.ts`) to confirm they build:
+
+- `TeamFootyCards` — 11,512 bytes
+- `TeamFootyMarket` — 6,436 bytes
+
+Both well under the 24,576-byte limit.
+
+**⚠ Not verified:** runtime behaviour. There is no Solidity test suite
+in this repo and no local chain to deploy against, so the contracts are
+compile-checked and reasoned about, **not tested**. They need a proper
+test suite and an audit before they hold real money.
+
+## 43. Pack-purchase uniqueness lives in partial unique indexes
+
+Migration 073 enforces "one Starter per account", "one UCL Pack per
+account" and "one Transfer Booster per user per week" with partial
+unique indexes, not application checks.
+
+**Why:** an application-level check reads then writes, and two
+concurrent requests both pass the read. A unique index is the only
+version of the rule that holds under load — and these guard money now.
+
+Refunded rows are excluded from the indexes, so a refund genuinely
+frees the slot rather than permanently burning the user's one shot.
+
+**REVERSAL COST:** low, but requires a migration.
+
+## 44. Booster slots are reserved before payment, and released on failure
+
+`claim_booster_slot` row-locks the week, inserts a `pending` purchase
+and increments `claimed`. `release_booster_slot` reverses it.
+
+**Why reserve first:** the alternative is taking payment and then
+discovering the drop sold out, which means refunding a stranger.
+Reserving first means the worst case is a held slot, not a debited
+buyer.
+
+**Why the release path exists:** without it, every abandoned checkout
+permanently shrinks a scarce drop. The cap is small by design, so
+leaking slots would be visible within a week.
+
+The `claimed <= total_supply` CHECK makes overselling a constraint
+violation rather than a silent overshoot — if the lock is ever bypassed,
+it fails loudly.
+
+**REVERSAL COST:** low.
+
+## 45. Week keys are ISO-8601, computed in UTC
+
+`weekKey()` returns `"2026-W34"`. Sortable, readable, and UTC-only.
+
+**Why UTC matters here specifically:** the per-user-per-week unique
+index is only as good as the week boundary. If the key were computed in
+local time, someone in Auckland and someone in Los Angeles would
+disagree about which week a purchase belongs to — and a user could buy
+twice by changing timezone.
+
+Proper ISO rules (weeks start Monday, belong to the year containing
+their Thursday) are preserved rather than approximated. A naive
+implementation gets the New Year boundary wrong, which is exactly the
+window where someone could buy two boosters in one real week. Spec
+covers it.
+
+**REVERSAL COST:** trivial, but changing the format orphans existing
+`week_key` rows.
+
+## 46. `player_releases` empty means "everything released"
+
+An empty table is the documented "release tracking not configured"
+state, matching `filterPoolForSku`'s `releasedPlayerIds: null`.
+
+**Why not fail closed:** unlike `participating_clubs` (where failing
+open would silently score all of Europe), an unconfigured release table
+just means the pre-drip behaviour — every seeded player available. That
+is the correct dev and pre-launch state, and it keeps demo mode working.
+
+Once *any* row exists, only listed players appear in packs. Documented
+on the table so the transition isn't a surprise.
+
+**REVERSAL COST:** n/a.
+
+## 47. Settlement defers rather than fails
+
+Removing `adminTransfer` broke every on-chain settlement path — the
+cards contract no longer has it and USDG never did. Rather than leave
+those paths throwing cryptic reverts, `settleTradeOnChain` and
+`settleBarterOnChain` now return a **deferred** result and the row is
+marked `pending_escrow` (migration 074).
+
+**Why a third status instead of reusing one:**
+- `settled` would claim a chain state that doesn't exist.
+- `failed` would invite the admin retry sweeps to hammer a code path
+  that cannot currently succeed.
+
+`deferred` results carry `success: true` deliberately — nothing failed,
+and returning false would light up every error surface in the app for a
+state we chose.
+
+**⚠ Consequence:** card ownership in the database is ahead of the chain
+for any trade settled in this window. That was already possible when a
+leg failed; the difference is it is now expected and labelled. Partial
+indexes let the eventual backfill find those rows.
+
+**REVERSAL COST:** n/a — this is a way-station, not a destination. The
+destination is wiring the client-side buy flow to `TeamFootyMarket`.
+
+## 48. Deleted the admin-transfer machinery outright
+
+Gone rather than commented out:
+
+- `transferCard`, `transferCardsBatch` (`chain-cards.ts`)
+- `chain-usdc.ts` entirely — it wrapped MockUSDC's `adminTransfer`
+- `/api/admin/diagnose-transfer` — a whole route whose only purpose was
+  diagnosing why `adminTransfer` reverted
+- `adminTransfer` / `adminBatchTransfer` from the cards ABI, and
+  `mint`/`burnFrom`/`adminTransfer` from the USDG ABI
+
+**Why remove from the ABIs too:** leaving them would let code compile
+against functions that revert on the real contracts. Deleting them
+turns runtime reverts into type errors, which is how I found every
+call site.
+
+**One fallback that is not coming back:** barter settlement used to
+mint a fresh card when the sender didn't hold one on-chain. Under hard
+per-player supply caps that inflates supply past the cap to paper over
+a bookkeeping error — it breaks the scarcity guarantee to fix an
+accounting mismatch. Noted in the module header.
+
+**REVERSAL COST:** recoverable from git history, but reversing defeats
+the custody model.
+
+---
+
+## Where to pick this up
+
+Ranked by what blocks the most.
+
+1. **Client-side buy flow against `TeamFootyMarket`.** Everything
+   commercial waits on this. The contract is written and compiling; the
+   missing piece is a checkout the user signs, plus a
+   `setApprovalForAll` prompt at first listing. Until it lands, trades
+   record `pending_escrow` and DB ownership runs ahead of the chain.
+
+2. **Pack purchase.** `/api/pack` still hands out a pack without taking
+   payment. The schema for this landed (migration 073 — purchases,
+   weekly caps, release waves) and the maths is in `packs.ts`; the route
+   that ties them together does not exist.
+
+3. **Roster ingest.** `participating_clubs` is empty on every
+   competition, and `isCardEligibleIn` treats that as "nothing is
+   eligible". Nothing scores until the top-5 club list is loaded.
+
+4. **Solidity tests.** Three contracts hold real money and none of them
+   have a test suite. They compile and I have reasoned through them, but
+   that is not the same thing. This wants a proper suite and an audit.
+
+5. **Onboarding.** Still built around a free claim that no longer
+   exists. First-run drop-off has moved from "did they claim?" to "did
+   they fund?", which is a much harder step and worth instrumenting.
+
+6. **The practice-tournament engine.** ~700 lines modelling a 9-matchday
+   World Cup. Inert, but the largest piece of WC-era machinery left.
+   Delete or rebuild — a product call, so untouched.
+
+## Two things I'd want a second opinion on
+
+- **Entry 28** — the card's headline slot is empty on any pre-season
+  card now that ratings are gone. Removing the rating was right; leaving
+  a hole where the dominant element was probably isn't. It wants a
+  design pass, not an engineering one.
+
+- **Entry 11** — migration 071 deletes historical $TF spend rows and
+  rebases balances. Anyone who spent $TF on Forge tickets effectively
+  gets those points back. Defensible given tickets never shipped, but
+  it is destructive and worth a DB snapshot before applying.

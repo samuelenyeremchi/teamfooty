@@ -8,7 +8,7 @@ export function Features() {
       <div className="max-w-6xl mx-auto">
         {/* The Six Competitions — landing-only showcase. Each comp gets
             a one-line description; tiles route into onboarding via the
-            primary "Claim your free pack" CTA above. */}
+            primary "Get a Starter Pack" CTA above. */}
         <div className="mb-20">
           <h3 className="font-display text-2xl sm:text-3xl font-bold text-foreground text-center mb-3 tracking-tight">
             The competitions
@@ -44,14 +44,14 @@ export function Features() {
           <div className="text-center p-6">
             <h3 className="font-display text-xl font-semibold text-foreground mb-2 tracking-tight">Multi-use cards</h3>
             <p className="text-muted text-sm leading-relaxed">
-              One Mbappé works in Vicente&apos;s lineup AND Cristiano&apos;s goalscorer picks AND Lionel&apos;s assist picks. Trade for the players who fit how you want to win.
+              One Mbappé works in Pep&apos;s lineup AND Cristiano&apos;s goalscorer picks AND Lionel&apos;s assist picks. Trade for the players who fit how you want to win.
             </p>
           </div>
 
           <div className="text-center p-6">
             <h3 className="font-display text-xl font-semibold text-foreground mb-2 tracking-tight">Real performance</h3>
             <p className="text-muted text-sm leading-relaxed">
-              Points come from real World Cup match stats.
+              Points come from real match stats across Europe&rsquo;s top five leagues and the Champions League.
             </p>
           </div>
         </div>
@@ -111,18 +111,15 @@ export function Features() {
           </div>
         </div>
 
-        {/* Per-comp $TF rewards pools. Each comp has its own pool, fed
-            by 5% of every cash marketplace trade converted at 777 $TF
-            per $1 USD. Distributed in $TF + exclusive non-tradable
-            cards to top finishers at season-end. Operator never pays
-            cash for outcomes — collectors realize cash value
-            user-to-user via the secondary marketplace. */}
+        {/* Per-comp USDG rewards pools. Each comp has its own pool,
+            fed by the 90% of every marketplace fee that doesn't go to
+            the operator, and paid to top finishers at season-end. */}
         <div className="mt-20">
           <h3 className="font-display text-2xl sm:text-3xl font-bold text-foreground text-center mb-3 tracking-tight">
             Rewards pools
           </h3>
           <p className="text-muted text-sm text-center max-w-md mx-auto mb-8">
-            Each competition has its own $TF rewards pool, fed by 5% of every cash marketplace trade. Top finishers split the pool plus Forge tickets and packs at season-end.
+            Each competition has its own USDG rewards pool, fed by 90% of every marketplace fee. Top finishers split it at season-end.
           </p>
           <div className="max-w-md mx-auto bg-card border border-card-border rounded-lg overflow-hidden divide-y divide-card-border">
             {ACTIVE_COMPETITIONS.map((comp) => (
@@ -131,12 +128,12 @@ export function Features() {
                 className="flex items-center justify-between px-4 py-3"
               >
                 <span className="text-foreground text-sm font-semibold">{comp.name}</span>
-                <span className="serif tab text-text-secondary">— $TF</span>
+                <span className="serif tab text-text-secondary">— USDG</span>
               </div>
             ))}
           </div>
           <p className="text-muted text-xs text-center mt-4">
-            $TF is in-game currency (777 $TF = $1 store credit). Cards trade openly on the marketplace.
+            Pools are denominated in USDG. Cards trade openly on the marketplace at whatever the market pays.
           </p>
         </div>
       </div>

@@ -95,28 +95,14 @@ export const barterSchemas = {
 
 // BURN / FORGE
 
-// `tickets` is the optional Forge-ticket input alongside `cardIds` in
-// an upward combine. Total inputs (cards + tickets) must land in
-// [2, 10] — enforced in the route handler since zod can't easily
-// express the cross-field sum constraint.
-const ticketsField = z
-  .object({
-    wood: z.number().int().min(0).max(10).optional(),
-    bronze: z.number().int().min(0).max(10).optional(),
-    silver: z.number().int().min(0).max(10).optional(),
-  })
-  .strict()
-  .optional()
-
 export const burnSchemas = {
   upward: z
     .object({
       action: z.literal("upward"),
       userId: uuid,
-      // Cards become optional once tickets can stand in — empty card
-      // list is valid as long as ticket count brings the total to ≥2.
-      cardIds: z.array(uuid).min(0).max(10).optional().default([]),
-      tickets: ticketsField,
+      // Combine inputs are owned cards only — the Forge-ticket input
+      // path was removed with $TF.
+      cardIds: z.array(uuid).min(2).max(10),
     })
     .strict(),
   downward: z.object({ action: z.literal("downward"), userId: uuid, cardIds: z.array(uuid).length(1) }).strict(),

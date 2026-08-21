@@ -6,14 +6,14 @@
 // the upstream pipeline.
 //
 // Logic per round:
-//   1. For each active competition (Vicente's + 5 stat comps),
+//   1. For each active competition (Pep's + 5 stat comps),
 //      the round is `<compId>-<roundLabelLower>` (e.g.
-//      'wc2026-cristianos-md1') — same shape per comp, mirrors the
+//      's2627-cristianos-md1') — same shape per comp, mirrors the
 //      seed in migration 043.
 //   2. For each user with picks in that (comp, round), sum the
 //      comp-scorer output across their picked players' match_scores
 //      rows from any fixtures of that matchday.
-//   3. Vicente's special case: lineup-based, not picks-based. Reads
+//   3. Pep's special case: lineup-based, not picks-based. Reads
 //      the user's saved squad directly.
 //
 // The scoring is idempotent: re-running for the same matchday writes
@@ -24,10 +24,10 @@ import { ALL_PLAYERS } from "@/data/players"
 import { getServiceClient } from "./supabase-server"
 import { logger } from "./logger"
 import type { RawMatchStats } from "./scoring"
-import { getScorer, ACTIVE_SCORER_COMP_IDS, scoreVicentes } from "./scoring/index"
+import { getScorer, ACTIVE_SCORER_COMP_IDS, scoreLineup } from "./scoring/index"
 import type { Position } from "@/types"
 
-const STAT_COMP_IDS = ACTIVE_SCORER_COMP_IDS.filter((id) => id !== "wc2026-vicentes")
+const STAT_COMP_IDS = ACTIVE_SCORER_COMP_IDS.filter((id) => id !== "s2627-peps")
 
 // Maps matchday number to the canonical round label suffix used in
 // competition_rounds.id (`<compId>-<labelLower>` for real WC,
@@ -184,7 +184,7 @@ interface CompetitionScoringResult {
  *
  *  Reads from match_scores (per-fixture per-player stats) and
  *  competition_picks (per-user lineup), aggregates, and upserts.
- *  Vicente's reads from the legacy `squads` table since lineup
+ *  Pep's reads from the legacy `squads` table since lineup
  *  selection lives there. */
 export async function recomputeCompetitionScoresForMatchday(
   matchday: number,
@@ -206,7 +206,7 @@ export async function recomputeCompetitionScoresForMatchday(
   }
 
   // Pull every match_scores row for this matchday once. Used by both
-  // Vicente's and stat-comp branches; saves a per-comp re-fetch.
+  // Pep's and stat-comp branches; saves a per-comp re-fetch.
   const { data: rawScoreRows, error: scoreErr } = await db
     .from("match_scores")
     .select("*")
@@ -233,9 +233,9 @@ export async function recomputeCompetitionScoresForMatchday(
     rowsByPlayer.set(row.player_id, list)
   }
 
-  // Vicente's: read squads table directly
+  // Lineup comps: read squads table directly
 
-  await scoreVicentesForMatchday({
+  await scoreLineupForMatchday({
     db,
     matchday,
     rowsByPlayer,
@@ -267,9 +267,9 @@ export async function recomputeCompetitionScoresForMatchday(
   return result
 }
 
-// Vicente's branch
+// Pep's branch
 
-interface VicentesContext {
+interface LineupContext {
   db: ReturnType<typeof getServiceClient>
   matchday: number
   rowsByPlayer: Map<string, MatchScoreRow[]>
@@ -297,12 +297,12 @@ interface SquadRow {
   captain_card_id: string | null
 }
 
-async function scoreVicentesForMatchday(ctx: VicentesContext): Promise<void> {
+async function scoreLineupForMatchday(ctx: LineupContext): Promise<void> {
   if (!ctx.db) return
-  const compId = "wc2026-vicentes"
+  const compId = "s2627-peps"
   const roundId = roundIdFor(compId, ctx.labelLower, ctx.mode)
 
-  // Pull every Vicente's squad. WC scale is bounded (50k users).
+  // Pull every Pep's squad. WC scale is bounded (50k users).
   // Post-WC at multi-comp scale, query by competition_id only.
   const { data: squadRows, error } = await ctx.db
     .from("squads")
@@ -310,7 +310,7 @@ async function scoreVicentesForMatchday(ctx: VicentesContext): Promise<void> {
     .eq("competition_id", "wc2026")  // legacy umbrella id (migration 027 seed)
 
   if (error) {
-    ctx.result.errors.push(`Vicente's squads fetch: ${error.message}`)
+    ctx.result.errors.push(`Pep's squads fetch: ${error.message}`)
     return
   }
   if (!squadRows || squadRows.length === 0) return
@@ -346,9 +346,9 @@ async function scoreVicentesForMatchday(ctx: VicentesContext): Promise<void> {
       let playerTotal = 0
       for (const row of playerScores) {
         const stats = rowToStats(row, playerInfo.position)
-        playerTotal += scoreVicentes(stats)
+        playerTotal += scoreLineup(stats)
       }
-      // Captain × 1.5 multiplier — Vicente's-only by design.
+      // Captain × 1.5 multiplier — Pep's-only by design.
       if (sq.captain_card_id === cardId) {
         playerTotal *= 1.5
       }
@@ -371,7 +371,7 @@ async function scoreVicentesForMatchday(ctx: VicentesContext): Promise<void> {
     .upsert(upsertRows, { onConflict: "competition_id,user_id,round_id" })
 
   if (upsertErr) {
-    ctx.result.errors.push(`Vicente's upsert: ${upsertErr.message}`)
+    ctx.result.errors.push(`Pep's upsert: ${upsertErr.message}`)
     return
   }
   ctx.result.rowsWritten += upsertRows.length

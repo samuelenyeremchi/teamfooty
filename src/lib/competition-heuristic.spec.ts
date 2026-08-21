@@ -60,23 +60,31 @@ const inv = [
 
 describe("getPickConfig", () => {
   it("returns 3+2 for stat comps except Thibaut's", () => {
-    expect(getPickConfig("wc2026-cristianos")).toEqual({ starters: 3, bench: 2 })
-    expect(getPickConfig("wc2026-lionels")).toEqual({ starters: 3, bench: 2 })
-    expect(getPickConfig("wc2026-sergios")).toEqual({ starters: 3, bench: 2 })
-    expect(getPickConfig("wc2026-ngolos")).toEqual({ starters: 3, bench: 2 })
+    expect(getPickConfig("s2627-cristianos")).toEqual({ starters: 3, bench: 2 })
+    expect(getPickConfig("s2627-lionels")).toEqual({ starters: 3, bench: 2 })
+    expect(getPickConfig("s2627-ngolos")).toEqual({ starters: 3, bench: 2 })
   })
 
   it("returns 2+1 for Thibaut's (GK supply constraint)", () => {
-    expect(getPickConfig("wc2026-thibauts")).toEqual({ starters: 2, bench: 1 })
+    expect(getPickConfig("s2627-thibauts")).toEqual({ starters: 2, bench: 1 })
   })
 
-  it("returns null for Vicente's (user-driven)", () => {
-    expect(getPickConfig("wc2026-vicentes")).toBeNull()
+  it("returns null for both lineup comps (user-driven)", () => {
+    // A pre-filled formation would be presumptuous where a pre-filled
+    // stat pick is a convenience.
+    expect(getPickConfig("s2627-peps")).toBeNull()
+    expect(getPickConfig("s2627-carlos")).toBeNull()
+  })
+
+  it("returns null for parked comps", () => {
+    expect(getPickConfig("s2627-sergios")).toBeNull()
+    expect(getPickConfig("s2627-juninhos")).toBeNull()
+    expect(getPickConfig("s2627-lukas")).toBeNull()
   })
 
   it("returns null for placeholder comps", () => {
-    expect(getPickConfig("wc2026-juninhos")).toBeNull()
-    expect(getPickConfig("wc2026-lukas")).toBeNull()
+    expect(getPickConfig("s2627-juninhos")).toBeNull()
+    expect(getPickConfig("s2627-lukas")).toBeNull()
   })
 
   it("returns null for unknown comp ids", () => {
@@ -86,7 +94,7 @@ describe("getPickConfig", () => {
 
 describe("pickBestForComp — Cristiano's Verdict", () => {
   it("ranks forwards highest, then mids, then defenders", () => {
-    const result = pickBestForComp(inv, "wc2026-cristianos")
+    const result = pickBestForComp(inv, "s2627-cristianos")
     expect(result).not.toBeNull()
     // Top 3 starters should be the highest-affinity-rating combo.
     // FWDs win at rating 99 / 88 / 78 with affinity 1.0.
@@ -96,14 +104,14 @@ describe("pickBestForComp — Cristiano's Verdict", () => {
     expect(result!.bench).toHaveLength(2)
   })
 
-  it("returns null for Vicente's (heuristic doesn't run)", () => {
-    expect(pickBestForComp(inv, "wc2026-vicentes")).toBeNull()
+  it("returns null for Pep's (heuristic doesn't run)", () => {
+    expect(pickBestForComp(inv, "s2627-peps")).toBeNull()
   })
 })
 
 describe("pickBestForComp — Lionel's Needle", () => {
   it("includes mids, fwds, and full-backs (assist-friendly)", () => {
-    const result = pickBestForComp(inv, "wc2026-lionels")
+    const result = pickBestForComp(inv, "s2627-lionels")
     expect(result).not.toBeNull()
     // Lionel's affinity: MID=1.0, FWD=0.9, DEF=0.7.
     // MID-94 = 94, FWD-99 = 89.1, DEF-92 = 64.4 → starters: mid-94, fwd-99, mid-86
@@ -115,7 +123,7 @@ describe("pickBestForComp — Lionel's Needle", () => {
 
 describe("pickBestForComp — Ngolo's Shield", () => {
   it("ranks defenders highest", () => {
-    const result = pickBestForComp(inv, "wc2026-ngolos")
+    const result = pickBestForComp(inv, "s2627-ngolos")
     expect(result).not.toBeNull()
     // Ngolo's affinity: DEF=1.0, MID=0.8, FWD=0.2.
     // DEF-92 = 92, DEF-82 = 82, MID-94 × 0.8 = 75.2 → starters: def-92, def-82, mid-94
@@ -126,27 +134,27 @@ describe("pickBestForComp — Ngolo's Shield", () => {
 
 describe("pickBestForComp — Thibaut's Wall", () => {
   it("filters out non-GKs entirely", () => {
-    const result = pickBestForComp(inv, "wc2026-thibauts")
+    const result = pickBestForComp(inv, "s2627-thibauts")
     expect(result).not.toBeNull()
     const allIds = [...result!.starters, ...result!.bench].map((c) => c.player.id)
     expect(allIds.every((id) => id.startsWith("gk-"))).toBe(true)
   })
 
   it("picks 2 starters + 1 bench from GK inventory", () => {
-    const result = pickBestForComp(inv, "wc2026-thibauts")
+    const result = pickBestForComp(inv, "s2627-thibauts")
     expect(result!.starters).toHaveLength(2)
     expect(result!.bench).toHaveLength(1)
   })
 
   it("ranks GKs by base rating", () => {
-    const result = pickBestForComp(inv, "wc2026-thibauts")
+    const result = pickBestForComp(inv, "s2627-thibauts")
     const starterIds = result!.starters.map((c) => c.player.id)
     expect(starterIds).toEqual(["gk-90", "gk-72"])
   })
 
   it("returns partial picks when inventory is GK-poor", () => {
     const onlyOneGK = inv.filter((c) => c.player.id === "gk-90")
-    const result = pickBestForComp(onlyOneGK, "wc2026-thibauts")
+    const result = pickBestForComp(onlyOneGK, "s2627-thibauts")
     expect(result!.starters).toHaveLength(1)
     expect(result!.bench).toHaveLength(0)
   })
@@ -161,7 +169,7 @@ describe("pickBestForComp — stats history weighting", () => {
       "def-92": { goals: 5 },
       "fwd-99": { goals: 1 },
     }
-    const result = pickBestForComp(inv, "wc2026-cristianos", history)
+    const result = pickBestForComp(inv, "s2627-cristianos", history)
     const top = result!.starters[0]
     expect(top.player.id).toBe("def-92")
   })
@@ -169,7 +177,7 @@ describe("pickBestForComp — stats history weighting", () => {
   it("falls back to position affinity when no history present for player", () => {
     // Empty history → pre-tournament behavior.
     const history: StatsHistory = {}
-    const result = pickBestForComp(inv, "wc2026-cristianos", history)
+    const result = pickBestForComp(inv, "s2627-cristianos", history)
     const starterIds = result!.starters.map((c) => c.player.id)
     expect(starterIds[0]).toBe("fwd-99")
   })
@@ -183,7 +191,7 @@ describe("pickBestForComp — mint number tiebreaker", () => {
       mkCard(player, 1),     // oldest
       mkCard(player, 50),    // middle
     ]
-    const result = pickBestForComp(inventory, "wc2026-cristianos")
+    const result = pickBestForComp(inventory, "s2627-cristianos")
     expect(result!.starters[0].mintNumber).toBe(1)
     expect(result!.starters[1].mintNumber).toBe(50)
     expect(result!.starters[2].mintNumber).toBe(999)

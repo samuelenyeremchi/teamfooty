@@ -226,7 +226,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
 
     const result = await buyCard(authFetch, card.id, card.ownerId, listingPrice!, userId)
     if (result.success) {
-      // DB-level purchase landed. If the NFT/USDC leg failed, surface a
+      // DB-level purchase landed. If the NFT/USDG leg failed, surface a
       // retry instead of the usual "Purchased!" green path.
       if (result.onChain && result.onChain.success === false && result.tradeId) {
         setStatus(`Purchased ${player.shortName} in-game. NFT sync is still pending — tap Retry to settle on-chain.`)

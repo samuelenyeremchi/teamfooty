@@ -6,6 +6,7 @@ import { RANK_LABELS, RANK_COLORS } from "@/types"
 import { PlayerCardComponent } from "./player-card"
 import { Button } from "./button"
 import { cn } from "@/lib/utils"
+import { CLASS_POINTS } from "@/lib/packs"
 
 /**
  * Barter builder — the "I want this player, here's what I'll trade"
@@ -28,8 +29,13 @@ const RANK_WEIGHT_MULT: Record<PlayerRank, number> = {
   "first-team": 0.9,
   "squad-player": 0.7,
 }
-function cardWeight(rating: number, rank: PlayerRank): number {
-  return rating * (RANK_WEIGHT_MULT[rank] ?? 1) * 12
+// Barter weight is class-derived. It used to multiply the player's
+// rating by a per-rank factor, but ratings no longer appear anywhere in
+// the UI — a weight guide computed from a number the user can't see
+// would be unexplainable. Class is visible on every card, so the guide
+// is now something a user can reason about.
+function cardWeight(rank: PlayerRank): number {
+  return CLASS_POINTS[rank] * (RANK_WEIGHT_MULT[rank] ?? 1) * 12
 }
 
 function rankVarName(rank: PlayerRank): string {
@@ -72,7 +78,7 @@ export function BarterBuilder({
   // layer handles the race (e.g. listing gets bought while a barter
   // is pending) at acceptance time; selection is permissive.
   const eligibleCards = useMemo(() => userCards, [userCards])
-  const targetWeight = cardWeight(targetPlayer.rating, targetPlayer.rank)
+  const targetWeight = cardWeight(targetPlayer.rank)
 
   const offered = useMemo(
     () => eligibleCards.filter((c) => selected.has(c.id)),
@@ -80,7 +86,7 @@ export function BarterBuilder({
   )
   const bulkFactor = offered.length > 0 ? 1 / Math.pow(offered.length, 0.25) : 0
   const offeredWeight =
-    offered.reduce((s, c) => s + cardWeight(c.player.rating, c.player.rank), 0) *
+    offered.reduce((s, c) => s + cardWeight(c.player.rank), 0) *
     bulkFactor
   const balance =
     offeredWeight > 0 && targetWeight > 0
@@ -261,12 +267,12 @@ export function BarterBuilder({
 // hint band short (≤ 3 chips) so it stays scannable.
 function buildSuggestions(target: Player): string[] {
   const out: string[] = []
-  const w = cardWeight(target.rating, target.rank)
+  const w = cardWeight(target.rank)
   // Pair weight for each class at mid-rating, rounded.
-  const wcOne = cardWeight(88, "world-class") // one high WC
-  const eliteTwo = 2 * cardWeight(86, "elite") * (1 / Math.pow(2, 0.25))
-  const ftThree = 3 * cardWeight(82, "first-team") * (1 / Math.pow(3, 0.25))
-  const sqFour = 4 * cardWeight(78, "squad-player") * (1 / Math.pow(4, 0.25))
+  const wcOne = cardWeight("world-class") // one World Class
+  const eliteTwo = 2 * cardWeight("elite") * (1 / Math.pow(2, 0.25))
+  const ftThree = 3 * cardWeight("first-team") * (1 / Math.pow(3, 0.25))
+  const sqFour = 4 * cardWeight("squad-player") * (1 / Math.pow(4, 0.25))
   if (wcOne >= w * 0.8) out.push("1× World Class")
   if (eliteTwo >= w * 0.8 && eliteTwo <= w * 1.3) out.push("2× Elite")
   if (ftThree >= w * 0.8 && ftThree <= w * 1.3) out.push("3× First Team")

@@ -10,7 +10,7 @@ import { logger } from "@/lib/logger"
 // stats site for the WC).
 //
 // No synthesised rating — the bar chart highlights standout fixtures
-// off Vicente's total_points (≥ 8 = highlight) which is the real
+// off Pep's total_points (≥ 8 = highlight) which is the real
 // fantasy-points signal anyway. Per-match Opta/WhoScored ratings can
 // land later as a separate field without touching this contract.
 

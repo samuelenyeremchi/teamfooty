@@ -6,7 +6,7 @@ import { errorResponse, supabaseErrorResponse } from "@/lib/api-errors"
 
 // POST /api/leagues/[id]/trade  { cardId, toUser, amountUsdc, onchainTxHash }
 //
-// Cash trade inside an Open-mode league. The actual MockUSDC transfer
+// Cash trade inside an Open-mode league. The actual USDG transfer
 // happens client-side before this endpoint is called — we just record
 // the settlement. Casual-mode leagues reject cash trades hard.
 //

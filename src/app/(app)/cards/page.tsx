@@ -4,13 +4,13 @@
 //
 // Post-IA-pivot home for Collection + Forge. Lifted out of /profile
 // so the real-money / property side (cards + cash) lives separately
-// from the closed-loop / progression side ($TF + achievements +
+// from the progression side (points + achievements +
 // rewards). That split mirrors the regulatory framing: Cards are
 // tradeable property; Profile is in-game progression.
 //
 // Layout:
 //   1. CardWalletBlock — Card Portfolio (cards floor USD) + Cash
-//      (USDC trading balance) + grayed Deposit/Withdraw buttons.
+//      (USDG balance) + grayed Deposit/Withdraw buttons.
 //      The real-money state of the user's account.
 //   2. Empty state + claim CTA when the user has no cards yet.
 //   3. Tab switcher: Collection / Forge (was a three-tab strip on
@@ -102,7 +102,7 @@ function CardsPageInner() {
             bottom-nav "Cards" tap. Steers them to /shop. */}
         {!hasClaimed && (
           <div className="bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/30 rounded-lg p-6 mb-8 text-center">
-            <h3 className="text-xl font-black text-foreground mb-1">Claim your free pack</h3>
+            <h3 className="text-xl font-black text-foreground mb-1">Get your Starter Pack</h3>
             <p className="text-muted text-sm mb-4">11 random player cards — one per account.</p>
             <div className="flex justify-center gap-4 text-xs text-muted mb-4">
               <span className="text-yellow-400 font-bold">2% World Class</span>

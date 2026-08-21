@@ -9,6 +9,9 @@ import {
   roundWeeklyCap,
   weeklyBoosterSupply,
   WAVE_NEW_PLAYER_FRACTION,
+  isPackOnSale,
+  packClosesAt,
+  packsOnSale,
 } from "./packs"
 
 describe("supply/pull-rate proportionality", () => {
@@ -102,5 +105,56 @@ describe("weekly booster supply", () => {
 describe("wave composition", () => {
   it("splits waves half new, half existing", () => {
     expect(WAVE_NEW_PLAYER_FRACTION).toBe(0.5)
+  })
+})
+
+// ── Availability windows ──
+
+describe("pack availability", () => {
+  const LAUNCH = new Date("2026-09-01T12:00:00Z")
+  const day = (n: number) => new Date(LAUNCH.getTime() + n * 24 * 60 * 60 * 1000)
+
+  it("keeps the intro packs on sale through the window", () => {
+    for (const sku of [PACK_SKUS.starter, PACK_SKUS.ucl]) {
+      expect(isPackOnSale(sku, LAUNCH, LAUNCH), `${sku.id} at launch`).toBe(true)
+      expect(isPackOnSale(sku, LAUNCH, day(13)), `${sku.id} on day 13`).toBe(true)
+    }
+  })
+
+  it("closes them the moment the window elapses", () => {
+    // Exactly at the boundary is closed, not open — a window that
+    // includes its own end is a window that closes a day late.
+    for (const sku of [PACK_SKUS.starter, PACK_SKUS.ucl]) {
+      const closesAt = packClosesAt(sku, LAUNCH)!
+      expect(isPackOnSale(sku, LAUNCH, closesAt), `${sku.id} at close`).toBe(false)
+      expect(isPackOnSale(sku, LAUNCH, day(15)), `${sku.id} after close`).toBe(false)
+    }
+  })
+
+  it("closes the UCL pack too, not just the Starter", () => {
+    // Both are $5 for eleven cards, once per account. Closing only the
+    // Starter would move the farm rather than end it.
+    expect(PACK_SKUS.ucl.availableForDays).toBe(PACK_SKUS.starter.availableForDays)
+    expect(PACK_SKUS.ucl.price).toBe(PACK_SKUS.starter.price)
+    expect(PACK_SKUS.ucl.oncePerUser).toBe(true)
+  })
+
+  it("leaves the Transfer Booster permanent", () => {
+    // Repeatable and supply-capped, so farming it competes for a fixed
+    // weekly wave instead of minting supply from nothing.
+    expect(PACK_SKUS.transfer.availableForDays).toBeNull()
+    expect(packClosesAt(PACK_SKUS.transfer, LAUNCH)).toBeNull()
+    expect(isPackOnSale(PACK_SKUS.transfer, LAUNCH, day(9999))).toBe(true)
+  })
+
+  it("leaves exactly one SKU standing after the window", () => {
+    const open = packsOnSale(LAUNCH, day(30))
+    expect(open.map((s) => s.id)).toEqual(["transfer"])
+  })
+
+  it("does not double as a launch gate", () => {
+    // Availability and "are we open yet" are separate refusals. Folding
+    // them together would stop a pre-launch preview exercising the shop.
+    expect(isPackOnSale(PACK_SKUS.starter, LAUNCH, day(-30))).toBe(true)
   })
 })

@@ -21,7 +21,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
 import { verifyAuth } from "@/lib/api-auth"
 import { enforceRateLimit } from "@/lib/rate-limit"
-import { PACK_SKUS, type PackSkuId } from "@/lib/packs"
+import { PACK_SKUS, isPackOnSale, packClosesAt, type PackSkuId } from "@/lib/packs"
 import { weekKey, isDropOpen, dropOpensAt } from "@/lib/week-key"
 import {
   getPaymentTarget,
@@ -32,6 +32,7 @@ import { resolveWalletAddress } from "@/lib/pack-issue"
 import { errorResponse } from "@/lib/api-errors"
 import { logger } from "@/lib/logger"
 import { launchGate } from "@/lib/launch-gate"
+import { LAUNCH_AT } from "@/lib/utils"
 
 function isPackSkuId(v: unknown): v is PackSkuId {
   return typeof v === "string" && v in PACK_SKUS
@@ -85,6 +86,27 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Intro packs are a launch window, not a permanent entitlement.
+    //
+    // Enforced here rather than only in the shop UI because the UI is
+    // a suggestion. A closed SKU that still quotes is a SKU that is
+    // still on sale to anyone who can send a POST, which is exactly
+    // the population that farms it.
+    const sku = PACK_SKUS[skuId]
+    if (!isPackOnSale(sku, LAUNCH_AT, new Date())) {
+      const closedAt = packClosesAt(sku, LAUNCH_AT)
+      return NextResponse.json(
+        {
+          error:
+            `The ${sku.label} was a launch offer and has closed. New cards come from the ` +
+            `Thursday Transfer Booster drop, or from other players on the marketplace.`,
+          code: "SKU_CLOSED",
+          closedAt: closedAt?.toISOString() ?? null,
+        },
+        { status: 410 },
+      )
+    }
+
     if (!isPaymentConfigured()) {
       // Selling packs with no verifiable destination would mean issuing
       // them on an unbacked claim. Refuse rather than fall back to free.
@@ -95,7 +117,6 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const sku = PACK_SKUS[skuId]
     const target = getPaymentTarget()
 
     // The buyer pays from this wallet and no other — the claim step

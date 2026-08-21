@@ -20,27 +20,10 @@
 // looks like a bug unless the page says so, which is what the header
 // line and the per-row matchday chip are for.
 
-import { useEffect, useState } from "react"
 import type { SeasonFixture, GameweekSummary } from "@/types/fixtures"
 import { getLeague } from "@/data/leagues"
 import { cn } from "@/lib/utils"
-
-/**
- * The current time, re-read once a minute.
- *
- * Reading `Date.now()` during render is both a lint error and a real
- * bug: whether a gameweek is locked would then only change when
- * something else happened to re-render the component, so a page left
- * open through a lock would keep showing "Picks lock in…" indefinitely.
- */
-function useNow(intervalMs = 60_000): number {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), intervalMs)
-    return () => clearInterval(t)
-  }, [intervalMs])
-  return now
-}
+import { useNowMs } from "@/lib/use-now"
 
 interface GameweekTabProps {
   fixtures: SeasonFixture[]
@@ -103,7 +86,7 @@ export function GameweekTab({ fixtures, summary }: GameweekTabProps) {
  *  made visible — without it, a gameweek where the Bundesliga is two
  *  matchdays behind the Premier League reads as a data error. */
 function MatchdayLine({ summary }: { summary: GameweekSummary }) {
-  const now = useNow()
+  const now = useNowMs()
   if (Object.keys(summary.leagueMatchdays).length === 0) return null
 
   const locked = Date.parse(summary.lockAt) <= now

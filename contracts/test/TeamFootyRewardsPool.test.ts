@@ -631,7 +631,7 @@ describe("TeamFootyRewardsPool", () => {
       // Sweeping WETH must not perturb the pool's view of its own
       // settlement balance — settleCycle snapshots token.balanceOf, so
       // a leak here would misallocate a whole cycle.
-      const { pool, usdg, platform, fund } = await loadFixture(deployFixture)
+      const { pool, platform, fund } = await loadFixture(deployFixture)
       await fund(USDG("1000"))
       const weth = await hre.viem.deployContract("MockERC20", ["Wrapped Ether", "WETH", 18])
       await weth.write.mint([pool.address, 5n * 10n ** 18n])

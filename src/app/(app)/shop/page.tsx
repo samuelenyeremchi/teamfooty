@@ -39,10 +39,11 @@ import { PackOpening } from "@/components/pack/pack-opening"
 import { PackSection } from "@/components/shop/pack-section"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
-import { PACK_SKUS, type PackSkuId } from "@/lib/packs"
+import { PACK_SKUS, isPackOnSale, packClosesAt, type PackSkuId } from "@/lib/packs"
 import { usePackPurchase, stageLabel, type IssuedPack } from "@/lib/use-pack-purchase"
 import { isDropOpen, dropOpensAt } from "@/lib/week-key"
-import { formatUsdg } from "@/lib/utils"
+import { formatUsdg, LAUNCH_AT } from "@/lib/utils"
+import { useNowMs } from "@/lib/use-now"
 
 export default function ShopPage() {
   const router = useRouter()
@@ -55,6 +56,32 @@ export default function ShopPage() {
   const [localPack, setLocalPack] = useState<Pack | null>(null)
   const [activeSku, setActiveSku] = useState<PackSkuId | null>(null)
   const [owned, setOwned] = useState<Set<PackSkuId>>(new Set())
+
+  // Intro packs close for good at the end of the launch window.
+  //
+  // Hidden rather than shown as a tombstone: someone arriving in
+  // October never saw the Starter and doesn't need two dead sections
+  // explaining a deal they missed. What they need is the two ways in
+  // that still work, which is what's left.
+  //
+  // Read through useNowMs so the shop actually closes on a page left
+  // open across the boundary, instead of offering a pack the server
+  // will refuse.
+  const nowMs = useNowMs()
+  const now = new Date(nowMs)
+  const starterOpen = isPackOnSale(PACK_SKUS.starter, LAUNCH_AT, now)
+  const uclOpen = isPackOnSale(PACK_SKUS.ucl, LAUNCH_AT, now)
+
+  /** "Closes in 3 days" while that's true and worth saying. */
+  const closingNote = (sku: PackSkuId): string | undefined => {
+    const closesAt = packClosesAt(PACK_SKUS[sku], LAUNCH_AT)
+    if (!closesAt) return undefined
+    const msLeft = closesAt.getTime() - nowMs
+    if (msLeft <= 0) return undefined
+    const days = Math.ceil(msLeft / (24 * 60 * 60 * 1000))
+    if (days > 7) return undefined
+    return days === 1 ? "Closes today — last chance" : `Closes in ${days} days`
+  }
 
   // Which SKUs this account has already bought. Read from the server
   // rather than inferred from local state — the once-per-account rule
@@ -129,7 +156,11 @@ export default function ShopPage() {
         <PageHeader
           breadcrumb="Pack store"
           title="Shop"
-          subtitle="Starter packs, UCL packs, Thursday transfer drops."
+          subtitle={
+            starterOpen || uclOpen
+              ? "Starter packs, UCL packs, Thursday transfer drops."
+              : "Thursday transfer drops. Everything else comes from the marketplace."
+          }
         />
         <div className="px-5 md:px-10 pt-6 pb-16 max-w-2xl mx-auto text-center">
           <p className="text-muted text-sm mb-5">Sign in to buy packs.</p>
@@ -154,12 +185,17 @@ export default function ShopPage() {
 
   const dropOpen = isDropOpen()
 
+
   return (
     <>
       <PageHeader
         breadcrumb="Pack store"
         title="Shop"
-        subtitle="Starter packs, UCL packs, Thursday transfer drops."
+        subtitle={
+          starterOpen || uclOpen
+            ? "Starter packs, UCL packs, Thursday transfer drops."
+            : "Thursday transfer drops. Everything else comes from the marketplace."
+        }
       />
       <div className="px-5 md:px-10 pt-6 pb-16 max-w-3xl mx-auto flex flex-col gap-5">
         {pending && !showOpening && (
@@ -175,8 +211,9 @@ export default function ShopPage() {
           </div>
         )}
 
+        {starterOpen && (
         <PackSection
-          eyebrow="Starter pack"
+          eyebrow={closingNote("starter") ?? "Starter pack"}
           title={PACK_SKUS.starter.label}
           description={PACK_SKUS.starter.description}
           state={owned.has("starter") ? "claimed" : "active"}
@@ -191,9 +228,11 @@ export default function ShopPage() {
           subline={sublineFor("starter")}
           meta={<PullRates />}
         />
+        )}
 
+        {uclOpen && (
         <PackSection
-          eyebrow="Booster pack"
+          eyebrow={closingNote("ucl") ?? "Booster pack"}
           title={PACK_SKUS.ucl.label}
           description={PACK_SKUS.ucl.description}
           state={owned.has("ucl") ? "claimed" : "active"}
@@ -204,10 +243,13 @@ export default function ShopPage() {
           subline={sublineFor("ucl")}
           meta={<PullRates />}
         />
+        )}
 
-        {/* The Transfer Booster is the only SKU with a window. Outside
-            it the section stays visible with the next drop time rather
-            than disappearing — the cadence is part of the product. */}
+        {/* The Transfer Booster recurs rather than expiring, so outside
+            its Thursday window the section stays visible with the next
+            drop time — the cadence is part of the product. That is the
+            opposite of the intro packs above, which close for good and
+            disappear. */}
         <PackSection
           eyebrow="Mini-pack · Thursdays"
           title={PACK_SKUS.transfer.label}

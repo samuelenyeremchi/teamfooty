@@ -371,7 +371,6 @@ describe("TeamFootyCards", () => {
     })
 
     it("refuses a zero royalty receiver at construction", async () => {
-      const [owner] = await hre.viem.getWalletClients()
       await expect(
         hre.viem.deployContract("TeamFootyCards", [
           "https://example.test/{id}.json",

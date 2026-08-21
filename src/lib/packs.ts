@@ -92,8 +92,46 @@ export interface PackSku {
   /** Weekly supply cap as a fraction of active users, or null for
    *  uncapped. */
   weeklyCapFraction: number | null
+  /**
+   * Days after launch this SKU stops being sold. `null` means it is a
+   * permanent fixture of the shop.
+   *
+   * This exists because of sybil farming, and because the honest
+   * response to it was to accept it rather than to fight it.
+   *
+   * A once-per-account pack priced as an acquisition loss-leader is
+   * +EV against its own price — that is what makes it a good deal, and
+   * a good deal that anyone can take N times by making N accounts is a
+   * faucet. Gas on an L2 is cents and email signups are free, so no
+   * plausible per-account cost closes that gap.
+   *
+   * Every defence that would have worked ruins the product instead:
+   * cutting World Class from the pool makes the intro pack boring for
+   * the people who actually want to play, and locking the cards from
+   * trading chases off the people who came to speculate. Both trade a
+   * real audience for a hypothetical attacker.
+   *
+   * So the intro packs are a launch window, not a permanent
+   * entitlement. Farming them is bounded by a deadline rather than by
+   * a defence: the loss is capped, known in advance, and buys real
+   * distribution. After the window, new users enter through the weekly
+   * drop or the marketplace — which is where we want liquidity anyway.
+   */
+  availableForDays: number | null
   description: string
 }
+
+/**
+ * How long the intro packs stay on sale after launch.
+ *
+ * Two weeks is a starting position, not a fixed truth — it should move
+ * with what traction actually looks like. `PACK_INTRO_WINDOW_DAYS`
+ * overrides it without a deploy.
+ */
+export const INTRO_WINDOW_DAYS = (() => {
+  const raw = Number(process.env.NEXT_PUBLIC_PACK_INTRO_WINDOW_DAYS)
+  return Number.isFinite(raw) && raw > 0 ? raw : 14
+})()
 
 export const PACK_SKUS: Record<PackSkuId, PackSku> = {
   starter: {
@@ -104,6 +142,7 @@ export const PACK_SKUS: Record<PackSkuId, PackSku> = {
     pool: "released",
     oncePerUser: true,
     weeklyCapFraction: null,
+    availableForDays: INTRO_WINDOW_DAYS,
     description:
       "Eleven cards covering every position — enough to field a full squad on day one.",
   },
@@ -115,6 +154,11 @@ export const PACK_SKUS: Record<PackSkuId, PackSku> = {
     pool: "ucl",
     oncePerUser: true,
     weeklyCapFraction: null,
+    // Closes with the Starter, and for the same reason. This is the
+    // same deal wearing a different pool: $5, eleven cards, once per
+    // account. Closing only the Starter would move the farm, not end
+    // it.
+    availableForDays: INTRO_WINDOW_DAYS,
     description:
       "Eleven cards drawn only from clubs in this season's UCL. Same odds as any pack — the edge is the pool.",
   },
@@ -126,6 +170,11 @@ export const PACK_SKUS: Record<PackSkuId, PackSku> = {
     pool: "released",
     oncePerUser: false,
     weeklyCapFraction: 0.10,
+    // Permanent. Repeatable and supply-capped, so it is the opposite
+    // shape to the intro packs — farming it competes with everyone
+    // else for the same fixed weekly wave rather than minting new
+    // supply out of nothing.
+    availableForDays: null,
     description:
       "Four cards, one per position. Drops Thursdays in limited supply — half the wave is players entering circulation for the first time.",
   },
@@ -136,6 +185,40 @@ export const PACK_SKU_LIST: PackSku[] = [
   PACK_SKUS.ucl,
   PACK_SKUS.transfer,
 ]
+
+// ── Availability windows ──
+
+/**
+ * When a SKU stops being sold, or null if it never does.
+ *
+ * Pure in `launchAt` so it can be tested against a fixed clock, and so
+ * a preview environment pointing at a different launch date gets a
+ * consistent shop without a second source of truth.
+ */
+export function packClosesAt(sku: PackSku, launchAt: Date): Date | null {
+  if (sku.availableForDays == null) return null
+  return new Date(launchAt.getTime() + sku.availableForDays * 24 * 60 * 60 * 1000)
+}
+
+/**
+ * Is this SKU on sale?
+ *
+ * Note what this deliberately does NOT check: whether launch has
+ * happened. A SKU is "on sale" here from the beginning of time up to
+ * its closing moment, and the launch gate is enforced separately in
+ * the quote route. Two independent reasons a purchase can be refused,
+ * kept independent — folding them together would mean a pre-launch
+ * preview environment couldn't exercise the shop at all.
+ */
+export function isPackOnSale(sku: PackSku, launchAt: Date, now: Date): boolean {
+  const closesAt = packClosesAt(sku, launchAt)
+  return closesAt == null || now.getTime() < closesAt.getTime()
+}
+
+/** SKUs a user can actually buy right now. */
+export function packsOnSale(launchAt: Date, now: Date): PackSku[] {
+  return PACK_SKU_LIST.filter((sku) => isPackOnSale(sku, launchAt, now))
+}
 
 // ── Transfer Booster wave composition ──
 

@@ -27,37 +27,31 @@ import type { RawMatchStats } from "./scoring"
 import { getScorer, ACTIVE_SCORER_COMP_IDS, scoreLineup } from "./scoring/index"
 import type { Position } from "@/types"
 
-const STAT_COMP_IDS = ACTIVE_SCORER_COMP_IDS.filter((id) => id !== "s2627-peps")
+const PEPS_COMP_ID = "s2627-peps"
+const STAT_COMP_IDS = ACTIVE_SCORER_COMP_IDS.filter((id) => id !== PEPS_COMP_ID)
 
-// Maps matchday number to the canonical round label suffix used in
-// competition_rounds.id (`<compId>-<labelLower>` for real WC,
-// `<compId>-practice-<labelLower>` for practice runs).
+// Resolving a round
 //
-// Real WC (migration 043 seed): 8 matchdays, 3rd-place folded into
-// Final (matchday 8). Mirrors the api-football-provider's
-// roundToMatchday() collapsing.
+// A round id used to be derivable from a number: matchday 5 was "r16",
+// so the id was `<compId>-r16`. That stopped being true when the
+// domestic competitions moved to equalized gameweeks (migration 075).
 //
-// Practice (migration 066 seed): 9 matchdays, 3rd-place is its own
-// matchday (8), Final is matchday 9. Matches the WC '26 bracket
-// shape the practice engine produces.
-function matchdayToRoundLabelLower(
-  matchday: number,
-  mode: ScoringMode = "real",
-): string | null {
-  if (mode === "practice") {
-    switch (matchday) {
-      case 1: return "md1"
-      case 2: return "md2"
-      case 3: return "md3"
-      case 4: return "r32"
-      case 5: return "r16"
-      case 6: return "qf"
-      case 7: return "sf"
-      case 8: return "3rd"
-      case 9: return "f"
-      default: return null
-    }
-  }
+// Gameweek 7 is not "the seventh matchday" — it is the seventh week in
+// which all five leagues happened to play, and which matchday each
+// league contributed varies. The UCL keeps numbered league-phase
+// matchdays but its knockout ids come from UEFA's own round strings
+// ("round-of-16"), which no arithmetic produces either.
+//
+// So round ids are read from competition_rounds rather than computed.
+// One query per scoring pass, and the seed script is the single source
+// of truth for what a round is called. The old bracket table survives
+// only for practice runs, which are on their way out.
+
+export type ScoringMode = "real" | "practice"
+
+/** Practice runs (migration 066 seed) still use the WC bracket shape:
+ *  9 matchdays, 3rd-place its own round, Final at 9. */
+function practiceRoundLabel(matchday: number): string | null {
   switch (matchday) {
     case 1: return "md1"
     case 2: return "md2"
@@ -66,21 +60,40 @@ function matchdayToRoundLabelLower(
     case 5: return "r16"
     case 6: return "qf"
     case 7: return "sf"
-    case 8: return "f"
+    case 8: return "3rd"
+    case 9: return "f"
     default: return null
   }
 }
 
-export type ScoringMode = "real" | "practice"
+/**
+ * competition_id → round_id for a given round number.
+ *
+ * Every competition that has a round at this number appears; ones that
+ * don't are simply absent, and the caller skips them. That absence is
+ * meaningful rather than exceptional — the UCL has no round 25, and a
+ * domestic gameweek 21 doesn't exist if only 20 weeks aligned.
+ */
+async function resolveRoundIds(
+  db: NonNullable<ReturnType<typeof getServiceClient>>,
+  roundNumber: number,
+  mode: ScoringMode,
+): Promise<Map<string, string>> {
+  if (mode === "practice") {
+    const label = practiceRoundLabel(roundNumber)
+    if (!label) return new Map()
+    return new Map(
+      [PEPS_COMP_ID, ...STAT_COMP_IDS].map((id) => [id, `${id}-practice-${label}`]),
+    )
+  }
 
-/** Build the canonical round_id for a (comp, matchday) pair. Adds
- *  the "practice" segment for practice runs so the practice round
- *  rows (seeded in migration 066) get hit instead of the real-WC
- *  rounds (migration 043). */
-function roundIdFor(compId: string, labelLower: string, mode: ScoringMode): string {
-  return mode === "practice"
-    ? `${compId}-practice-${labelLower}`
-    : `${compId}-${labelLower}`
+  const { data, error } = await db
+    .from("competition_rounds")
+    .select("id, competition_id")
+    .eq("round_number", roundNumber)
+
+  if (error) throw new Error(`competition_rounds lookup failed: ${error.message}`)
+  return new Map((data ?? []).map((r) => [r.competition_id as string, r.id as string]))
 }
 
 interface MatchScoreRow {
@@ -199,9 +212,17 @@ export async function recomputeCompetitionScoresForMatchday(
     return result
   }
 
-  const labelLower = matchdayToRoundLabelLower(matchday, mode)
-  if (!labelLower) {
-    result.errors.push(`Unknown matchday ${matchday} for mode=${mode}`)
+  let roundIds: Map<string, string>
+  try {
+    roundIds = await resolveRoundIds(db, matchday, mode)
+  } catch (err) {
+    result.errors.push(String(err))
+    return result
+  }
+  if (roundIds.size === 0) {
+    // No competition has a round at this number. For a domestic
+    // gameweek that means the fixture belongs to a week equalization
+    // skipped — expected, not an error.
     return result
   }
 
@@ -239,8 +260,7 @@ export async function recomputeCompetitionScoresForMatchday(
     db,
     matchday,
     rowsByPlayer,
-    labelLower,
-    mode,
+    roundIds,
     result,
   })
 
@@ -252,8 +272,7 @@ export async function recomputeCompetitionScoresForMatchday(
       compId,
       matchday,
       rowsByPlayer,
-      labelLower,
-      mode,
+      roundIds,
       result,
     })
   }
@@ -273,8 +292,8 @@ interface LineupContext {
   db: ReturnType<typeof getServiceClient>
   matchday: number
   rowsByPlayer: Map<string, MatchScoreRow[]>
-  labelLower: string
-  mode: ScoringMode
+  /** competition_id → round_id, from resolveRoundIds. */
+  roundIds: Map<string, string>
   result: CompetitionScoringResult
 }
 
@@ -299,8 +318,10 @@ interface SquadRow {
 
 async function scoreLineupForMatchday(ctx: LineupContext): Promise<void> {
   if (!ctx.db) return
-  const compId = "s2627-peps"
-  const roundId = roundIdFor(compId, ctx.labelLower, ctx.mode)
+  const compId = PEPS_COMP_ID
+  const roundId = ctx.roundIds.get(compId)
+  // No round for this number means this competition sat the week out.
+  if (!roundId) return
 
   // Pull every Pep's squad. WC scale is bounded (50k users).
   // Post-WC at multi-comp scale, query by competition_id only.
@@ -384,8 +405,8 @@ interface StatCompContext {
   compId: string
   matchday: number
   rowsByPlayer: Map<string, MatchScoreRow[]>
-  labelLower: string
-  mode: ScoringMode
+  /** competition_id → round_id, from resolveRoundIds. */
+  roundIds: Map<string, string>
   result: CompetitionScoringResult
 }
 
@@ -397,7 +418,8 @@ interface PickRow {
 
 async function scoreStatCompForMatchday(ctx: StatCompContext): Promise<void> {
   if (!ctx.db) return
-  const roundId = roundIdFor(ctx.compId, ctx.labelLower, ctx.mode)
+  const roundId = ctx.roundIds.get(ctx.compId)
+  if (!roundId) return
   const scorer = getScorer(ctx.compId)
   if (!scorer) return  // placeholder comp — skip
 

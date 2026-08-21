@@ -64,6 +64,10 @@ export const SEASON_YEAR = 2026
 /** Human season label, for display. */
 export const SEASON_LABEL = "2026/27"
 
+/** Season key as it appears in `competitions.season_id` and
+ *  `season_gameweeks.season_id`. */
+export const SEASON_ID = "s2627"
+
 /**
  * Longest league season across the five.
  *

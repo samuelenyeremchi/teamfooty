@@ -37,19 +37,24 @@ export async function GET(req: NextRequest) {
   }
 
   // Cheap counts that pinpoint state drift.
-  const [practiceRoundsRes, competitionsRes, sampleRoundsRes, botsRes] = await Promise.all([
-    db.from("competition_rounds").select("*", { count: "exact", head: true }).eq("is_practice", true),
-    db.from("competitions").select("*", { count: "exact", head: true }),
-    db.from("competition_rounds").select("id").eq("is_practice", true).order("id").limit(5),
-    db.from("users").select("*", { count: "exact", head: true }).eq("is_bot", true),
+  //
+  // Practice-round and bot-account counts used to live here. Both are
+  // gone with the practice tournament (078). What matters now is
+  // whether the season has actually been seeded — an empty gameweek
+  // calendar is the single most likely cause of "nothing is scoring".
+  const [gameweeksRes, fixturesRes, competitionsRes, roundsRes] = await Promise.all([
+    db.from("season_gameweeks").select("*", { count: "exact", head: true }),
+    db.from("season_gameweek_fixtures").select("*", { count: "exact", head: true }),
+    db.from("competitions").select("*", { count: "exact", head: true }).eq("is_active", true),
+    db.from("competition_rounds").select("id").order("id").limit(5),
   ])
 
   return NextResponse.json({
     supabaseHost: host,
-    practiceRoundsCount: practiceRoundsRes.count ?? null,
-    practiceRoundsError: practiceRoundsRes.error?.message ?? null,
-    competitionsCount: competitionsRes.count ?? null,
-    botUsersCount: botsRes.count ?? null,
-    sampleRoundIds: (sampleRoundsRes.data ?? []).map((r) => r.id),
+    gameweekCount: gameweeksRes.count ?? null,
+    gameweekError: gameweeksRes.error?.message ?? null,
+    fixtureCount: fixturesRes.count ?? null,
+    activeCompetitions: competitionsRes.count ?? null,
+    sampleRoundIds: (roundsRes.data ?? []).map((r) => r.id),
   })
 }

@@ -82,8 +82,13 @@ const DOMESTIC_COMPS = [
 const CONTINENTAL_COMP = "s2627-carlos"
 
 interface ApiFixture {
-  fixture: { id: number; date: string }
+  fixture: { id: number; date: string; status?: { short?: string; elapsed?: number | null } }
   league: { id: number; round: string }
+  teams?: {
+    home?: { id?: number; name?: string; logo?: string | null }
+    away?: { id?: number; name?: string; logo?: string | null }
+  }
+  goals?: { home?: number | null; away?: number | null }
 }
 
 interface RoundRow {
@@ -405,17 +410,39 @@ async function main() {
     console.log(`\n  wrote ${gwRows.length} gameweeks`)
   }
 
+  // Match detail comes straight off the same payload the clustering
+  // used, so the fixtures page and the scorer can never be looking at
+  // different fixture lists.
+  const detailById = new Map<number, ApiFixture>()
+  for (const league of LEAGUES) {
+    for (const f of byLeague[String(league.id)] ?? []) detailById.set(f.fixture.id, f)
+  }
+
   const kickoffById = new Map(refs.map((r) => [r.fixtureId, r.kickoff]))
   const fixtureRows = gameweeks.flatMap((gw) =>
     gw.slots.flatMap((s) =>
-      s.fixtureIds.map((fixtureId) => ({
-        fixture_id: fixtureId,
-        season_id: SEASON_ID,
-        gameweek: gw.number,
-        league_id: s.leagueId,
-        matchday: s.matchday,
-        kickoff_at: new Date(kickoffById.get(fixtureId) ?? s.firstKickoff).toISOString(),
-      })),
+      s.fixtureIds.map((fixtureId) => {
+        const d = detailById.get(fixtureId)
+        return {
+          fixture_id: fixtureId,
+          season_id: SEASON_ID,
+          gameweek: gw.number,
+          league_id: s.leagueId,
+          matchday: s.matchday,
+          kickoff_at: new Date(kickoffById.get(fixtureId) ?? s.firstKickoff).toISOString(),
+          home_team_id: d?.teams?.home?.id ?? null,
+          away_team_id: d?.teams?.away?.id ?? null,
+          home_team_name: d?.teams?.home?.name ?? null,
+          away_team_name: d?.teams?.away?.name ?? null,
+          home_team_logo: d?.teams?.home?.logo ?? null,
+          away_team_logo: d?.teams?.away?.logo ?? null,
+          home_goals: d?.goals?.home ?? null,
+          away_goals: d?.goals?.away ?? null,
+          status_short: d?.fixture?.status?.short ?? "NS",
+          minute: d?.fixture?.status?.elapsed ?? null,
+          updated_at: new Date().toISOString(),
+        }
+      }),
     ),
   )
 

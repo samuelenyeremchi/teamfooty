@@ -1,94 +1,68 @@
 // Fixtures-page domain types.
 //
-// A "tournament" here is whatever's currently being shown on /fixtures —
-// WC '22 reference today, mock-tourney once we stand it up, practice
-// tourney after squad reset, real WC '26 once the official window opens.
-// The page is data-driven from these types so the UI doesn't change as
-// the source flips between cached JSON and the live provider.
+// These used to describe a World Cup: groups, a knockout bracket,
+// three-letter FIFA codes, standings tables. All of that is gone. A
+// club season across five leagues has none of it — no groups to stand
+// in, no bracket, and clubs that don't have FIFA codes.
+//
+// What it has instead is a gameweek: a week in which all five leagues
+// play, which is the unit Pep's Madness and the stat comps score over.
+// See src/lib/gameweeks.ts for why the calendar is built that way and
+// why roughly a third of the season's weekends aren't gameweeks at all.
 
-export type MatchStage = "group" | "r32" | "r16" | "qf" | "sf" | "3rd" | "final"
-export type MatchStatus = "scheduled" | "live" | "ft" | "ht" | "postponed" | "cancelled"
-export type TournamentPhase = "group" | "knockout"
+export type MatchStatus = "scheduled" | "live" | "ht" | "ft" | "postponed" | "cancelled"
 
-// Granular tournament-state phase mirrors tournament_state.phase in the
-// DB (migration 025 CHECK constraint). The Tournament shape carries it
-// directly so the Fixtures page chip can show "R32 IN PROGRESS" etc.
-// instead of collapsing to "KNOCKOUTS". Backward-compatible with the
-// older bundle which only knew about the two-state coarse model.
-export type TournamentStatePhase =
-  | "pre-start" | "group" | "ro32" | "ro16" | "qf" | "sf" | "final" | "complete"
+export interface FixtureTeam {
+  /** API-Football team id. Null for a fixture whose teams aren't
+   *  confirmed yet — rare in a league, but a rescheduled tie can sit in
+   *  that state briefly. */
+  id: number | null
+  name: string
+  logo: string | null
+}
 
-export interface Tournament {
+export interface SeasonFixture {
+  /** API-Football fixture id, as a string. */
   id: string
-  name: string                   // "FIFA World Cup 2022"
-  shortName: string              // "World Cup '22" — header chip
-  startDate: string              // ISO date
-  endDate: string                // ISO date
-  season: string                 // "2022"
-  phase: TournamentPhase | "complete" | "pre" | TournamentStatePhase
-  groupStageMatchdays: number    // 3 for WC, varies for others
-  /** ISO datetime when the next thing (practice T1 MD1, real WC MD1)
-   *  kicks off. Used by the Fixtures countdown band. Null when the
-   *  tournament is already in progress or the start anchor isn't
-   *  known. */
-  nextKickoffAt?: string | null
-}
-
-export interface TeamRef {
-  code: string                   // 3-letter FIFA ABV: "ARG", "FRA", "ENG"
-  name: string                   // "Argentina"
-  flag?: string                  // optional path or emoji
-}
-
-export interface Group {
-  id: string                     // "A", "B", ...
-  teams: string[]                // team codes ordered by current standing
-}
-
-export interface MatchFixture {
-  id: string                     // stable across data sources
-  stage: MatchStage
-  group?: string                 // present if stage === "group"
-  matchday: number               // 1..N for group, then continues for knockout
-  date: string                   // ISO date — match local date in tournament TZ
-  kickoffUtc: string             // ISO datetime — live polling reference
-  homeCode: string
-  awayCode: string
-  homeScore: number | null
-  awayScore: number | null
-  homeShootoutScore?: number | null
-  awayShootoutScore?: number | null
+  gameweek: number
+  leagueId: number
+  /** Short league label — "EPL", "La Liga". */
+  leagueName: string
+  /** The matchday this league contributed to the gameweek. Worth
+   *  showing: gameweek 7 being La Liga's MD9 and the Bundesliga's MD8
+   *  is the visible consequence of equalization, and hiding it makes
+   *  the calendar look wrong rather than deliberate. */
+  matchday: number
+  kickoffUtc: string
+  home: FixtureTeam
+  away: FixtureTeam
+  homeGoals: number | null
+  awayGoals: number | null
   status: MatchStatus
-  minute?: number                // populated only when status === "live"
-  venue?: string
+  /** Only meaningful while status is "live". */
+  minute: number | null
 }
 
-export interface GroupStanding {
-  group: string
-  teamCode: string
-  played: number
-  won: number
-  drawn: number
-  lost: number
-  goalsFor: number
-  goalsAgainst: number
-  goalDiff: number
-  points: number
+export interface GameweekSummary {
+  number: number
+  /** Picks freeze here. */
+  lockAt: string
+  firstKickoffUtc: string
+  /** Latest kickoff in the gameweek, postponements included — the
+   *  gameweek isn't final until this has been played. */
+  lastKickoffUtc: string
+  /** league id → the matchday that league contributes. */
+  leagueMatchdays: Record<string, number>
 }
 
-// Knockout bracket node — children point at the source matches that
-// feed this slot. The first round (R16 for WC '22, R32 for WC '26) has
-// no children. Final node has children = both semifinals.
-export interface KnockoutNode {
-  matchId: string                // joins back to MatchFixture.id
-  stage: MatchStage              // "r16" | "qf" | "sf" | "3rd" | "final"
-  feedFromMatchIds: [string?, string?]
-}
-
-export interface TournamentBundle {
-  tournament: Tournament
-  teams: TeamRef[]
-  groups: Group[]
-  matches: MatchFixture[]
-  bracket: KnockoutNode[]
+export interface FixturesBundle {
+  /** "2026/27". */
+  seasonLabel: string
+  gameweeks: GameweekSummary[]
+  /** The gameweek being played, or the next to lock, or the last of the
+   *  season — in that order. Null only when no calendar exists. */
+  currentGameweek: number | null
+  /** Fixtures for the requested gameweek, or the whole season when
+   *  asked for with ?gw=all. */
+  fixtures: SeasonFixture[]
 }

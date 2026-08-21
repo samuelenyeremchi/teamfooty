@@ -44,27 +44,7 @@ const STAT_COMP_IDS = ACTIVE_SCORER_COMP_IDS.filter((id) => id !== PEPS_COMP_ID)
 //
 // So round ids are read from competition_rounds rather than computed.
 // One query per scoring pass, and the seed script is the single source
-// of truth for what a round is called. The old bracket table survives
-// only for practice runs, which are on their way out.
-
-export type ScoringMode = "real" | "practice"
-
-/** Practice runs (migration 066 seed) still use the WC bracket shape:
- *  9 matchdays, 3rd-place its own round, Final at 9. */
-function practiceRoundLabel(matchday: number): string | null {
-  switch (matchday) {
-    case 1: return "md1"
-    case 2: return "md2"
-    case 3: return "md3"
-    case 4: return "r32"
-    case 5: return "r16"
-    case 6: return "qf"
-    case 7: return "sf"
-    case 8: return "3rd"
-    case 9: return "f"
-    default: return null
-  }
-}
+// of truth for what a round is called.
 
 /**
  * competition_id → round_id for a given round number.
@@ -77,16 +57,7 @@ function practiceRoundLabel(matchday: number): string | null {
 async function resolveRoundIds(
   db: NonNullable<ReturnType<typeof getServiceClient>>,
   roundNumber: number,
-  mode: ScoringMode,
 ): Promise<Map<string, string>> {
-  if (mode === "practice") {
-    const label = practiceRoundLabel(roundNumber)
-    if (!label) return new Map()
-    return new Map(
-      [PEPS_COMP_ID, ...STAT_COMP_IDS].map((id) => [id, `${id}-practice-${label}`]),
-    )
-  }
-
   const { data, error } = await db
     .from("competition_rounds")
     .select("id, competition_id")
@@ -201,9 +172,7 @@ interface CompetitionScoringResult {
  *  selection lives there. */
 export async function recomputeCompetitionScoresForMatchday(
   matchday: number,
-  opts: { mode?: ScoringMode } = {},
 ): Promise<CompetitionScoringResult> {
-  const mode: ScoringMode = opts.mode ?? "real"
   const result: CompetitionScoringResult = { matchday, rowsWritten: 0, errors: [] }
 
   const db = getServiceClient()
@@ -214,7 +183,7 @@ export async function recomputeCompetitionScoresForMatchday(
 
   let roundIds: Map<string, string>
   try {
-    roundIds = await resolveRoundIds(db, matchday, mode)
+    roundIds = await resolveRoundIds(db, matchday)
   } catch (err) {
     result.errors.push(String(err))
     return result

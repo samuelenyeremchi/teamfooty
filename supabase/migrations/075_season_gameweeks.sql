@@ -72,6 +72,31 @@ CREATE TABLE IF NOT EXISTS season_gameweek_fixtures (
   league_id  INTEGER     NOT NULL,
   matchday   INTEGER     NOT NULL,
   kickoff_at TIMESTAMPTZ NOT NULL,
+
+  -- Match detail, so the fixtures page has something to render.
+  --
+  -- Denormalised on purpose. The alternative is a clubs table joined
+  -- twice per fixture, and the fixtures page's whole job is to list a
+  -- gameweek — one query, no joins. Club names change once a decade
+  -- and the seed rewrites these rows every run anyway.
+  home_team_id   INTEGER,
+  away_team_id   INTEGER,
+  home_team_name TEXT,
+  away_team_name TEXT,
+  home_team_logo TEXT,
+  away_team_logo TEXT,
+
+  -- Result. NULL until played; the scoring cron fills them in.
+  home_goals INTEGER,
+  away_goals INTEGER,
+  -- API-Football's short status: NS, 1H, HT, 2H, FT, PST, CANC…
+  -- Stored raw rather than mapped, because the mapping is a display
+  -- decision and a new code should surface as unknown rather than
+  -- silently become "scheduled".
+  status_short TEXT NOT NULL DEFAULT 'NS',
+  minute       INTEGER,
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
   CONSTRAINT season_gameweek_fixtures_gameweek_fk
     FOREIGN KEY (season_id, gameweek)
     REFERENCES season_gameweeks (season_id, gameweek)
@@ -85,7 +110,9 @@ CREATE INDEX IF NOT EXISTS idx_gameweek_fixtures_kickoff
   ON season_gameweek_fixtures (season_id, kickoff_at);
 
 COMMENT ON TABLE season_gameweek_fixtures IS
-  'Which gameweek each league fixture scores into. Cannot be derived from the fixture alone — gameweek membership depends on what the other four leagues were doing that week — so it is stored.';
+  'Which gameweek each league fixture scores into, plus enough match detail to render it. Gameweek membership cannot be derived from the fixture alone — it depends on what the other four leagues were doing that week — so it is stored.';
+COMMENT ON COLUMN season_gameweek_fixtures.status_short IS
+  'API-Football short status, raw (NS, 1H, HT, 2H, FT, PST, CANC, ...). Unmapped on purpose: an unrecognised code should show as unknown rather than default to "scheduled".';
 
 -- =====================================================================
 -- 3. Round ids carry the gameweek number

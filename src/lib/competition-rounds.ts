@@ -8,28 +8,22 @@
 // Caller must run server-side (uses the service-role Supabase client).
 // Client-side rendering of round metadata should fetch via /api routes.
 //
-// Practice-vs-real routing:
-//   The competition_rounds table holds two distinct round sets per
-//   active comp — 8 real WC rounds (is_practice = FALSE) and 9
-//   practice rounds (is_practice = TRUE). During the pre-WC practice
-//   window both sets have lock_at in the future, but only the
-//   practice set should drive the picks UI. `isPracticeModeActive()`
-//   checks the practice_runs table and gates every query below to
-//   the appropriate subset, so the team page + picks-prefill + the
-//   leaderboard tab strip auto-switch between practice and real WC
-//   without per-caller branches.
+// There used to be a practice/real split here: two round sets per
+// competition, and every query gated on whether a practice run was
+// active. The practice tournament is gone (migration 078) and with it
+// the reason for the branch — there is one round set now, and it is
+// the season's.
 
 import { getServiceClient } from "./supabase-server"
 
 interface CompetitionRound {
   id: string
   competitionId: string
-  roundLabel: string                    // 'MD1', 'MD2', ... 'F' / '3rd'
-  roundNumber: number                   // 1..8 (real) or 1001..1009 (practice)
-  stage: "group" | "knockout"
+  roundLabel: string                    // 'GW7' for domestic, 'MD3' / 'QF' for the UCL
+  roundNumber: number                   // gameweek for domestic; matchday then knockouts for the UCL
+  stage: "league" | "group" | "knockout"
   firstKickoffAt: Date
   lockAt: Date
-  isPractice: boolean
 }
 
 interface RoundRow {
@@ -37,10 +31,9 @@ interface RoundRow {
   competition_id: string
   round_label: string
   round_number: number
-  stage: "group" | "knockout"
+  stage: "league" | "group" | "knockout"
   first_kickoff_at: string
   lock_at: string
-  is_practice: boolean
 }
 
 function rowToRound(row: RoundRow): CompetitionRound {
@@ -52,34 +45,7 @@ function rowToRound(row: RoundRow): CompetitionRound {
     stage: row.stage,
     firstKickoffAt: new Date(row.first_kickoff_at),
     lockAt: new Date(row.lock_at),
-    isPractice: row.is_practice,
   }
-}
-
-/** True iff an active practice run is currently underway.
- *  Cached per-request via a short-lived module memo so repeated
- *  helper calls within a single API handler don't fan out. */
-let practiceModeCache: { value: boolean; expiresAt: number } | null = null
-const PRACTICE_MODE_TTL_MS = 5_000
-
-async function isPracticeModeActive(): Promise<boolean> {
-  const now = Date.now()
-  if (practiceModeCache && practiceModeCache.expiresAt > now) {
-    return practiceModeCache.value
-  }
-  const db = getServiceClient()
-  if (!db) {
-    practiceModeCache = { value: false, expiresAt: now + PRACTICE_MODE_TTL_MS }
-    return false
-  }
-  const { data } = await db
-    .from("practice_runs")
-    .select("id")
-    .eq("is_active", true)
-    .maybeSingle()
-  const value = !!data
-  practiceModeCache = { value, expiresAt: now + PRACTICE_MODE_TTL_MS }
-  return value
 }
 
 /** Fetch a single round by id. Returns null when not found. */
@@ -88,7 +54,7 @@ export async function getRound(roundId: string): Promise<CompetitionRound | null
   if (!db) return null
   const { data } = await db
     .from("competition_rounds")
-    .select("id, competition_id, round_label, round_number, stage, first_kickoff_at, lock_at, is_practice")
+    .select("id, competition_id, round_label, round_number, stage, first_kickoff_at, lock_at")
     .eq("id", roundId)
     .maybeSingle<RoundRow>()
   return data ? rowToRound(data) : null
@@ -106,22 +72,15 @@ export async function isRoundLocked(roundId: string): Promise<boolean> {
 /** Find the next round in `competitionId` whose lock_at is still in the
  *  future. Used by the prefill endpoint to decide which round to seed.
  *  Returns null when every round of the competition is already locked
- *  (tournament complete or fixture data missing).
- *
- *  Mode-aware: during a practice run, returns the next unlocked
- *  PRACTICE round (is_practice = TRUE). Outside practice, returns the
- *  next unlocked REAL WC round (is_practice = FALSE). Either way the
- *  picks UI lands on the round users should actually be picking for. */
+ *  — season over, or the round calendar hasn't been seeded. */
 export async function getCurrentRound(competitionId: string): Promise<CompetitionRound | null> {
   const db = getServiceClient()
   if (!db) return null
-  const practiceMode = await isPracticeModeActive()
   const nowIso = new Date().toISOString()
   const { data } = await db
     .from("competition_rounds")
-    .select("id, competition_id, round_label, round_number, stage, first_kickoff_at, lock_at, is_practice")
+    .select("id, competition_id, round_label, round_number, stage, first_kickoff_at, lock_at")
     .eq("competition_id", competitionId)
-    .eq("is_practice", practiceMode)
     .gt("lock_at", nowIso)
     .order("round_number", { ascending: true })
     .limit(1)
@@ -129,18 +88,14 @@ export async function getCurrentRound(competitionId: string): Promise<Competitio
   return data ? rowToRound(data) : null
 }
 
-/** Fetch every round for a competition, ordered by round_number.
- *  Mode-aware (see getCurrentRound): returns the 9 practice rounds
- *  during practice runs, the 8 real WC rounds otherwise. */
+/** Every round for a competition, ordered by round_number. */
 export async function listRounds(competitionId: string): Promise<CompetitionRound[]> {
   const db = getServiceClient()
   if (!db) return []
-  const practiceMode = await isPracticeModeActive()
   const { data } = await db
     .from("competition_rounds")
-    .select("id, competition_id, round_label, round_number, stage, first_kickoff_at, lock_at, is_practice")
+    .select("id, competition_id, round_label, round_number, stage, first_kickoff_at, lock_at")
     .eq("competition_id", competitionId)
-    .eq("is_practice", practiceMode)
     .order("round_number", { ascending: true })
   return ((data ?? []) as RoundRow[]).map(rowToRound)
 }

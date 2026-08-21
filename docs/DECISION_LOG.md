@@ -882,3 +882,38 @@ argument types. Any DDL that names a function without its arguments is
 only correct while that name happens to be unique.
 
 **REVERSAL COST:** n/a — bug fix.
+
+
+## 50. Migration 074 broke on an assumed column name
+
+**Symptom:** `ERROR: 42703: column "created_at" does not exist`.
+
+**Cause, mine again:** 074 indexes `trades (created_at)`. The `trades`
+table uses **`traded_at`** (migration 001). `open_barter_offers` does
+use `created_at` (migration 009), so half the migration was right,
+which is why it looked plausible.
+
+Not a convention — just history. Two tables written at different times
+named the same concept differently.
+
+**Third failure of the same species in a row:** SQL written against a
+schema I assumed rather than read. The first two were function
+signatures guessed instead of looked up; this one is a column name.
+
+**What I did about it beyond the fix:** added
+`scripts/verify-migration-columns.py`, which parses every migration up
+to 070 into a column inventory and checks `CREATE INDEX`,
+`COMMENT ON COLUMN` and `INSERT INTO` in the newer migrations against
+it. Run before applying anything.
+
+It confirms 071–074 now reference only columns that exist. It is
+regex over SQL text rather than a parser, so it catches the class of
+mistake that has actually bitten and will miss cleverer ones — silence
+means the column names resolve, not that the migration is right.
+
+**Why this kept happening:** migrations are applied by hand in the
+Supabase SQL editor, so there is no runner to fail fast locally. The
+first feedback is an error partway through a script against a live
+database. Anything that shortens that loop is worth more than it costs.
+
+**REVERSAL COST:** n/a — bug fix.

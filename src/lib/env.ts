@@ -87,6 +87,27 @@ export const env = {
   },
 } as const
 
+/**
+ * Privy app-id shape.
+ *
+ * Privy issues a 24-25 character lowercase alphanumeric id. The check
+ * is a shape test, not a validity test — it cannot tell a real id from
+ * a well-formed fake — but it catches the two ways this goes wrong in
+ * practice: an empty value, and a hand-written placeholder.
+ *
+ * Why it matters more than it looks: `/how-to-play` is a static page
+ * that mounts the provider at build time, and Privy throws
+ * synchronously on a malformed id. Without this guard a wrong
+ * environment variable doesn't degrade auth — it fails the entire
+ * production build, on a marketing page that doesn't use auth at all.
+ *
+ * Failing shape means the app renders unwrapped and says auth is
+ * unavailable, which is what a bad credential should look like.
+ */
+const PRIVY_APP_ID_SHAPE = /^[a-z0-9]{20,32}$/
+
 export function isPrivyConfigured(): boolean {
-  return env.privy.appId !== "" && !env.privy.appId.includes("placeholder")
+  const id = env.privy.appId
+  if (!id || id.includes("placeholder")) return false
+  return PRIVY_APP_ID_SHAPE.test(id)
 }

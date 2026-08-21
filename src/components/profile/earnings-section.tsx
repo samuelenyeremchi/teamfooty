@@ -55,8 +55,17 @@ export function EarningsSection() {
     return () => { cancelled = true }
   }, [userId])
 
-  const groupItems = data?.items.filter((i) => i.phase === "group") ?? []
-  const finalItems = data?.items.filter((i) => i.phase === "final") ?? []
+  // Settlements used to arrive in two phases — a group-stage
+  // instalment and a final one — because the World Cup paid out twice.
+  // A club season settles once, at the end, so the split is gone and
+  // every item is listed together, newest first.
+  //
+  // `phase` survives on historical rows and is still shown per
+  // settlement in the detail modal; it just no longer divides the
+  // page into a populated block and a permanently empty one captioned
+  // "(locked until final settles)".
+  const allItems = data?.items ?? []
+  const allTotal = (data?.totals.group ?? 0) + (data?.totals.final ?? 0)
 
   if (!userId) return null
 
@@ -86,17 +95,10 @@ export function EarningsSection() {
         ) : data && data.items.length > 0 && (
           <>
             <StageBlock
-              label="Group stage payouts"
-              items={groupItems}
-              total={data?.totals.group ?? 0}
+              label="Season payouts"
+              items={allItems}
+              total={allTotal}
               onSelect={setSelected}
-            />
-            <StageBlock
-              label="Final stage payouts"
-              items={finalItems}
-              total={data?.totals.final ?? 0}
-              onSelect={setSelected}
-              empty="(locked until final settles)"
             />
           </>
         )}

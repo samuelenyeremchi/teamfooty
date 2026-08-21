@@ -4,7 +4,7 @@
 // in the selected comp. Reuses MatchLogChart with one event per
 // round (mapped from /api/user-comp-scores).
 //
-// Pre-tournament: empty state "No matchdays played yet · Updates
+// Pre-tournament: empty state "No gameweeks played yet · Updates
 // after each fixture" (per design spec round 3).
 //
 // Tap a bar to open RoundPeek — a popup that lists every player's
@@ -124,12 +124,15 @@ export function LogsSection({
       <MatchLogChart
         events={events}
         loading={loading}
-        emptyTitle="No matchdays played yet"
+        emptyTitle="No gameweeks played yet"
         emptySubtitle="Updates after each fixture"
         onTap={
-          // Only enable taps when we have a way to resolve the
-          // round breakdown — keeps production users from clicking
-          // a dead bar before the round-detail endpoint exists.
+          // Taps are enabled only when something can resolve the
+          // round breakdown. Nothing does: `roundBreakdownProvider`
+          // was supplied by /dev/preview, which is gone, and no
+          // round-detail endpoint has replaced it. So RoundPeek below
+          // is built and unreachable, waiting on that endpoint rather
+          // than on anything in this file.
           roundBreakdownProvider
             ? (ev) => {
                 const round = playedRounds.find((r) => r.roundId === ev.matchId)

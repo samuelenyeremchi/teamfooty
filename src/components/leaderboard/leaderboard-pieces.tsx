@@ -28,7 +28,7 @@
 
 import Link from "next/link"
 import { Trophy } from "lucide-react"
-import { cn } from "@/lib/utils"
+import { cn, formatUsdg } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LAUNCH_AT, getCountdown } from "@/lib/utils"
@@ -192,7 +192,7 @@ export function RankingsList({
                 "serif tab text-[14px] text-right",
                 share > 0 ? "text-primary" : "text-muted/50",
               )}>
-                {share > 0 ? `$${share.toFixed(2)}` : "—"}
+                {share > 0 ? `${formatUsdg(share)}` : "—"}
               </span>
             </div>
           )

@@ -116,7 +116,7 @@ export function WelcomeBack({ previewMode }: { previewMode?: WelcomeBackPreview 
             <p className="text-muted text-sm mt-1.5">
               {data.items.length > 0
                 ? "Here's what changed:"
-                : "Tournament still on — pick up where you left off."}
+                : "Season still on — pick up where you left off."}
             </p>
           </div>
           <button

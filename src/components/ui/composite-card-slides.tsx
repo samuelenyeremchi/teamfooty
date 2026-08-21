@@ -18,7 +18,7 @@ import Link from "next/link"
 import { ChevronRight } from "lucide-react"
 import { type Player, type PlayerCard, type Position, type SubPosition, type MatchLogEvent, RANK_LABELS, RANK_COLORS, RANK_TIER } from "@/types"
 import { PlayerCardComponent } from "./player-card"
-import { cn } from "@/lib/utils"
+import { cn, formatUsdg } from "@/lib/utils"
 import { getPlayerMeta } from "@/data/player-meta"
 import { getBio, isBioCurated } from "@/data/player-bios"
 
@@ -154,7 +154,6 @@ interface CardStamps {
   captainBonus: number
   bestRound: number | null
   bestRoundOpponent: string | null
-  qualifiedToKnockouts: boolean
 }
 
 function getCardStamps(card: PlayerCard): CardStamps {
@@ -163,7 +162,6 @@ function getCardStamps(card: PlayerCard): CardStamps {
     captainBonus: card.captainBonusPoints == null ? 0 : Number(card.captainBonusPoints),
     bestRound: card.bestRoundPoints == null ? null : Number(card.bestRoundPoints),
     bestRoundOpponent: card.bestRoundOpponent ?? null,
-    qualifiedToKnockouts: !!card.qualifiedToKnockoutsAt,
   }
 }
 
@@ -265,7 +263,7 @@ export function BioSlide({
                     "mono tab text-[10px] font-bold tracking-wide ml-2",
                     stats.h24.deltaPct >= 0 ? "text-emerald-400" : "text-rose-400",
                   )}
-                  title={`Floor vs. average trade price over the last 24 hours (${stats.h24.trades} trade${stats.h24.trades === 1 ? "" : "s"} · avg $${stats.h24.avgPrice.toFixed(2)})`}
+                  title={`Floor vs. average trade price over the last 24 hours (${stats.h24.trades} trade${stats.h24.trades === 1 ? "" : "s"} · avg ${formatUsdg(stats.h24.avgPrice)})`}
                 >
                   {stats.h24.deltaPct >= 0 ? "+" : ""}{stats.h24.deltaPct}%
                 </span>
@@ -480,24 +478,22 @@ export function StatsSlide({
 
       {/* This card — per-instance ledger (TeamFooty signature).
           Captain picks + best single-round earned while this owner
-          held the card. Empty pre-tournament; the scoring pipeline
-          writes these columns starting Matchday 1 (see migration 038).
-          MOTM count was dropped from this ledger when FIFA-awarded
-          MOTM data became unsourceable from the live feed. */}
+          held the card. Empty until the first gameweek scores; the
+          pipeline writes these columns from then (migration 038).
+          MOTM count was dropped from this ledger when the award data
+          became unsourceable from the live feed.
+
+          The "Knockouts" badge that sat here is gone with it. It was
+          stamped when a card's NATIONAL team qualified for the World
+          Cup knockouts — a milestone with no equivalent in a club
+          season. Nothing writes the column any more, so the badge
+          could only ever appear on a legacy card, where it would be
+          stale rather than informative. */}
       <div className="bg-background rounded-md p-3.5 space-y-2">
         <div className="flex items-center justify-between">
           <p className={cn("mono text-[10px] tracking-widest uppercase font-semibold opacity-80", rank.text)}>
             This card
           </p>
-          {stamps.qualifiedToKnockouts && (
-            <span
-              className={cn("mono text-[9px] tracking-widest uppercase font-semibold px-1.5 py-0.5 rounded", rank.text)}
-              style={{ background: "color-mix(in srgb, currentColor 12%, transparent)" }}
-              title="This card was held when its team qualified for the knockouts."
-            >
-              Knockouts
-            </span>
-          )}
         </div>
         <div className="flex items-baseline justify-between">
           <span className="text-foreground/85 text-sm">Captained</span>

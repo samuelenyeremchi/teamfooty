@@ -69,7 +69,7 @@ const TYPE_LABEL: Record<NewsItem["type"], string> = {
   suspension:    "Suspension",
   "hat-trick":   "Hat-trick",
   "personal-best":"Personal best",
-  seasonal:      "Tournament",
+  seasonal:      "Season",
 }
 
 export function NewsTab({ initialItems }: { initialItems?: NewsItem[] } = {}) {
@@ -138,7 +138,7 @@ export function NewsTab({ initialItems }: { initialItems?: NewsItem[] } = {}) {
     return (
       <div className="py-12 text-center">
         <div className="eyebrow eyebrow-acid mb-1.5">No news yet</div>
-        <p className="text-sm text-muted">Injury news + match highlights land here once the tournament starts.</p>
+        <p className="text-sm text-muted">Injury news and match highlights land here once the gameweek gets going.</p>
       </div>
     )
   }

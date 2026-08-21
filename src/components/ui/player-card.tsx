@@ -2,7 +2,7 @@
 
 import { useRef, useState, useSyncExternalStore } from "react"
 import { Player, PlayerCard as PlayerCardType, PlayerRank, RANK_LABELS, RANK_TIER } from "@/types"
-import { cn } from "@/lib/utils"
+import { cn, formatUsdg } from "@/lib/utils"
 import { getRankGradient } from "@/lib/rank-colors"
 import { usePlayerOverlay } from "@/lib/player-overlay-context"
 
@@ -773,8 +773,8 @@ export function PlayerCardComponent({
         const stripBottom = (isMini ? 18 : 28) * scale
         const stripShadow = (isMini ? 1.5 : 2) * scale
         const label = isMini
-          ? `LISTED · $${price.toFixed(0)}`
-          : `LISTED · $${price.toFixed(2)}`
+          ? `LISTED · ${formatUsdg(price, { compact: true })}`
+          : `LISTED · ${formatUsdg(price)}`
         return (
           <div
             className="absolute z-[25] pointer-events-none flex items-center justify-center"

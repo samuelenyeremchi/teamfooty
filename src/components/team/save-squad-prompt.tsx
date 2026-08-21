@@ -52,7 +52,7 @@ export function SaveSquadPrompt({
           Save squad changes?
         </h2>
         <p className="text-muted text-sm leading-relaxed mt-2">
-          You&rsquo;ve edited your lineup but haven&rsquo;t saved yet. Save now so your squad scores on matchday, or discard to go back to your last saved version.
+          You&rsquo;ve edited your lineup but haven&rsquo;t saved yet. Save now so your squad scores this gameweek, or discard to go back to your last saved version.
         </p>
 
         {error && <p className="mt-3 text-state-danger text-xs">{error}</p>}

@@ -17,7 +17,7 @@ import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
-import { cn } from "@/lib/utils"
+import { cn, formatUsdg } from "@/lib/utils"
 import { PlayerRank, Position, RANK_TIER } from "@/types"
 
 type ActivityScope = "all" | "mine"
@@ -208,7 +208,7 @@ export function ActivityFeed() {
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="serif tab text-[18px] leading-none text-foreground">${t.price.toFixed(2)}</div>
+                  <div className="serif tab text-[18px] leading-none text-foreground">{formatUsdg(t.price)}</div>
                   {t.mintNumber != null && (
                     <div className="mono text-[9px] text-muted mt-1 tracking-[0.06em]">№ {String(t.mintNumber).padStart(4, "0")}</div>
                   )}

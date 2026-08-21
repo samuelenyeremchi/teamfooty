@@ -49,7 +49,7 @@ export function Hero() {
 
         {/* Countdown */}
         <div className="mb-16">
-          <p className="text-muted text-xs mb-3 uppercase tracking-[0.18em] font-semibold">Kickoff in</p>
+          <p className="text-muted text-xs mb-3 uppercase tracking-[0.18em] font-semibold">Launching in</p>
           <div className="flex justify-center">
             <Countdown />
           </div>

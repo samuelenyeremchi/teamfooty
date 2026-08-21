@@ -25,7 +25,7 @@ import { type PlayerCard } from "@/types"
 import { Button } from "./button"
 import { ExpiryPicker } from "./expiry-picker"
 import { type StatCell } from "@/components/marketplace/relevant-stats"
-import { cn, formatRelativeExpiry, MARKETPLACE_FEE_RATE } from "@/lib/utils"
+import { cn, formatRelativeExpiry, MARKETPLACE_FEE_RATE, formatUsdg } from "@/lib/utils"
 
 export function SheetStatRow({ cell }: { cell: StatCell }) {
   const value = cell.value ?? 0
@@ -73,12 +73,12 @@ export function BuyerDetails({
       <div className="bg-background rounded-xl px-4 py-1">
         <DetailRow
           label="Price"
-          value={listingPrice != null ? `$${listingPrice.toFixed(2)}` : null}
+          value={listingPrice != null ? `${formatUsdg(listingPrice)}` : null}
           valueClassName="text-foreground font-black text-lg"
         />
         <DetailRow
           label="Top Offer"
-          value={topOffer != null && topOffer > 0 ? `$${topOffer.toFixed(2)}` : null}
+          value={topOffer != null && topOffer > 0 ? `${formatUsdg(topOffer)}` : null}
           valueClassName="text-primary font-bold"
         />
         <DetailRow
@@ -127,17 +127,17 @@ export function SellerDetails({
       <div className="bg-background rounded-xl px-4 py-1">
         <DetailRow
           label="Floor Price"
-          value={floorPrice != null ? `$${floorPrice.toFixed(2)}` : null}
+          value={floorPrice != null ? `${formatUsdg(floorPrice)}` : null}
         />
         <DetailRow
           label="Top Offer"
-          value={topOffer != null && topOffer > 0 ? `$${topOffer.toFixed(2)}` : null}
+          value={topOffer != null && topOffer > 0 ? `${formatUsdg(topOffer)}` : null}
           valueClassName="text-primary font-bold"
         />
         {isListed && (
           <DetailRow
             label="Your Price"
-            value={card.listPrice != null ? `$${card.listPrice.toFixed(2)}` : null}
+            value={card.listPrice != null ? `${formatUsdg(card.listPrice)}` : null}
             valueClassName="text-foreground font-black"
           />
         )}

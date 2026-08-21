@@ -17,7 +17,7 @@ import { getPlayerById } from "@/data/players"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Button } from "@/components/ui/button"
 import { BottomSheet } from "@/components/ui/bottom-sheet"
-import { cn } from "@/lib/utils"
+import { cn, formatUsdg } from "@/lib/utils"
 import {
   cancelOpenOffer,
   createOpenOffer,
@@ -79,7 +79,7 @@ export function OfferDetailModal({
           onAccept={(oo) => {
             setConfirmAction({
               title: "Sell Card",
-              message: `Sell your ${detailPlayer?.shortName} for $${Number(oo.price_per_card).toFixed(2)}?`,
+              message: `Sell your ${detailPlayer?.shortName} for ${formatUsdg(Number(oo.price_per_card))}?`,
               action: async () => {
                 const myCard = cards.find((c) => c.playerId === playerId)
                 if (!myCard || !userId) return

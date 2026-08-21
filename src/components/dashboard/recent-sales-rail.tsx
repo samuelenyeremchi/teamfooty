@@ -10,7 +10,7 @@ import { ShoppingCart } from "lucide-react"
 import { PlayerRank, RANK_TIER } from "@/types"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/ui/empty-state"
-import { cn } from "@/lib/utils"
+import { cn, formatUsdg } from "@/lib/utils"
 import { rankTone, rankBgVar, rankFgVar } from "./dashboard-data"
 
 export interface RecentSale {
@@ -68,7 +68,7 @@ export function RecentSalesRail({ sales, loading, openingCardId, onClick }: Rece
                 <div className="text-[14px] text-text-primary font-medium">{sale.playerName}</div>
                 <div className="text-[11px] text-muted">{sale.buyer} · {sale.timeAgo}</div>
               </div>
-              <div className="serif tab text-lg text-text-primary">${sale.price.toFixed(2)}</div>
+              <div className="serif tab text-lg text-text-primary">{formatUsdg(sale.price)}</div>
             </button>
           )
         })

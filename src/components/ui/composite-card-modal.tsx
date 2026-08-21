@@ -19,7 +19,7 @@ import {
  *                  single "Trade on marketplace" deep-link
  *   2 Positions  — 12-dot pitch graphic showing eligible roles
  *   3 Key stats  — numeric key stats + totals + per-card-instance ledger
- *                  stamps (Captained / Best round / Knockouts badge)
+ *                  stamps (Captained / Best round / per-card ledger)
  *
  * The modal is the slab — header (TEAMFOOTY · CERTIFIED) and footer
  * (Series 1 · WC26 · Rank #N) persist across slide changes; only the

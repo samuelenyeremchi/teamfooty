@@ -24,7 +24,7 @@ import type { PlayerBrowseStats } from "@/lib/player-browse-stats"
 import { EMPTY_BROWSE_STATS } from "@/lib/player-browse-stats"
 import { getRelevantStats, type StatCell as StatCellShape } from "./relevant-stats"
 import type { SortKey } from "./sort-menu"
-import { cn } from "@/lib/utils"
+import { cn, formatUsdg } from "@/lib/utils"
 
 interface PlayerRowProps {
   player: Player
@@ -132,7 +132,7 @@ function FloorCell({ floor, count }: { floor: number | undefined; count: number 
   }
   return (
     <div className="text-right shrink-0">
-      <div className="serif tab text-base text-text-primary leading-none">${floor.toFixed(0)}</div>
+      <div className="serif tab text-base text-text-primary leading-none">{formatUsdg(floor, { compact: true })}</div>
       <div className="mono uppercase text-[9px] tracking-[0.06em] text-muted mt-1">
         {count} listed
       </div>

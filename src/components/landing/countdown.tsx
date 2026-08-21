@@ -3,7 +3,8 @@
 import { useState, useEffect } from "react"
 import { LAUNCH_AT, getCountdown } from "@/lib/utils"
 
-// Live countdown to the WC kickoff. Renders zeros on first SSR/CSR
+// Live countdown to launch (LAUNCH_AT), not to kickoff — the
+// season is already under way; the product isn't open yet. Renders zeros on first SSR/CSR
 // pass and populates with the real distance only after mount — that
 // way the server-rendered HTML and the client's first paint match
 // exactly, no hydration warning, even when the SSR'd HTML has been

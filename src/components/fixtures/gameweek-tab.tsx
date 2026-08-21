@@ -22,6 +22,7 @@
 
 import { useEffect, useState } from "react"
 import type { SeasonFixture, GameweekSummary } from "@/types/fixtures"
+import { getLeague } from "@/data/leagues"
 import { cn } from "@/lib/utils"
 
 /**
@@ -112,8 +113,18 @@ function MatchdayLine({ summary }: { summary: GameweekSummary }) {
       <span className={cn("font-bold", locked ? "text-muted" : "text-rank-worldclass")}>
         {locked ? "Picks locked" : `Picks lock ${new Date(summary.lockAt).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" })}`}
       </span>
-      <span className="opacity-60">
-        Every league plays this week — leagues run different matchday counts, so the numbers differ.
+      <span className="opacity-60 flex flex-wrap gap-x-2 gap-y-0.5">
+        {Object.entries(summary.leagueMatchdays)
+          .map(([id, md]) => ({
+            short: getLeague(Number(id))?.shortName ?? id,
+            md,
+          }))
+          .sort((a, b) => a.short.localeCompare(b.short))
+          .map(({ short, md }) => (
+            <span key={short} className="whitespace-nowrap">
+              {short} MD{md}
+            </span>
+          ))}
       </span>
     </div>
   )

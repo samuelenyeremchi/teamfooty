@@ -12,10 +12,9 @@
 //   1. Hidden if no future-locking round exists (final has played).
 //   2. Hidden while ANY round is in flight — between its lockAt
 //      and endAt, matches are happening and the squad is locked.
-//   3. Pre-tournament gate: if no round has ended yet, the banner
-//      only appears once we're inside T-48h of MD1's lock. Designed
-//      so the strip doesn't sit in the chrome for weeks before
-//      kickoff — the WC promo lives elsewhere.
+//   3. Pre-season gate: if no round has ended yet, the banner only
+//      appears once we're inside T-48h of the first gameweek's lock,
+//      so the strip doesn't sit in the chrome for weeks beforehand.
 //   4. After at least one round has ended, the banner reappears
 //      immediately when matches finish, ticking down to the next
 //      round's lock regardless of how far out it is.
@@ -190,19 +189,31 @@ function pickRemainingMs(rounds: LockBannerRound[], nowMs: number): number | nul
 // LockBanner. Lives in the same file as the presentational component
 // so the data + view contract stays in one place.
 //
-// Rounds are fetched once on mount. lockAt is shared across all
-// active comps (per design spec, every comp's leaderboard locks on
-// the same WC fixture window), so fetching one comp's rounds is
-// sufficient — every comp would produce the same timeline.
+// Rounds are fetched once on mount, for Pep's Madness. The five
+// domestic comps share one round set, so any of them gives the same
+// timeline.
 //
-// endAt approximation
+// ⚠ Carlo's Stoicism does NOT. The UCL runs midweek on its own
+// calendar, so a user whose next lock is a Champions League round sees
+// the domestic one counted down instead. Fixing it properly means
+// fetching both and taking whichever locks sooner; left as-is until
+// the UCL draw exists and the continental rounds are real.
+//
+// ── endAt approximation ──
+//
 // /api/competition-rounds returns lockAt + firstKickoffAt but no
-// "round ended" timestamp. We approximate endAt = firstKickoffAt +
-// 28h, which comfortably covers a WC group day's spread (matches
-// across ~10h + 90min play time + buffer). Knockout days have fewer
-// matches but we keep the same window — too-long is safer than
-// too-short here, since under-shooting would resurface the banner
-// while matches were still in progress.
+// "round ended" timestamp, so endAt is approximated.
+//
+// It used to be firstKickoff + 28h, sized for "a WC group day's
+// spread". A club gameweek is not a day — it runs Friday evening to
+// Monday night, and with a midweek round attached it can stretch
+// further. At 28h the banner would un-hide itself on the Saturday and
+// start counting down to the NEXT gameweek's lock while that
+// gameweek's matches were still being played, which is the exact
+// failure the approximation exists to avoid.
+//
+// 96h covers Friday→Monday with room. Over-shooting only delays the
+// banner's return; under-shooting shows a wrong countdown.
 
 interface ApiRoundInfo {
   id: string
@@ -211,7 +222,7 @@ interface ApiRoundInfo {
   firstKickoffAt: string
 }
 
-const ROUND_END_BUFFER_MS = 28 * 60 * 60_000
+const ROUND_END_BUFFER_MS = 96 * 60 * 60_000
 
 export function LockBannerLive({ className }: { className?: string }) {
   const [rounds, setRounds] = useState<LockBannerRound[]>([])

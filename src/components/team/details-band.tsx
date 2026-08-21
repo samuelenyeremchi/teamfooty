@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils"
 
 interface DetailsBandFields {
   lastRoundPoints: number | null
-  /** Tournament-long total points the user has earned in this comp. */
+  /** Season-long total points the user has earned in this comp. */
   totalPoints?: number | null
   currentRoundLabel: string | null
   currentRoundPoints: number | null

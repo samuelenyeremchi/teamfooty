@@ -48,9 +48,13 @@ function shortenAddress(addr: string | null): string {
 
 export function SettlementDetailModal({ detail, onClose }: SettlementDetailModalProps) {
   if (!detail) return null
-  const stageLabel = detail.phase === "group" ? "Group stage" : "Final"
+  // "group" / "final" are the World Cup's two payout phases, kept on
+  // historical rows. A club season settles once at the end.
+  const stageLabel = detail.phase === "group" ? "Group stage" : "Season settlement"
   const isPaid = detail.amountUsdc > 0
-  const stagePct = detail.phase === "group" ? 0.10 : 0.90
+  // The 10/90 split belonged to a two-phase payout. A single
+  // settlement is the whole pool.
+  const stagePct = detail.phase === "group" ? 0.10 : 1.0
   // Sprint-7 v5 — per-comp accent threaded through the moment so
   // the modal reads as a celebration of THIS comp's settlement, not
   // a generic dialog.

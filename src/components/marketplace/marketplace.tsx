@@ -302,7 +302,7 @@ export function Marketplace({ previewMode }: { previewMode?: MarketplacePreviewM
   }
 
   const totalListings = stats.totalListings || listings.length
-  const totalVolumeFormatted = stats.totalVolume > 0 ? `$${stats.totalVolume.toFixed(0)}` : "$0"
+  const totalVolumeFormatted = stats.totalVolume > 0 ? `${formatUsdg(stats.totalVolume, { compact: true })}` : "$0"
 
   return (
     <>

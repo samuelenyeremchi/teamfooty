@@ -21,7 +21,7 @@ import { getPlayerById, ALL_PLAYERS } from "@/data/players"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
-import { cn, formatRelativeExpiry } from "@/lib/utils"
+import { cn, formatRelativeExpiry, formatUsdg } from "@/lib/utils"
 import { RANK_LABELS, type PlayerCard } from "@/types"
 import { PlayerSearchPicker } from "./player-search-picker"
 import {
@@ -153,7 +153,7 @@ export function OpenOffersTab({
                                 <p className="text-foreground text-sm font-bold">{player?.shortName || top.playerId}</p>
                                 <p className="text-muted text-xs">
                                   {offersForCard.length} offer{offersForCard.length > 1 ? "s" : ""}
-                                  {top.cardIsListed ? ` · listed $${top.cardListPrice?.toFixed(2)}` : " · not listed"}
+                                  {top.cardIsListed ? ` · listed ${formatUsdg(top.cardListPrice ?? 0)}` : " · not listed"}
                                 </p>
                               </div>
                             </div>
@@ -229,7 +229,7 @@ export function OpenOffersTab({
                             <p className="text-foreground text-sm font-bold">{player?.shortName || o.playerId}</p>
                             <p className="text-muted text-xs">
                               Offered ${o.amount.toFixed(2)}
-                              {o.cardIsListed ? ` · listed $${o.cardListPrice?.toFixed(2)}` : " · not listed"}
+                              {o.cardIsListed ? ` · listed ${formatUsdg(o.cardListPrice ?? 0)}` : " · not listed"}
                             </p>
                           </div>
                           <div className="flex gap-2">

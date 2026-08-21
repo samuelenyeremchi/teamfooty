@@ -6,7 +6,7 @@ import { PlayerCardComponent } from "./player-card"
 import { Button } from "./button"
 import { BottomSheet } from "./bottom-sheet"
 import { ExpiryPicker } from "./expiry-picker"
-import { cn, formatRelativeExpiry } from "@/lib/utils"
+import { cn, formatRelativeExpiry, formatUsdg } from "@/lib/utils"
 import { useAuth } from "@/lib/auth"
 import { useAppStore } from "@/lib/store"
 import { useAuthFetch } from "@/lib/auth-fetch"
@@ -169,7 +169,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
 
     const result = await listCard(authFetch, card.id, parseFloat(listPrice), userId, listDurationDays ?? DEFAULT_DURATION_DAYS)
     if (result.success) {
-      setStatus(`Listed ${player.shortName} for $${listPrice}!`)
+      setStatus(`Listed ${player.shortName} for ${formatUsdg(Number(listPrice))}.`)
       setTimeout(refreshAndClose, 1500)
     } else {
       setStatus(result.error || "Failed to list. Try again.")
@@ -210,7 +210,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
       listDurationDays ?? undefined,
     )
     if (result.success) {
-      setStatus(`Price updated to $${next.toFixed(2)}.`)
+      setStatus(`Price updated to ${formatUsdg(next)}.`)
       setTimeout(refreshAndClose, 1000)
     } else {
       setStatus(result.error || "Failed to update price.")
@@ -272,7 +272,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
     if (isPreview) {
       const result = await createOpenOffer(authFetch, card.playerId, amt, 1, userId)
       if (result.success) {
-        setStatus(`Your $${amt.toFixed(2)} for ${player.shortName} has been sent.`)
+        setStatus(`Your ${formatUsdg(amt)} for ${player.shortName} has been sent.`)
         setOfferAmount("")
       } else {
         setStatus(result.error || "Failed to send open offer.")
@@ -288,7 +288,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
       ? await updateOffer(authFetch, card.id, amt, userId, offerDurationDays ?? undefined)
       : await makeOffer(authFetch, card.id, card.playerId, amt, userId, offerDurationDays ?? DEFAULT_DURATION_DAYS)
     if (result.success) {
-      setStatus(myOffer ? `Offer updated to $${amt.toFixed(2)}.` : `Offer of $${amt.toFixed(2)} sent!`)
+      setStatus(myOffer ? `Offer updated to ${formatUsdg(amt)}.` : `Offer of ${formatUsdg(amt)} sent!`)
       // Refresh our own offer state so button flips to Update/Cancel
       const refreshed = await getMyOfferForCard(authFetch, card.id, userId)
       setMyOffer(refreshed)
@@ -328,7 +328,7 @@ export function CardDetailModal({ card, onClose, isOwned = false, listingPrice, 
         setTradeRetryId(result.tradeId)
         onAction?.()
       } else {
-        setStatus(`Sold ${player.shortName} for $${offer.amount}!`)
+        setStatus(`Sold ${player.shortName} for ${formatUsdg(Number(offer.amount))}.`)
         setTimeout(refreshAndClose, 1500)
       }
     } else {

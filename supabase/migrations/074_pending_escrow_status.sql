@@ -43,8 +43,14 @@ COMMENT ON COLUMN open_barter_offers.on_chain_status IS
 
 -- Partial indexes so the backfill can find deferred rows without
 -- scanning the full history once trade volume grows.
+--
+-- Note the column names differ between the two tables: `trades` uses
+-- `traded_at` (migration 001) while `open_barter_offers` uses
+-- `created_at` (migration 009). Not a convention, just history — worth
+-- checking rather than assuming, which is how the first version of this
+-- migration failed.
 CREATE INDEX IF NOT EXISTS idx_trades_pending_escrow
-  ON trades (created_at)
+  ON trades (traded_at)
   WHERE on_chain_status = 'pending_escrow';
 
 CREATE INDEX IF NOT EXISTS idx_barter_pending_escrow

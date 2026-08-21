@@ -25,6 +25,11 @@
 --   6. DROP rewards_pool ($TF-denominated) — the pool is USDG on-chain
 --
 -- Apply manually in the Supabase SQL editor, after 070.
+--
+-- SAFE TO RE-RUN. Every step is guarded, and the two DELETE/UPDATE
+-- steps are idempotent — the negative-row cleanup is a no-op once
+-- there are no negative rows, and the balance rebase recomputes the
+-- same sum. If an earlier attempt failed partway, just run it again.
 
 -- =====================================================================
 -- 1. users.points_balance
@@ -140,8 +145,45 @@ COMMENT ON COLUMN achievements.points_reward IS
 -- 4. points_award() replaces tf_apply()
 -- =====================================================================
 
-DROP FUNCTION IF EXISTS tf_apply(UUID, BIGINT, TEXT, JSONB);
-DROP FUNCTION IF EXISTS tf_apply(TEXT, BIGINT, TEXT, JSONB);
+-- ── Drop the legacy $TF functions ──
+--
+-- By NAME, not by signature. Listing signatures by hand is how the
+-- first version of this migration broke: it guessed at
+-- claim_streak(UUID) when migration 070 had actually created
+-- claim_streak(UUID, TIMESTAMPTZ DEFAULT NOW()). DROP ... IF EXISTS
+-- matched nothing, said nothing, and the CREATE below then added a
+-- second overload — after which every unqualified COMMENT or REVOKE on
+-- that name is ambiguous, and so is calling it.
+--
+-- The same mismatch was waiting in purchase_tickets (5 args, not 3) and
+-- consume_tickets (3 args, not 2). Those would have survived as
+-- functions referencing the forge_tickets table dropped further down —
+-- and DROP TABLE would not have complained, because Postgres does not
+-- parse plpgsql bodies for dependencies. Silently broken until called.
+--
+-- A function's identity in Postgres is name + argument types. Anything
+-- that names one without its arguments is only correct while that name
+-- happens to be unique.
+
+DO $drop_legacy_tf$
+DECLARE
+  r RECORD;
+BEGIN
+  FOR r IN
+    SELECT oid::regprocedure AS sig
+      FROM pg_proc
+     WHERE pronamespace = 'public'::regnamespace
+       AND proname IN (
+         'tf_apply',
+         'claim_streak',
+         'purchase_tickets',
+         'consume_tickets'
+       )
+  LOOP
+    EXECUTE format('DROP FUNCTION IF EXISTS %s CASCADE', r.sig);
+    RAISE NOTICE 'dropped %', r.sig;
+  END LOOP;
+END $drop_legacy_tf$;
 
 CREATE OR REPLACE FUNCTION points_award(
   p_user_id  UUID,
@@ -180,23 +222,22 @@ BEGIN
   RETURN v_new_balance;
 END $$;
 
-COMMENT ON FUNCTION points_award IS
+COMMENT ON FUNCTION points_award(UUID, BIGINT, TEXT, JSONB) IS
   'Award points atomically: locks the user row, updates the balance and appends a ledger row in one transaction. Award-only — rejects non-positive amounts.';
 
 -- SECURITY DEFINER functions are EXECUTE-to-PUBLIC by default, which
 -- would let any anonymous PostgREST caller mint points for any user.
 -- Migration 070 learned this the hard way with tf_apply; don't repeat it.
-REVOKE EXECUTE ON FUNCTION points_award FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION points_award FROM anon;
-REVOKE EXECUTE ON FUNCTION points_award FROM authenticated;
-GRANT  EXECUTE ON FUNCTION points_award TO service_role;
+REVOKE EXECUTE ON FUNCTION points_award(UUID, BIGINT, TEXT, JSONB) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION points_award(UUID, BIGINT, TEXT, JSONB) FROM anon;
+REVOKE EXECUTE ON FUNCTION points_award(UUID, BIGINT, TEXT, JSONB) FROM authenticated;
+GRANT  EXECUTE ON FUNCTION points_award(UUID, BIGINT, TEXT, JSONB) TO service_role;
 
 -- =====================================================================
 -- 5. Drop Forge tickets — Forge is out of launch scope
 -- =====================================================================
 
-DROP FUNCTION IF EXISTS purchase_tickets(UUID, TEXT, INTEGER);
-DROP FUNCTION IF EXISTS consume_tickets(UUID, JSONB);
+-- purchase_tickets / consume_tickets were dropped in the legacy sweep.
 DROP TABLE IF EXISTS forge_tickets;
 
 -- =====================================================================
@@ -212,7 +253,7 @@ DROP TABLE IF EXISTS rewards_pool;
 -- 7. Streak claims now award points
 -- =====================================================================
 
-DROP FUNCTION IF EXISTS claim_streak(UUID);
+-- claim_streak was dropped in the legacy sweep near the top.
 
 CREATE OR REPLACE FUNCTION claim_streak(p_user_id UUID)
 RETURNS JSONB
@@ -294,10 +335,10 @@ BEGIN
   );
 END $$;
 
-COMMENT ON FUNCTION claim_streak IS
+COMMENT ON FUNCTION claim_streak(UUID) IS
   'Claim the daily streak reward in points. Row-locked and idempotent per UTC day.';
 
-REVOKE EXECUTE ON FUNCTION claim_streak FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION claim_streak FROM anon;
-REVOKE EXECUTE ON FUNCTION claim_streak FROM authenticated;
-GRANT  EXECUTE ON FUNCTION claim_streak TO service_role;
+REVOKE EXECUTE ON FUNCTION claim_streak(UUID) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION claim_streak(UUID) FROM anon;
+REVOKE EXECUTE ON FUNCTION claim_streak(UUID) FROM authenticated;
+GRANT  EXECUTE ON FUNCTION claim_streak(UUID) TO service_role;

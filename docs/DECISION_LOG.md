@@ -835,3 +835,85 @@ Ranked by what blocks the most.
   rebases balances. Anyone who spent $TF on Forge tickets effectively
   gets those points back. Defensible given tickets never shipped, but
   it is destructive and worth a DB snapshot before applying.
+
+
+## 49. Migration 071 broke on first run — ambiguous function name
+
+**Symptom:** `ERROR: 42725: function name "claim_streak" is not unique`.
+
+**Cause, mine:** migration 070 created
+`claim_streak(UUID, TIMESTAMPTZ DEFAULT NOW())` — two arguments. My 071
+wrote `DROP FUNCTION IF EXISTS claim_streak(UUID)`, which matches a
+*different* signature, so it dropped nothing. The `CREATE` then added a
+second overload, and every unqualified `COMMENT ON FUNCTION` /
+`REVOKE ... ON FUNCTION` after it became ambiguous.
+
+It would also have failed at call time: with both overloads live, a
+one-argument call can't be resolved.
+
+**Two more of the same bug, found while fixing the first:**
+
+| Function | 070 created | 071 tried to drop |
+|---|---|---|
+| `purchase_tickets` | 5 args (`…, BIGINT, TIMESTAMPTZ`) | 3 args |
+| `consume_tickets` | 3 args (`…, TIMESTAMPTZ`) | 2 args |
+
+Neither would have matched. Both would have survived as functions
+referencing the `forge_tickets` table that 071 drops — and `DROP TABLE`
+would not have complained, because Postgres does not parse plpgsql
+bodies for dependencies. Silently broken until something called them.
+
+**Fix:** one `pg_proc` sweep drops all four legacy functions by name;
+every `COMMENT` / `REVOKE` / `GRANT` carries an explicit argument list.
+Applied to 071, and pre-emptively to 073.
+
+**Confirmed by the state check:** `tf_transactions`, `forge_tickets` and
+`rewards_pool` all still present and `points_transactions` absent — the
+failed run rolled back cleanly. The Supabase editor sends a script as a
+single query string, which Postgres wraps in an implicit transaction.
+
+**Note:** older migrations (014, 015, 070) also use unqualified function
+names. They worked because each function was unique when they ran, and
+they are already applied — left alone rather than rewriting applied
+history. The pattern is a latent trap for anyone adding an overload.
+
+**Lesson worth keeping:** in Postgres a function's identity is name +
+argument types. Any DDL that names a function without its arguments is
+only correct while that name happens to be unique.
+
+**REVERSAL COST:** n/a — bug fix.
+
+
+## 50. Migration 074 broke on an assumed column name
+
+**Symptom:** `ERROR: 42703: column "created_at" does not exist`.
+
+**Cause, mine again:** 074 indexes `trades (created_at)`. The `trades`
+table uses **`traded_at`** (migration 001). `open_barter_offers` does
+use `created_at` (migration 009), so half the migration was right,
+which is why it looked plausible.
+
+Not a convention — just history. Two tables written at different times
+named the same concept differently.
+
+**Third failure of the same species in a row:** SQL written against a
+schema I assumed rather than read. The first two were function
+signatures guessed instead of looked up; this one is a column name.
+
+**What I did about it beyond the fix:** added
+`scripts/verify-migration-columns.py`, which parses every migration up
+to 070 into a column inventory and checks `CREATE INDEX`,
+`COMMENT ON COLUMN` and `INSERT INTO` in the newer migrations against
+it. Run before applying anything.
+
+It confirms 071–074 now reference only columns that exist. It is
+regex over SQL text rather than a parser, so it catches the class of
+mistake that has actually bitten and will miss cleverer ones — silence
+means the column names resolve, not that the migration is right.
+
+**Why this kept happening:** migrations are applied by hand in the
+Supabase SQL editor, so there is no runner to fail fast locally. The
+first feedback is an error partway through a script against a live
+database. Anything that shortens that loop is worth more than it costs.
+
+**REVERSAL COST:** n/a — bug fix.

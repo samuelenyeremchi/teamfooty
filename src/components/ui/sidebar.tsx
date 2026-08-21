@@ -25,7 +25,6 @@ import {
   CalendarDays,
   User as UserIcon,
   Trophy,
-  Flame,
   Layers,
   BookOpen,
   Phone,
@@ -56,6 +55,9 @@ const primaryNav: { href: string; label: string; Icon: React.ComponentType<{ cla
 ]
 
 // YOU group — account-level surfaces. Forge deep-links to
+// Forge had a nav entry pointing at /cards?tab=forge. It's gone
+// while Forge is closed — a permanent nav item onto a locked
+// surface reads as broken. Original note follows:
 // /cards?tab=forge (Forge no longer lives on /profile post-IA-
 // pivot; it followed Cards out). Profile is the progression hub
 // — achievements, streaks, rewards.
@@ -63,7 +65,6 @@ const youNav: { href: string; label: string; Icon: React.ComponentType<{ classNa
   { href: "/profile",         label: "Profile", Icon: UserIcon },
   { href: "/leaderboard",     label: "Ranks",   Icon: Trophy },
   { href: "/shop",            label: "Shop",    Icon: ShoppingBag },
-  { href: "/cards?tab=forge", label: "Forge",   Icon: Flame },
 ]
 
 // Support + Feedback open a pre-filled mailto with the user's id +

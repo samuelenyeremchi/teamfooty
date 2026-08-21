@@ -194,8 +194,11 @@ export async function POST(req: NextRequest) {
     // teams eliminate.
     const burnState = await getActiveBurnState()
     if (!burnState) {
+      // Explicit, not incidental — see FORGE_ENABLED in src/lib/burn.ts.
       return NextResponse.json({
-        error: "Forge is locked. Combine / Burn / Replace unlock after the group stage ends.",
+        error:
+          "Forge isn't open yet. Combining and burning destroy cards that live in your own wallet, so they need an on-chain burn before they can be honest about it.",
+        code: "FORGE_DISABLED",
       }, { status: 403 })
     }
     const advancingIso = new Set<string>(burnState.state.advancingTeams)

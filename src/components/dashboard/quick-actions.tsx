@@ -8,7 +8,7 @@
 // All other rows are static — same destination + label every render.
 
 import Link from "next/link"
-import { Users as UsersIcon, Store, Flame, Package, ChevronRight } from "lucide-react"
+import { Users as UsersIcon, Store, Package, ChevronRight } from "lucide-react"
 
 export function QuickActions({ startersAssigned }: { startersAssigned: number }) {
   const vacant = 8 - startersAssigned
@@ -28,11 +28,14 @@ export function QuickActions({ startersAssigned }: { startersAssigned: number })
           label="Browse market"
           sub="Find undervalued picks"
         />
+        {/* Forge is out of launch scope and cannot settle on-chain yet
+            (see FORGE_ENABLED in src/lib/burn.ts), so it doesn't get a
+            shortcut on the dashboard. */}
         <QuickAction
-          href="/cards?tab=forge"
-          icon={<Flame className="w-4 h-4" />}
-          label="Forge cards"
-          sub="Upgrade N → 1"
+          href="/team"
+          icon={<UsersIcon className="w-4 h-4" />}
+          label="Set your lineup"
+          sub="Before the gameweek locks"
         />
         {/* The barter shortcut is gone with the barter tab (migration
             079): swaps moved cards between wallets with nothing on-chain

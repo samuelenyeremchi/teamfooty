@@ -35,6 +35,13 @@ const eslintConfig = defineConfig([
     // Stress-test scripts use k6 conventions (anonymous default
     // export); they don't run as part of the app build.
     "stress/**",
+    // Hardhat build output. The .d.ts files hardhat-viem emits per
+    // contract use `{}` as a constraint default, which trips
+    // no-empty-object-type — 62 errors from generated code we don't
+    // write, don't commit, and can't change.
+    "artifacts/**",
+    "cache/**",
+    "typechain-types/**",
   ]),
 ]);
 

@@ -334,7 +334,7 @@ describe("TeamFootyRewardsPool", () => {
     })
 
     it("rejects a proof redirected to another address", async () => {
-      const { pool, alice, stranger, t } = await settledFixture()
+      const { pool, stranger, t } = await settledFixture()
       await expect(
         pool.write.claim([stranger.account.address, CYCLE, COMP_PEPS, USDG("500"), t.proof(0)]),
       ).to.be.rejectedWith("Invalid proof")
@@ -379,7 +379,7 @@ describe("TeamFootyRewardsPool", () => {
     it("cannot pay out more than the comp was allocated", async () => {
       // A buggy off-chain tree that over-entitles everyone must hit the
       // allocation ceiling rather than eating another comp's money.
-      const { pool, usdg, owner, alice, bob, platform, fund } = await loadFixture(deployFixture)
+      const { pool, usdg, alice, bob, platform, fund } = await loadFixture(deployFixture)
       await fund(USDG("1000"))
       const leaves: Leaf[] = [
         { claimant: getAddress(alice.account.address), cumulative: USDG("400") },
@@ -573,7 +573,10 @@ describe("TeamFootyRewardsPool", () => {
   describe("ownership", () => {
     it("cannot be renounced", async () => {
       const { pool } = await loadFixture(deployFixture)
-      await expect(pool.write.renounceOwnership()).to.be.rejectedWith("renounce disabled")
+      // `pure` in the ABI, so viem files it under `read` — the call
+      // still reverts, which is the point. An owner-less pool can
+      // never settle, amend, sweep or rescue again.
+      await expect(pool.read.renounceOwnership()).to.be.rejectedWith("renounce disabled")
     })
 
     it("hands over in two steps", async () => {

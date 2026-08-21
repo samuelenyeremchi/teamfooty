@@ -348,14 +348,14 @@ describe("TeamFootyCards", () => {
 
     it("caps royalty at 10% and refuses a zero receiver", async () => {
       const { cards, other } = await loadFixture(deployFixture)
-      await expect(cards.write.setRoyalty([other.account.address, 1001])).to.be.rejectedWith(
+      await expect(cards.write.setRoyalty([other.account.address, 1001n])).to.be.rejectedWith(
         "Max 10%",
       )
       await expect(
-        cards.write.setRoyalty(["0x0000000000000000000000000000000000000000", 500]),
+        cards.write.setRoyalty(["0x0000000000000000000000000000000000000000", 500n]),
       ).to.be.rejectedWith("Receiver cannot be zero address")
 
-      await cards.write.setRoyalty([other.account.address, 500])
+      await cards.write.setRoyalty([other.account.address, 500n])
       const [receiver, amount] = await cards.read.royaltyInfo([TOKEN_A, 10_000n])
       expect(getAddress(receiver)).to.equal(getAddress(other.account.address))
       expect(amount).to.equal(500n)
@@ -369,7 +369,6 @@ describe("TeamFootyCards", () => {
           "0x0000000000000000000000000000000000000000",
         ]),
       ).to.be.rejected
-      expect(owner).to.exist
     })
   })
 

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient, getAnonClient } from "@/lib/supabase-server"
 import { getPlayerById } from "@/data/players"
-import { SEASON_START } from "@/lib/utils"
+import { SEASON_START, isSeasonUnderway } from "@/lib/utils"
 import { logger } from "@/lib/logger"
 
 // GET /api/news?userId=<id?>&all=<1?>
@@ -9,7 +9,9 @@ import { logger } from "@/lib/logger"
 // Hot-news feed for the dashboard's HotNewsCarousel + the fuller
 // News tab on /fixtures.
 //
-// Mode switches on SEASON_START:
+// Mode switches on SEASON_START (is there live football?), NOT on
+// LAUNCH_AT (are we open?). Mid-season launch means both are true at
+// different times:
 //
 //   * PRE-WC (today through 2026-06-11 kickoff): informational
 //     tiles only — countdown to kickoff, scoring/competition rules
@@ -84,12 +86,12 @@ export async function GET(req: NextRequest) {
   const wantAll = req.nextUrl.searchParams.get("all") === "1"
   const cap = wantAll ? 50 : 8
 
-  const wcStarted = Date.now() >= SEASON_START.getTime()
+  const seasonUnderway = isSeasonUnderway()
 
   // Pre-WC: informational only. We deliberately skip the match_scores
   // + player_status reads — practice-tournament data lives in those
   // tables but doesn't belong on the news strip per design.
-  if (!wcStarted) {
+  if (!seasonUnderway) {
     return NextResponse.json({ items: informationalTiles().slice(0, cap) })
   }
 
@@ -269,7 +271,7 @@ function shapePlayer(p: {
 
 function informationalTiles(): NewsItem[] {
   return [
-    { ...wcCountdownTile(), weight: 20 },
+    { ...seasonStatusTile(), weight: 20 },
     {
       id: "info-one-squad",
       type: "seasonal",
@@ -308,9 +310,10 @@ function informationalTiles(): NewsItem[] {
   ]
 }
 
-/** Countdown tile to real WC '26 kickoff. Drops the countdown
- *  string once the tournament starts and flips to a "live" headline. */
-function wcCountdownTile(): NewsItem {
+/** Season-status tile. The season is already underway, so this
+ *  normally renders the "live" headline — the countdown branch only
+ *  fires if SEASON_START is ever moved forward (a new season). */
+function seasonStatusTile(): NewsItem {
   const ms = SEASON_START.getTime() - Date.now()
   if (ms <= 0) {
     return {

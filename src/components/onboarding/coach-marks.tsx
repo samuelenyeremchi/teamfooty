@@ -8,68 +8,99 @@ import {
   Users as UsersIcon,
   ArrowLeftRight,
   Trophy,
+  Wallet,
   ChevronLeft,
   ChevronRight,
   type LucideIcon,
 } from "lucide-react"
 import { useAuthFetch } from "@/lib/auth-fetch"
+import { FundWallet } from "./fund-wallet"
+import { PACK_SKUS } from "@/lib/packs"
+import { formatUsdg } from "@/lib/utils"
+import { ACTIVE_CHAIN } from "@/lib/contracts"
 
 // Minimum horizontal drag (px) before we count a swipe as a page-change
 // intent. Tuned to feel forgiving but not fire on scroll jitter.
 const SWIPE_THRESHOLD = 48
 
 /**
- * First-run coach marks. Four sequential "what matters" cards that orient
- * a brand-new user to the game loop. Shows only when users.onboarding_
- * completed_at is null. Completes (or dismisses) by POSTing to
- * /api/user with action="complete-onboarding" — timestamp writes are
- * idempotent so double-submits don't matter.
+ * First-run coach marks. Sequential "what matters" cards that orient a
+ * brand-new user to the game loop. Shows only when
+ * users.onboarding_completed_at is null. Completes (or dismisses) by
+ * POSTing to /api/user with action="complete-onboarding" — timestamp
+ * writes are idempotent, so double-submits don't matter.
  *
- * Layout (post-PrediLeague-inspired redesign):
+ * ── Why funding comes first ──
+ *
+ * The old first step was "claim your free pack", which was one button
+ * away. Packs are bought now, and the money moves under the user's own
+ * signature, so between signing in and owning a card there is a step
+ * that happens somewhere else entirely: getting USDG onto this chain.
+ *
+ * Leading with it is not ceremony. It is the only part of onboarding
+ * that can strand someone — every other step is a link inside this app
+ * — and discovering it at the checkout, after picking a pack, is the
+ * worst possible moment. The step also watches the balance, so it
+ * completes itself the moment funds land.
+ *
+ * Layout:
  *   - Progress dots at the TOP, close X top-right
- *   - Centered icon puck, title, body
- *   - Primary CTA (deep-links to the target page)
+ *   - Centered icon puck, title, body (or a custom panel)
+ *   - Primary CTA (deep-links to the target page, or advances)
  *   - Back (bottom-left) / Next (bottom-right) secondary nav
  */
 
 interface Step {
   title: string
   body: string
-  cta: { label: string; href: string }
+  /** Deep-link CTA. Omit for a step whose primary action is just
+   *  "carry on" — the funding step, which has nowhere to send you. */
+  cta?: { label: string; href: string }
   Icon: LucideIcon
   /** Tint token applied to the icon puck. Maps to one of the rank /
    *  position / brand CSS variables so it themes cleanly. */
   tint: string
+  /** Extra panel rendered under the body. */
+  render?: (ctx: { advance: () => void }) => React.ReactNode
 }
+
+const STARTER = PACK_SKUS.starter
 
 const STEPS: Step[] = [
   {
-    Icon: Package,
+    Icon: Wallet,
     tint: "var(--brand)",
+    title: "Fund your wallet",
+    body: `Cards are bought with USDG on ${ACTIVE_CHAIN.name}. Send some to the address below — nothing here is free, and nothing here is expensive.`,
+    render: ({ advance }) => <FundWallet onFunded={advance} />,
+  },
+  {
+    Icon: Package,
+    tint: "var(--rank-firstteam)",
     title: "Buy a Starter Pack",
-    body: "11 player cards, one per account. The starting squad you'll build across all six competitions.",
-    cta: { label: "Claim my pack", href: "/shop" },
+    body: `${STARTER.cards} player cards for ${formatUsdg(STARTER.price)}, one per account. Every position covered, so you can field a full squad the moment you open it.`,
+    cta: { label: "Go to the shop", href: "/shop" },
   },
   {
     Icon: UsersIcon,
-    tint: "var(--rank-firstteam)",
-    title: "Six competitions, one inventory",
-    body: "Each card works in every comp. Build Pep's Madness lineup, pick goalscorers for Cristiano's Verdict, busy GKs for Thibaut's Wall, etc. Stat-comp picks are pre-filled — customize on TEAM.",
-    cta: { label: "Customize my picks", href: "/team" },
+    tint: "var(--rank-elite)",
+    title: "Six competitions, one collection",
+    body: "Every card works in every comp. Build a lineup for Pep's Madness across the top five leagues and Carlo's Stoicism in the UCL, then pick specialists for the four stat comps. Stat picks are pre-filled — adjust them on TEAM.",
+    cta: { label: "Set up my team", href: "/team" },
   },
   {
     Icon: ArrowLeftRight,
-    tint: "var(--rank-elite)",
-    title: "Trade for fit, not just rating",
-    body: "A busy GK on a mid-tier team can outscore a clean-sheet GK in Thibaut's Wall. Sort your player searches on the marketplace and trade for the players who fit how you want to win.",
-    cta: { label: "Browse marketplace", href: "/marketplace" },
+    tint: "var(--rank-worldclass)",
+    title: "Trade for fit, not rating",
+    body: "A busy keeper at a mid-table club outscores a clean-sheet keeper in Thibaut's Wall. Cards stay in your own wallet and sell peer-to-peer — you sign the trade, not us.",
+    cta: { label: "Browse the market", href: "/marketplace" },
   },
   {
     Icon: Trophy,
     tint: "var(--rank-worldclass)",
     title: "Play for the pool",
-    body: "Top finishers in each competition split that comp's USDG rewards pool, funded by 90% of every marketplace fee. Separately, points accrue for showing up — streaks, achievements, milestones — and never expire.",
-    cta: { label: "See the rules", href: "/rules" },
+    body: "Top finishers in each competition split its USDG prize pool, funded by 90% of every marketplace fee. Points accrue separately for showing up — streaks, achievements, milestones — and never expire.",
+    cta: { label: "Read the rules", href: "/rules" },
   },
 ]
 
@@ -103,6 +134,12 @@ export function CoachMarks({ userId, hasCompletedOnboarding, onFinished }: Coach
     onFinished()
     if (href) router.push(href)
   }, [persisting, userId, authFetch, onFinished, router])
+
+  /** Move to the next step, or finish on the last one. Passed to step
+   *  panels so the funding step can advance itself when money lands. */
+  const advance = useCallback(() => {
+    setStep((s) => (s < STEPS.length - 1 ? s + 1 : s))
+  }, [])
 
   // Keyboard navigation: Esc skips, Arrow keys cycle.
   useEffect(() => {
@@ -209,14 +246,21 @@ export function CoachMarks({ userId, hasCompletedOnboarding, onFinished }: Coach
           {current.body}
         </p>
 
-        {/* Primary CTA — keeps our deep-link semantics (each step lands
-            the user on the actual page, not just a "next"). */}
+        {/* Custom panel, for the steps whose content is more than prose. */}
+        {current.render && (
+          <div className="mb-6">{current.render({ advance })}</div>
+        )}
+
+        {/* Primary CTA. Steps with a link land the user on the actual
+            page and end onboarding there; a step without one just moves
+            on, because leaving the flow to do nothing would be worse
+            than staying in it. */}
         <button
           type="button"
-          onClick={() => finish(current.cta.href)}
+          onClick={() => (current.cta ? finish(current.cta.href) : advance())}
           className="w-full bg-primary hover:bg-brand-emphasis text-primary-foreground font-semibold py-3 rounded-md transition-colors mb-4"
         >
-          {current.cta.label}
+          {current.cta?.label ?? (isLast ? "Done" : "Next")}
         </button>
 
         {/* Split secondary nav — Back on the left, Next on the right.

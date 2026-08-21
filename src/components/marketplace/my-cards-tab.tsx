@@ -26,7 +26,7 @@ export function MyCardsTab({ cards, onCardClick }: MyCardsTabProps) {
         icon={<Package />}
         title="No cards yet"
         description="Grab a Starter Pack to start trading. 11 players, one per account."
-        action={<Button onClick={() => (window.location.href = "/shop")}>Claim your pack</Button>}
+        action={<Button onClick={() => (window.location.href = "/shop")}>Buy a pack</Button>}
       />
     )
   }

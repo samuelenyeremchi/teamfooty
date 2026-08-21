@@ -275,7 +275,7 @@ export function PreTournamentState({ hasClaimed }: { hasClaimed: boolean }) {
             </Link>
           ) : (
             <Link href="/profile">
-              <Button size="sm">Claim your pack</Button>
+              <Button size="sm">Buy a pack</Button>
             </Link>
           )
         }

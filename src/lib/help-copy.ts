@@ -18,7 +18,7 @@ const HELP_COPY: Record<string, HelpContent> = {
     title: "Home",
     intro: "Your TeamFooty hub. Six competitions, one inventory, one marketplace.",
     bullets: [
-      "Claim your free starter pack of 11 player cards if you haven't yet — one per user.",
+      "Buy a Starter Pack — 11 player cards for 5 USDG, one per account.",
       "Each card works in every competition: build Pep's lineup, pick goalscorers for Cristiano's, busy GKs for Thibaut's.",
       "Watch each comp's USDG rewards pool grow from marketplace fees. Top finishers split it at season-end.",
       "Points accrue for playing — streaks, achievements, milestones. They never expire and never convert; rewards are paid in USDG.",
@@ -122,12 +122,12 @@ const HELP_COPY: Record<string, HelpContent> = {
   },
   shop: {
     title: "Shop",
-    intro: "Pack acquisition lives here. Free starter pack today; paid boosters launch Aug 22 with the 26/27 club season.",
+    intro: "Every pack in the game is bought here, in USDG, from your own wallet. Nothing is free — cheap, but not free.",
     bullets: [
-      "Starter Pack: 11 player cards, free, one per account.",
-      "Europe Booster: UCL pack drop for the 2026/27 UEFA Champions League season. Coming Aug 2026.",
-      "Transfer Booster: mid-season mini-pack tied to the European transfer windows. Coming Aug 2026.",
-      "Forge tickets are previewed here but aren't available yet.",
+      "Starter Pack: 11 cards for 5 USDG, one per account. Every position covered.",
+      "UCL Pack: 11 cards for 5 USDG, one per account, drawn only from clubs in this season's Champions League.",
+      "Transfer Booster: 4 cards for 3 USDG, Thursdays only, in limited supply. Half of each wave is players entering circulation for the first time.",
+      "Pull rates are identical across all three — a pack's premium is its player pool, not better odds.",
     ],
     link: { label: "Pack rules →", href: "/rules#cards-packs" },
   },
@@ -135,7 +135,7 @@ const HELP_COPY: Record<string, HelpContent> = {
     title: "What is TeamFooty?",
     intro: "Year-round fantasy football. Your cards. Six competitions. Open marketplace.",
     bullets: [
-      "Claim a free starter pack of 11 player cards. One per user.",
+      "Buy a Starter Pack: 11 player cards for 5 USDG. One per account.",
       "Each card works in every competition — build Pep's lineup, pick goalscorers for Cristiano's, busy GKs for Thibaut's.",
       "Trade cash or barter on the marketplace. Barter is zero fee; cash trades fund the USDG rewards pools.",
       "Top finishers earn USDG at season-end. Cards are yours to sell whenever you like.",

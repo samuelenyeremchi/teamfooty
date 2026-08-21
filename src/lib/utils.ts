@@ -112,10 +112,43 @@ export function formatRelativeExpiry(iso: string | null | undefined): string | n
   return `expires in ${mins}m`
 }
 
-// Season start — first matchday of the 2026/27 top-5 league season.
-// Drives the landing/dashboard countdown. Placeholder date; set from
-// the real fixture list once the season calendar is ingested.
+// ── Two dates, two jobs ──
+//
+// These were one constant until the season overtook it. They answer
+// different questions and have come apart:
+//
+//   SEASON_START — "is there live football to score?"  Already true.
+//   LAUNCH_AT    — "can people actually play?"         Not yet.
+//
+// Conflating them meant every countdown pointed at a date in the past
+// while the product wasn't open — a timer reading 00:00:00 above a
+// closed door.
+
+/** First matchday of the 2026/27 top-5 league season. In the past: the
+ *  season kicked off before the rebuild was ready. Gates anything that
+ *  depends on real fixtures existing — news mode, scoring windows. */
 export const SEASON_START = new Date("2026-08-14T18:00:00Z")
+
+/** When the product opens to players. We are launching mid-season
+ *  rather than chasing the opening weekend, so this is deliberately
+ *  after SEASON_START.
+ *
+ *  Placeholder — set the real date once it's committed to. Everything
+ *  user-facing that says "soon" reads from here. */
+export const LAUNCH_AT = new Date("2026-09-04T12:00:00Z")
+
+/** Has the product opened? */
+export function isLaunched(now: Date = new Date()): boolean {
+  return now.getTime() >= LAUNCH_AT.getTime()
+}
+
+/** Is there live football to score? Independent of whether we're open —
+ *  during the pre-launch window this is true while isLaunched() is
+ *  false, which is exactly the state the old single constant couldn't
+ *  express. */
+export function isSeasonUnderway(now: Date = new Date()): boolean {
+  return now.getTime() >= SEASON_START.getTime()
+}
 
 // Game balance constants
 export const MAX_CARDS_PER_USER = 30

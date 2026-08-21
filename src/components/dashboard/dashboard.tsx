@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import { usePrizePool } from "@/lib/use-prize-pool"
 import { ALL_PLAYERS } from "@/data/players"
-import { SEASON_START, getCountdown } from "@/lib/utils"
+import { LAUNCH_AT, getCountdown } from "@/lib/utils"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TodoBar } from "@/components/dashboard/todo-bar"
 import { HotNewsCarousel } from "@/components/dashboard/hot-news-carousel"
@@ -154,7 +154,7 @@ export function Dashboard() {
   type SquadRec = Record<string, string | null | unknown>
   const squadRec = squad as SquadRec
   const startersAssigned = starterSlots.filter((s) => squadRec[s] != null).length
-  const countdown = getCountdown(SEASON_START)
+  const countdown = getCountdown(LAUNCH_AT)
 
   useEffect(() => {
     let cancelled = false
@@ -305,7 +305,7 @@ export function Dashboard() {
             <span className="text-primary">M</span>
           </div>
           <div className="mono uppercase text-muted mt-1.5" style={{ fontSize: 10, letterSpacing: "0.14em" }}>
-            2026/27 season opens
+            TeamFooty opens
           </div>
         </div>
       </div>

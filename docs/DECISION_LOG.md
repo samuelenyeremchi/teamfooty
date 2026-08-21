@@ -130,16 +130,46 @@ aggregate spanning all of them would be meaningless.
 
 **REVERSAL COST:** low. One map in `src/lib/utils.ts`.
 
-## 8. `SEASON_START` placeholder date
+## 8. `SEASON_START` split from `LAUNCH_AT`  *(revised)*
 
-`WORLD_CUP_START` (June 11 2026) becomes `SEASON_START`, currently
-`2026-08-14T18:00:00Z`.
+**Originally:** `WORLD_CUP_START` became `SEASON_START`, guessed at
+`2026-08-14`, driving every countdown.
 
-**This is a guess** — a plausible top-5 opening weekend, not a real
-fixture. It drives the landing and dashboard countdowns. Set it from
-the real calendar once fixtures are ingested.
+**Revised after review:** the guess was right, which made it worse than
+wrong — the date is now in the past, so every countdown read 00:00:00
+above a product that isn't open. One constant was answering two
+questions that had come apart:
 
-**REVERSAL COST:** one line.
+| | Question | State today |
+|---|---|---|
+| `SEASON_START` | Is there live football to score? | **true** — season kicked off 14 Aug |
+| `LAUNCH_AT` | Can people actually play? | **false** — launching mid-season |
+
+Launch is deliberately *not* chasing the opening weekend. Roughly two
+weeks out; `LAUNCH_AT` is a placeholder at `2026-09-04` until the real
+date is committed.
+
+**What moved where:**
+
+- The three countdowns (landing, dashboard, leaderboard) now point at
+  `LAUNCH_AT`. Dashboard copy changed from "2026/27 season opens" to
+  "TeamFooty opens", which is what the timer now measures.
+- `/api/news` keeps gating on `SEASON_START` — its question really is
+  "is there football?", and pre-season headlines would be wrong now.
+  Renamed `wcCountdownTile` → `seasonStatusTile` and `wcStarted` →
+  `seasonUnderway`, since the countdown branch is now the unlikely one.
+- The practice-tournament cron still gates on `SEASON_START`, which
+  stops practice runs once real football starts. Correct as-is.
+- Added `isLaunched()` and `isSeasonUnderway()` so the pre-launch
+  window — season live, doors shut — is expressible rather than
+  accidental.
+
+**⚠ Still open:** nothing gates the *app* on `LAUNCH_AT`. The countdown
+displays it, but a user reaching the site today can still sign up and
+buy. If launch should actually be closed until then, that needs a gate.
+
+**REVERSAL COST:** one line for the date. Re-merging the two constants
+would reintroduce the bug.
 
 ## 9. New module `src/lib/packs.ts` as the card-economy source of truth
 

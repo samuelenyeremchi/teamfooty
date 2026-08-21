@@ -570,6 +570,111 @@ describe("TeamFootyRewardsPool", () => {
     })
   })
 
+  describe("stray assets", () => {
+    it("accepts native ETH instead of reverting the sale that sent it", async () => {
+      // A royalty denominated in ETH must not be able to revert. If it
+      // can, we break someone else's trade to protect our own
+      // bookkeeping preference.
+      const { pool, owner } = await loadFixture(deployFixture)
+      await owner.sendTransaction({ to: pool.address, value: 10n ** 18n })
+      const pub = await hre.viem.getPublicClient()
+      expect(await pub.getBalance({ address: pool.address })).to.equal(10n ** 18n)
+    })
+
+    it("lets the owner sweep native ETH out", async () => {
+      const { pool, owner, platform } = await loadFixture(deployFixture)
+      const pub = await hre.viem.getPublicClient()
+      const before = await pub.getBalance({ address: platform.account.address })
+
+      await owner.sendTransaction({ to: pool.address, value: 10n ** 18n })
+      await pool.write.sweepNative([platform.account.address])
+
+      expect(await pub.getBalance({ address: pool.address })).to.equal(0n)
+      expect(await pub.getBalance({ address: platform.account.address })).to.equal(
+        before + 10n ** 18n,
+      )
+    })
+
+    it("sweeps a foreign ERC-20", async () => {
+      const { pool, platform } = await loadFixture(deployFixture)
+      const weth = await hre.viem.deployContract("MockERC20", ["Wrapped Ether", "WETH", 18])
+      await weth.write.mint([pool.address, 5n * 10n ** 18n])
+
+      await pool.write.sweepForeignToken([weth.address, platform.account.address])
+      expect(await weth.read.balanceOf([platform.account.address])).to.equal(5n * 10n ** 18n)
+      expect(await weth.read.balanceOf([pool.address])).to.equal(0n)
+    })
+
+    // The one that matters. sweepForeignToken is the only function on
+    // this contract that moves an arbitrary ERC-20, so if it accepted
+    // USDG it would be a single call that drains money users hold
+    // merkle claims on — past SWEEP_DELAY, past RESCUE_DELAY, past
+    // every timelock the contract has.
+    it("refuses to touch the settlement token", async () => {
+      const { pool, usdg, alice, platform, fund } = await loadFixture(deployFixture)
+      await fund(USDG("1000"))
+      const t = tree([{ claimant: getAddress(alice.account.address), cumulative: USDG("400") }])
+      await pool.write.settleCycle([
+        CYCLE, [COMP_PEPS], [10000n], [t.root], 0n, platform.account.address,
+      ])
+
+      await expect(
+        pool.write.sweepForeignToken([usdg.address, platform.account.address]),
+      ).to.be.rejectedWith("Cannot sweep the settlement token")
+
+      // And the claim still pays, because nothing moved.
+      await pool.write.claim([alice.account.address, CYCLE, COMP_PEPS, USDG("400"), t.proof(0)])
+      expect(await usdg.read.balanceOf([alice.account.address])).to.equal(USDG("400"))
+    })
+
+    it("leaves USDG accounting untouched when a foreign asset passes through", async () => {
+      // Sweeping WETH must not perturb the pool's view of its own
+      // settlement balance — settleCycle snapshots token.balanceOf, so
+      // a leak here would misallocate a whole cycle.
+      const { pool, usdg, platform, fund } = await loadFixture(deployFixture)
+      await fund(USDG("1000"))
+      const weth = await hre.viem.deployContract("MockERC20", ["Wrapped Ether", "WETH", 18])
+      await weth.write.mint([pool.address, 5n * 10n ** 18n])
+      await pool.write.sweepForeignToken([weth.address, platform.account.address])
+
+      expect(await pool.read.balance()).to.equal(USDG("1000"))
+      await pool.write.settleCycle([
+        CYCLE, [COMP_PEPS], [10000n], [ZERO_ROOT], 0n, platform.account.address,
+      ])
+      const alloc = await pool.read.compAlloc([CYCLE, COMP_PEPS])
+      expect(alloc[0]).to.equal(USDG("1000"))
+    })
+
+    it("is owner-only, and rejects zero addresses and empty balances", async () => {
+      const { pool, owner, platform, stranger } = await loadFixture(deployFixture)
+      const weth = await hre.viem.deployContract("MockERC20", ["Wrapped Ether", "WETH", 18])
+
+      await expect(
+        pool.write.sweepNative([platform.account.address], { account: stranger.account }),
+      ).to.be.rejected
+      await expect(
+        pool.write.sweepForeignToken([weth.address, platform.account.address], {
+          account: stranger.account,
+        }),
+      ).to.be.rejected
+
+      await expect(pool.write.sweepNative([zeroAddress])).to.be.rejectedWith(
+        "Recipient cannot be zero",
+      )
+      await expect(pool.write.sweepNative([platform.account.address])).to.be.rejectedWith(
+        "No native balance",
+      )
+
+      await owner.sendTransaction({ to: pool.address, value: 1n })
+      await expect(
+        pool.write.sweepForeignToken([weth.address, platform.account.address]),
+      ).to.be.rejectedWith("No balance of that asset")
+      await expect(
+        pool.write.sweepForeignToken([zeroAddress, platform.account.address]),
+      ).to.be.rejectedWith("Zero asset")
+    })
+  })
+
   describe("ownership", () => {
     it("cannot be renounced", async () => {
       const { pool } = await loadFixture(deployFixture)

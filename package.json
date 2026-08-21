@@ -19,7 +19,8 @@
     "seed:rounds": "tsx scripts/seed-competition-rounds.ts",
     "model:economy": "tsx scripts/model-economy.ts",
     "fetch:eafc": "tsx scripts/fetch-eafc-ratings.ts",
-    "test:contracts": "hardhat test"
+    "test:contracts": "hardhat test",
+    "deploy:splitter": "tsx scripts/deploy-splitter.ts"
   },
   "dependencies": {
     "@privy-io/react-auth": "^3.18.0",

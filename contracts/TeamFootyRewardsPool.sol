@@ -11,10 +11,15 @@ import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 /// @notice Receives the 5% rewards-fee slice from every marketplace trade and
 ///         pays out per-comp at the end of each cycle.
 ///
-///         Per-trade flow (off-chain marketplace RPC):
-///           buyer → seller (94%)
-///           buyer → platform wallet (1%)
-///           buyer → this contract (5%)        ← raw token transfer, no call
+///         Per-trade flow (TeamFootyMarket, on-chain and atomic):
+///           buyer → seller   (90%)
+///           buyer → this contract (9%)   ← raw token transfer, no call
+///           buyer → treasury (1%)
+///
+///         The same 9%/1% split arrives from off-platform sales as an
+///         EIP-2981 royalty, routed here by TeamFootyRoyaltySplitter.
+///         A card trading on OpenSea funds this pool exactly as much
+///         as one trading in-app.
 ///
 ///         Per-cycle flow (multi-sig owner):
 ///           settleCycle(cycleId, compIds[], sharesBps[], roots[],
@@ -36,13 +41,18 @@ import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 ///             enables the auto-drop UX without abandoning real merkle
 ///             enforcement.
 ///
-/// @dev WC2026 example call:
+/// @dev Example call for one gameweek of the 2026/27 club season.
+///      `cycleId` is the gameweek, `compIds` the competitions running
+///      in it. Pep's and Carlo's take the bulk; the stat comps split
+///      the rest; the parked comps' share is absorbed by the platform
+///      until they ship.
+///
 ///         settleCycle(
-///           "wc2026",
-///           [vicentes, cristianos, lionels, lukas, ngolos, thibauts],
-///           [3000,    1000,        1000,    1000, 1000,   1000],
-///           [r1, r2, r3, r4, r5, r6],
-///           2000,                       // Juninho's + Sergio's combined absorbed
+///           keccak256("gw-2627-07"),
+///           [peps, carlos, vicentes, cristianos, lukas, ngolos],
+///           [3000, 2500,   1000,     1000,       1000,  500  ],
+///           [r1,   r2,     r3,       r4,         r5,    r6   ],
+///           1000,                       // parked comps' share
 ///           platformWallet
 ///         )
 ///
@@ -176,13 +186,13 @@ contract TeamFootyRewardsPool is Ownable2Step, ReentrancyGuard {
     ///         the supplied comps + a platform overflow. Emits one
     ///         CompAllocated event per comp.
     /// @param  cycleId           Stable identifier for this settlement
-    ///                            cycle (e.g. `keccak256("wc2026")`).
-    /// @param  compIds           Comp identifiers (e.g. `keccak256("wc2026-vicentes")`).
+    ///                            cycle (e.g. `keccak256("gw-2627-07")`).
+    /// @param  compIds           Comp identifiers (e.g. `keccak256("peps")`).
     /// @param  sharesBps         Per-comp share, in basis points.
     /// @param  roots             Merkle roots, one per comp, same order.
     /// @param  platformShareBps  Bps of the snapshot routed to platformWallet
-    ///                            immediately. Used during WC for the placeholder
-    ///                            comps' (Juninho's, Sergio's) absorbed share.
+    ///                            immediately. Absorbs the share of comps that
+    ///                            are parked and not yet paying out.
     /// @param  platformWallet    Recipient of the platform overflow slice.
     ///
     /// Constraints:
@@ -202,8 +212,8 @@ contract TeamFootyRewardsPool is Ownable2Step, ReentrancyGuard {
         uint256 n = compIds.length;
         require(n > 0, "No comps supplied");
         // Cap on the loop bound so a typo can't push the tx past the
-        // block gas limit. 64 leaves headroom for the 6 WC comps + 50%
-        // expansion at S26/27 without becoming a runtime concern.
+        // block gas limit. 64 is roughly ten times the live comp
+        // count, so it is a runaway guard rather than a real bound.
         require(n <= 64, "Too many comps");
         require(n == sharesBps.length, "sharesBps length mismatch");
         require(n == roots.length, "roots length mismatch");
@@ -369,6 +379,80 @@ contract TeamFootyRewardsPool is Ownable2Step, ReentrancyGuard {
         uint256 sweepAmount = token.balanceOf(address(this));
         token.safeTransfer(to, sweepAmount);
         emit Rescued(to, sweepAmount);
+    }
+
+    // ───── Stray assets (ETH / WETH / anything not USDG) ─────
+    //
+    // The pool settles in ONE token. `settleCycle` snapshots
+    // `token.balanceOf(this)` and every alloc, claim and sweep is
+    // denominated in it. Anything else that arrives here is invisible
+    // to all of that.
+    //
+    // Things do arrive. An EIP-2981 royalty is paid in whatever
+    // currency the sale used, and OpenSea's collection currency is a
+    // setting a marketplace can change — so a sale denominated in ETH
+    // or WETH sends ETH or WETH at this address regardless of what we
+    // configured yesterday.
+    //
+    // Two bad options and one good one:
+    //
+    //   Reject it. Without a `receive()` an ETH transfer to this
+    //   address reverts, and a royalty that reverts can take the
+    //   whole sale with it. We would be breaking other people's
+    //   trades to protect a bookkeeping preference.
+    //
+    //   Accept it silently. It sits here forever: `settleCycle` can't
+    //   see it, `sweepUnclaimed` can't move it, `executeRescue` only
+    //   handles `token`. Value destroyed by omission.
+    //
+    //   Accept it and let it leave. What follows. Stray assets are
+    //   swept to a recipient, converted off-chain, and returned as
+    //   USDG so they enter the pool through the front door.
+
+    event NativeSwept(address indexed to, uint256 amount);
+    event ForeignTokenSwept(address indexed asset, address indexed to, uint256 amount);
+
+    /// @notice Accept native ETH so a royalty denominated in it cannot
+    ///         revert someone's sale. Nothing here is claimable — see
+    ///         `sweepNative`.
+    receive() external payable {}
+
+    /// @notice Send stray native ETH to `to`.
+    /// @dev Cannot touch claimable escrow: escrow is `token`, and this
+    ///      only moves the contract's ETH balance, which no alloc is
+    ///      ever denominated in.
+    function sweepNative(address to) external onlyOwner nonReentrant {
+        require(to != address(0), "Recipient cannot be zero");
+        uint256 amount = address(this).balance;
+        require(amount > 0, "No native balance");
+
+        (bool ok, ) = to.call{value: amount}("");
+        require(ok, "Native transfer failed");
+        emit NativeSwept(to, amount);
+    }
+
+    /// @notice Send a stray ERC-20 that is not the settlement token to
+    ///         `to`.
+    /// @dev The `asset != token` guard is the whole security of this
+    ///      function. Without it an owner could drain USDG that users
+    ///      hold merkle claims on — bypassing SWEEP_DELAY, bypassing
+    ///      RESCUE_DELAY, bypassing every timelock in this contract in
+    ///      a single call. Both timelocks exist precisely to stop that,
+    ///      and a permissive sweep would be the back door around them.
+    ///
+    ///      So: USDG leaves this contract by exactly three routes —
+    ///      `claim` (with a proof), `sweepUnclaimed` (after 90 days),
+    ///      `executeRescue` (after 30 days' public notice). Never here.
+    function sweepForeignToken(address asset, address to) external onlyOwner nonReentrant {
+        require(to != address(0), "Recipient cannot be zero");
+        require(asset != address(token), "Cannot sweep the settlement token");
+        require(asset != address(0), "Zero asset");
+
+        uint256 amount = IERC20(asset).balanceOf(address(this));
+        require(amount > 0, "No balance of that asset");
+
+        IERC20(asset).safeTransfer(to, amount);
+        emit ForeignTokenSwept(asset, to, amount);
     }
 
     // ───── Views ─────

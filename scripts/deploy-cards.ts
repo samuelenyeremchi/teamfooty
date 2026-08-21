@@ -25,11 +25,46 @@ dotenv.config({ path: resolve(process.cwd(), "env.local") })
 
 const BASE_URI = process.env.NEXT_PUBLIC_BASE_URI ?? "https://teamfooty.vercel.app/api/nft-metadata/"
 
+/**
+ * EIP-2981 royalty recipient.
+ *
+ * This used to default to the deployer's own address, with a console
+ * line saying "change later via setRoyalty". Nobody changes anything
+ * later. The result would have been every off-platform royalty landing
+ * in the hot key that holds deploy rights — nothing to the pool,
+ * nothing to the treasury.
+ *
+ * It is now required, and it wants TeamFootyRoyaltySplitter's address:
+ * that contract applies the same 90/10 pool/treasury split the in-app
+ * marketplace applies to its fee, which is what makes a sale on
+ * OpenSea worth the same to the pool as a sale at home.
+ *
+ * Deploy order is pool → splitter → cards, because the splitter needs
+ * the pool's address and this needs the splitter's.
+ */
+function requireRoyaltyReceiver(): `0x${string}` {
+  const addr = process.env.ROYALTY_RECEIVER_ADDRESS
+  if (!addr) {
+    throw new Error(
+      "ROYALTY_RECEIVER_ADDRESS not set.\n" +
+      "  Deploy TeamFootyRoyaltySplitter first (npm run deploy:splitter) and set\n" +
+      "  its address here. Defaulting this to the deployer sends every\n" +
+      "  off-platform royalty to the deploy key instead of the rewards pool.",
+    )
+  }
+  if (!/^0x[0-9a-fA-F]{40}$/.test(addr)) {
+    throw new Error(`ROYALTY_RECEIVER_ADDRESS is not an address: ${addr}`)
+  }
+  return addr as `0x${string}`
+}
+
 async function main() {
   const raw = process.env.ADMIN_PRIVATE_KEY
   if (!raw) throw new Error("ADMIN_PRIVATE_KEY not set (add to .env.local or export it)")
   const key = (raw.startsWith("0x") ? raw : `0x${raw}`) as `0x${string}`
   if (!isHex(key) || key.length !== 66) throw new Error("ADMIN_PRIVATE_KEY must be 32 bytes of hex")
+
+  const royaltyReceiver = requireRoyaltyReceiver()
 
   const account = privateKeyToAccount(key)
   const publicClient = createPublicClient({ chain: ACTIVE_CHAIN, transport: http() })
@@ -51,7 +86,7 @@ async function main() {
   console.log(`Deployer:       ${account.address}`)
   console.log(`Balance:        ${Number(balance) / 1e18} ETH (${ACTIVE_CHAIN.name})`)
   console.log(`Base URI:       ${BASE_URI}`)
-  console.log(`Royalty recv:   ${account.address} (deployer — change later via setRoyalty)`)
+  console.log(`Royalty recv:   ${royaltyReceiver}`)
   console.log(`Bytecode size:  ${(artifact.bytecode.length - 2) / 2} bytes`)
   console.log()
 
@@ -59,7 +94,7 @@ async function main() {
   const hash = await walletClient.deployContract({
     abi: artifact.abi,
     bytecode: artifact.bytecode,
-    args: [BASE_URI, account.address],
+    args: [BASE_URI, royaltyReceiver],
   })
   console.log(`Tx: ${hash}`)
   console.log("Waiting for receipt...")

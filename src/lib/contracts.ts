@@ -56,20 +56,6 @@ export const CONTRACTS = {
         inputs: [],
       },
       {
-        name: "hasClaimed",
-        type: "function",
-        stateMutability: "view",
-        inputs: [{ name: "user", type: "address" }],
-        outputs: [{ name: "", type: "bool" }],
-      },
-      {
-        name: "totalPacksClaimed",
-        type: "function",
-        stateMutability: "view",
-        inputs: [],
-        outputs: [{ name: "", type: "uint256" }],
-      },
-      {
         name: "remainingSupply",
         type: "function",
         stateMutability: "view",

@@ -120,8 +120,17 @@ export async function mintCardsForUser(
     }
     logger.info("mintPack reverted, falling back to per-card mint", { txHash, count: tokenIds.length })
   } catch (e) {
-    // mintPack throws if hasClaimed[to] already true, or any token isn't registered.
-    // Fall through to per-card path which auto-registers.
+    // mintPack reverts if any token isn't registered, if a player's
+    // supply is exhausted, or if the contract is paused.
+    //
+    // It does NOT revert on a repeat buyer. The contract deliberately
+    // has no per-address claim limit — once-per-account is a shop rule
+    // enforced by a partial unique index in Postgres, because it is
+    // policy that changes between seasons and an immutable contract is
+    // the wrong place for it. An earlier version had `hasClaimed` and
+    // this comment still described it.
+    //
+    // Fall through to the per-card path, which registers on demand.
     logger.info("mintPack threw, falling back to per-card mint", {
       error: e instanceof Error ? e.message : String(e),
     })

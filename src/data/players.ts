@@ -1,20 +1,34 @@
 import { Player, Position, PlayerRank, SubPosition } from "@/types"
-import seededProvisional from "./wc26-provisional.json"
+import seasonSeed from "./players-s2627.json"
 
-// Predicted 2026 World Cup squads — Elite + Standard tier players.
+// The player roster.
 //
-// SEED LOADING: when `wc26-provisional.json` is populated by the
-// squad scrapers (`npm run scrape:wc-squads`), `ALL_PLAYERS` is
-// sourced from that file. Until the scrapers run (or before each
-// new squad-announcement window), the file is empty `[]` and the
-// hand-typed fallback below is used. This keeps the app fully
-// runnable offline + during dev with no scrape required.
+// ── Where it comes from ──
+//
+// `players-s2627.json`, written by `npm run ingest:rosters`: the
+// curated launch pool, drawn from EA Sports FC ratings and joined to
+// API-Football club ids. Every entry carries a `clubId`, which is what
+// `isCardEligibleIn` gates domestic and continental competitions on.
+//
+// The previous source was `wc26-provisional.json` — a thousand
+// national-team players with no club data at all. It is gone. Not
+// because it was stale, but because it made every card ineligible for
+// every competition: eligibility is `player.clubId ∈
+// competition.participatingClubs`, and no entry in it had a clubId.
+//
+// ── The fallback ──
+//
+// The hand-typed lists below stay, and they are ALSO national-team
+// players without clubs. They are not a substitute for the seed —
+// nothing is eligible for anything on them either. They exist so the
+// app renders in a checkout with no ingest run, and the console says
+// as much rather than letting a silent empty roster look like a
+// rendering bug.
 //
 // SUB-POSITION OVERRIDES: hand-typed entries below populate
 // `subPosition` + `subPositions[]` post-hoc via SUB_POSITION_OVERRIDES
-// (see bottom of file). Keeps the createPlayer signature lean
-// instead of bloating each row with two more args. The scraped
-// seed bakes these in directly.
+// (see bottom of file). Keeps the createPlayer signature lean instead
+// of bloating each row with two more args. The seed bakes them in.
 
 function createPlayer(
   id: string,
@@ -406,13 +420,35 @@ function enrichWithSubPositions(player: Player): Player {
 const FALLBACK_PLAYERS: Player[] = [...WORLD_CLASS_PLAYERS, ...ELITE_PLAYERS, ...SQUAD_PLAYERS]
   .map(enrichWithSubPositions)
 
-/** Active player roster. Sourced from the scraped seed when present;
- *  falls back to the hand-typed lists above when the seed is empty
- *  (pre-scrape, dev environments, offline runs). */
-export const ALL_PLAYERS: Player[] =
-  Array.isArray(seededProvisional) && seededProvisional.length > 0
-    ? (seededProvisional as Player[])
-    : FALLBACK_PLAYERS
+/** True when the roster is the ingest's output rather than the
+ *  hand-typed stand-in. Anything that depends on eligibility should
+ *  check this before concluding that a user simply owns nothing
+ *  playable. */
+export const HAS_SEASON_SEED =
+  Array.isArray(seasonSeed) && (seasonSeed as unknown[]).length > 0
+
+/**
+ * Active player roster.
+ *
+ * The season seed when it exists; the hand-typed list otherwise. The
+ * fallback is a development convenience and NOT a working game — its
+ * players have no club, so no card built on them is eligible for any
+ * competition.
+ */
+export const ALL_PLAYERS: Player[] = HAS_SEASON_SEED
+  ? (seasonSeed as unknown as Player[]).map(enrichWithSubPositions)
+  : FALLBACK_PLAYERS
+
+if (!HAS_SEASON_SEED && process.env.NODE_ENV !== "test") {
+  // Loud, once, at import. A roster of national-team players in a club
+  // competition is the kind of wrong that looks fine until nothing
+  // scores.
+  console.warn(
+    "[players] No season seed — running on the hand-typed fallback.\n" +
+      "          These players have no clubId, so NOTHING is eligible for any\n" +
+      "          competition. Run: npm run ingest:rosters -- --ratings <EA file>",
+  )
+}
 
 export function getPlayerById(id: string): Player | undefined {
   return ALL_PLAYERS.find((p) => p.id === id)

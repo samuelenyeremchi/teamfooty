@@ -1,3 +1,5 @@
+import { normalizeName } from "./player-ratings"
+
 // FIFA 3-letter team codes ↔ ISO 3166-1 alpha-2 country codes.
 //
 // Used by /fixtures: tournament data is keyed on FIFA codes (ARG,
@@ -109,4 +111,72 @@ export function canonicaliseTeamCode(code: string): string {
   if (upper.length === 3) return upper                // already FIFA TLA
   if (/^[A-Z]{2}$/.test(upper)) return ISO_TO_FIFA[upper] ?? upper
   return upper
+}
+
+// ── EA nation names → ISO 3166-1 alpha-2 ──
+//
+// EA ships full country names, and several of them are not the names
+// anyone else uses: "Holland" for the Netherlands, "Korea Republic"
+// for South Korea, "Cape Verde Islands", "Congo DR", "Côte d'Ivoire"
+// with the circumflex. Flags are keyed on ISO codes, so an unmapped
+// nation is a card with no flag.
+//
+// Covers the 105 nationalities present across the top five leagues in
+// the FC 26 export. `nationNameToIso` normalises before lookup, so
+// accents and punctuation don't have to match exactly.
+const NATION_NAME_TO_ISO: Record<string, string> = {
+  spain: "ES", france: "FR", germany: "DE", italy: "IT", england: "GB",
+  brazil: "BR", holland: "NL", netherlands: "NL", argentina: "AR",
+  portugal: "PT", belgium: "BE", denmark: "DK", morocco: "MA",
+  senegal: "SN", switzerland: "CH",
+  // Punctuation becomes a space, so both spellings are listed rather
+  // than relying on which way the export writes it.
+  "cote d ivoire": "CI", "cote divoire": "CI", "ivory coast": "CI", austria: "AT", sweden: "SE", croatia: "HR",
+  norway: "NO", nigeria: "NG", "united states": "US", usa: "US",
+  ghana: "GH", serbia: "RS", poland: "PL", turkey: "TR", turkiye: "TR",
+  cameroon: "CM", uruguay: "UY", colombia: "CO", scotland: "GB-SCT",
+  japan: "JP", algeria: "DZ", mali: "ML", "czech republic": "CZ",
+  czechia: "CZ", ukraine: "UA", wales: "GB-WLS", greece: "GR",
+  "republic of ireland": "IE", ireland: "IE", "congo dr": "CD",
+  "dr congo": "CD", hungary: "HU", kosovo: "XK",
+  "bosnia and herzegovina": "BA", georgia: "GE", slovakia: "SK",
+  romania: "RO", albania: "AL", "korea republic": "KR",
+  "south korea": "KR", iceland: "IS", ecuador: "EC", canada: "CA",
+  "burkina faso": "BF", tunisia: "TN", slovenia: "SI", guinea: "GN",
+  paraguay: "PY", angola: "AO", finland: "FI", mexico: "MX",
+  montenegro: "ME", "northern ireland": "GB", chile: "CL", egypt: "EG",
+  venezuela: "VE", gabon: "GA", indonesia: "ID", gambia: "GM",
+  australia: "AU", armenia: "AM", russia: "RU", togo: "TG",
+  zimbabwe: "ZW", "guinea bissau": "GW", "guineabissau": "GW", benin: "BJ",
+  "north macedonia": "MK", jamaica: "JM",
+  "central african republic": "CF", libya: "LY", israel: "IL",
+  "equatorial guinea": "GQ", "dominican republic": "DO",
+  suriname: "SR", bulgaria: "BG", estonia: "EE", comoros: "KM",
+  luxembourg: "LU", "new zealand": "NZ", mozambique: "MZ",
+  burundi: "BI", uzbekistan: "UZ", "cape verde islands": "CV",
+  "cape verde": "CV", panama: "PA", "saudi arabia": "SA", jordan: "JO",
+  honduras: "HN", malaysia: "MY", cyprus: "CY", "south africa": "ZA",
+  tanzania: "TZ", "sierra leone": "SL", haiti: "HT", zambia: "ZM",
+  peru: "PE", niger: "NE", lithuania: "LT", latvia: "LV",
+  moldova: "MD",
+}
+
+/**
+ * Country name → ISO alpha-2, or null.
+ *
+ * Normalised the same way club names are: accents decomposed,
+ * punctuation dropped. "Côte d'Ivoire" and "Cote dIvoire" both land on
+ * CI.
+ *
+ * Null means the flag falls back to nothing rather than to a wrong
+ * country, and the ingest reports it — an unmapped nation is a card
+ * with a blank flag, which is worth fixing but not worth dropping a
+ * player over.
+ */
+export function nationNameToIso(name: string): string | null {
+  // Reuses the player-name normaliser rather than re-deriving one.
+  // Getting this wrong is subtle: NFD leaves a combining circumflex
+  // behind, and a naive "drop non-alphanumerics" pass turns it into a
+  // space, splitting "Côte" into "co te".
+  return NATION_NAME_TO_ISO[normalizeName(name)] ?? null
 }

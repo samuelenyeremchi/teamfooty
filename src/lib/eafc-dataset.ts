@@ -23,7 +23,17 @@
 // buckets. The mapping is here rather than in the ingest because it is
 // the kind of table that gets quietly duplicated and then diverges.
 
-import type { Position } from "@/types"
+import type { Position, SubPosition } from "@/types"
+
+/** The six-stat block EA shows on a card face. */
+export interface EaStats {
+  pace: number
+  shooting: number
+  passing: number
+  dribbling: number
+  defending: number
+  physical: number
+}
 
 export interface EaPlayer {
   /** EA's player id where the source carries one, otherwise a
@@ -35,9 +45,22 @@ export interface EaPlayer {
   position: Position
   /** EA's raw position string, kept for reporting. */
   rawPosition: string
+  /** The specific role, where EA's code maps to one. */
+  subPosition: SubPosition | null
   nation: string
   club: string
   league: string
+  /**
+   * The six-stat block, or null when the source doesn't carry one.
+   *
+   * Goalkeepers are the reason this is worth a note. EA files their
+   * six numbers under GK Diving / Handling / Kicking / Positioning /
+   * Reflexes and leaves PAC…PHY blank, so a naive read gives every
+   * keeper a row of zeros. `parseEaCsv` maps the keeper columns onto
+   * the same six slots — diving→pace, handling→shooting and so on —
+   * which is exactly what EA's own card does.
+   */
+  stats: EaStats | null
 }
 
 /** EA's position codes → TeamFooty's four buckets. */
@@ -50,6 +73,29 @@ const POSITION_MAP: Record<string, Position> = {
   // fetch-eafc-ratings saves already-bucketed positions; without these
   // every one of them would fall through to the MID default.
   DEF: "DEF", MID: "MID", FWD: "FWD",
+}
+
+/**
+ * EA's position codes → TeamFooty's specific roles.
+ *
+ * Separate from POSITION_MAP because the two answer different
+ * questions: which of four slots a player fills, and which dot on the
+ * pitch diagram lights up. Without this every midfielder defaults to
+ * CM, so Salah — an RM in EA's data — renders as a central midfielder.
+ *
+ * CF has no TeamFooty equivalent and maps to ST, which is what it is
+ * in a four-bucket world.
+ */
+const SUB_POSITION_MAP: Record<string, SubPosition> = {
+  GK: "GK",
+  CB: "CB", RB: "RB", LB: "LB", RWB: "RB", LWB: "LB",
+  CDM: "DM", CM: "CM", CAM: "AM", RM: "RM", LM: "LM",
+  RW: "RW", LW: "LW", CF: "ST", ST: "ST", RF: "RW", LF: "LW",
+}
+
+/** EA's granular code → the specific role, or null when unmapped. */
+export function toSubPosition(raw: string): SubPosition | null {
+  return SUB_POSITION_MAP[(raw ?? "").trim().toUpperCase()] ?? null
 }
 
 /**
@@ -120,7 +166,28 @@ export interface ParseReport {
 /** Header names each field may appear under, in preference order.
  *  EA's exports have renamed columns between titles; Kaggle mirrors
  *  rename them again. */
-const CSV_ALIASES: Record<keyof EaPlayer | "shortName", string[]> = {
+const STAT_ALIASES: Record<keyof EaStats, string[]> = {
+  pace: ["pac", "pace"],
+  shooting: ["sho", "shooting"],
+  passing: ["pas", "passing"],
+  dribbling: ["dri", "dribbling"],
+  defending: ["def", "defending"],
+  physical: ["phy", "physical", "physicality"],
+}
+
+/** EA's keeper columns, in the order they map onto the outfield six. */
+const GK_STAT_COLUMNS = [
+  "gk diving",
+  "gk handling",
+  "gk kicking",
+  "gk positioning",
+  "gk reflexes",
+] as const
+
+const CSV_ALIASES: Record<
+  Exclude<keyof EaPlayer, "stats" | "subPosition"> | "shortName",
+  string[]
+> = {
   eaId: ["id", "player_id", "playerid"],
   name: ["name", "long_name", "full_name", "player_name"],
   shortName: ["short_name", "common_name", "known_as"],
@@ -157,6 +224,13 @@ export function parseEaCsv(text: string): { players: EaPlayer[]; report: ParseRe
     club: headerIndex(headers, CSV_ALIASES.club),
     league: headerIndex(headers, CSV_ALIASES.league),
   }
+  const statIdx = Object.fromEntries(
+    (Object.keys(STAT_ALIASES) as Array<keyof EaStats>).map((k) => [
+      k,
+      headerIndex(headers, STAT_ALIASES[k]),
+    ]),
+  ) as Record<keyof EaStats, number>
+  const gkIdx = GK_STAT_COLUMNS.map((c) => headerIndex(headers, [c]))
 
   // Name and rating are the two the whole thing is for. Club is what
   // makes a name match safe. Missing any of those is fatal, not a
@@ -200,6 +274,8 @@ export function parseEaCsv(text: string): { players: EaPlayer[]; report: ParseRe
       ovr,
       position: toPosition(primaryPosition),
       rawPosition: primaryPosition,
+      subPosition: toSubPosition(primaryPosition),
+      stats: readStats(cells, statIdx, gkIdx, toPosition(primaryPosition), ovr),
       nation: (idx.nation > -1 ? cells[idx.nation] : "").trim(),
       club: (cells[idx.club] ?? "").trim(),
       league: (idx.league > -1 ? cells[idx.league] : "").trim(),
@@ -208,6 +284,59 @@ export function parseEaCsv(text: string): { players: EaPlayer[]; report: ParseRe
   }
 
   return { players, report }
+}
+
+/**
+ * The six stats for one row.
+ *
+ * Keepers read from the GK columns, mapped onto the same six slots.
+ * When neither block is present — some mirrors ship ratings only — the
+ * overall stands in for all six rather than zero. A row of zeros
+ * renders as a card with nothing on it; the overall at least reads as
+ * the player it belongs to.
+ */
+function readStats(
+  cells: string[],
+  statIdx: Record<keyof EaStats, number>,
+  gkIdx: number[],
+  position: Position,
+  ovr: number,
+): EaStats | null {
+  const num = (i: number): number => {
+    if (i < 0) return NaN
+    const n = Number(cells[i])
+    return Number.isFinite(n) && n > 0 ? n : NaN
+  }
+
+  if (position === "GK") {
+    const [diving, handling, kicking, positioning, reflexes] = gkIdx.map(num)
+    if (Number.isFinite(diving)) {
+      return {
+        pace: diving,
+        shooting: handling,
+        passing: kicking,
+        dribbling: reflexes,
+        defending: positioning,
+        physical: handling,
+      }
+    }
+  }
+
+  const out: Partial<EaStats> = {}
+  let found = 0
+  for (const key of Object.keys(statIdx) as Array<keyof EaStats>) {
+    const v = num(statIdx[key])
+    if (Number.isFinite(v)) {
+      out[key] = v
+      found += 1
+    }
+  }
+  if (found === 6) return out as EaStats
+
+  if (ovr > 0) {
+    return { pace: ovr, shooting: ovr, passing: ovr, dribbling: ovr, defending: ovr, physical: ovr }
+  }
+  return null
 }
 
 // ── JSON (EA ratings API) ──
@@ -285,6 +414,8 @@ export function parseEaJson(raw: unknown): { players: EaPlayer[]; report: ParseR
       ovr,
       position: toPosition(rawPosition),
       rawPosition,
+      subPosition: toSubPosition(rawPosition),
+      stats: readJsonStats(item, ovr),
       nation: pick(item, [
         ["nationality", "label"], ["nationality"], ["nation", "label"], ["nation"],
       ]),
@@ -307,6 +438,27 @@ export function parseEaJson(raw: unknown): { players: EaPlayer[]; report: ParseR
   }
 
   return { players, report }
+}
+
+/** Stats off a JSON entry, in whichever shape EA is using. */
+function readJsonStats(item: unknown, ovr: number): EaStats | null {
+  const n = (paths: string[][]): number => {
+    const v = pickNumber(item, paths)
+    return Number.isFinite(v) && v > 0 ? v : NaN
+  }
+  const out: EaStats = {
+    pace: n([["stats", "pace", "value"], ["stats", "pace"], ["pace"], ["pac"]]),
+    shooting: n([["stats", "shooting", "value"], ["stats", "shooting"], ["shooting"], ["sho"]]),
+    passing: n([["stats", "passing", "value"], ["stats", "passing"], ["passing"], ["pas"]]),
+    dribbling: n([["stats", "dribbling", "value"], ["stats", "dribbling"], ["dribbling"], ["dri"]]),
+    defending: n([["stats", "defending", "value"], ["stats", "defending"], ["defending"], ["def"]]),
+    physical: n([["stats", "physical", "value"], ["stats", "physical"], ["physical"], ["phy"]]),
+  }
+  if (Object.values(out).every((v) => Number.isFinite(v))) return out
+  if (ovr > 0) {
+    return { pace: ovr, shooting: ovr, passing: ovr, dribbling: ovr, defending: ovr, physical: ovr }
+  }
+  return null
 }
 
 /** Dispatch on file extension. */

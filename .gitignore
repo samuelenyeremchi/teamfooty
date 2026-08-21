@@ -58,3 +58,10 @@ next-env.d.ts
 # jscpd duplication-scan output
 /.jscpd-out
 data-raw/
+
+# Generated seed. `npm run ingest:rosters` writes both; only the player
+# file is committed (empty), because src/data/players.ts imports it and
+# the build fails without it. clubs.json has no importer, so a missing
+# one gives seed-competitions a clear "run the ingest first" error
+# rather than a silently empty club list.
+src/data/clubs.json

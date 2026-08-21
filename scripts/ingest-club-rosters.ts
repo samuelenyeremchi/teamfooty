@@ -69,7 +69,8 @@ import {
   CLASS_ORDER,
 } from "../src/lib/player-ratings"
 import { matchClubs, normalizeClubName, type ApiClub } from "../src/lib/club-matching"
-import type { Position, PlayerRank } from "../src/types"
+import { nationNameToIso } from "../src/lib/fifa-codes"
+import type { Position, PlayerRank, SubPosition } from "../src/types"
 
 dotenv.config({ path: ".env.local" })
 
@@ -117,6 +118,17 @@ interface Club {
   logo: string | null
 }
 
+/**
+ * What lands in `src/data/players-s2627.json`.
+ *
+ * Deliberately a superset of `Player` rather than its own shape: this
+ * file IS the roster, loaded straight into `ALL_PLAYERS`. A field the
+ * app expects and this doesn't emit shows up as a blank card, not a
+ * type error, because the JSON is imported and cast.
+ *
+ * So: `nationalityCode` for the flag, `stats` for the detail hexagon,
+ * `club` alongside `clubId` because parts of the UI read the name.
+ */
 interface SeedPlayer {
   id: string
   name: string
@@ -126,11 +138,31 @@ interface SeedPlayer {
    *  this against competitions.participating_clubs. */
   clubId: string
   clubName: string
+  /** Same value as clubName. `Player.club` is what the card UI reads. */
+  club: string
   leagueId: number
   nationality: string
-  /** EA's overall. Backend only — never rendered on a card. */
+  /** ISO 3166-1 alpha-2. Drives the flag; empty when EA's nation name
+   *  isn't in the map, which the report lists. */
+  nationalityCode: string
+  /** EA's overall. Backend only — never rendered on a card face. */
   rating: number
   rank: PlayerRank
+  /** Specific role, from EA's granular position. Without it every
+   *  midfielder falls back to CM on the pitch diagram. */
+  subPosition: SubPosition | null
+  subPositions: SubPosition[]
+  stats: {
+    pace: number
+    shooting: number
+    passing: number
+    dribbling: number
+    defending: number
+    physical: number
+  }
+  /** Every player in this seed plays in a top-five league, which is
+   *  what `isPersistent` was always meant to mean. */
+  isPersistent: true
   /** EA's player id, for re-running the ingest against a title update. */
   eaId: string
   /** Filled in by --link-ids. Absent until live scoring needs it. */
@@ -468,19 +500,46 @@ async function main() {
       ` — the supply model needs them equal, so the split is by rank.)`,
   )
 
-  const seed: SeedPlayer[] = pool.map((c) => ({
-    id: c.id,
-    name: c.ea.name,
-    shortName: shortenName(c.ea.name),
-    position: c.position as Position,
-    clubId: c.clubId,
-    clubName: c.club.name,
-    leagueId: c.club.leagueId,
-    nationality: c.ea.nation || "Unknown",
-    rating: c.rating,
-    rank: assignments.get(c.id) as PlayerRank,
-    eaId: c.ea.eaId,
-  }))
+  const unmappedNations = new Set<string>()
+  const seed: SeedPlayer[] = pool.map((c) => {
+    const iso = nationNameToIso(c.ea.nation)
+    if (!iso && c.ea.nation) unmappedNations.add(c.ea.nation)
+    return {
+      id: c.id,
+      name: c.ea.name,
+      shortName: shortenName(c.ea.name),
+      position: c.position as Position,
+      clubId: c.clubId,
+      clubName: c.club.name,
+      club: c.club.name,
+      leagueId: c.club.leagueId,
+      nationality: c.ea.nation || "Unknown",
+      nationalityCode: iso ?? "",
+      rating: c.rating,
+      rank: assignments.get(c.id) as PlayerRank,
+      subPosition: c.ea.subPosition,
+      subPositions: c.ea.subPosition ? [c.ea.subPosition] : [],
+      // Falls back to the overall across all six rather than zeros. A
+      // stat block of zeros renders as an empty card; the overall at
+      // least reads as the player it belongs to.
+      stats: c.ea.stats ?? {
+        pace: c.rating, shooting: c.rating, passing: c.rating,
+        dribbling: c.rating, defending: c.rating, physical: c.rating,
+      },
+      isPersistent: true,
+      eaId: c.ea.eaId,
+    }
+  })
+
+  if (unmappedNations.size > 0) {
+    // Not fatal — a blank flag is a cosmetic problem, and dropping a
+    // player over it would be worse. But it wants fixing in
+    // NATION_NAME_TO_ISO.
+    console.log(
+      `\n  ⚠ ${unmappedNations.size} nation name(s) have no ISO code, so those cards` +
+        ` show no flag:\n    ${[...unmappedNations].join(", ")}`,
+    )
+  }
 
   // 6. Optional: attach API-Football player ids.
   if (LINK_IDS && !DRY_RUN) {
@@ -507,6 +566,7 @@ async function main() {
     unmatchedEaClubs: match.unmatchedEa.filter((c) => c.players >= 5),
     ambiguousClubs: match.ambiguous,
     unmappedPositions: parseReport.unmappedPositions,
+    unmappedNations: [...unmappedNations],
   }
 
   if (DRY_RUN) {

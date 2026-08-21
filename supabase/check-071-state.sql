@@ -22,3 +22,11 @@ SELECT column_name
 SELECT table_name
   FROM information_schema.tables
  WHERE table_name IN ('tf_transactions', 'points_transactions', 'forge_tickets', 'rewards_pool');
+
+-- 4. After a successful 071, this should return exactly one row:
+--      claim_streak(uuid)
+--    and nothing for tf_apply / purchase_tickets / consume_tickets.
+--
+-- If purchase_tickets or consume_tickets survive, they are orphans
+-- pointing at a dropped forge_tickets table — broken, but silently so,
+-- because Postgres does not parse plpgsql bodies for dependencies.

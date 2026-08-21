@@ -145,23 +145,45 @@ COMMENT ON COLUMN achievements.points_reward IS
 -- 4. points_award() replaces tf_apply()
 -- =====================================================================
 
--- Drop every overload by name. Listing signatures by hand is how the
--- first version of this migration broke: it guessed one signature,
--- missed the real one, and left two functions with the same name —
--- after which every unqualified COMMENT / REVOKE on that name is
--- ambiguous, and so is calling it.
-DO $drop_tf_apply$
-DECLARE r RECORD;
+-- ── Drop the legacy $TF functions ──
+--
+-- By NAME, not by signature. Listing signatures by hand is how the
+-- first version of this migration broke: it guessed at
+-- claim_streak(UUID) when migration 070 had actually created
+-- claim_streak(UUID, TIMESTAMPTZ DEFAULT NOW()). DROP ... IF EXISTS
+-- matched nothing, said nothing, and the CREATE below then added a
+-- second overload — after which every unqualified COMMENT or REVOKE on
+-- that name is ambiguous, and so is calling it.
+--
+-- The same mismatch was waiting in purchase_tickets (5 args, not 3) and
+-- consume_tickets (3 args, not 2). Those would have survived as
+-- functions referencing the forge_tickets table dropped further down —
+-- and DROP TABLE would not have complained, because Postgres does not
+-- parse plpgsql bodies for dependencies. Silently broken until called.
+--
+-- A function's identity in Postgres is name + argument types. Anything
+-- that names one without its arguments is only correct while that name
+-- happens to be unique.
+
+DO $drop_legacy_tf$
+DECLARE
+  r RECORD;
 BEGIN
   FOR r IN
     SELECT oid::regprocedure AS sig
       FROM pg_proc
      WHERE pronamespace = 'public'::regnamespace
-       AND proname = 'tf_apply'
+       AND proname IN (
+         'tf_apply',
+         'claim_streak',
+         'purchase_tickets',
+         'consume_tickets'
+       )
   LOOP
     EXECUTE format('DROP FUNCTION IF EXISTS %s CASCADE', r.sig);
+    RAISE NOTICE 'dropped %', r.sig;
   END LOOP;
-END $drop_tf_apply$;
+END $drop_legacy_tf$;
 
 CREATE OR REPLACE FUNCTION points_award(
   p_user_id  UUID,
@@ -215,8 +237,7 @@ GRANT  EXECUTE ON FUNCTION points_award(UUID, BIGINT, TEXT, JSONB) TO service_ro
 -- 5. Drop Forge tickets — Forge is out of launch scope
 -- =====================================================================
 
-DROP FUNCTION IF EXISTS purchase_tickets(UUID, TEXT, INTEGER);
-DROP FUNCTION IF EXISTS consume_tickets(UUID, JSONB);
+-- purchase_tickets / consume_tickets were dropped in the legacy sweep.
 DROP TABLE IF EXISTS forge_tickets;
 
 -- =====================================================================
@@ -232,22 +253,7 @@ DROP TABLE IF EXISTS rewards_pool;
 -- 7. Streak claims now award points
 -- =====================================================================
 
--- Migration 070 created claim_streak(UUID, TIMESTAMPTZ DEFAULT NOW()).
--- Dropping only claim_streak(UUID) leaves that one in place and the
--- CREATE below adds a second overload — at which point the name is
--- ambiguous for COMMENT, REVOKE and for callers. Drop them all.
-DO $drop_claim_streak$
-DECLARE r RECORD;
-BEGIN
-  FOR r IN
-    SELECT oid::regprocedure AS sig
-      FROM pg_proc
-     WHERE pronamespace = 'public'::regnamespace
-       AND proname = 'claim_streak'
-  LOOP
-    EXECUTE format('DROP FUNCTION IF EXISTS %s CASCADE', r.sig);
-  END LOOP;
-END $drop_claim_streak$;
+-- claim_streak was dropped in the legacy sweep near the top.
 
 CREATE OR REPLACE FUNCTION claim_streak(p_user_id UUID)
 RETURNS JSONB

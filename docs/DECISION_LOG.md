@@ -851,9 +851,26 @@ second overload, and every unqualified `COMMENT ON FUNCTION` /
 It would also have failed at call time: with both overloads live, a
 one-argument call can't be resolved.
 
-**Fix:** drop every overload by name via a `pg_proc` loop rather than
-guessing signatures, and give every `COMMENT` / `REVOKE` / `GRANT` an
-explicit argument list. Applied to 071 and pre-emptively to 073.
+**Two more of the same bug, found while fixing the first:**
+
+| Function | 070 created | 071 tried to drop |
+|---|---|---|
+| `purchase_tickets` | 5 args (`…, BIGINT, TIMESTAMPTZ`) | 3 args |
+| `consume_tickets` | 3 args (`…, TIMESTAMPTZ`) | 2 args |
+
+Neither would have matched. Both would have survived as functions
+referencing the `forge_tickets` table that 071 drops — and `DROP TABLE`
+would not have complained, because Postgres does not parse plpgsql
+bodies for dependencies. Silently broken until something called them.
+
+**Fix:** one `pg_proc` sweep drops all four legacy functions by name;
+every `COMMENT` / `REVOKE` / `GRANT` carries an explicit argument list.
+Applied to 071, and pre-emptively to 073.
+
+**Confirmed by the state check:** `tf_transactions`, `forge_tickets` and
+`rewards_pool` all still present and `points_transactions` absent — the
+failed run rolled back cleanly. The Supabase editor sends a script as a
+single query string, which Postgres wraps in an implicit transaction.
 
 **Note:** older migrations (014, 015, 070) also use unqualified function
 names. They worked because each function was unique when they ran, and

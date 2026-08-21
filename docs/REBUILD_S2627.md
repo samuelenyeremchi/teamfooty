@@ -67,12 +67,18 @@ taken.
 
 ### Not started
 
-- **The UCL doesn't score yet.** `season_gameweek_fixtures` holds
-  domestic fixtures only — it is keyed to the gameweek calendar, and
-  the UCL deliberately isn't equalized. Carlo's Stoicism has rounds
-  (`s2627-carlos-md1`…, plus knockouts) but nothing maps a UCL fixture
-  to one, so continental fixtures currently score nowhere. **This is
-  the largest remaining gap.**
+- **UCL scoring — parked until the draw.** `season_gameweek_fixtures`
+  is domestic-only by construction (it is keyed to the gameweek
+  calendar, and the UCL deliberately isn't equalized). Carlo's
+  Stoicism has rounds; nothing maps a continental fixture to one, so
+  UCL fixtures score nowhere.
+
+  Deliberately not built yet: the 2026/27 UCL draw hasn't been made,
+  so the fixture list doesn't exist. Building a mapping against a
+  guessed shape means rebuilding it when the real one lands. Pick this
+  up when the draw is published — it is roughly a parallel
+  `season_continental_fixtures` table plus a branch in the scoring
+  pipeline.
 - Private league UI
 - Solidity test suite — the contracts are compile-checked and reasoned
   about, **not tested**

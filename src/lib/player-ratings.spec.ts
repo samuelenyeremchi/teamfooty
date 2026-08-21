@@ -118,6 +118,42 @@ describe("assignClassesByQuota", () => {
     expect(ordered).toHaveLength(0)
   })
 
+  it("keeps a locked player's class no matter where they now rank", () => {
+    // A card's class is baked into an on-chain supply cap the contract
+    // refuses to re-register. Reclassifying a minted player would put
+    // the database and the chain into permanent disagreement about how
+    // many of that card can exist.
+    const p = pool([90, 88, 86, 84, 82, 80, 78, 76])
+    const locked = new Map([["p000", "squad-player" as const]])
+    const { assignments } = assignClassesByQuota(p, { locked })
+    expect(assignments.get("p000")).toBe("squad-player")
+  })
+
+  it("quotas everyone who isn't locked", () => {
+    // Four locked, eight free: the free eight split two per class, and
+    // the locked four sit wherever they already were.
+    const p = pool([95, 94, 93, 92, 90, 88, 86, 84, 82, 80, 78, 76])
+    const locked = new Map([
+      ["p000", "squad-player" as const],
+      ["p001", "squad-player" as const],
+      ["p002", "squad-player" as const],
+      ["p003", "squad-player" as const],
+    ])
+    const { assignments, counts } = assignClassesByQuota(p, { locked })
+    expect(counts["squad-player"]).toBe(4 + 2)
+    expect(counts["world-class"]).toBe(2)
+    // The best unlocked player takes the top class even though four
+    // higher-rated players exist.
+    expect(assignments.get("p004")).toBe("world-class")
+  })
+
+  it("is unchanged when nothing is locked", () => {
+    const p = pool(Array.from({ length: 40 }, (_, i) => 90 - i * 0.5))
+    const a = assignClassesByQuota(p)
+    const b = assignClassesByQuota(p, { locked: new Map() })
+    expect([...b.assignments]).toEqual([...a.assignments])
+  })
+
   it("keeps every class exhausting at the same point, which is why quotas exist", () => {
     // The economy invariant: cap = pull rate × 1000, so a class of N
     // players runs dry after 1000 × N cards. Equal N is what makes

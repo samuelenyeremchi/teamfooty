@@ -11,6 +11,7 @@
  *   npm run ingest:rosters -- --ratings data-raw/EAFC27-Men.csv
  *   npm run ingest:rosters -- --ratings <file> --dry-run
  *   npm run ingest:rosters -- --ratings <file> --pool-size 400
+ *   npm run ingest:rosters -- --ratings <file> --refresh
  *   npm run ingest:rosters -- --link-ids            # optional, see below
  *
  * Writes:
@@ -43,6 +44,21 @@
  * club, so the only thing needed from API-Football is the club list —
  * five requests, one per league. The squads come from the ratings
  * file, matched to clubs by name (src/lib/club-matching.ts).
+ *
+ * ── --refresh: re-running after a transfer window ──
+ *
+ * A plain re-run rebuilds the pool from scratch and re-classes
+ * everyone. That is fine before launch and destructive after it: a
+ * card's class is baked into an on-chain supply cap the contract
+ * refuses to re-register, so a player who moves from Elite to First
+ * Team leaves the database and the chain disagreeing about how many of
+ * that card can exist.
+ *
+ * `--refresh` reads the existing seed and keeps every returning
+ * player's class, quotaing only the newcomers. It also reports who
+ * left — a player who dropped out of the top five leagues is still in
+ * circulation and still owned, and what happens to those cards is a
+ * product decision, not something an ingest should quietly make.
  *
  * `--link-ids` is the optional extra pass that attaches API-Football
  * player ids to the pool, one request per club, checkpointed so it can
@@ -103,6 +119,7 @@ const argValue = (flag: string): string | null => {
 }
 const DRY_RUN = args.includes("--dry-run")
 const LINK_IDS = args.includes("--link-ids")
+const REFRESH = args.includes("--refresh")
 const RATINGS_PATH = argValue("--ratings")
 const POOL_SIZE = Number(argValue("--pool-size") ?? 200)
 const MAX_PER_CLUB = Number(argValue("--max-per-club") ?? 6)
@@ -470,7 +487,48 @@ async function main() {
     minPerClub: MIN_PER_CLUB,
   })
 
-  const { assignments, counts, ranges } = assignClassesByQuota(pool)
+  // ---- Class stability across re-runs ----
+  //
+  // Under --refresh, a player already in the seed keeps the class they
+  // were given. See the note at the top of this file: their cards may
+  // already be minted against an immutable on-chain cap.
+  const previous = REFRESH ? readJsonIfExists<SeedPlayer[]>(PLAYERS_OUT, []) : []
+  const locked = new Map<string, PlayerRank>(
+    previous.filter((p) => p?.id && p?.rank).map((p) => [p.id, p.rank]),
+  )
+
+  if (REFRESH) {
+    const chosen = new Set(pool.map((p) => p.id))
+    const departed = previous.filter((p) => !chosen.has(p.id))
+    const arrived = pool.filter((p) => !locked.has(p.id))
+
+    console.log(`\n── refresh ──`)
+    console.log(`  ${locked.size} players in the previous seed`)
+    console.log(`  ${pool.length - arrived.length} returning (class preserved)`)
+    console.log(`  ${arrived.length} new`)
+    console.log(`  ${departed.length} no longer in the pool`)
+
+    if (departed.length > 0) {
+      // Not deleted, not resolved — reported. Cards for these players
+      // exist and are owned, and deciding what happens to them (leave
+      // them tradable, stop them scoring, offer a burn) is a product
+      // call this script has no business making.
+      console.log(`\n  ⚠ These players left the top five leagues or dropped out of the pool.`)
+      console.log(`    Their cards are still owned and still tradable. Decide what happens to`)
+      console.log(`    them before re-running without --dry-run:`)
+      for (const d of departed.slice(0, 30)) {
+        console.log(`      ${d.rank.padEnd(14)} ${d.name} (${d.clubName})`)
+      }
+      if (departed.length > 30) console.log(`      … and ${departed.length - 30} more`)
+    }
+  } else if (locked.size === 0 && readJsonIfExists<SeedPlayer[]>(PLAYERS_OUT, []).length > 0) {
+    console.log(
+      `\n  ⚠ A seed already exists and you are NOT passing --refresh. Every player will be` +
+        `\n    re-classed from scratch, which is wrong once any card has been minted.`,
+    )
+  }
+
+  const { assignments, counts, ranges } = assignClassesByQuota(pool, { locked })
 
   console.log(`\n── launch pool ──`)
   console.log(`  ${pool.length} players, ${clubsRepresented} clubs`)
@@ -557,6 +615,7 @@ async function main() {
     eaPlayersInTopFive: eaInScope.length,
     eligibleCandidates: candidates.length,
     poolSize: pool.length,
+    refresh: REFRESH,
     classCounts: counts,
     classRanges: ranges,
     positionCounts,

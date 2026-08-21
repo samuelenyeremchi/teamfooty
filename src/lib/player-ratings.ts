@@ -136,7 +136,28 @@ export interface QuotaResult<T extends RatedPlayer> {
  * same assignment. A player silently changing class between ingests
  * would change what is already minted.
  */
-export function assignClassesByQuota<T extends RatedPlayer>(players: T[]): QuotaResult<T> {
+export interface QuotaOptions {
+  /**
+   * Classes already assigned to players in circulation, by player id.
+   *
+   * A player who appears here keeps their class no matter where they
+   * now rank. This is not a nicety: a card's class is baked into an
+   * on-chain supply cap the contract refuses to re-register, so
+   * reclassifying a minted player would put the database and the chain
+   * into permanent disagreement about how many of that card can exist.
+   *
+   * The quotas then apply to everyone else. That means the counts can
+   * come out uneven after a few transfer windows — which is the right
+   * trade. Uneven classes drain at slightly different rates; a
+   * reclassified minted card is unfixable.
+   */
+  locked?: ReadonlyMap<string, PlayerRank>
+}
+
+export function assignClassesByQuota<T extends RatedPlayer>(
+  players: T[],
+  { locked }: QuotaOptions = {},
+): QuotaResult<T> {
   const ordered = [...players].sort((a, b) => b.rating - a.rating || a.id.localeCompare(b.id))
 
   const assignments = new Map<string, PlayerRank>()
@@ -153,21 +174,34 @@ export function assignClassesByQuota<T extends RatedPlayer>(players: T[]): Quota
     "squad-player": null,
   }
 
-  const per = Math.floor(ordered.length / CLASS_ORDER.length)
-
-  ordered.forEach((p, i) => {
-    // Everything past the first three quotas is squad-player, which is
-    // how the remainder lands at the bottom.
-    const slot = per === 0 ? CLASS_ORDER.length - 1 : Math.min(Math.floor(i / per), CLASS_ORDER.length - 1)
-    const rank = CLASS_ORDER[slot]
-    assignments.set(p.id, rank)
+  const record = (id: string, rank: PlayerRank, rating: number) => {
+    assignments.set(id, rank)
     counts[rank] += 1
     const r = ranges[rank]
-    if (!r) ranges[rank] = { min: p.rating, max: p.rating }
+    if (!r) ranges[rank] = { min: rating, max: rating }
     else {
-      r.min = Math.min(r.min, p.rating)
-      r.max = Math.max(r.max, p.rating)
+      r.min = Math.min(r.min, rating)
+      r.max = Math.max(r.max, rating)
     }
+  }
+
+  // Locked players are placed first and consume nothing: their class
+  // was decided by a previous run and, in most cases, already minted.
+  const free: T[] = []
+  for (const p of ordered) {
+    const held = locked?.get(p.id)
+    if (held) record(p.id, held, p.rating)
+    else free.push(p)
+  }
+
+  const per = Math.floor(free.length / CLASS_ORDER.length)
+
+  free.forEach((p, i) => {
+    // Everything past the first three quotas is squad-player, which is
+    // how the remainder lands at the bottom.
+    const slot =
+      per === 0 ? CLASS_ORDER.length - 1 : Math.min(Math.floor(i / per), CLASS_ORDER.length - 1)
+    record(p.id, CLASS_ORDER[slot], p.rating)
   })
 
   return { assignments, counts, ranges, ordered }

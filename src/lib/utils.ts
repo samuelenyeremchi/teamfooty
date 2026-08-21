@@ -129,13 +129,22 @@ export function formatRelativeExpiry(iso: string | null | undefined): string | n
  *  depends on real fixtures existing — news mode, scoring windows. */
 export const SEASON_START = new Date("2026-08-14T18:00:00Z")
 
-/** When the product opens to players. We are launching mid-season
- *  rather than chasing the opening weekend, so this is deliberately
- *  after SEASON_START.
+/**
+ * When the product opens to players.
  *
- *  Placeholder — set the real date once it's committed to. Everything
- *  user-facing that says "soon" reads from here. */
-export const LAUNCH_AT = new Date("2026-09-04T12:00:00Z")
+ * September 1st, and the date is a data decision rather than a
+ * marketing one: the top-five leagues' summer transfer window shuts at
+ * the end of August. Launching after it means the player pool is
+ * settled — nobody buys a card on the 30th for a player who signs
+ * elsewhere on the 31st, and the roster refresh that adds and drops
+ * players against the final squads happens once instead of daily.
+ *
+ * Deliberately after SEASON_START. We are launching mid-season rather
+ * than chasing the opening weekend.
+ *
+ * Everything user-facing that says "soon" reads from here.
+ */
+export const LAUNCH_AT = new Date("2026-09-01T12:00:00Z")
 
 /** Has the product opened? */
 export function isLaunched(now: Date = new Date()): boolean {

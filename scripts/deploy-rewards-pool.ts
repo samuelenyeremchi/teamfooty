@@ -101,8 +101,8 @@ async function main() {
   console.log("")
   console.log("Next steps:")
   console.log(`  1. Set NEXT_PUBLIC_REWARDS_POOL_CONTRACT=${receipt.contractAddress} in .env.local + Vercel`)
-  console.log("  2. Redeploy the Next app so settleTrade routes the 5% rewards slice here")
-  console.log("  3. (Optional) Verify on Basescan for public source visibility:")
+  console.log("  2. Redeploy the Next app so the marketplace routes the pool slice here")
+  console.log("  3. (Optional) Verify on Blockscout for public source visibility:")
   console.log(`     npx hardhat verify --network robinhood ${receipt.contractAddress} ` +
     `${getAddress(tokenAddr)} ${getAddress(ownerAddr)}`)
 }

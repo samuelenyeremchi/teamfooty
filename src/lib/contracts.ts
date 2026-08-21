@@ -196,8 +196,9 @@ export const CONTRACTS = {
   },
   rewardsPool: {
     // TeamFootyRewardsPool — single-pool, multi-cycle, multi-comp escrow.
-    // Receives the 5% rewards-fee slice from every marketplace trade,
-    // settles per-cycle into per-comp merkle roots, pays out via
+    // Receives the pool slice of every marketplace trade — 90% of the
+    // 10% fee, so 9% of trade value — settles per-cycle into per-comp
+    // merkle roots, pays out via
     // permissionless `claim(claimant, ...)` so a worker can drop earnings
     // to users without requiring their signature. owner() must be the
     // platform multi-sig.
@@ -625,12 +626,36 @@ export const ROBINHOOD_TESTNET = {
   },
 } as const
 
-/** The chain this deployment talks to. Testnet unless CHAIN_ID says
- *  otherwise — see the note above on failing safe. */
-export const ACTIVE_CHAIN =
-  process.env.NEXT_PUBLIC_CHAIN_ID === String(ROBINHOOD_MAINNET.id)
-    ? ROBINHOOD_MAINNET
-    : ROBINHOOD_TESTNET
+/**
+ * The chain this deployment talks to.
+ *
+ * Testnet unless CHAIN_ID explicitly says mainnet — a misconfigured
+ * env should land on the network where mistakes are free.
+ *
+ * The loud branch matters as much as the default. Falling back on an
+ * UNSET variable is normal (that is dev). Falling back on a variable
+ * that is set to something we don't recognise is a config error, and
+ * silently resolving it to testnet in production means every
+ * transaction goes to a chain where the contracts don't exist —
+ * failures that read as bugs instead of as a bad deploy. env.ts
+ * rejects an unrecognised value at boot server-side; this is the
+ * client-side half, which logs rather than throws because a throw
+ * here white-screens the app.
+ */
+function resolveActiveChain() {
+  const configured = process.env.NEXT_PUBLIC_CHAIN_ID
+  if (configured === String(ROBINHOOD_MAINNET.id)) return ROBINHOOD_MAINNET
+  if (configured && configured !== String(ROBINHOOD_TESTNET.id)) {
+    console.error(
+      `[chain] NEXT_PUBLIC_CHAIN_ID is "${configured}", which is neither ` +
+      `${ROBINHOOD_MAINNET.id} (Robinhood mainnet) nor ${ROBINHOOD_TESTNET.id} ` +
+      `(Robinhood testnet). Falling back to testnet — contracts will not be found.`,
+    )
+  }
+  return ROBINHOOD_TESTNET
+}
+
+export const ACTIVE_CHAIN = resolveActiveChain()
 
 export function isMainnet(): boolean {
   return ACTIVE_CHAIN.id === ROBINHOOD_MAINNET.id

@@ -73,7 +73,7 @@ async function main() {
   console.log(`Deployed to:    ${receipt.contractAddress}`)
   console.log(`Block:          ${receipt.blockNumber}`)
   console.log(`Gas used:       ${receipt.gasUsed}`)
-  console.log(`BaseScan:       https://sepolia.basescan.org/address/${receipt.contractAddress}`)
+  console.log(`Explorer:       ${ACTIVE_CHAIN.blockExplorers.default.url}/address/${receipt.contractAddress}`)
   console.log()
   console.log("==================================================================")
   console.log("NEXT STEPS")

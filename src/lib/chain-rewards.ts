@@ -1,6 +1,7 @@
 // TeamFootyRewardsPool operations.
 //
-// The rewards pool holds the 5% rewards-fee slice of every trade.
+// The rewards pool holds the pool slice of every trade — 90% of the
+// 10% marketplace fee, so 9% of trade value.
 // Its on-chain semantics:
 //   - Marketplace funds it via direct ERC-20 transfer (we use
 //     transferMockUsdc to the pool address, no `notifyDeposit` call

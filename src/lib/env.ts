@@ -20,6 +20,15 @@ import { z } from "zod"
 
 const isProduction = process.env.NODE_ENV === "production"
 
+// Duplicated from contracts.ts rather than imported. contracts.ts
+// pulls in ABIs and viem chain objects, and this module is evaluated
+// at the top of every server and client entry point — importing it
+// here would drag the whole contract layer into the boot path. Two
+// string literals are the cheaper coupling. `env.spec.ts` asserts
+// they still match the real chain definitions.
+const ROBINHOOD_MAINNET_ID = "4663"
+const ROBINHOOD_TESTNET_ID = "46630"
+
 // All values default to empty string so dev environments without a
 // full .env still pass schema validation. The required-in-prod check
 // below enforces presence when it actually matters.
@@ -27,7 +36,24 @@ const publicSchema = z.object({
   NEXT_PUBLIC_PRIVY_APP_ID: z.string().default(""),
   NEXT_PUBLIC_SUPABASE_URL: z.string().default(""),
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().default(""),
-  NEXT_PUBLIC_CHAIN_ID: z.string().regex(/^\d+$/, "must be numeric").default("8453"),
+  // The only two chains this app has ever been able to talk to.
+  //
+  // This used to be `regex(/^\d+$/).default("8453")` — any number
+  // passed, and the default was BASE MAINNET, left over from the
+  // pre-Robinhood build. Nothing read it (`env.chain` had zero
+  // consumers), but it sat there as a landmine: the next person to
+  // reach for a chain id would have got Base.
+  //
+  // An enum instead of a number, because "is it numeric" was never
+  // the question. A typo'd chain id silently resolves to testnet in
+  // ACTIVE_CHAIN, which in production means every transaction goes to
+  // a network where the contracts do not exist — failures that look
+  // like bugs rather than like a config error. Catch it at boot.
+  NEXT_PUBLIC_CHAIN_ID: z
+    .enum([ROBINHOOD_MAINNET_ID, ROBINHOOD_TESTNET_ID], {
+      message: `must be ${ROBINHOOD_MAINNET_ID} (Robinhood mainnet) or ${ROBINHOOD_TESTNET_ID} (Robinhood testnet)`,
+    })
+    .default(ROBINHOOD_TESTNET_ID),
 
   NEXT_PUBLIC_CARDS_CONTRACT: z.string().default(""),
   NEXT_PUBLIC_USDG_CONTRACT: z.string().default(""),
@@ -81,9 +107,6 @@ export const env = {
   supabase: {
     url: parsed.data.NEXT_PUBLIC_SUPABASE_URL,
     anonKey: parsed.data.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-  },
-  chain: {
-    id: parseInt(parsed.data.NEXT_PUBLIC_CHAIN_ID, 10),
   },
 } as const
 

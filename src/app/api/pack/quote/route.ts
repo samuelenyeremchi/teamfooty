@@ -31,6 +31,7 @@ import {
 import { resolveWalletAddress } from "@/lib/pack-issue"
 import { errorResponse } from "@/lib/api-errors"
 import { logger } from "@/lib/logger"
+import { launchGate } from "@/lib/launch-gate"
 
 function isPackSkuId(v: unknown): v is PackSkuId {
   return typeof v === "string" && v in PACK_SKUS
@@ -44,6 +45,14 @@ export async function POST(req: NextRequest) {
 
   const rl = await enforceRateLimit(req, "pack", userId)
   if (rl) return rl
+
+  // Closed until 1 September. This is the way IN to a purchase, so it
+  // is the right place to stop one — the claim step is deliberately
+  // left open so anyone who has already paid can still collect. A gate
+  // that takes money and then refuses to hand over the cards is worse
+  // than no gate.
+  const closed = launchGate()
+  if (closed) return NextResponse.json(closed, { status: 503 })
 
   const auth = await verifyAuth(req)
   if (!auth.authenticated) {

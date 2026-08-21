@@ -32,6 +32,7 @@
 import { PrivyProvider as Privy } from "@privy-io/react-auth"
 import { env, isPrivyConfigured } from "@/lib/env"
 import { ACTIVE_CHAIN } from "@/lib/contracts"
+import { PrivyBoundary } from "./privy-boundary"
 
 export function PrivyProvider({ children }: { children: React.ReactNode }) {
   if (!isPrivyConfigured()) {
@@ -39,28 +40,30 @@ export function PrivyProvider({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <Privy
-      appId={env.privy.appId}
-      config={{
-        appearance: {
-          theme: "dark",
-          accentColor: "#22c55e",
-        },
-        loginMethods: ["email", "google", "twitter", "apple", "wallet"],
-        defaultChain: ACTIVE_CHAIN,
-        supportedChains: [ACTIVE_CHAIN],
-        embeddedWallets: {
-          ethereum: {
-            createOnLogin: "users-without-wallets",
+    <PrivyBoundary fallback={<>{children}</>}>
+      <Privy
+        appId={env.privy.appId}
+        config={{
+          appearance: {
+            theme: "dark",
+            accentColor: "#22c55e",
           },
-          // Wallet UIs stay hidden: the product surface is the game, and
-          // signing prompts for sponsored transactions would undercut the
-          // point of sponsoring them.
-          showWalletUIs: false,
-        },
-      }}
-    >
-      {children}
-    </Privy>
+          loginMethods: ["email", "google", "twitter", "apple", "wallet"],
+          defaultChain: ACTIVE_CHAIN,
+          supportedChains: [ACTIVE_CHAIN],
+          embeddedWallets: {
+            ethereum: {
+              createOnLogin: "users-without-wallets",
+            },
+            // Wallet UIs stay hidden: the product surface is the game,
+            // and signing prompts for sponsored transactions would
+            // undercut the point of sponsoring them.
+            showWalletUIs: false,
+          },
+        }}
+      >
+        {children}
+      </Privy>
+    </PrivyBoundary>
   )
 }

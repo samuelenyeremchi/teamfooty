@@ -6,6 +6,7 @@ import { enforceRateLimit } from "@/lib/rate-limit"
 import { notifyCardSold, notifyCardBought } from "@/lib/notifications"
 import { logger } from "@/lib/logger"
 import { errorResponse, supabaseErrorResponse } from "@/lib/api-errors"
+import { launchGate } from "@/lib/launch-gate"
 import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
 import { marketplaceSchemas, parseBody } from "@/lib/api-schemas"
 import { mintCardToUser, getPublicClient } from "@/lib/chain"
@@ -186,6 +187,25 @@ function retiredTrade(): NextResponse {
 // Read-only actions that don't require authentication
 const PUBLIC_POST_ACTIONS = new Set(["get-open-offers"])
 
+/**
+ * Actions the launch gate closes.
+ *
+ * Everything that puts a card on sale or moves money for one. Reads
+ * stay open — someone browsing on 28 August should see the catalogue.
+ *
+ * `cancel` is deliberately NOT here. If a listing somehow exists
+ * pre-launch, the seller must be able to withdraw it; a gate that
+ * traps a card is worse than one that lets a stray listing be pulled.
+ * The asymmetry is on purpose: closing the way in, never the way out.
+ */
+const PRE_LAUNCH_CLOSED = new Set([
+  "list",
+  "confirm-listing",
+  "settle-purchase",
+  "buy",
+  "update-price",
+])
+
 // POST /api/marketplace — authenticated actions (+ public reads)
 export async function POST(req: NextRequest) {
   const db = getServiceClient()
@@ -242,6 +262,11 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ error: "User ID mismatch — you can only act on your own behalf" }, { status: 403 })
         }
       }
+    }
+
+    if (PRE_LAUNCH_CLOSED.has(action)) {
+      const closed = launchGate()
+      if (closed) return NextResponse.json(closed, { status: 503 })
     }
 
     switch (action) {

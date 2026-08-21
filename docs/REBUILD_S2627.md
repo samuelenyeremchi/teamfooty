@@ -17,7 +17,7 @@ during the build without sign-off are in `docs/DECISION_LOG.md`.
 ## 0. Build state
 
 Verified after each change: `tsc --noEmit` clean, `eslint` 0 errors,
-174 tests passing, `next build` compiles and type-checks.
+291 tests passing.
 
 ### Landed
 
@@ -28,48 +28,55 @@ Verified after each change: `tsc --noEmit` clean, `eslint` 0 errors,
 | **Fee** | 10% split 90/10, live in constants and enforced on-chain |
 | **$TF** | Removed. Points ledger replaces it (migration 071) |
 | **Competitions** | Pep's, Carlo's + 4 stat comps; Sergio's/Luka's/Juninho's parked (migration 072) |
-| **Scoring** | Shared lineup scorer, per-comp stage weights, `league` stage |
+| **Rounds** | A round is an equalized **gameweek** — a week all five leagues play. `src/lib/gameweeks.ts`, 21 tests, migration 075 |
+| **Scoring** | Shared lineup scorer, per-comp stage weights; round ids read from `competition_rounds` rather than computed |
+| **Ratings** | EA Sports FC overall, quota-assigned into four equal classes. Verified against the real 16k-row export |
+| **Ingest** | Five API-Football requests for the whole club list; squads come from the EA file. Fits the free tier |
 | **Packs** | Per-SKU generation, runtime candidate pool, refuse-don't-widen filters |
+| **Pack sales** | Quote → user-signed USDG transfer → server-verified claim. Migration 076 |
+| **Marketplace** | Chain-first: buyer signs `TeamFootyMarket.buy`, server verifies the `Sold` event. Legacy DB-first buy retired (410). Migration 077 |
 | **Cards** | Ratings and stat grid off the face; class tier everywhere |
-| **Contracts** | `adminTransfer` deleted; `TeamFootyMarket` escrow written and compiling |
+| **Contracts** | `adminTransfer` deleted; `TeamFootyMarket` escrow-free listings, written and compiling |
+| **Client wallet** | `use-chain-wallet` — the app can send transactions from the user's wallet, which it never could before |
+| **Fixtures** | Rebuilt on the gameweek calendar. `/api/fixtures` replaces `/api/tournament` |
+| **Onboarding** | Leads with funding; live balance completes the step when USDG lands |
+| **Practice engine** | Deleted, along with the bots and the WC preview harness. Migration 078 |
 
-### Wired but not fed
+### Written but not run
 
-These have their seam built and tested, but nothing populates their
-inputs yet. **Each is a blocker for taking real money.**
+Everything above is type-checked, linted and tested. These are the
+steps that need credentials or a chain, and none of them has been
+taken.
 
-- **Pack pool filtering.** `/api/pack` passes the "tracking not
-  configured" inputs, so packs draw from the whole roster — no release
-  waves, no sold-out exclusion. There is no release table and on-chain
-  supply isn't read back.
-- **Marketplace settlement.** The admin-transfer machinery is deleted
-  and settlement now records `pending_escrow` rather than failing
-  (migration 074). What remains is the client-side buy flow against
-  `TeamFootyMarket` — the buy has to be user-signed, so it is a
-  checkout UI, not a backend job.
-- **Pack purchase.** `/api/pack` still issues a pack without taking
-  payment. The all-paid decision isn't enforced anywhere yet.
-- **Weekly booster cap.** Schema and the concurrency-safe RPCs landed
-  (migration 073); the API route that calls them has not.
+- **Migrations 075–078 are unapplied.** Apply in order. 078 is
+  destructive: it deletes bot accounts and drops the practice tables.
+- **The EA FC 27 file has never been parsed.** ea.com and sofifa are
+  unreachable from the build sandbox, so the CSV parser is verified
+  against the FC 26 export — same columns, same shape. Run
+  `npm run fetch:eafc -- --verify data-raw/EAFC27-Men.csv` first; it
+  reports league coverage and catches EA's annual sponsor rename before
+  the ingest silently loses a league.
+- **No roster ingest has run**, so `participating_clubs` is still empty
+  and nothing is eligible for anything.
+- **No round seed has run.** `npm run seed:rounds` needs
+  `API_FOOTBALL_KEY`; six requests.
+- **No contract is deployed.** Nothing on-chain has been executed —
+  not a mint, not a payment, not a trade.
 
 ### Not started
 
-- Onboarding rebuilt around fund-then-buy
+- **The live scoring pipeline is still World Cup shaped.** It matches
+  players by `nationalityCode` against football-data.org TLAs and
+  derives a matchday from a bracket table. It needs to read
+  `season_gameweek_fixtures` and match by club. **This is the largest
+  remaining gap** — until it lands, the equalized calendar is a
+  schedule that nothing scores into.
 - Private league UI
-- Roster ingest for the top-5 clubs (`participating_clubs` is empty, so
-  nothing scores until it runs)
 - Solidity test suite — the contracts are compile-checked and reasoned
   about, **not tested**
-- **The practice-tournament engine is untouched and still WC-shaped.**
-  `practice-engine.ts` (694 lines), the practice cron, `wc2026-practice`
-  tournament rows and the bot seeding all model a 9-matchday World Cup
-  with a group stage and a knockout bracket. Nothing in the club season
-  has that shape. It is inert rather than broken — nothing calls it
-  during normal play — but it is the largest remaining piece of WC-era
-  machinery, and it is either deleted or rebuilt around league fixtures.
-  That is a product call, so it was left alone.
-
----
+- Card face design pass. Removing the rating left the headline slot
+  empty on most cards; it wants a designer, not a default.
+- Nothing gates the app on `LAUNCH_AT`.
 
 ---
 
@@ -534,7 +541,77 @@ is now unreachable from the UI and goes with the $TF sweep.
 
 ---
 
-## 2. Parked — revisit later
+## 2. The gameweek calendar
+
+The single most consequential structural decision of the rebuild, and
+the one most likely to be misread as a bug.
+
+### The problem
+
+Pep's Madness and the four stat comps score the top five leagues as ONE
+competition. The five leagues do not share a calendar:
+
+- The Bundesliga and Ligue 1 play **34** matchdays; the other three play
+  **38**. The extra four are midweek rounds the German and French
+  leagues simply don't have.
+- Every league loses weekends to its own domestic cup, and they lose
+  different ones. An FA Cup weekend takes out England while Spain and
+  Italy play on.
+- Winter breaks differ in length and start date. Germany takes about
+  four weeks in January; England takes none.
+- Broadcasters move individual fixtures by days.
+
+So "matchday 12" is five different weekends. A round built from matchday
+numbers is a scoring window whose fixtures are scattered across a month,
+with picks frozen an hour before the earliest of them.
+
+### The rule
+
+**A gameweek is a week in which all five leagues play a league
+matchday.** Weeks where they don't align are skipped entirely — the
+competition sits out that week rather than scoring a lopsided one.
+
+Over a season that turns ~38 matchdays into roughly **20–25
+gameweeks**. That is the intended trade: fewer rounds, every one of
+them fair.
+
+The UCL does not go through this. Carlo's Stoicism is one competition on
+one calendar, and UEFA rarely moves a fixture — its rounds come straight
+from the published list.
+
+### Consequences worth knowing
+
+- **A gameweek is not a matchday.** GW7 might be La Liga's MD9 and the
+  Bundesliga's MD8. The fixtures page says so on every row.
+- **Gameweek numbers are contiguous; the dates between them are not.**
+  A two-week gap in the calendar is a skipped week, not missing data —
+  which is why the gameweek strip carries dates rather than bare
+  numbers.
+- **A postponed fixture still scores into its original gameweek**, even
+  when it is replayed months later. It does not move the lock: the lock
+  comes from the earliest kickoff inside a four-day core window.
+- **Gameweek membership cannot be recomputed from a fixture.** It
+  depends on what the other four leagues were doing that week, so the
+  map is stored (`season_gameweek_fixtures`, migration 075) with
+  `fixture_id` as the primary key — which is what stops a fixture
+  scoring twice.
+
+### The rejected alternative
+
+Five per-league competitions, each on its own calendar. More faithful,
+and five prize pools, five leaderboards, five eligibility sets. The
+user's call: "a level of complexity not needed for an app not yet live
+with users."
+
+Relaxing "all five" to four is one argument (`minLeagues`), if the real
+calendar turns out to yield too few gameweeks.
+
+**Implementation:** `src/lib/gameweeks.ts` (pure, 21 tests),
+`scripts/seed-competition-rounds.ts`, migration 075.
+
+---
+
+## 3. Parked — revisit later
 
 Recorded deliberately so these aren't lost or accidentally rebuilt.
 
@@ -577,7 +654,7 @@ no defined stat line — the concept never got past the name.
 
 ---
 
-## 3. Known blast radius
+## 4. Known blast radius
 
 Verified against the code, not assumed.
 
@@ -751,7 +828,7 @@ Carlo's both work off the existing helper unchanged.
 
 ---
 
-## 4. Open questions
+## 5. Open questions
 
 ### Transfer Booster draw semantics
 
@@ -790,7 +867,7 @@ window map onto a bigger wave?
 
 ---
 
-## 5. Superseded docs
+## 6. Superseded docs
 
 Read these as history, not plan:
 

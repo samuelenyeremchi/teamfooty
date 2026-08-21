@@ -1025,3 +1025,324 @@ says so; expect to rebalance before the seed is usable.
 Supabase. Written, type-checked and linted; unrun.
 
 **REVERSAL COST:** n/a — new capability.
+
+---
+
+## 53. A round is a gameweek, and about a third of the season isn't one
+
+The previous entry built rounds by taking "the earliest kickoff of
+matchday N across all five leagues". That is wrong, and it is wrong in
+a way that only shows up against a real calendar.
+
+The five leagues don't share one. The Bundesliga and Ligue 1 play 34
+matchdays where the others play 38. Each loses different weekends to
+its own domestic cup — an FA Cup weekend takes out England while Spain
+and Italy play on. Winter breaks differ in length and start date.
+Broadcasters move individual fixtures by days.
+
+So "matchday 12" is five different weekends, and a round built from it
+is a scoring window whose fixtures are scattered across a month, with
+picks frozen an hour before the earliest of them.
+
+**The rule now:** a round is a week in which ALL FIVE leagues play a
+league matchday. Weeks where they don't align are skipped entirely —
+the competition sits out rather than scoring a lopsided round. Roughly
+20-25 gameweeks out of ~38 matchdays.
+
+`src/lib/gameweeks.ts` holds the clustering, pure and tested against
+hand-built calendars, because it cannot be eyeballed against a live
+API. Per-league queues of matchday blocks; the earliest available head
+seeds a window and absorbs other leagues' heads within three days,
+median to median.
+
+**Three decisions inside it:**
+
+**A failed window still consumes what it gathered.** That is what
+"skip the week" means. Leaving the blocks queued would let La Liga's
+MD10 wait for a Premier League matchday a fortnight later and pair with
+it — reproducing the exact scattered round this exists to prevent. It
+is the single load-bearing line.
+
+**Cluster on the median kickoff, not the minimum.** The minimum IS the
+one fixture the broadcasters moved to a Tuesday. The median is the
+weekend the round actually happened on.
+
+**Lock off the earliest kickoff inside a four-day core window.** A
+postponed match keeps its matchday number, so it still scores into its
+gameweek — but it must not drag the lock. Outliers score without
+defining the window.
+
+Three days for the cluster span, not seven. A calendar week is the
+wrong unit twice over: a Friday-to-Monday round straddles two ISO
+weeks, and a Tuesday midweek round would swallow the following
+Saturday.
+
+**The rejected alternative** was five per-league competitions, each on
+its own calendar. More faithful, and five prize pools, five
+leaderboards, five eligibility sets. Not worth it before the game has
+users — the user's call, and the right one.
+
+**REVERSAL COST:** medium. `minLeagues` is an argument, so relaxing
+"all five" to four is one line. Going back to matchday-numbered rounds
+means re-seeding `competition_rounds` and dropping two tables.
+
+---
+
+## 54. Class comes from EA, and by quota rather than threshold
+
+Two changes that turned out to be one.
+
+**Where the rating comes from.** Entry 52's `deriveRating` invented a
+number from goals, minutes and an average match rating. It sorted a
+holding midfielder below a backup striker and produced a different
+answer every run. It is gone. EA Sports FC's overall is opinionated but
+stable, comparable across leagues and positions, and the number this
+audience already argues about.
+
+**How class is assigned.** The obvious implementation is
+`if (ovr >= 87) return "world-class"`. It is wrong here, and entry 52
+flagged that it would be without saying what to do instead.
+
+The supply caps are 20/80/250/650 and the pull rates are
+2%/8%/25%/65%. Each cap is exactly its rate × 1000, so a class holding
+N players is exhausted after 1000 × N cards — the same number for every
+class, but only if N is. A threshold split over real ratings produces a
+pyramid: on the actual EA file it gives 32/55/108/5 for a 200-player
+pool. World Class would run dry while grey cards sat untouched.
+
+So the rating RANKS, and the ranks are cut into four equal parts. What
+"world class" means becomes relative to the pool, which is the honest
+reading: in 200 curated players, the top quarter are the pool's best
+quarter.
+
+**The remainder goes to the lowest class.** A pool of 202 giving 51
+world-class against 50 squad players would invert the scarcity the caps
+create.
+
+**Ties break by id**, so two runs over the same pool produce the same
+assignment. A player silently changing class between ingests would
+change what has already been minted.
+
+**The pool is spread, not skimmed.** `selectLaunchPool` guarantees
+every club a floor and caps every club at a ceiling. Top-200-by-rating
+would be eight clubs and no genuine bottom quarter — which makes
+"squad player" mean an 84-rated international.
+
+**REVERSAL COST:** low before launch, high after. Once cards are
+minted, a player's class is baked into on-chain supply caps that the
+contract refuses to re-register.
+
+---
+
+## 55. The free API tier is enough, because EA already knows the clubs
+
+**Input needed:** the user said "use the free key for now, don't want
+to pay for the paid tier yet".
+
+Pulling squads club by club is ~98 requests against a 100/day
+allowance. That is the entire budget for one season's players, with
+nothing left for fixtures.
+
+It is also unnecessary. EA's export already carries every player's
+club, so the only thing needed from API-Football is the club list —
+five requests, one per league, cached. Against the real file: 16,228
+players in, 2,543 in the top five leagues, 96/96 clubs matched, a
+200-player pool across 96 clubs with four equal classes, and zero
+requests beyond the cached club list.
+
+**Joining the two datasets** is the interesting part.
+`src/lib/club-matching.ts` normalizes both sides and matches on token
+containment within a league. Scoping to the league is what makes
+containment safe: across Europe "Inter" is Milan, Miami and Turku.
+
+**Exact matches outrank containment matches.** Paris Saint-Germain and
+Paris FC are both in Ligue 1, and "Paris FC" normalizes to a single
+token that is a subset of both. Banning single-token subsets would be
+simpler and wrong — "Dortmund" against "Borussia Dortmund" is exactly
+that shape and exactly right.
+
+**Ambiguity is reported, never guessed.** A wrong club id attaches a
+rating to the wrong player, which is worse than a missing one.
+`data-raw/club-overrides.json` is the escape hatch.
+
+**Two bugs found by writing the tests:**
+
+`normalizeName` used NFD to strip accents. NFD does not decompose Ø, ł,
+đ or ß — they are letters, not accented letters — so the non-ASCII
+filter deleted them outright and "Ødegaard" became "degaard", matching
+nothing.
+
+The league alias table matched the Austrian "Ö. Bundesliga" to the
+German Bundesliga, because stripping non-ASCII turned it into
+"bundesliga". Three hundred Austrian players would have joined the top
+five leagues.
+
+**REVERSAL COST:** low. The paid tier is a key change, and `--link-ids`
+already does the per-club pass when it's wanted.
+
+---
+
+## 56. Packs are bought in three steps, because they have to be
+
+There is no custody. The server holds no privileged role on USDG and
+cannot pull funds, so a purchase is necessarily: quote, the buyer signs
+a transfer, the server verifies the hash and deals the cards.
+
+**Everything the client says at the claim is a claim.** Token,
+recipient, sender and amount all come off the receipt. The buyer's
+wallet comes from the database — taking it from the request would let
+anyone buy a pack by quoting a stranger's payment hash.
+
+**Spent-ness is the one check the chain cannot do.** A replayed hash is
+a genuinely valid payment every time it is verified: it happened, it
+paid the treasury, this buyer sent it. Only our own records can say it
+has already been used. Migration 076 makes `payment_tx_hash` unique and
+claims it in the same statement that flips the status.
+
+**Reservation happens before payment, not after.** The Transfer Booster
+is capped at ~10% of active users and drops at a known moment. Letting
+people pay first and allocating after means refunding whoever pressed
+buy 341st. A reservation that expires costs nobody anything — which is
+why 076 also adds an `expired` status and rebuilds the once-per-account
+index to exclude it. Before that, opening a checkout and closing the tab
+held your Starter Pack slot forever.
+
+**The payment hash is written to localStorage before the claim is
+attempted.** Between the transfer confirming and the cards arriving,
+the buyer has paid and holds nothing, and that string is their only
+proof. The shop shows a redeem banner for it on the next visit.
+
+**REVERSAL COST:** high. This is the whole paid economy.
+
+---
+
+## 57. Marketplace trades settle FROM the chain, not into it
+
+Buying was database-first: debit `users.balance`, move the card, then
+make the chain agree via owner-only `adminTransfer`.
+
+Both halves are gone. `adminTransfer` was removed because it could move
+any holder's cards without their approval. And `users.balance` is a
+faucet-funded in-app number — with USDG settlement, leaving that path
+enabled would hand out real cards for a balance anyone can top up. It
+now answers 410 with an explanation rather than being silently deleted,
+so an old client gets told why.
+
+The replacement inverts the order: the buyer signs
+`TeamFootyMarket.buy`, which moves the card and splits the payment
+atomically, and the database records it after verifying the `Sold`
+event.
+
+**This is strictly better than what it replaces.** Under the old scheme
+the DB could commit a trade the chain then refused, and the two sat out
+of step until someone noticed.
+
+**Matched by listing id, not "the first sale in the transaction".** A
+batched call can fill several listings, and the buyer is entitled to
+one of them.
+
+**`settle_onchain_purchase` does not re-check affordability.** The money
+moved under the buyer's signature before it ran. Refusing there could
+only strand a paid-for card.
+
+**Migration 077 un-lists every pre-existing listing.** They have no
+on-chain backing, so nobody could ever have filled them. Un-listed
+rather than deleted — the card is untouched and its owner can re-list
+through the flow that works.
+
+**⚠ Not tested against a deployed contract.** The contracts compile and
+the event parsing is tested against hand-encoded logs, but nothing here
+has met a real chain.
+
+**REVERSAL COST:** high.
+
+---
+
+## 58. The practice tournament is gone, and the fixtures page with it
+
+A ~700-line engine simulating a World Cup on a cron: fixtures, scores,
+injuries, bot accounts to fill the leaderboard, a parallel round set so
+the picks UI could be exercised. It did its job. The tournament it
+rehearsed has been played.
+
+**Bot users are deleted, not unflagged.** They hold cards and squad
+rows. Leaving them means a live leaderboard populated by accounts
+nobody controls, holding supply real buyers cannot reach.
+
+**The fixtures page had to go with it.** It served a static 48-nation
+draw hydrated with `practice_matches` — deleting the engine left a
+primary nav item pointing at nothing. Rather than leave that, it is
+rebuilt around the season: `season_gameweek_fixtures` gained team
+names, logos, goals and status, and `/api/fixtures` replaces
+`/api/tournament`.
+
+**The gameweek strip carries each gameweek's date.** The gaps between
+gameweeks are the visible half of equalization; a bare number strip
+would make a two-week jump look like missing data rather than a skipped
+week.
+
+Also deleted: `/dev/preview` and its 900-line mock layer, which modelled
+group stages and knockout rounds. ~5,900 lines removed in total.
+
+**REVERSAL COST:** high, and deliberately so. Migration 078 drops the
+tables.
+
+---
+
+## 59. Onboarding leads with funding
+
+The first coach mark was "claim your free pack" — one button away.
+Between signing in and owning a card there is now a step that happens
+somewhere else entirely: getting USDG onto Robinhood Chain.
+
+It leads, and not as ceremony. It is the only part of onboarding that
+can strand someone, since everything else is a link inside this app.
+Discovering it at the checkout, after picking a pack, is the worst
+available moment.
+
+**No embedded on-ramp.** The audience already holds stablecoins
+somewhere; they need a destination and an amount, not a KYC flow
+they've done ten times. Address, chain named prominently, live balance
+that completes the step when funds land.
+
+**Forge tickets came off the shop.** A presentational row for a feature
+outside launch scope reads as broken in a shop where everything else is
+buyable.
+
+**REVERSAL COST:** low.
+
+---
+
+# Where this stands
+
+**Landed and verified in this session**
+
+- Gameweek equalization, 21 tests, validated against a season-shaped
+  calendar
+- EA FC ratings + quota classes, run against the real 16,228-row export
+- Free-tier ingest: 5 API requests for the whole club list
+- Paid packs and on-chain marketplace settlement, with the receipt
+  parsing tested against hand-encoded logs
+- Practice engine deleted, fixtures page rebuilt on gameweeks
+- Onboarding rebuilt around funding
+- 291 tests, `tsc --noEmit` clean, ESLint 0 errors
+
+**Not run, and it matters**
+
+- Migrations 075-078 are written and column-verified but **unapplied**.
+  Apply in order; 078 is destructive.
+- `npm run fetch:eafc -- --verify <FC27 export>` then
+  `npm run ingest:rosters --ratings <file>` — neither has met the real
+  FC 27 file, because ea.com and sofifa are unreachable from the build
+  sandbox. The CSV parser is verified against the FC 26 export, which
+  has the same columns.
+- `npm run seed:rounds` needs `API_FOOTBALL_KEY`. Six requests.
+- No contract has been deployed. Nothing on-chain has been executed.
+
+**The next real gap**
+
+The live scoring pipeline is still World Cup shaped: it matches players
+by `nationalityCode` against football-data.org TLAs and derives a
+matchday from a bracket. It needs to read `season_gameweek_fixtures`
+and match by club. Until then the equalized calendar is a schedule
+nothing scores into.

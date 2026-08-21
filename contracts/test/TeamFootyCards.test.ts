@@ -346,6 +346,15 @@ describe("TeamFootyCards", () => {
       expect(await cards.read.uri([TOKEN_A])).to.contain("cdn.example.test")
     })
 
+    it("defaults to the 10% ceiling", async () => {
+      // Royalties are honored voluntarily, so asking for less than the
+      // ceiling forfeits revenue without buying goodwill from any
+      // marketplace that was going to ignore it anyway.
+      const { cards } = await loadFixture(deployFixture)
+      const [, amount] = await cards.read.royaltyInfo([TOKEN_A, 10_000n])
+      expect(amount).to.equal(1000n)
+    })
+
     it("caps royalty at 10% and refuses a zero receiver", async () => {
       const { cards, other } = await loadFixture(deployFixture)
       await expect(cards.write.setRoyalty([other.account.address, 1001n])).to.be.rejectedWith(

@@ -219,7 +219,12 @@ contract TeamFootyCards is ERC1155, Ownable2Step, Pausable {
     // ── Royalties (EIP-2981) ──
 
     address public royaltyReceiver;
-    uint96 public royaltyBps = 500; // 5%
+    /// @dev 10%, the ceiling. Royalties are honored voluntarily by
+    ///      marketplaces (see royaltyInfo below), so there is no
+    ///      reason to ask for less than the maximum the contract
+    ///      permits — a marketplace that ignores 10% would have
+    ///      ignored 5%.
+    uint96 public royaltyBps = 1000; // 10%
 
     /// @dev Capped at 10% so a compromised or careless owner cannot make
     ///      secondary sales uneconomic.

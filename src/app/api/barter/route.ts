@@ -4,11 +4,9 @@ import { verifyAuth } from "@/lib/api-auth"
 import { enforceRateLimit } from "@/lib/rate-limit"
 
 export const maxDuration = 60
-import { notifyUser } from "@/lib/notifications"
 import { getPlayerById } from "@/data/players"
-import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
 import { logger } from "@/lib/logger"
-import { errorResponse, supabaseErrorResponse } from "@/lib/api-errors"
+import { errorResponse } from "@/lib/api-errors"
 import { barterSchemas, parseBody } from "@/lib/api-schemas"
 import { settleBarterOnChain, recordOnChainResult, type OnChainSettleResult } from "./settlement"
 
@@ -30,6 +28,33 @@ function calculateOfferValue(cardPlayerIds: string[]): number {
 
 // Read-only actions that don't require authentication
 const PUBLIC_ACTIONS = new Set(["get-open-barters"])
+
+/**
+ * Barter can't settle.
+ *
+ * A swap moves cards between two wallets, and the server has no way to
+ * do that: `adminTransfer` was removed from the cards contract because
+ * it could move any holder's cards without their approval. What was
+ * left committed the swap in the database and left the chain saying
+ * both cards never moved.
+ *
+ * Barter is worth having — it is the zero-fee half of the marketplace —
+ * and it comes back when there is an atomic two-way ERC-1155 swap to
+ * settle against. `TeamFootyMarket` handles a one-way sale only.
+ *
+ * Migration 079 refuses `execute_barter_swap` at the database, which is
+ * what holds if this route is bypassed.
+ */
+function barterRetired(): NextResponse {
+  return NextResponse.json(
+    {
+      error:
+        "Barter is paused until card-for-card swaps can settle on-chain. Listings still work.",
+      code: "RETIRED_OFFCHAIN_TRADE",
+    },
+    { status: 410 },
+  )
+}
 
 export async function POST(req: NextRequest) {
   const db = getServiceClient()
@@ -85,29 +110,9 @@ export async function POST(req: NextRequest) {
 
       // CREATE open barter offer
       case "create-open-barter": {
-        const { wantedPlayerId, offeredCardIds } = body
-        if (!wantedPlayerId || !offeredCardIds?.length) return NextResponse.json({ error: "wantedPlayerId and offeredCardIds required" }, { status: 400 })
-
-        const { data: owned, error: ownErr } = await db.from("player_cards").select("id, player_id").in("id", offeredCardIds).eq("owner_id", userId)
-        if (ownErr) return supabaseErrorResponse(ownErr, "Barter ownership check failed", { userId, offeredCardIds })
-        if (!owned || owned.length !== offeredCardIds.length) {
-          const ownedIds = new Set((owned || []).map((c: { id: string }) => c.id))
-          const missing = offeredCardIds.filter((id: string) => !ownedIds.has(id))
-          logger.warn("Barter card ownership mismatch", { userId, expected: offeredCardIds.length, found: owned?.length || 0, missingIds: missing })
-          return NextResponse.json({ error: `You don't own all offered cards (${owned?.length || 0}/${offeredCardIds.length} found). Try refreshing your cards.` }, { status: 403 })
-        }
-
-        const { data: offer, error: err } = await db.from("open_barter_offers").insert({
-          proposer_id: userId, wanted_player_id: wantedPlayerId, offered_card_ids: offeredCardIds,
-        }).select("id").single()
-        if (err) return supabaseErrorResponse(err, "Barter open-offer insert failed", { userId, wantedPlayerId })
-
-        // Log initial message in thread
-        await db.from("barter_messages").insert({
-          barter_offer_id: offer.id, sender_id: userId, message_type: "initial", offered_card_ids: offeredCardIds,
-        })
-
-        return NextResponse.json({ success: true, offerId: offer.id })
+        // Retired — see barterRetired() above.
+        logger.warn("barter: retired off-chain action", { action, userId })
+        return barterRetired()
       }
 
       // GET open barter offers for a player
@@ -155,254 +160,23 @@ export async function POST(req: NextRequest) {
 
       // ACCEPT barter offer directly
       case "accept-open-barter": {
-        const { offerId: acceptId, cardId: myCardId } = body
-
-        const { data: barter } = await db.from("open_barter_offers").select("*").eq("id", acceptId).single()
-        if (!barter || barter.status !== "open") return NextResponse.json({ error: "Offer not available" }, { status: 400 })
-
-        const { data: myCard } = await db.from("player_cards").select("id, player_id, owner_id").eq("id", myCardId).single()
-        if (!myCard || myCard.owner_id !== userId) return NextResponse.json({ error: "Not your card" }, { status: 403 })
-        if (myCard.player_id !== barter.wanted_player_id) return NextResponse.json({ error: "Card doesn't match wanted player" }, { status: 400 })
-
-        // Atomic swap: my card → proposer, proposer's offered cards → me
-        const { data: swapResult, error: swapErr } = await db.rpc("execute_barter_swap", {
-          p_give_card_ids: [myCardId],
-          p_receive_card_ids: barter.offered_card_ids,
-          p_giver_id: userId,
-          p_receiver_id: barter.proposer_id,
-          p_offer_id: acceptId,
-        })
-        if (swapErr) {
-          logger.error("execute_barter_swap RPC error", { error: swapErr.message, offerId: acceptId })
-          return NextResponse.json({ error: `Swap failed: ${swapErr.message}` }, { status: 500 })
-        }
-        const swapRes = swapResult as { success?: boolean; error?: string; code?: string }
-        if (!swapRes?.success) {
-          logger.warn("execute_barter_swap returned error", { result: swapRes, offerId: acceptId })
-          return NextResponse.json({ error: swapRes?.error || "Swap failed", code: swapRes?.code }, { status: 400 })
-        }
-
-        // Mark the barter accepted + the chain half pending. The row now
-        // acts as a ledger: if we crash between here and on-chain settle,
-        // the retry sweep will pick it up.
-        await db.from("open_barter_offers").update({
-          accepted_by: userId,
-          accepted_card_id: myCardId,
-          on_chain_status: "pending",
-          on_chain_attempt_count: 1,
-        }).eq("id", acceptId)
-        await db.from("barter_messages").insert({ barter_offer_id: acceptId, sender_id: userId, message_type: "accept" })
-
-        // Adjust OTHER open barter offers that referenced any swapped cards
-        adjustBartersForRemovedCard(db, myCardId).catch((e) => logger.warn("Barter side-effect failed", { error: String(e) }))
-        for (const cid of barter.offered_card_ids) {
-          adjustBartersForRemovedCard(db, cid).catch((e) => logger.warn("Barter side-effect failed", { error: String(e) }))
-        }
-
-        const wantedPlayer = getPlayerById(barter.wanted_player_id)
-        await notifyUser(barter.proposer_id, "offer_accepted", "Barter accepted", `Your barter for ${wantedPlayer?.shortName || "a card"} was accepted`, {
-          playerId: barter.wanted_player_id, playerName: wantedPlayer?.shortName,
-        }).catch((e) => logger.warn("Barter side-effect failed", { error: String(e) }))
-
-        // On-chain NFT transfers — capture aggregated result and persist it so
-        // a failure is observable (not log-and-swallow). DB state is already
-        // authoritative for gameplay; this lets us retry the chain side.
-        let onChain: OnChainSettleResult = { success: true, txHashes: [], errors: [] }
-        try {
-          onChain = await settleBarterOnChain(db, [myCardId], barter.offered_card_ids, userId, barter.proposer_id)
-        } catch (e) {
-          onChain = { success: false, txHashes: [], errors: [`threw: ${String(e)}`] }
-          logger.warn("On-chain barter transfer failed", { error: String(e) })
-        }
-        await recordOnChainResult(db, acceptId, onChain)
-        if (!onChain.success) {
-          logger.error("Barter DB committed but on-chain failed — retry pending", { offerId: acceptId, errors: onChain.errors })
-        }
-
-        return NextResponse.json({ success: true, onChain })
+        // Retired — see barterRetired() above.
+        logger.warn("barter: retired off-chain action", { action, userId })
+        return barterRetired()
       }
 
       // NEGOTIATE: Send a counter-offer (either party)
       case "negotiate": {
-        const { offerId: negId, offeredCardIds: counterCards, message } = body
-        if (!negId || !counterCards?.length) return NextResponse.json({ error: "offerId and offeredCardIds required" }, { status: 400 })
-
-        const { data: barter } = await db.from("open_barter_offers").select("*").eq("id", negId).single()
-        if (!barter || barter.status !== "open") return NextResponse.json({ error: "Offer not available" }, { status: 400 })
-
-        // Either party can negotiate
-        const isProposer = barter.proposer_id === userId
-        const isCounterParty = barter.counter_by === userId || barter.accepted_by === userId
-
-        // If neither party, check if user owns the wanted card (new respondent)
-        if (!isProposer && !isCounterParty) {
-          const { data: ownsCard } = await db.from("player_cards").select("id")
-            .eq("owner_id", userId).eq("player_id", barter.wanted_player_id).limit(1)
-          if (!ownsCard?.length) return NextResponse.json({ error: "You're not part of this negotiation" }, { status: 403 })
-        }
-
-        // Verify card ownership:
-        // - If I'm the proposer, I'm offering MY cards → cards should be mine
-        // - If I'm the card owner, I'm requesting THEIR cards → cards should be the proposer's
-        const expectedOwner = isProposer ? userId : barter.proposer_id
-        const { data: ownedCards } = await db.from("player_cards").select("id").in("id", counterCards).eq("owner_id", expectedOwner)
-        if (!ownedCards || ownedCards.length !== counterCards.length) {
-          return NextResponse.json({ error: `Cards don't belong to ${isProposer ? "you" : "the proposer"}` }, { status: 403 })
-        }
-
-        // Update barter state based on who is negotiating
-        if (isProposer) {
-          // Proposer is updating their offer — clear the counter-offer, set to waiting
-          await db.from("open_barter_offers").update({
-            offered_card_ids: counterCards,
-            counter_card_ids: null,
-            counter_by: null,
-            counter_message: null,
-            counter_status: null, // Waiting for owner's response
-          }).eq("id", negId)
-        } else {
-          // Card owner is counter-offering — set what they want from proposer
-          await db.from("open_barter_offers").update({
-            counter_by: userId,
-            counter_card_ids: counterCards,
-            counter_message: message || null,
-            counter_status: "pending",
-          }).eq("id", negId)
-        }
-
-        // Log in thread
-        await db.from("barter_messages").insert({
-          barter_offer_id: negId, sender_id: userId, message_type: "counter",
-          offered_card_ids: counterCards, message: message || null,
-        })
-
-        // Notify the other party
-        const otherUserId = isProposer ? barter.counter_by : barter.proposer_id
-        if (otherUserId) {
-          await notifyUser(otherUserId, "offer_received", "Counter offer", "New counter on your barter — check your offers", {
-            playerId: barter.wanted_player_id,
-          }).catch((e) => logger.warn("Barter side-effect failed", { error: String(e) }))
-        }
-
-        return NextResponse.json({ success: true })
+        // Retired — see barterRetired() above.
+        logger.warn("barter: retired off-chain action", { action, userId })
+        return barterRetired()
       }
 
       // ACCEPT the latest counter-offer
       case "accept-counter": {
-        const { offerId: acceptCounterId, cardId: acceptCardId } = body
-
-        const { data: barter } = await db.from("open_barter_offers").select("*").eq("id", acceptCounterId).single()
-        if (!barter) return NextResponse.json({ error: "Offer not found" }, { status: 404 })
-        if (barter.counter_status !== "pending") return NextResponse.json({ error: "No pending counter" }, { status: 400 })
-
-        // Determine who is accepting and what gets swapped
-        const acceptorIsProposer = barter.proposer_id === userId
-        const otherParty = acceptorIsProposer ? barter.counter_by : barter.proposer_id
-
-        // The two cards we'll commit to `accepted_card_id` depend on who
-        // accepted — we want the wanted-player card id recorded either way
-        // so the retry sweep can reconstruct the swap without guessing.
-        let acceptedCardId: string | undefined
-        let acceptedByUserId: string | undefined
-
-        if (acceptorIsProposer) {
-          // Proposer accepts counter:
-          //   * proposer currently owns counter_card_ids (counter_by demanded them)
-          //   * counter_by currently owns the wanted-player card
-          //   * swap: counter_card_ids  (proposer → counter_by)
-          //           wanted card       (counter_by → proposer)
-          const { data: counterCard } = await db.from("player_cards").select("id")
-            .eq("owner_id", barter.counter_by).eq("player_id", barter.wanted_player_id).limit(1).single()
-          if (!counterCard) return NextResponse.json({ error: "Counter-offerer no longer has the wanted card" }, { status: 400 })
-
-          const { data: swapResult, error: swapErr } = await db.rpc("execute_barter_swap", {
-            p_give_card_ids: barter.counter_card_ids || [],
-            p_receive_card_ids: [counterCard.id],
-            p_giver_id: userId,                  // proposer gives their counter_card_ids
-            p_receiver_id: barter.counter_by,    // counter_by gives the wanted card back
-            p_offer_id: acceptCounterId,
-          })
-          if (swapErr) {
-            logger.error("accept-counter swap RPC error", { error: swapErr.message, offerId: acceptCounterId })
-            return NextResponse.json({ error: `Swap failed: ${swapErr.message}` }, { status: 500 })
-          }
-          const sr = swapResult as { success?: boolean; error?: string; code?: string }
-          if (!sr?.success) {
-            logger.warn("accept-counter swap returned error", { result: sr, offerId: acceptCounterId })
-            return NextResponse.json({ error: sr?.error || "Swap failed", code: sr?.code }, { status: 400 })
-          }
-
-          acceptedCardId = counterCard.id
-          acceptedByUserId = userId
-        } else {
-          // Counter-party accepts (backs off their counter and takes the
-          // original offer): they give the wanted card, get offered_card_ids.
-          if (!acceptCardId) return NextResponse.json({ error: "cardId required" }, { status: 400 })
-
-          const { data: swapResult, error: swapErr } = await db.rpc("execute_barter_swap", {
-            p_give_card_ids: [acceptCardId],
-            p_receive_card_ids: barter.offered_card_ids || [],
-            p_giver_id: userId,
-            p_receiver_id: barter.proposer_id,
-            p_offer_id: acceptCounterId,
-          })
-          if (swapErr) {
-            logger.error("accept-counter swap RPC error", { error: swapErr.message, offerId: acceptCounterId })
-            return NextResponse.json({ error: `Swap failed: ${swapErr.message}` }, { status: 500 })
-          }
-          const sr = swapResult as { success?: boolean; error?: string; code?: string }
-          if (!sr?.success) {
-            logger.warn("accept-counter swap returned error", { result: sr, offerId: acceptCounterId })
-            return NextResponse.json({ error: sr?.error || "Swap failed", code: sr?.code }, { status: 400 })
-          }
-
-          acceptedCardId = acceptCardId
-          acceptedByUserId = userId
-        }
-
-        // Mark the counter-accept in DB + pending on-chain. Also record
-        // accepted_by / accepted_card_id so the retry sweep can reconstruct
-        // the swap direction without re-deriving it from state.
-        await db.from("open_barter_offers").update({
-          counter_status: "accepted",
-          accepted_by: acceptedByUserId,
-          accepted_card_id: acceptedCardId,
-          on_chain_status: "pending",
-          on_chain_attempt_count: 1,
-        }).eq("id", acceptCounterId)
-        await db.from("barter_messages").insert({ barter_offer_id: acceptCounterId, sender_id: userId, message_type: "accept" })
-
-        if (otherParty) await notifyUser(otherParty, "offer_accepted", "Barter settled", "Your barter is done — cards swapped", {
-          playerId: barter.wanted_player_id,
-        }).catch((e) => logger.warn("Barter side-effect failed", { error: String(e) }))
-
-        // On-chain NFT transfers — capture and persist the outcome.
-        // Direction matches the DB swap above.
-        let onChain: OnChainSettleResult = { success: true, txHashes: [], errors: [] }
-        try {
-          if (acceptorIsProposer) {
-            // proposer → counter_by: counter_card_ids
-            // counter_by → proposer: accepted wanted card
-            onChain = await settleBarterOnChain(
-              db, barter.counter_card_ids || [], [acceptedCardId!], userId, barter.counter_by,
-            )
-          } else {
-            // counter-party → proposer: wanted card
-            // proposer → counter-party: offered_card_ids
-            onChain = await settleBarterOnChain(
-              db, [acceptedCardId!], barter.offered_card_ids || [], userId, barter.proposer_id,
-            )
-          }
-        } catch (e) {
-          onChain = { success: false, txHashes: [], errors: [`threw: ${String(e)}`] }
-          logger.warn("On-chain counter-accept transfer failed", { error: String(e) })
-        }
-        await recordOnChainResult(db, acceptCounterId, onChain)
-        if (!onChain.success) {
-          logger.error("Counter-accept DB committed but on-chain failed — retry pending", { offerId: acceptCounterId, errors: onChain.errors })
-        }
-
-        return NextResponse.json({ success: true, onChain })
+        // Retired — see barterRetired() above.
+        logger.warn("barter: retired off-chain action", { action, userId })
+        return barterRetired()
       }
 
       // GET negotiation thread
@@ -560,31 +334,9 @@ export async function POST(req: NextRequest) {
 
       // LEGACY: Direct card-for-card barter (kept for backward compat)
       case "propose": {
-        const { targetCardId, offeredCardIds } = body
-        if (!targetCardId || !offeredCardIds?.length) return NextResponse.json({ error: "targetCardId and offeredCardIds required" }, { status: 400 })
-
-        const { data: target } = await db.from("player_cards").select("id, owner_id, player_id").eq("id", targetCardId).single()
-        if (!target) return NextResponse.json({ error: "Target card not found" }, { status: 404 })
-        if (target.owner_id === userId) return NextResponse.json({ error: "Can't barter with yourself" }, { status: 400 })
-
-        const { data: owned } = await db.from("player_cards").select("id").in("id", offeredCardIds).eq("owner_id", userId)
-        if (!owned || owned.length !== offeredCardIds.length) return NextResponse.json({ error: "You don't own all offered cards" }, { status: 403 })
-
-        const { data: offer } = await db.from("barter_offers").insert({
-          proposer_id: userId, target_card_id: targetCardId,
-        }).select("id").single()
-
-        if (offer) {
-          await db.from("barter_offer_cards").insert(
-            offeredCardIds.map((cardId: string) => ({ barter_offer_id: offer.id, card_id: cardId }))
-          )
-          const player = getPlayerById(target.player_id)
-          await notifyUser(target.owner_id, "offer_received", "Barter offer", `Someone wants to trade for your ${player?.shortName || "card"}`, {
-            cardId: targetCardId, playerId: target.player_id, playerName: player?.shortName,
-          }).catch((e) => logger.warn("Barter side-effect failed", { error: String(e) }))
-        }
-
-        return NextResponse.json({ success: true })
+        // Retired — see barterRetired() above.
+        logger.warn("barter: retired off-chain action", { action, userId })
+        return barterRetired()
       }
 
       default:

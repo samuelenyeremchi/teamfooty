@@ -44,7 +44,16 @@ type SortBy = SortKey
 
 const VALID_POSITIONS = ["ALL", "GK", "DEF", "MID", "FWD"] as const
 const VALID_RANKS = ["ALL", "world-class", "elite", "first-team", "squad"] as const
-const VALID_TABS = ["browse", "my-cards", "open-offers", "barter", "activity"] as const
+// "open-offers" and "barter" are gone from the strip. Both moved cards
+// between wallets with no on-chain settlement, and offers also ran on a
+// faucet balance — see migration 079. The tabs are removed rather than
+// disabled: a tab that opens onto a list of things you can't act on is
+// worse than one that isn't there, and both come back when the market
+// contract can settle a bid and a two-way swap.
+//
+// The values stay in the union so an old bookmark
+// (/marketplace?tab=barter) resolves to Browse instead of crashing.
+const VALID_TABS = ["browse", "my-cards", "activity"] as const
 
 /**
  * Preview-only override. When supplied the component skips its
@@ -333,15 +342,13 @@ export function Marketplace({ previewMode }: { previewMode?: MarketplacePreviewM
             Reads quieter and lets the content below carry the weight. */}
         <div className="flex gap-1 mb-5 border-b border-border-subtle overflow-x-auto">
           {[
-            { id: "browse" as const, label: "Browse" },
+            { id: "browse" as const, label: "Browse", count: null as number | null },
             { id: "my-cards" as const, label: "My cards", count: cards.length || null },
-            { id: "open-offers" as const, label: "Offers", onClick: () => { loadOpenOffers(); loadMyIncomingOffers(); loadMyOutgoingOffers() } },
-            { id: "barter" as const, label: "Barter", onClick: () => loadBarterOffers() },
-            { id: "activity" as const, label: "Activity" },
+            { id: "activity" as const, label: "Activity", count: null as number | null },
           ].map((t) => (
             <button
               key={t.id}
-              onClick={() => { setTab(t.id); t.onClick?.() }}
+              onClick={() => setTab(t.id)}
               className={cn(
                 "px-4 py-2.5 text-[13px] font-medium transition-colors whitespace-nowrap -mb-px border-b-2",
                 tab === t.id

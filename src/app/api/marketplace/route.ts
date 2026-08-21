@@ -3,15 +3,14 @@ import { getServiceClient, getAnonClient } from "@/lib/supabase-server"
 import { getPlayerById } from "@/data/players"
 import { verifyAuth } from "@/lib/api-auth"
 import { enforceRateLimit } from "@/lib/rate-limit"
-import { notifyCardSold, notifyCardBought, notifyOfferReceived, notifyOfferAccepted } from "@/lib/notifications"
+import { notifyCardSold, notifyCardBought } from "@/lib/notifications"
 import { logger } from "@/lib/logger"
 import { errorResponse, supabaseErrorResponse } from "@/lib/api-errors"
 import { adjustBartersForRemovedCard } from "@/lib/barter-cleanup"
 import { marketplaceSchemas, parseBody } from "@/lib/api-schemas"
-import { MARKETPLACE_FEE_RATE, REWARDS_FEE_SHARE } from "@/lib/utils"
 import { mintCardToUser, getPublicClient } from "@/lib/chain"
 import { CONTRACTS, areContractsDeployed } from "@/lib/contracts"
-import { settleTradeOnChain, recordTradeOnChainResult, type OnChainSettleResult } from "./settlement"
+import { settleTradeOnChain, recordTradeOnChainResult } from "./settlement"
 import { grantAchievement } from "@/lib/achievements"
 import { verifyMarketSale, verifyMarketListing, isMarketDeployed } from "@/lib/chain-market"
 import { unitsToUsdg } from "@/lib/chain-payments"
@@ -148,6 +147,40 @@ export async function GET(_req: NextRequest) {
     logger.error("Marketplace GET error", { error: message })
     return NextResponse.json({ listings: [], stats: {} }, { status: 500 })
   }
+}
+
+
+/**
+ * The trades that can't settle.
+ *
+ * Offers and barter both move a card between two wallets, and the
+ * server has no way to do that — `adminTransfer` was removed from the
+ * cards contract because it could seize anyone's card. They also
+ * settled in `users.balance`, a faucet-funded number that stopped
+ * being money when USDG landed.
+ *
+ * Left enabled, that combination means: top up a faucet balance, post
+ * an offer, have someone fill it, and a real card changes owner for
+ * money that does not exist.
+ *
+ * Listing and buying work — `confirm-listing` and `settle-purchase`,
+ * against the market contract. Offers need an on-chain bid primitive
+ * and barter needs a two-way swap; `TeamFootyMarket` has neither, so
+ * these are refusals rather than degraded versions. A trade the chain
+ * doesn't know about is not a trade.
+ *
+ * Migration 079 refuses the same calls at the database, which is what
+ * holds if this route is ever bypassed.
+ */
+function retiredTrade(): NextResponse {
+  return NextResponse.json(
+    {
+      error:
+        "Offers are paused. Buying and selling work through listings, which settle on-chain.",
+      code: "RETIRED_OFFCHAIN_TRADE",
+    },
+    { status: 410 },
+  )
 }
 
 // Read-only actions that don't require authentication
@@ -546,77 +579,15 @@ export async function POST(req: NextRequest) {
       // player from the card you clicked), but the offer itself is
       // player-scoped.
       case "offer": {
-        const { cardId, playerId: playerIdFromBody, amount, durationDays } = body
-        if (!amount || amount < 0.01) return NextResponse.json({ error: "Amount too low" }, { status: 400 })
-        if (!cardId && !playerIdFromBody) return NextResponse.json({ error: "cardId or playerId required" }, { status: 400 })
-
-        // Resolve player id. If client sent a cardId (typical — user clicked a
-        // specific listing), pull the player off that card.
-        let resolvedPlayerId: string | null = typeof playerIdFromBody === "string" ? playerIdFromBody : null
-        let targetCardOwnerId: string | null = null
-        if (cardId) {
-          const { data: card } = await db.from("player_cards").select("owner_id, player_id").eq("id", cardId).single()
-          if (!card) return NextResponse.json({ error: "Card not found" }, { status: 404 })
-          if (card.owner_id === userId) return NextResponse.json({ error: "Can't offer on your own card" }, { status: 400 })
-          resolvedPlayerId = resolvedPlayerId || card.player_id
-          targetCardOwnerId = card.owner_id
-        }
-        if (!resolvedPlayerId) return NextResponse.json({ error: "Could not resolve playerId" }, { status: 400 })
-
-        // One open offer per (buyer, player). If the buyer already has one
-        // active, tell them to use update-offer instead.
-        const { data: existing } = await db.from("open_offers")
-          .select("id").eq("buyer_id", userId).eq("player_id", resolvedPlayerId)
-          .eq("status", "open").maybeSingle()
-        if (existing) return NextResponse.json({ error: "You already have an active offer on this player — update or cancel it first" }, { status: 400 })
-
-        const expiresAt = resolveExpiresAt(durationDays)
-        const { error: insErr } = await db.from("open_offers").insert({
-          buyer_id: userId,
-          player_id: resolvedPlayerId,
-          price_per_card: amount,
-          quantity: 1,
-          filled: 0,
-          status: "open",
-          expires_at: expiresAt,
-        })
-        if (insErr) return supabaseErrorResponse(insErr, "Marketplace offer insert failed", { userId, playerId: resolvedPlayerId })
-
-        // Notify the seller who sparked this (if it was a listing-sourced offer).
-        if (targetCardOwnerId) {
-          const player = getPlayerById(resolvedPlayerId)
-          await notifyOfferReceived(targetCardOwnerId, player?.shortName || "card", amount, {
-            cardId: cardId || undefined,
-            playerId: resolvedPlayerId,
-            playerName: player?.shortName,
-          }).catch((e) => logger.warn("Offer notification failed", { error: String(e) }))
-        }
-        return NextResponse.json({ success: true, expiresAt })
+        // Retired — see retiredTrade() above.
+        logger.warn("marketplace: retired off-chain trade action", { action, userId })
+        return retiredTrade()
       }
 
       case "update-offer": {
-        // Updates the buyer's open offer on a player. Accepts either cardId
-        // (client resolves player from it) or playerId directly.
-        const { cardId, playerId: playerIdFromBody, amount, durationDays } = body
-        if (!amount || amount < 0.01) return NextResponse.json({ error: "Amount too low" }, { status: 400 })
-
-        let resolvedPlayerId: string | null = typeof playerIdFromBody === "string" ? playerIdFromBody : null
-        if (!resolvedPlayerId && cardId) {
-          const { data: card } = await db.from("player_cards").select("player_id").eq("id", cardId).single()
-          resolvedPlayerId = card?.player_id ?? null
-        }
-        if (!resolvedPlayerId) return NextResponse.json({ error: "Could not resolve playerId" }, { status: 400 })
-
-        const { data: existing } = await db.from("open_offers")
-          .select("id")
-          .eq("buyer_id", userId).eq("player_id", resolvedPlayerId)
-          .eq("status", "open").maybeSingle()
-        if (!existing) return NextResponse.json({ error: "No active offer to update" }, { status: 404 })
-
-        const update: { price_per_card: number; expires_at?: string } = { price_per_card: amount }
-        if (durationDays !== undefined) update.expires_at = resolveExpiresAt(durationDays)
-        await db.from("open_offers").update(update).eq("id", existing.id)
-        return NextResponse.json({ success: true, expiresAt: update.expires_at })
+        // Retired — see retiredTrade() above.
+        logger.warn("marketplace: retired off-chain trade action", { action, userId })
+        return retiredTrade()
       }
 
       case "cancel-offer": {
@@ -754,57 +725,9 @@ export async function POST(req: NextRequest) {
       }
 
       case "accept-offer": {
-        // Seller accepts an open offer by filling it with their specific card.
-        // Thin wrapper over the fill_open_offer RPC — kept under this name
-        // because that's what the card modal's "Accept" button calls.
-        const { offerId, cardId } = body
-        if (!offerId || !cardId) return NextResponse.json({ error: "offerId and cardId required" }, { status: 400 })
-
-        const { data: rpcResult, error: rpcErr } = await db.rpc("fill_open_offer", {
-          p_seller_id: userId,
-          p_offer_id: offerId,
-          p_card_id: cardId,
-          p_fee_rate: MARKETPLACE_FEE_RATE,
-          p_prize_share: REWARDS_FEE_SHARE,
-        })
-        if (rpcErr) {
-          return supabaseErrorResponse(rpcErr, "fill_open_offer RPC error (accept-offer path)", {
-            offerId, cardId,
-          })
-        }
-
-        const result = rpcResult as { success?: boolean; error?: string; code?: string; trade_id?: string; buyer_id?: string; player_id?: string; price?: number }
-        if (!result?.success) {
-          const statusMap: Record<string, number> = {
-            NOT_FOUND: 404, NOT_OPEN: 400, ALREADY_FILLED: 400,
-            CARD_NOT_FOUND: 404, NOT_OWNER: 403, CARD_LIMIT: 400,
-            INSUFFICIENT_BALANCE: 400, EXPIRED: 400,
-          }
-          const status = statusMap[result?.code || ""] || 400
-          return NextResponse.json({ error: result?.error || "Accept failed" }, { status })
-        }
-
-        const buyerId = result.buyer_id!
-        const price = Number(result.price || 0)
-        const playerName = getPlayerById(result.player_id || "")?.shortName || "card"
-        const offerAcceptCtx = { cardId, playerId: result.player_id, playerName }
-        await notifyOfferAccepted(buyerId, playerName, price, offerAcceptCtx).catch((e) => logger.warn("Offer-accept notification failed", { error: String(e) }))
-        await notifyCardSold(userId, playerName, price, offerAcceptCtx).catch((e) => logger.warn("Offer-accept seller notification failed", { error: String(e) }))
-
-        if (result.trade_id) {
-          await db.from("trades").update({
-            on_chain_status: "pending",
-            on_chain_attempt_count: 1,
-          }).eq("id", result.trade_id)
-        }
-
-        const onChain = await settleTradeOnChain(db, cardId, userId, buyerId, price)
-        await recordTradeOnChainResult(db, result.trade_id, onChain)
-        if (!onChain.success) {
-          logger.error("Offer-accept DB committed but on-chain failed — retry pending", { tradeId: result.trade_id, errors: onChain.errors })
-        }
-
-        return NextResponse.json({ success: true, tradeId: result.trade_id, onChain })
+        // Retired — see retiredTrade() above.
+        logger.warn("marketplace: retired off-chain trade action", { action, userId })
+        return retiredTrade()
       }
 
       // decline-offer kept as a no-op for old client builds — UI no longer
@@ -859,49 +782,9 @@ export async function POST(req: NextRequest) {
       // "I want to buy ANY Mbappé card for $5"
 
       case "create-open-offer": {
-        const { playerId, pricePerCard, quantity } = body
-        if (!playerId || !pricePerCard || pricePerCard < 0.01) return NextResponse.json({ error: "playerId and pricePerCard required" }, { status: 400 })
-        const qty = quantity || 1
-
-        // Per-user active-offer cap so a single user can't flood the
-        // open-offers table / marketplace listings page. 10 simultaneous
-        // open offers covers serious traders without enabling spam.
-        const { count: activeOfferCount } = await db
-          .from("open_offers")
-          .select("id", { count: "exact", head: true })
-          .eq("buyer_id", userId)
-          .eq("status", "open")
-        if ((activeOfferCount ?? 0) >= 10) {
-          return NextResponse.json(
-            {
-              error: "Active open-offer limit reached (10). Cancel an existing offer before creating a new one.",
-              code: "OFFER_LIMIT",
-            },
-            { status: 400 },
-          )
-        }
-
-        const { data: rpcResult, error: rpcErr } = await db.rpc("create_open_offer", {
-          p_buyer_id: userId,
-          p_player_id: playerId,
-          p_price_per_card: pricePerCard,
-          p_quantity: qty,
-        })
-
-        if (rpcErr) {
-          logger.error("create_open_offer RPC error", { error: rpcErr.message, userId })
-          // Surface the actual error — common causes: RPC not deployed, balance issues
-          const msg = rpcErr.message?.includes("function") ? "Open offer RPC not found — run migration 015" : rpcErr.message || "Failed to create offer"
-          return NextResponse.json({ error: msg }, { status: 500 })
-        }
-
-        const result = rpcResult as { success?: boolean; error?: string; code?: string }
-        if (!result?.success) {
-          const statusMap: Record<string, number> = { INSUFFICIENT_BALANCE: 400, DUPLICATE: 400 }
-          return NextResponse.json({ error: result?.error || "Failed" }, { status: statusMap[result?.code || ""] || 400 })
-        }
-
-        return NextResponse.json({ success: true })
+        // Retired — see retiredTrade() above.
+        logger.warn("marketplace: retired off-chain trade action", { action, userId })
+        return retiredTrade()
       }
 
       case "cancel-open-offer": {
@@ -927,55 +810,9 @@ export async function POST(req: NextRequest) {
       }
 
       case "fill-open-offer": {
-        const { offerId: fillId, cardId: fillCardId } = body
-
-        const { data: rpcResult, error: rpcErr } = await db.rpc("fill_open_offer", {
-          p_seller_id: userId,
-          p_offer_id: fillId,
-          p_card_id: fillCardId,
-          p_fee_rate: MARKETPLACE_FEE_RATE,
-          p_prize_share: REWARDS_FEE_SHARE,
-        })
-
-        if (rpcErr) {
-          return supabaseErrorResponse(rpcErr, "fill_open_offer RPC error (fill path)", {
-            userId, offerId: fillId, cardId: fillCardId,
-          })
-        }
-
-        const result = rpcResult as { success?: boolean; error?: string; code?: string; trade_id?: string; buyer_id?: string; player_id?: string; price?: number }
-        if (!result?.success) {
-          const statusMap: Record<string, number> = {
-            NOT_FOUND: 404, NOT_OPEN: 400, ALREADY_FILLED: 400,
-            CARD_NOT_FOUND: 404, NOT_OWNER: 403, PLAYER_MISMATCH: 400,
-          }
-          return NextResponse.json({ error: result?.error || "Fill failed" }, { status: statusMap[result?.code || ""] || 400 })
-        }
-
-        // Post-fill side effects (fire-and-forget)
-        adjustBartersForRemovedCard(db, fillCardId).catch((e) => logger.warn("Post-fill barter cleanup failed", { error: String(e) }))
-        const fillPlayer = getPlayerById(result.player_id || "")
-        const fillCtx = { cardId: fillCardId, playerId: result.player_id, playerName: fillPlayer?.shortName }
-        await notifyCardSold(userId, fillPlayer?.shortName || "card", result.price || 0, fillCtx).catch((e) => logger.warn("Post-fill seller notification failed", { error: String(e) }))
-        await notifyCardBought(result.buyer_id || "", fillPlayer?.shortName || "card", result.price || 0, fillCtx).catch((e) => logger.warn("Post-fill buyer notification failed", { error: String(e) }))
-
-        if (result.trade_id) {
-          await db.from("trades").update({
-            on_chain_status: "pending",
-            on_chain_attempt_count: 1,
-          }).eq("id", result.trade_id)
-        }
-
-        let onChain: OnChainSettleResult = { success: true, txHashes: [], errors: [] }
-        if (result.buyer_id && result.price) {
-          onChain = await settleTradeOnChain(db, fillCardId, userId, result.buyer_id, result.price)
-        }
-        await recordTradeOnChainResult(db, result.trade_id, onChain)
-        if (!onChain.success) {
-          logger.error("Fill DB committed but on-chain failed — retry pending", { tradeId: result.trade_id, errors: onChain.errors })
-        }
-
-        return NextResponse.json({ success: true, tradeId: result.trade_id, onChain })
+        // Retired — see retiredTrade() above.
+        logger.warn("marketplace: retired off-chain trade action", { action, userId })
+        return retiredTrade()
       }
 
       case "get-open-offers": {

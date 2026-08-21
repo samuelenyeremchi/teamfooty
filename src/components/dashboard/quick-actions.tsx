@@ -8,7 +8,7 @@
 // All other rows are static — same destination + label every render.
 
 import Link from "next/link"
-import { Users as UsersIcon, Store, Flame, Handshake, ChevronRight } from "lucide-react"
+import { Users as UsersIcon, Store, Flame, Package, ChevronRight } from "lucide-react"
 
 export function QuickActions({ startersAssigned }: { startersAssigned: number }) {
   const vacant = 8 - startersAssigned
@@ -34,11 +34,14 @@ export function QuickActions({ startersAssigned }: { startersAssigned: number })
           label="Forge cards"
           sub="Upgrade N → 1"
         />
+        {/* The barter shortcut is gone with the barter tab (migration
+            079): swaps moved cards between wallets with nothing on-chain
+            to settle them. It comes back when a two-way swap does. */}
         <QuickAction
-          href="/marketplace?tab=barter"
-          icon={<Handshake className="w-4 h-4" />}
-          label="Review barters"
-          sub="Fee-free swaps"
+          href="/shop"
+          icon={<Package className="w-4 h-4" />}
+          label="Buy a pack"
+          sub="Starter, UCL, Thursday drops"
         />
       </div>
     </section>

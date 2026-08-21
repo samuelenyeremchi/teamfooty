@@ -1512,3 +1512,104 @@ spent mostly on days nobody played. It now reads the calendar first, for
 free, and sweeps only leagues with a finished unscored fixture.
 
 **REVERSAL COST:** low per item, high in aggregate.
+
+---
+
+## 64. Off-chain card movement is closed, not fixed
+
+Three RPC functions still moved cards: `execute_card_purchase`,
+`fill_open_offer`, and `execute_barter_swap`. Each updated
+`player_cards.owner_id` in Postgres and settled the money against
+`users.balance`.
+
+Both halves of that are now wrong in a way that isn't a bug to patch.
+The cards are ERC-1155 tokens in users' own wallets — a row update
+moves nothing, so the DB and the chain disagree and the chain wins.
+And `users.balance` is the retired faucet ledger, which means the
+"payment" leg was free money. `fill_open_offer` was a reachable path to
+acquiring a card someone else owned on-chain, in exchange for a number
+that cost nobody anything.
+
+The fix is not to make them settle in USDG. Migration 079 replaces
+each function body with a RETIRED response, closes every standing offer
+and barter, and comments `users.balance` as retired. The bodies are
+gone rather than the functions, so an old client calling one gets a
+refusal it can render instead of a 404 it can't.
+
+**Offers and barter are refusals, not features awaiting a rewrite.**
+`TeamFootyMarket` has no bid primitive and no two-way swap, and that is
+deliberate. A bid is an escrowed commitment or it is a lie, and escrowed
+bids across an ERC-1155 catalogue is a second market to build, secure
+and test. A barter is two simultaneous transfers where neither side has
+a price — there is no fee to take and no way to price the trade for a
+tax basis. Both can come back as on-chain primitives when they earn
+their own contract. Neither comes back as a database write.
+
+**REVERSAL COST:** low. The functions still exist; restoring a body is
+one migration. Restoring the *design* is not something we'd want.
+
+---
+
+## 65. Forge was disabled by accident, and is now disabled on purpose
+
+Forge burns cards to mint a better one. It was gated on the World Cup's
+`tournament_state` row, which the rebuild deleted — so the feature was
+off because a lookup failed, not because anyone decided it should be.
+
+That is one deploy away from being catastrophic. The gate was incidental
+to code nobody was maintaining, and the moment something restored that
+row, a feature that permanently destroys ERC-1155 tokens out of users'
+own wallets would have come back on with no supply model behind it and
+no tests.
+
+`FORGE_ENABLED = false` is now an explicit constant. When forge returns
+it needs a burn path the user signs, a cap-aware mint on the other side,
+and a decision about what burning does to the destroyed card's scarcity
+claim — `totalMinted` never decrements, so a forge that consumes three
+cards permanently shrinks that player's circulating supply. That is a
+good property. It should be a chosen one.
+
+**REVERSAL COST:** none. It's a boolean, and turning it on is the part
+that needs the work.
+
+---
+
+## 66. The contracts had never been run
+
+Three deployed contracts holding real money, zero tests. Not
+under-tested — untested. They were written, reviewed, reasoned about
+carefully, and deployed on the strength of the reasoning.
+
+93 tests now cover them. The reasoning turned out to be right almost
+everywhere, which is the outcome that makes writing them feel optional
+and is exactly why it isn't: the two things the suite corrected were
+both cases where I had written down a belief about the contract that the
+contract did not hold, and neither was visible by reading.
+
+What the suite is actually for, in priority order: the fee split must be
+exact at every price (USDG has six decimals, so a rounding error is a
+real fraction of a cent that someone loses or is handed); supply caps
+must be permanent in both directions, including that burning destroys
+supply rather than freeing a slot; a merkle proof must not be replayable
+across comps or redirectable to another address, because permissionless
+claiming is the whole auto-drop UX and it is only safe if the leaf binds
+the recipient; and both pool timelocks must hold on both sides — a
+timelock that can be shortened isn't one.
+
+Two deliberate choices in the harness. Reverts assert on the message,
+not just on failure: every guard has its own string, and a test that
+only checks "it reverted" passes when the transaction failed for a
+completely unrelated reason. And the merkle tree is hand-rolled rather
+than merkletreejs — a tree built by a library that shares the verifier's
+assumptions proves nothing about the verifier, and the sorted-pair
+detail is exactly where an off-chain tree and an on-chain
+`MerkleProof.verify` come apart.
+
+Deleted `TeamFootyPrizePool.sol` and `MockUSDC.sol` in the same pass.
+Nothing referenced either. Both are hazards while they sit in
+`contracts/`: MockUSDC is an owner-mintable ERC20 in a repo whose money
+token is Paxos-issued and unmintable by us, and TeamFootyPrizePool is a
+one-step-`Ownable` escrow with a season-end timestamp, superseded by the
+multi-cycle rewards pool.
+
+**REVERSAL COST:** n/a.

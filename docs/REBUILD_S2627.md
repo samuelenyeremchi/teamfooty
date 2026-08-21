@@ -17,7 +17,7 @@ during the build without sign-off are in `docs/DECISION_LOG.md`.
 ## 0. Build state
 
 Verified after each change: `tsc --noEmit` clean, `eslint` 0 errors,
-291 tests passing.
+305 TS tests and 93 contract tests passing.
 
 ### Landed
 
@@ -36,7 +36,9 @@ Verified after each change: `tsc --noEmit` clean, `eslint` 0 errors,
 | **Pack sales** | Quote → user-signed USDG transfer → server-verified claim. Migration 076 |
 | **Marketplace** | Chain-first: buyer signs `TeamFootyMarket.buy`, server verifies the `Sold` event. Legacy DB-first buy retired (410). Migration 077 |
 | **Cards** | Ratings and stat grid off the face; class tier everywhere |
-| **Contracts** | `adminTransfer` deleted; `TeamFootyMarket` escrow-free listings, written and compiling |
+| **Contracts** | `adminTransfer` deleted; `TeamFootyMarket` escrow-free listings. 93 tests across all three live contracts — the first they have ever had. `TeamFootyPrizePool` and `MockUSDC` deleted |
+| **Off-chain trades** | Closed. `execute_card_purchase`, `fill_open_offer` and `execute_barter_swap` return RETIRED; standing offers and barters closed out. Migration 079 |
+| **Forge** | Explicitly `FORGE_ENABLED = false`. It was off only because the WC `tournament_state` row died — one deploy from burning cards out of users' wallets |
 | **Client wallet** | `use-chain-wallet` — the app can send transactions from the user's wallet, which it never could before |
 | **Fixtures** | Rebuilt on the gameweek calendar. `/api/fixtures` replaces `/api/tournament` |
 | **Onboarding** | Leads with funding; live balance completes the step when USDG lands |
@@ -51,8 +53,10 @@ Everything above is type-checked, linted and tested. These are the
 steps that need credentials or a chain, and none of them has been
 taken.
 
-- **Migrations 075–078 are unapplied.** Apply in order. 078 is
-  destructive: it deletes bot accounts and drops the practice tables.
+- **Migrations 075–078 are applied. 079 is not.** Apply 079 in
+  order; it closes the off-chain trade paths and cancels standing
+  offers and barters. (078 was destructive: it deleted bot accounts
+  and dropped the practice tables.)
 - **The EA FC 27 file has never been parsed.** ea.com and sofifa are
   unreachable from the build sandbox, so the CSV parser is verified
   against the FC 26 export — same columns, same shape. Run
@@ -81,8 +85,9 @@ taken.
   `season_continental_fixtures` table plus a branch in the scoring
   pipeline.
 - Private league UI. The API exists (`/api/leagues`) with no surface.
-- Solidity test suite — the contracts are compile-checked and reasoned
-  about, **not tested**
+- ~~Solidity test suite~~ — **done.** 93 tests, `npm run test:contracts`.
+  Covers the fee split at awkward prices, permanent supply caps,
+  merkle proof binding, and both pool timelocks on both sides.
 - Card face design pass. Removing the rating left the headline slot
   empty on most cards; it wants a designer, not a default.
 - **RoundPeek on /team is built and unreachable.** Its data provider

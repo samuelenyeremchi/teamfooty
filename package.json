@@ -26,7 +26,8 @@
     "enrich:sofifa-browser": "tsx scripts/enrich-from-sofifa-browser.ts",
     "enrich:fc26": "tsx scripts/enrich-from-fc26-csv.ts",
     "smoke:api-football-ratings": "tsx scripts/smoke-test-api-football-ratings.ts",
-    "model:economy": "tsx scripts/model-economy.ts"
+    "model:economy": "tsx scripts/model-economy.ts",
+    "fetch:eafc": "tsx scripts/fetch-eafc-ratings.ts"
   },
   "dependencies": {
     "@privy-io/react-auth": "^3.18.0",

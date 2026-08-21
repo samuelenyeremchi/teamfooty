@@ -79,6 +79,67 @@ export const SEASON_ID = "s2627"
  */
 export const MAX_LEAGUE_MATCHDAYS = Math.max(...LEAGUES.map((l) => l.matchdays))
 
+/**
+ * EA Sports FC's names for the five leagues → our league ids.
+ *
+ * EA renames these every year as sponsors change: La Liga has been
+ * "LaLiga Santander", "LALIGA EA SPORTS"; Serie A has been "Serie A
+ * TIM" and is now "Serie A Enilive"; Ligue 1 has been "Uber Eats" and
+ * is now "McDonald's". A rename means every player in that league
+ * silently loses their rating, so the table is explicit and the
+ * scripts that use it report a league that comes back empty.
+ *
+ * Prefix matching would be less maintenance and is not safe: "LALIGA
+ * HYPERMOTION" is the Spanish second division and "Bundesliga 2" is
+ * the German one, and both would match.
+ *
+ * Keys are compared after `normalizeLeagueName`.
+ */
+const EA_LEAGUE_ALIASES: Record<string, number> = {
+  // England
+  "premier league": 39,
+  // Spain
+  "laliga": 140,
+  "laliga ea sports": 140,
+  "laliga santander": 140,
+  "la liga": 140,
+  // Germany
+  "bundesliga": 78,
+  // Italy
+  "serie a": 135,
+  "serie a enilive": 135,
+  "serie a tim": 135,
+  // France
+  "ligue 1": 61,
+  "ligue 1 mcdonalds": 61,
+  "ligue 1 uber eats": 61,
+}
+
+/**
+ * Lowercase, decompose accents, drop punctuation, collapse whitespace.
+ * "Ligue 1 McDonald's" and "Ligue 1 McDonalds" are the same league.
+ *
+ * The NFD pass is load-bearing, not cosmetic. Stripping non-ASCII
+ * outright turns the Austrian "Ö. Bundesliga" into "bundesliga" — an
+ * exact match for the German one, and 300-odd Austrian players
+ * silently join the top five leagues. Decomposing first leaves an "o"
+ * behind, so the two names stay distinct.
+ */
+export function normalizeLeagueName(raw: string): string {
+  return (raw ?? "")
+    .normalize("NFD")
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+}
+
+/** EA's league name → our league id, or null if it isn't one of the
+ *  five. Null is the common case — EA ships 60-odd leagues. */
+export function leagueIdFromEaName(raw: string): number | null {
+  return EA_LEAGUE_ALIASES[normalizeLeagueName(raw)] ?? null
+}
+
 export function getLeague(id: number): LeagueRef | null {
   if (id === UCL.id) return UCL
   return LEAGUES.find((l) => l.id === id) ?? null

@@ -1,33 +1,75 @@
 #!/usr/bin/env tsx
 /**
- * Pull club squads for the top five leagues (and optionally the UCL)
- * from API-Football, and write the player seed + club registry.
+ * Build the club registry and the player seed for the 2026/27 season.
  *
- * This is the migration that makes the game work at all. The WC-era
- * seed is national-team data with no club information, and
- * `isCardEligibleIn` gates every domestic and continental competition
- * on `player.clubId ∈ participatingClubs`. With no clubId on any
+ * This is the step that makes the game work at all: `isCardEligibleIn`
+ * gates every domestic and continental competition on
+ * `player.clubId ∈ participatingClubs`, so with no club data on any
  * player, nothing is eligible for anything.
  *
  * Run:
- *   npm run ingest:rosters
- *   npm run ingest:rosters -- --dry-run
- *   npm run ingest:rosters -- --league 39      # one league only
+ *   npm run ingest:rosters -- --ratings data-raw/EAFC27-Men.csv
+ *   npm run ingest:rosters -- --ratings <file> --dry-run
+ *   npm run ingest:rosters -- --ratings <file> --pool-size 400
+ *   npm run ingest:rosters -- --link-ids            # optional, see below
  *
  * Writes:
- *   src/data/clubs.json          club registry (id, name, league)
- *   src/data/players-s2627.json  player seed with clubId
+ *   src/data/clubs.json           club registry (API-Football id, name, league)
+ *   src/data/players-s2627.json   the launch pool, with class assigned
+ *   data-raw/ingest-report.json   everything that didn't match
  *
- * Requires API_FOOTBALL_KEY. Rate-limited deliberately: the free tier
- * allows a handful of requests per minute and there are ~98 clubs, so
- * a burst gets throttled and returns partial squads that look like
- * successful small ones. Slow and complete beats fast and wrong.
+ * ── Two sources, and why ──
+ *
+ * EA Sports FC supplies the players and the ratings. API-Football
+ * supplies the club ids. Neither can do the other's job: API-Football
+ * publishes no overall rating, and EA publishes no id that any fixture
+ * feed uses.
+ *
+ * The rating decides a card's class, which decides its supply cap,
+ * pull rate and colour. It never reaches the card face. The previous
+ * pass derived it from season aggregates — goals, minutes, an average
+ * match rating — which sorted a holding midfielder below a backup
+ * striker and produced a different answer every run. EA's number is
+ * opinionated, but it is stable, comparable across leagues and
+ * positions, and it is the number this audience already argues about.
+ *
+ * ── Five API requests ──
+ *
+ * The free API-Football tier allows 100 requests a day. Pulling squads
+ * club by club is ~98 of them, which is the entire budget for one
+ * league's worth of players and leaves nothing for fixtures.
+ *
+ * It is also unnecessary. EA's export already carries every player's
+ * club, so the only thing needed from API-Football is the club list —
+ * five requests, one per league. The squads come from the ratings
+ * file, matched to clubs by name (src/lib/club-matching.ts).
+ *
+ * `--link-ids` is the optional extra pass that attaches API-Football
+ * player ids to the pool, one request per club, checkpointed so it can
+ * be resumed across days when it runs out of budget. Nothing needs it
+ * until live scoring is wired to per-player match events.
  */
 
 import * as fs from "node:fs"
 import * as path from "node:path"
 import * as dotenv from "dotenv"
-import { LEAGUES, UCL, SEASON_YEAR, type LeagueRef } from "../src/data/leagues"
+import {
+  LEAGUES,
+  SEASON_YEAR,
+  getLeague,
+  leagueIdFromEaName,
+  type LeagueRef,
+} from "../src/data/leagues"
+import { parseEaDataset, type EaPlayer } from "../src/lib/eafc-dataset"
+import {
+  assignClassesByQuota,
+  selectLaunchPool,
+  thresholdSplit,
+  normalizeName,
+  CLASS_ORDER,
+} from "../src/lib/player-ratings"
+import { matchClubs, normalizeClubName, type ApiClub } from "../src/lib/club-matching"
+import type { Position, PlayerRank } from "../src/types"
 
 dotenv.config({ path: ".env.local" })
 
@@ -35,13 +77,37 @@ const API_BASE = "https://v3.football.api-sports.io"
 const OUT_DIR = path.resolve(process.cwd(), "src/data")
 const CLUBS_OUT = path.join(OUT_DIR, "clubs.json")
 const PLAYERS_OUT = path.join(OUT_DIR, "players-s2627.json")
+const REPORT_OUT = path.resolve(process.cwd(), "data-raw/ingest-report.json")
+const CLUB_CACHE = path.resolve(process.cwd(), "data-raw/api-clubs-s2627.json")
+const OVERRIDES_PATH = path.resolve(process.cwd(), "data-raw/club-overrides.json")
+const LINK_CHECKPOINT = path.resolve(process.cwd(), "data-raw/player-id-links.json")
 
-/** Pause between requests. The free tier is ~10/min; 6.5s keeps us
- *  comfortably under and finishes ~98 clubs in about 11 minutes. */
+/** Free tier is ~10 requests/minute on top of the daily cap. */
 const REQUEST_SPACING_MS = 6_500
 
-type Position = "GK" | "DEF" | "MID" | "FWD"
-type PlayerRank = "world-class" | "elite" | "first-team" | "squad-player"
+/**
+ * How many requests a single run will spend before stopping.
+ *
+ * Below the free tier's 100/day, deliberately: the fixture seed
+ * (`npm run seed:rounds`) needs six of its own, and a run that
+ * consumes the whole allowance leaves the calendar unbuildable until
+ * tomorrow.
+ */
+const DAILY_REQUEST_BUDGET = 80
+
+const args = process.argv.slice(2)
+const argValue = (flag: string): string | null => {
+  const i = args.indexOf(flag)
+  return i > -1 && args[i + 1] ? args[i + 1] : null
+}
+const DRY_RUN = args.includes("--dry-run")
+const LINK_IDS = args.includes("--link-ids")
+const RATINGS_PATH = argValue("--ratings")
+const POOL_SIZE = Number(argValue("--pool-size") ?? 200)
+const MAX_PER_CLUB = Number(argValue("--max-per-club") ?? 6)
+const MIN_PER_CLUB = Number(argValue("--min-per-club") ?? 2)
+
+let requestsSpent = 0
 
 interface Club {
   id: number
@@ -56,24 +122,20 @@ interface SeedPlayer {
   name: string
   shortName: string
   position: Position
-  /** API-Football team id, as a string. The eligibility check compares
+  /** API-Football team id as a string. The eligibility check compares
    *  this against competitions.participating_clubs. */
   clubId: string
   clubName: string
   leagueId: number
   nationality: string
-  nationalityCode: string
+  /** EA's overall. Backend only — never rendered on a card. */
   rating: number
   rank: PlayerRank
-  apiFootballId: number
+  /** EA's player id, for re-running the ingest against a title update. */
+  eaId: string
+  /** Filled in by --link-ids. Absent until live scoring needs it. */
+  apiFootballId?: number
 }
-
-const args = process.argv.slice(2)
-const DRY_RUN = args.includes("--dry-run")
-const leagueFilter = (() => {
-  const i = args.indexOf("--league")
-  return i > -1 ? Number(args[i + 1]) : null
-})()
 
 function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms))
@@ -83,68 +145,35 @@ async function apiGet<T>(pathAndQuery: string): Promise<T> {
   const key = process.env.API_FOOTBALL_KEY
   if (!key) throw new Error("API_FOOTBALL_KEY must be set in .env.local")
 
+  if (requestsSpent >= DAILY_REQUEST_BUDGET) {
+    throw new Error(
+      `Request budget (${DAILY_REQUEST_BUDGET}) spent. The free tier allows 100/day;\n` +
+        `re-run tomorrow — progress is checkpointed.`,
+    )
+  }
+  requestsSpent += 1
+
   const res = await fetch(`${API_BASE}${pathAndQuery}`, {
     headers: { "x-apisports-key": key },
   })
-  if (!res.ok) {
-    throw new Error(`api-football ${res.status} ${res.statusText} — ${pathAndQuery}`)
-  }
+  if (!res.ok) throw new Error(`api-football ${res.status} ${res.statusText} — ${pathAndQuery}`)
   const body = (await res.json()) as { response: T; errors?: unknown }
 
-  // API-Football returns HTTP 200 with an `errors` object for quota and
-  // key problems. Treating that as success is how you end up with an
-  // empty seed and no idea why.
+  // API-Football answers quota and plan problems with HTTP 200 and an
+  // `errors` object. Treating that as success is how you end up with
+  // an empty seed and no idea why.
   if (body.errors && Object.keys(body.errors as object).length > 0) {
-    throw new Error(`api-football error: ${JSON.stringify(body.errors)}`)
+    const text = JSON.stringify(body.errors)
+    if (/limit|quota|plan|subscription/i.test(text)) {
+      throw new Error(
+        `api-football refused the request: ${text}\n` +
+          `This is a quota or plan limit, not a bad query. Progress is checkpointed —\n` +
+          `re-run when the allowance resets.`,
+      )
+    }
+    throw new Error(`api-football error: ${text}`)
   }
   return body.response
-}
-
-/** API-Football's granular position strings → our four buckets. */
-function toPosition(raw: string | null | undefined): Position {
-  const p = (raw ?? "").toLowerCase()
-  if (p.startsWith("goal")) return "GK"
-  if (p.startsWith("def")) return "DEF"
-  if (p.startsWith("mid")) return "MID"
-  if (p.startsWith("att")) return "FWD"
-  return "MID" // unknown → midfield, the least distorting default
-}
-
-/**
- * Class from rating.
- *
- * Ratings never reach the card face — they exist solely to assign a
- * class, which is what drives supply caps and pull rates. See
- * docs/REBUILD_S2627.md.
- *
- * These thresholds are a starting point, not a finished curve. The
- * launch pool wants roughly equal counts per class, and a threshold
- * split won't produce that on its own — see `--dry-run` output for the
- * actual distribution and expect to rebalance.
- */
-function rankFromRating(rating: number): PlayerRank {
-  if (rating >= 87) return "world-class"
-  if (rating >= 82) return "elite"
-  if (rating >= 75) return "first-team"
-  return "squad-player"
-}
-
-/** Squad endpoints don't carry ratings, so derive a usable one from
- *  season aggregates. Crude but consistent, and it only has to sort
- *  players into four buckets. */
-function deriveRating(stats: {
-  games?: { appearences?: number | null; minutes?: number | null; rating?: string | null }
-  goals?: { total?: number | null; assists?: number | null }
-} | undefined): number {
-  if (!stats) return 68
-  const apiRating = stats.games?.rating ? Number(stats.games.rating) : null
-  if (apiRating && Number.isFinite(apiRating)) {
-    // API-Football match ratings sit ~6.0–8.0. Map onto our 60–95 band.
-    return Math.round(Math.min(95, Math.max(60, (apiRating - 6) * 17.5 + 70)))
-  }
-  const mins = stats.games?.minutes ?? 0
-  const contributions = (stats.goals?.total ?? 0) + (stats.goals?.assists ?? 0)
-  return Math.round(Math.min(88, 62 + Math.min(15, mins / 200) + Math.min(11, contributions * 1.2)))
 }
 
 function shortenName(full: string): string {
@@ -153,10 +182,20 @@ function shortenName(full: string): string {
   return `${parts[0][0]}. ${parts[parts.length - 1]}`
 }
 
+function readJsonIfExists<T>(p: string, fallback: T): T {
+  try {
+    return JSON.parse(fs.readFileSync(p, "utf8")) as T
+  } catch {
+    return fallback
+  }
+}
+
+// ── API-Football: the club list, five requests ──
+
 async function fetchClubsForLeague(league: LeagueRef): Promise<Club[]> {
-  const teams = await apiGet<Array<{
-    team: { id: number; name: string; code: string | null; logo: string | null }
-  }>>(`/teams?league=${league.id}&season=${SEASON_YEAR}`)
+  const teams = await apiGet<
+    Array<{ team: { id: number; name: string; code: string | null; logo: string | null } }>
+  >(`/teams?league=${league.id}&season=${SEASON_YEAR}`)
 
   return teams.map((t) => ({
     id: t.team.id,
@@ -167,120 +206,330 @@ async function fetchClubsForLeague(league: LeagueRef): Promise<Club[]> {
   }))
 }
 
-async function fetchSquad(club: Club): Promise<SeedPlayer[]> {
-  const rows = await apiGet<Array<{
-    player: {
-      id: number
-      name: string
-      firstname: string | null
-      lastname: string | null
-      nationality: string | null
-    }
-    statistics: Array<{
-      games?: { appearences?: number | null; minutes?: number | null; position?: string | null; rating?: string | null }
-      goals?: { total?: number | null; assists?: number | null }
-    }>
-  }>>(`/players?team=${club.id}&season=${SEASON_YEAR}`)
-
-  return rows.map((r) => {
-    const stat = r.statistics?.[0]
-    const rating = deriveRating(stat)
-    return {
-      id: `af-${r.player.id}`,
-      name: r.player.name,
-      shortName: shortenName(r.player.name),
-      position: toPosition(stat?.games?.position),
-      clubId: String(club.id),
-      clubName: club.name,
-      leagueId: club.leagueId,
-      nationality: r.player.nationality ?? "Unknown",
-      nationalityCode: "",
-      rating,
-      rank: rankFromRating(rating),
-      apiFootballId: r.player.id,
-    }
-  })
-}
-
-async function main() {
-  const leagues = leagueFilter
-    ? [...LEAGUES, UCL].filter((l) => l.id === leagueFilter)
-    : LEAGUES
-
-  if (leagues.length === 0) {
-    throw new Error(`No league matches --league ${leagueFilter}`)
+/** Cached, because the club list changes twice a year and the five
+ *  requests it costs are better spent on fixtures. */
+async function loadClubs(): Promise<Club[]> {
+  const cached = readJsonIfExists<Club[] | null>(CLUB_CACHE, null)
+  if (cached && cached.length > 0) {
+    console.log(`  clubs from cache (${cached.length}) — delete ${path.relative(process.cwd(), CLUB_CACHE)} to refresh\n`)
+    return cached
   }
 
-  console.log(`Ingesting ${leagues.length} league(s), season ${SEASON_YEAR}`)
-  if (DRY_RUN) console.log("DRY RUN — nothing will be written\n")
-
   const clubs: Club[] = []
-  for (const league of leagues) {
+  for (const [i, league] of LEAGUES.entries()) {
     process.stdout.write(`  ${league.name.padEnd(24)} `)
     const found = await fetchClubsForLeague(league)
     clubs.push(...found)
     console.log(`${found.length} clubs`)
-    await sleep(REQUEST_SPACING_MS)
+    if (i < LEAGUES.length - 1) await sleep(REQUEST_SPACING_MS)
   }
 
-  console.log(`\n${clubs.length} clubs total. Fetching squads — roughly ${Math.ceil((clubs.length * REQUEST_SPACING_MS) / 60_000)} minutes.\n`)
+  fs.mkdirSync(path.dirname(CLUB_CACHE), { recursive: true })
+  fs.writeFileSync(CLUB_CACHE, JSON.stringify(clubs, null, 2))
+  console.log(`\n  cached → ${path.relative(process.cwd(), CLUB_CACHE)}`)
+  return clubs
+}
 
-  const players: SeedPlayer[] = []
-  const failed: string[] = []
+// ── --link-ids: attach API-Football player ids, resumably ──
 
-  for (const [i, club] of clubs.entries()) {
-    const label = `[${String(i + 1).padStart(3)}/${clubs.length}] ${club.name}`
-    try {
-      const squad = await fetchSquad(club)
-      players.push(...squad)
-      console.log(`${label.padEnd(44)} ${squad.length} players`)
-    } catch (err) {
-      // Keep going. One club failing shouldn't cost the other 97, and
-      // the summary at the end says exactly what to re-run.
-      failed.push(club.name)
-      console.log(`${label.padEnd(44)} FAILED — ${String(err)}`)
+/**
+ * One request per club, checkpointed after every club.
+ *
+ * Squads are matched by normalized name within the club, so a miss is
+ * a name disagreement rather than a wrong id. Unmatched players keep
+ * their card and simply have no API-Football id yet — losing a player
+ * from the pool over an id they don't need until scoring goes live
+ * would be the wrong trade.
+ */
+async function linkPlayerIds(pool: SeedPlayer[], clubs: Club[]): Promise<void> {
+  const done = readJsonIfExists<Record<string, Record<string, number>>>(LINK_CHECKPOINT, {})
+  const clubIds = [...new Set(pool.map((p) => p.clubId))]
+  const todo = clubIds.filter((id) => !(id in done))
+
+  console.log(`\n── linking API-Football player ids ──`)
+  console.log(`  ${clubIds.length - todo.length}/${clubIds.length} clubs already linked`)
+  if (todo.length === 0) {
+    console.log("  nothing to do")
+  }
+
+  for (const [i, clubId] of todo.entries()) {
+    if (requestsSpent >= DAILY_REQUEST_BUDGET - 2) {
+      console.log(
+        `\n  ⚠ stopping at ${i}/${todo.length} — request budget spent.\n` +
+          `    Progress saved. Re-run tomorrow to continue.`,
+      )
+      break
     }
+
+    const club = clubs.find((c) => String(c.id) === clubId)
+    const label = `  [${String(i + 1).padStart(3)}/${todo.length}] ${club?.name ?? clubId}`
+    try {
+      const squad = await apiGet<
+        Array<{ players: Array<{ id: number; name: string }> }>
+      >(`/players/squads?team=${clubId}`)
+
+      const byName = new Map<string, number>()
+      for (const entry of squad) {
+        for (const p of entry.players ?? []) byName.set(normalizeName(p.name), p.id)
+      }
+      done[clubId] = Object.fromEntries(byName)
+      console.log(`${label.padEnd(48)} ${byName.size} names`)
+    } catch (err) {
+      // One club failing shouldn't cost the rest. It stays out of the
+      // checkpoint, so the next run retries exactly it.
+      console.log(`${label.padEnd(48)} FAILED — ${String(err)}`)
+      if (/budget|quota|limit/i.test(String(err))) break
+    }
+
+    fs.writeFileSync(LINK_CHECKPOINT, JSON.stringify(done, null, 2))
     await sleep(REQUEST_SPACING_MS)
   }
 
-  // Summary
-  const byRank = players.reduce<Record<string, number>>((acc, p) => {
-    acc[p.rank] = (acc[p.rank] ?? 0) + 1
-    return acc
-  }, {})
-
-  console.log(`\n${players.length} players across ${clubs.length - failed.length} clubs`)
-  console.log("\nClass distribution:")
-  for (const rank of ["world-class", "elite", "first-team", "squad-player"] as const) {
-    console.log(`  ${rank.padEnd(14)} ${String(byRank[rank] ?? 0).padStart(5)}`)
+  let linked = 0
+  for (const p of pool) {
+    const id = done[p.clubId]?.[normalizeName(p.name)]
+    if (id !== undefined) {
+      p.apiFootballId = id
+      linked += 1
+    }
   }
-  console.log(
-    "\n⚠ The supply model assumes roughly EQUAL counts per class — that is\n" +
-    "  what makes every class exhaust together instead of World Class\n" +
-    "  running dry ~40x early. A threshold split will not produce that.\n" +
-    "  Rebalance rankFromRating (or curate the top end by hand) until the\n" +
-    "  four numbers above are close, then re-run.\n" +
-    "  See docs/REBUILD_S2627.md, 'Card supply model'.",
+  console.log(`  ${linked}/${pool.length} players linked`)
+}
+
+// ── main ──
+
+async function main() {
+  if (!RATINGS_PATH) {
+    throw new Error(
+      "--ratings is required.\n\n" +
+        "The card economy runs on EA Sports FC's overall rating, so the ingest needs\n" +
+        "the ratings file. Get one with:\n" +
+        "  npm run fetch:eafc\n" +
+        "or drop the export in data-raw/ and verify it:\n" +
+        "  npm run fetch:eafc -- --verify data-raw/EAFC27-Men.csv\n\n" +
+        "Then:\n" +
+        "  npm run ingest:rosters -- --ratings data-raw/EAFC27-Men.csv",
+    )
+  }
+
+  const ratingsAbs = path.resolve(process.cwd(), RATINGS_PATH)
+  console.log(`Ingesting season ${SEASON_YEAR}`)
+  console.log(`Ratings: ${path.relative(process.cwd(), ratingsAbs)}`)
+  if (DRY_RUN) console.log("DRY RUN — nothing will be written")
+  console.log()
+
+  // 1. EA ratings, filtered to the five leagues.
+  const { players: allEa, report: parseReport } = parseEaDataset(
+    fs.readFileSync(ratingsAbs, "utf8"),
+    ratingsAbs,
+  )
+  if (parseReport.missingColumns.length > 0) {
+    throw new Error(
+      `${RATINGS_PATH} is missing required column(s): ${parseReport.missingColumns.join(", ")}`,
+    )
+  }
+
+  const eaInScope: Array<EaPlayer & { leagueId: number }> = []
+  for (const p of allEa) {
+    const leagueId = leagueIdFromEaName(p.league)
+    if (leagueId !== null) eaInScope.push({ ...p, leagueId })
+  }
+
+  console.log(`  ${allEa.length} players in the file, ${eaInScope.length} in the top five leagues`)
+  const eaByLeague = new Map<number, number>()
+  for (const p of eaInScope) eaByLeague.set(p.leagueId, (eaByLeague.get(p.leagueId) ?? 0) + 1)
+  const emptyLeagues = LEAGUES.filter((l) => !eaByLeague.has(l.id))
+  if (emptyLeagues.length > 0) {
+    throw new Error(
+      `No EA players found for: ${emptyLeagues.map((l) => l.shortName).join(", ")}.\n` +
+        `EA renames leagues with their sponsors every year. Run\n` +
+        `  npm run fetch:eafc -- --verify ${RATINGS_PATH}\n` +
+        `to see what the file calls them, then add it to EA_LEAGUE_ALIASES in src/data/leagues.ts.`,
+    )
+  }
+
+  // 2. API-Football club ids.
+  console.log()
+  const clubs = await loadClubs()
+
+  // 3. Join them.
+  const eaClubCounts = new Map<string, { leagueId: number; players: number }>()
+  for (const p of eaInScope) {
+    const key = `${p.leagueId}|${p.club}`
+    const cur = eaClubCounts.get(key)
+    if (cur) cur.players += 1
+    else eaClubCounts.set(key, { leagueId: p.leagueId, players: 1 })
+  }
+
+  const overrides = readJsonIfExists<Record<string, number>>(OVERRIDES_PATH, {})
+  const apiClubs: ApiClub[] = clubs.map((c) => ({ id: c.id, name: c.name, leagueId: c.leagueId }))
+  const match = matchClubs(
+    [...eaClubCounts.entries()].map(([key, v]) => ({
+      name: key.slice(key.indexOf("|") + 1),
+      leagueId: v.leagueId,
+      players: v.players,
+    })),
+    apiClubs,
+    overrides,
   )
 
-  if (failed.length > 0) {
-    console.log(`\n${failed.length} club(s) failed: ${failed.join(", ")}`)
+  console.log(`\n── club matching ──`)
+  console.log(`  ${match.matched.size}/${apiClubs.length} API clubs matched to an EA club`)
+  if (match.ambiguous.length > 0) {
+    console.log(`\n  ${match.ambiguous.length} ambiguous (never auto-resolved):`)
+    for (const a of match.ambiguous) {
+      console.log(`    "${a.name}" → ${a.candidates.join(" | ")}`)
+    }
+  }
+  if (match.unmatchedEa.length > 0) {
+    const notable = match.unmatchedEa.filter((c) => c.players >= 15)
+    if (notable.length > 0) {
+      console.log(`\n  ${notable.length} EA clubs with a full squad matched nothing:`)
+      for (const c of notable.slice(0, 20)) {
+        console.log(
+          `    ${String(c.players).padStart(3)} players  ${(getLeague(c.leagueId)?.shortName ?? "").padEnd(9)} "${c.name}"`,
+        )
+      }
+    }
+  }
+  if (match.unmatchedApi.length > 0) {
+    console.log(`\n  ${match.unmatchedApi.length} API clubs no EA club matched:`)
+    for (const c of match.unmatchedApi) {
+      console.log(`    ${(getLeague(c.leagueId)?.shortName ?? "").padEnd(9)} ${c.name} (${c.id})`)
+    }
+    console.log(
+      `\n  Fix by adding to ${path.relative(process.cwd(), OVERRIDES_PATH)}:\n` +
+        `    { "${match.unmatchedEa[0] ? normalizeClubName(match.unmatchedEa[0].name) : "ea club name"}": ${match.unmatchedApi[0].id} }`,
+    )
+  }
+
+  // 4. Candidates: every EA player whose club resolved to an id.
+  const clubById = new Map(clubs.map((c) => [c.id, c]))
+  const candidates = eaInScope.flatMap((p) => {
+    const api = match.matched.get(normalizeClubName(p.club))
+    if (!api) return []
+    const club = clubById.get(api.id)
+    if (!club) return []
+    return [
+      {
+        id: `ea-${p.eaId}`,
+        rating: p.ovr,
+        clubId: String(api.id),
+        position: p.position,
+        ea: p,
+        club,
+      },
+    ]
+  })
+
+  console.log(`\n  ${candidates.length} eligible players across ${new Set(candidates.map((c) => c.clubId)).size} clubs`)
+
+  if (candidates.length === 0) {
+    throw new Error(
+      "No player matched a club. Either the ratings file is for a different season, or\n" +
+        "club matching failed wholesale — check the unmatched lists above.",
+    )
+  }
+
+  // 5. Curate the launch pool, then class it.
+  const { pool, positionCounts, clubsRepresented } = selectLaunchPool(candidates, {
+    size: POOL_SIZE,
+    maxPerClub: MAX_PER_CLUB,
+    minPerClub: MIN_PER_CLUB,
+  })
+
+  const { assignments, counts, ranges } = assignClassesByQuota(pool)
+
+  console.log(`\n── launch pool ──`)
+  console.log(`  ${pool.length} players, ${clubsRepresented} clubs`)
+  console.log(
+    `  positions: ` +
+      (["GK", "DEF", "MID", "FWD"] as const)
+        .map((p) => `${p} ${positionCounts[p] ?? 0}`)
+        .join("   "),
+  )
+
+  console.log(`\n  class          count   rating range`)
+  for (const rank of CLASS_ORDER) {
+    const r = ranges[rank]
+    console.log(
+      `  ${rank.padEnd(14)} ${String(counts[rank]).padStart(5)}   ` +
+        (r ? `${r.min}–${r.max}` : "—"),
+    )
+  }
+
+  // The comparison the quota split exists to beat. Printed because
+  // "the 50th best player in the pool is World Class" reads wrong
+  // until you see what thresholds do to the same list.
+  const naive = thresholdSplit(pool)
+  console.log(
+    `\n  (fixed thresholds on the same pool would give ` +
+      CLASS_ORDER.map((c) => `${naive[c]}`).join(" / ") +
+      ` — the supply model needs them equal, so the split is by rank.)`,
+  )
+
+  const seed: SeedPlayer[] = pool.map((c) => ({
+    id: c.id,
+    name: c.ea.name,
+    shortName: shortenName(c.ea.name),
+    position: c.position as Position,
+    clubId: c.clubId,
+    clubName: c.club.name,
+    leagueId: c.club.leagueId,
+    nationality: c.ea.nation || "Unknown",
+    rating: c.rating,
+    rank: assignments.get(c.id) as PlayerRank,
+    eaId: c.ea.eaId,
+  }))
+
+  // 6. Optional: attach API-Football player ids.
+  if (LINK_IDS && !DRY_RUN) {
+    await linkPlayerIds(seed, clubs)
+  } else if (LINK_IDS) {
+    console.log("\n(--link-ids skipped under --dry-run: it costs API requests)")
+  }
+
+  console.log(`\n${requestsSpent} API-Football request(s) spent this run.`)
+
+  const report = {
+    seasonYear: SEASON_YEAR,
+    ratingsFile: path.relative(process.cwd(), ratingsAbs),
+    eaPlayersInFile: allEa.length,
+    eaPlayersInTopFive: eaInScope.length,
+    eligibleCandidates: candidates.length,
+    poolSize: pool.length,
+    classCounts: counts,
+    classRanges: ranges,
+    positionCounts,
+    clubsMatched: match.matched.size,
+    clubsTotal: apiClubs.length,
+    unmatchedApiClubs: match.unmatchedApi,
+    unmatchedEaClubs: match.unmatchedEa.filter((c) => c.players >= 5),
+    ambiguousClubs: match.ambiguous,
+    unmappedPositions: parseReport.unmappedPositions,
   }
 
   if (DRY_RUN) {
-    console.log("\nDry run — nothing written.")
+    fs.mkdirSync(path.dirname(REPORT_OUT), { recursive: true })
+    fs.writeFileSync(REPORT_OUT, JSON.stringify(report, null, 2))
+    console.log(`\nReport → ${path.relative(process.cwd(), REPORT_OUT)}`)
+    console.log("Dry run — no seed written.")
     return
   }
 
   fs.mkdirSync(OUT_DIR, { recursive: true })
+  fs.mkdirSync(path.dirname(REPORT_OUT), { recursive: true })
   fs.writeFileSync(CLUBS_OUT, JSON.stringify(clubs, null, 2))
-  fs.writeFileSync(PLAYERS_OUT, JSON.stringify(players, null, 2))
-  console.log(`\nWrote ${CLUBS_OUT}`)
-  console.log(`Wrote ${PLAYERS_OUT}`)
+  fs.writeFileSync(PLAYERS_OUT, JSON.stringify(seed, null, 2))
+  fs.writeFileSync(REPORT_OUT, JSON.stringify(report, null, 2))
+
+  console.log(`\nWrote ${path.relative(process.cwd(), CLUBS_OUT)}     ${clubs.length} clubs`)
+  console.log(`Wrote ${path.relative(process.cwd(), PLAYERS_OUT)}  ${seed.length} players`)
+  console.log(`Wrote ${path.relative(process.cwd(), REPORT_OUT)}`)
   console.log("\nNext: npm run seed:competitions — populates participating_clubs.")
 }
 
 main().catch((err) => {
-  console.error("\n" + String(err))
+  console.error("\n" + (err instanceof Error ? err.message : String(err)))
   process.exit(1)
 })

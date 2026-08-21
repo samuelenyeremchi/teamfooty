@@ -1,9 +1,11 @@
 import type { HardhatUserConfig } from "hardhat/config"
+import "@nomicfoundation/hardhat-viem"
+import "@nomicfoundation/hardhat-network-helpers"
 
-// We only use Hardhat for compilation (.sol → artifacts). The actual deploy
-// and post-deploy registration run through viem in scripts/, which is the
-// same stack the Next app uses on the server side — so behavior stays
-// identical between deploy-time and runtime.
+// Hardhat compiles the contracts and runs their tests. Deploys go
+// through viem in scripts/, the same stack the Next app uses
+// server-side, so behaviour is identical at deploy time and runtime —
+// and the tests use viem too, for the same reason.
 const config: HardhatUserConfig = {
   solidity: {
     version: "0.8.24",
@@ -24,6 +26,7 @@ const config: HardhatUserConfig = {
     sources: "./contracts",
     artifacts: "./artifacts",
     cache: "./cache",
+    tests: "./contracts/test",
   },
 }
 

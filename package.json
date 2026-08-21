@@ -18,7 +18,8 @@
     "seed:competitions": "tsx scripts/seed-competitions.ts",
     "seed:rounds": "tsx scripts/seed-competition-rounds.ts",
     "model:economy": "tsx scripts/model-economy.ts",
-    "fetch:eafc": "tsx scripts/fetch-eafc-ratings.ts"
+    "fetch:eafc": "tsx scripts/fetch-eafc-ratings.ts",
+    "test:contracts": "hardhat test"
   },
   "dependencies": {
     "@privy-io/react-auth": "^3.18.0",
@@ -42,18 +43,26 @@
     "zustand": "^5.0.12"
   },
   "devDependencies": {
+    "@nomicfoundation/hardhat-network-helpers": "^1.1.2",
+    "@nomicfoundation/hardhat-viem": "^2.1.5",
     "@openzeppelin/contracts": "5.0.2",
     "@tailwindcss/postcss": "^4",
+    "@types/chai": "^4.3.20",
+    "@types/chai-as-promised": "^7.1.8",
+    "@types/mocha": "^10.0.10",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/web-push": "^3.6.4",
     "@vitest/ui": "^4.1.5",
+    "chai": "^4.5.0",
+    "chai-as-promised": "^7.1.2",
     "cheerio": "^1.2.0",
     "dotenv": "^16.4.5",
     "eslint": "^9",
     "eslint-config-next": "16.2.2",
     "hardhat": "^2.22.17",
+    "mocha": "^11.8.0",
     "playwright": "^1.49.0",
     "tailwindcss": "^4",
     "ts-node": "^10.9.2",

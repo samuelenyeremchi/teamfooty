@@ -1,0 +1,4 @@
+{
+  "require": ["contracts/test/setup.ts"],
+  "timeout": 60000
+}

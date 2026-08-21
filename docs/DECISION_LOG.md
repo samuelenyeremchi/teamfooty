@@ -1424,3 +1424,91 @@ and the UCL deliberately isn't equalized. Carlo's has rounds; nothing
 maps a UCL fixture to one. That is the next gap.
 
 **REVERSAL COST:** high.
+
+---
+
+## 62. Launch is 1 September, and the date is a data decision
+
+The top-five leagues' summer transfer window shuts at the end of August.
+Launching after it means the pool is settled: nobody buys a card on the
+30th for a player who signs elsewhere on the 31st, and the roster
+refresh against final squads happens once rather than daily.
+
+**That refresh needed building.** A plain re-run of the ingest rebuilds
+the pool and re-classes everyone — fine before launch, destructive
+after. A card's class is baked into an on-chain supply cap the contract
+refuses to re-register, so a player moving Elite → First Team leaves the
+database and the chain permanently disagreeing about how many of that
+card can exist.
+
+`--refresh` keeps every returning player's class and quotas only the
+newcomers. Counts drift uneven after a few windows; that is the right
+trade, because uneven classes drain at slightly different rates and a
+reclassified minted card is unfixable.
+
+It reports who LEFT rather than acting. A player who dropped out of the
+top five still has owned, tradable cards, and deciding their fate —
+leave them, stop them scoring, offer a burn — is a product call, not
+something an ingest should make quietly.
+
+**REVERSAL COST:** low.
+
+---
+
+## 63. The front end was still describing a World Cup
+
+A full audit of every user-facing surface against the rebuild. The
+findings sorted into four kinds, and one of them was serious.
+
+**Copy a regulated user was entitled to rely on.** The regional banner
+told users in Germany, the UK and three US states that "TeamFooty is
+free-to-play and awards no cash prizes during WC 2026." Packs cost USDG,
+pools pay USDG, there is no WC 2026. A stale disclaimer is worse than
+none. It now describes the model plainly and makes no claim about how
+any jurisdiction classifies it — describing the product is something
+that file can do; deciding whether it is a lottery in Lower Saxony is
+not.
+
+**Play money presented as real.** /cards rendered `users.balance` — the
+faucet-funded ledger from the pre-USDG design — labelled "Cash / USDG
+balance". The permanently-disabled Deposit and Withdraw buttons under it
+were the tell nobody read. It reads the wallet now.
+
+**A knockout bracket spliced into a league season.** `matchdayLabel`
+mapped 4→R32, 5→R16, 6→QF, 7→SF, 8→F. Against gameweek numbers, every
+player profile rendered `MD1 MD2 MD3 R32 R16 QF SF F MD9 MD10…`. Three
+copies of it.
+
+**The card was about the wrong team.** `getNationGradient` drove the
+plate, the stripes and the wordmark, and the wordmark printed the
+COUNTRY as the card's team label — Spain's red behind a Bayern
+midfielder.
+
+The replacement is **class, not club**, and that is the interesting
+call. Club colours need 96 hand-picked pairs that stay legible under a
+dark scrim and change with the kit deal — and a card coloured by club
+says nothing about what it is worth, which is what a collection view
+needs at a glance. Class already carries that and the palette exists.
+A shelf of cards now reads as a distribution rather than a flag parade.
+
+The club is on the card, in the wordmark, where a team name belongs.
+`Player.club` had existed and been referenced in exactly one place in
+the entire front end; it is now the identity line everywhere, and
+searchable — typing "Arsenal" previously returned nothing.
+
+**Two real bugs fell out of it:**
+
+The lock banner approximated a round's end as firstKickoff + 28h, sized
+for "a WC group day's spread". A club gameweek runs Friday to Monday, so
+the banner reappeared on the Saturday counting down to the next
+gameweek's lock while matches were still being played.
+
+The injuries cron queried `league=1` — the World Cup. Every response was
+empty, so every player looked fit.
+
+**And one cost problem.** The scoring sweep is one request per league,
+six a run at hourly cadence: 144/day against a 100/day free-tier cap,
+spent mostly on days nobody played. It now reads the calendar first, for
+free, and sweeps only leagues with a finished unscored fixture.
+
+**REVERSAL COST:** low per item, high in aggregate.

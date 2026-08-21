@@ -41,6 +41,7 @@ Verified after each change: `tsc --noEmit` clean, `eslint` 0 errors,
 | **Fixtures** | Rebuilt on the gameweek calendar. `/api/fixtures` replaces `/api/tournament` |
 | **Onboarding** | Leads with funding; live balance completes the step when USDG lands |
 | **Practice engine** | Deleted, along with the bots and the WC preview harness. Migration 078 |
+| **Front end** | Swept against the rebuild: club identity, USDG prices, gameweek labels, honest regional copy |
 | **Roster wiring** | `players-s2627.json` IS `ALL_PLAYERS`. Every player carries clubId, flag, stats and role |
 | **Live scoring** | Club fixtures → gameweeks. Players matched by club, not nationality |
 
@@ -79,11 +80,15 @@ taken.
   up when the draw is published — it is roughly a parallel
   `season_continental_fixtures` table plus a branch in the scoring
   pipeline.
-- Private league UI
+- Private league UI. The API exists (`/api/leagues`) with no surface.
 - Solidity test suite — the contracts are compile-checked and reasoned
   about, **not tested**
 - Card face design pass. Removing the rating left the headline slot
   empty on most cards; it wants a designer, not a default.
+- **RoundPeek on /team is built and unreachable.** Its data provider
+  came from `/dev/preview`; no round-detail endpoint replaced it.
+- **The lock banner reads Pep's rounds only.** A user whose next lock
+  is a UCL round sees the domestic countdown. Waits on the draw.
 - Nothing gates the app on `LAUNCH_AT`.
 
 ---

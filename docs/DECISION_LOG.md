@@ -917,3 +917,51 @@ first feedback is an error partway through a script against a live
 database. Anything that shortens that loop is worth more than it costs.
 
 **REVERSAL COST:** n/a — bug fix.
+
+## 51. Cron jobs: cut from 6 to 4, and moved entirely off Vercel
+
+**Symptom:** Vercel deploys failing — too many cron jobs.
+
+**Root cause, worse than the limit:** the same five crons were declared
+**twice** — in `vercel.json` and again as GitHub Actions workflows. The
+Actions were added because Vercel's Hobby plan caps crons at two and
+only runs them once per day. Nobody removed the `vercel.json` block, so
+anything that did run fired twice.
+
+**Cut entirely:**
+
+- **`practice-tournament`** — drives the 9-matchday WC practice
+  tournament. WC-era machinery; nothing in a club season has that shape.
+- **`fbref-sync`** — backfills FBref-only advanced stats
+  (`chances_created`, `big_chances_*`, `errors_leading_to_goal`,
+  `clearances`, `goals_in_box`, `freekick_goals`).
+
+  Checked every active scorer before cutting: Cristiano's reads
+  goals/penaltyGoals, Lionel's assists/keyPasses, Ngolo's
+  tackles/interceptions/blocks, Thibaut's saves/penSaves/cleanSheet,
+  and the lineup scorer explicitly dropped the Opta-only fields.
+  **Not one active scorer touches a field this cron fetches.** The one
+  comp that needed them — Luka's Lenses — was retired for exactly that
+  reason. Took `fbref-scraper.ts` and `build-fbref-fixture-map.ts` with
+  it; the cron was their only consumer.
+
+**Kept (4), all on GitHub Actions:**
+
+| Cron | Cadence | Why |
+|---|---|---|
+| `scoring` | hourly | The game does not work without it |
+| `round-lock-reminders` | 15 min | Per-round locks are the retention loop |
+| `player-status` | 6h | Injuries/suspensions — matters more in a rotation-heavy club season than in a tournament |
+| `upcoming-matches` | hourly | Kickoff notifications. The most droppable of the four if you want to trim further |
+
+**`vercel.json` crons is now an empty array**, not deleted — an explicit
+empty list documents that scheduling lives elsewhere, where a missing
+key would just look like an oversight.
+
+**⚠ Caught while doing this:** `/api/scoring` was in `vercel.json` and
+had **no** Actions workflow. Emptying that array without noticing would
+have silently stopped all scoring — the failure would have shown up as
+"leaderboards never update", days later. Added `scoring-cron.yml`.
+
+**REVERSAL COST:** low for the config. The deleted crons are in git
+history.

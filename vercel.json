@@ -1,28 +1,4 @@
 {
-  "crons": [
-    {
-      "path": "/api/scoring",
-      "schedule": "0 0 * * *"
-    },
-    {
-      "path": "/api/cron/upcoming-matches",
-      "schedule": "0 * * * *"
-    },
-    {
-      "path": "/api/cron/round-lock-reminders",
-      "schedule": "*/15 * * * *"
-    },
-    {
-      "path": "/api/cron/fbref-sync",
-      "schedule": "*/30 * * * *"
-    },
-    {
-      "path": "/api/cron/practice-tournament",
-      "schedule": "*/30 * * * *"
-    },
-    {
-      "path": "/api/cron/player-status",
-      "schedule": "0 */6 * * *"
-    }
-  ]
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": []
 }

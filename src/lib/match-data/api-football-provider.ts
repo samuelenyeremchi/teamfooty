@@ -2,10 +2,10 @@
 // integration (https://www.api-football.com/documentation-v3).
 //
 // Endpoints used:
-//   GET /fixtures?league=1&season=2026&status=FT
-//     → finished WC fixtures + score + matchday round string
-//   GET /fixtures?league=1&season=2026&live=all
-//     → currently-live WC fixtures for the /api/tournament/live route
+//   GET /fixtures?league={id}&season=2026&status=FT&from=&to=
+//     → finished fixtures in one league, bounded by date
+//   GET /fixtures?league={id}&season=2026&live=all
+//     → currently-live fixtures for the fixtures page
 //   GET /fixtures?id={id}
 //     → single fixture detail with events + players + lineups +
 //       statistics ALL embedded inline. One quota hit per fixture
@@ -27,17 +27,25 @@
 //     throughBalls, goalsInBox / goalsOutsideBox, freekickGoals,
 //     goalLineClearances
 //
-// Player matching: API-Football identifies players by their own
-// numeric `player.id`. To map back to our seed we need the WC seed
-// to include `apiFootballId` per player. Without that mapping (which
-// runs as a one-time pre-WC script), name-based matching falls back
-// — see resolveApiPlayer().
+// Player matching: API-Football identifies players by its own numeric
+// `player.id`. Our seed carries one only after
+// `ingest:rosters --link-ids` has run, so the fallback is a normalised
+// name match SCOPED TO THE CLUB — see resolveApiPlayer(). Scoping is
+// what makes the fallback safe: two players called Silva in the same
+// league is routine, two at the same club is not.
 
 import "server-only"
 import { logger } from "../logger"
 import { fetchWithTimeout } from "../http"
 import type { RawMatchStats } from "../scoring"
 import { ALL_PLAYERS } from "@/data/players"
+import { LEAGUES, UCL, SEASON_YEAR } from "@/data/leagues"
+import {
+  buildPlayerLookups,
+  resolveApiPlayer,
+  matchdayFromRound,
+  type PlayerLookupIndex,
+} from "./player-matching"
 import {
   type MatchDataProvider,
   type FixtureSummary,
@@ -47,18 +55,37 @@ import {
 } from "./provider"
 
 const API_BASE = "https://v3.football.api-sports.io"
-const WC_LEAGUE_ID = 1                        // API-Football's WC entity id (stable across editions)
-const WC_SEASON = 2026
+
+/** Every competition we score: the five domestic leagues plus the UCL. */
+const SCORED_LEAGUE_IDS = [...LEAGUES.map((l) => l.id), UCL.id]
+
+/**
+ * How far back `getCompletedFixtures` looks by default.
+ *
+ * A season is ~1,800 fixtures and the pipeline skips everything it has
+ * already scored — but it still has to fetch the list, and on a metered
+ * API that is the expensive half. Ten days covers a gameweek plus a
+ * missed cron run or two; a longer backfill passes `sinceDaysAgo`.
+ */
+const DEFAULT_WINDOW_DAYS = 10
+
+/** The roster index, built once per process. `buildPlayerLookups` is
+ *  pure and takes its roster as an argument; this is just the cache. */
+let indexMemo: PlayerLookupIndex | null = null
+function getIndex(): PlayerLookupIndex {
+  if (!indexMemo) indexMemo = buildPlayerLookups(ALL_PLAYERS)
+  return indexMemo
+}
 
 // Narrow API response types — only what we actually consume.
 
 interface FixturesResponse { response: ApiFixture[] }
 interface ApiFixture {
   fixture: { id: number; date: string; status: { short: string; elapsed: number | null } }
-  league: { round: string }
+  league: { id: number; round: string }
   teams: {
-    home: { id: number; code?: string | null }
-    away: { id: number; code?: string | null }
+    home: { id: number; name?: string; code?: string | null }
+    away: { id: number; name?: string; code?: string | null }
   }
   goals: { home: number | null; away: number | null }
   score: { fulltime: { home: number | null; away: number | null } }
@@ -106,34 +133,6 @@ interface FixtureDetailResponse {
     events: ApiFixtureEvent[]
     players: ApiFixturePlayersTeam[]
   }>
-}
-
-// Round → matchday mapping
-
-function roundToMatchday(round: string): number {
-  const r = round.toLowerCase()
-  if (r.includes("group stage - 1")) return 1
-  if (r.includes("group stage - 2")) return 2
-  if (r.includes("group stage - 3")) return 3
-  if (r.includes("round of 32")) return 4
-  if (r.includes("round of 16")) return 5
-  if (r.includes("quarter")) return 6
-  if (r.includes("semi")) return 7
-  if (r.includes("3rd place") || r.includes("third place")) return 8
-  if (r.includes("final")) return 8
-  return 0
-}
-
-function roundToStage(round: string): string {
-  const r = round.toLowerCase()
-  if (r.includes("group")) return "GROUP_STAGE"
-  if (r.includes("round of 32")) return "LAST_32"
-  if (r.includes("round of 16")) return "LAST_16"
-  if (r.includes("quarter")) return "QUARTER_FINALS"
-  if (r.includes("semi")) return "SEMI_FINALS"
-  if (r.includes("3rd") || r.includes("third")) return "THIRD_PLACE"
-  if (r.includes("final")) return "FINAL"
-  return "GROUP_STAGE"
 }
 
 /** Map api-football's fixture.status.short → our 3 live-relevant
@@ -196,41 +195,70 @@ export class ApiFootballProvider implements MatchDataProvider {
     return (await res.json()) as T
   }
 
-  async getCompletedFixtures(): Promise<FixtureSummary[]> {
-    const data = await this.fetchPath<FixturesResponse>(
-      `/fixtures?league=${WC_LEAGUE_ID}&season=${WC_SEASON}&status=FT`,
-    )
+  /**
+   * Finished fixtures in the scored competitions, bounded by date.
+   *
+   * One request per league, so six for a full sweep. The date bound is
+   * what keeps this affordable: without it every run re-fetches the
+   * whole season to discover the handful of fixtures played since the
+   * last one.
+   *
+   * A league that fails is logged and skipped rather than failing the
+   * sweep — one league's outage should not stop the other four
+   * scoring.
+   */
+  async getCompletedFixtures({
+    sinceDaysAgo = DEFAULT_WINDOW_DAYS,
+  }: { sinceDaysAgo?: number } = {}): Promise<FixtureSummary[]> {
+    const now = Date.now()
+    const from = new Date(now - sinceDaysAgo * 86_400_000).toISOString().slice(0, 10)
+    // Tomorrow, not today: API-Football's date filter is inclusive on
+    // the fixture's own local date, and a late kickoff can be filed on
+    // the following day.
+    const to = new Date(now + 86_400_000).toISOString().slice(0, 10)
+
     const out: FixtureSummary[] = []
-    for (const f of data.response) {
-      const matchday = roundToMatchday(f.league.round)
-      if (matchday === 0) {
-        logger.warn("[api-football] unmapped round", { round: f.league.round, fixtureId: f.fixture.id })
-        continue
+
+    for (const leagueId of SCORED_LEAGUE_IDS) {
+      try {
+        const data = await this.fetchPath<FixturesResponse>(
+          `/fixtures?league=${leagueId}&season=${SEASON_YEAR}&status=FT&from=${from}&to=${to}`,
+        )
+        for (const f of data.response) {
+          out.push({
+            id: String(f.fixture.id),
+            leagueId: f.league.id,
+            matchday: matchdayFromRound(f.league.round),
+            homeTeamId: f.teams.home.id,
+            awayTeamId: f.teams.away.id,
+            homeTeamName: f.teams.home.name ?? "",
+            awayTeamName: f.teams.away.name ?? "",
+            homeScore: f.goals.home ?? f.score.fulltime.home ?? 0,
+            awayScore: f.goals.away ?? f.score.fulltime.away ?? 0,
+            completedAt: f.fixture.date,
+          })
+        }
+      } catch (err) {
+        logger.warn("[api-football] completed-fixture fetch failed for one league", {
+          leagueId,
+          error: err instanceof Error ? err.message : String(err),
+        })
       }
-      out.push({
-        id: String(f.fixture.id),
-        stage: roundToStage(f.league.round),
-        matchday,
-        homeTeamCode: f.teams.home.code || "",
-        awayTeamCode: f.teams.away.code || "",
-        homeScore: f.goals.home ?? f.score.fulltime.home ?? 0,
-        awayScore: f.goals.away ?? f.score.fulltime.away ?? 0,
-        completedAt: f.fixture.date,
-      })
     }
+
     return out
   }
 
+  /**
+   * Currently in-play fixtures across the scored competitions.
+   *
+   * `live=all` is API-Football's in-play filter; the ids scope it to
+   * our leagues. One request covers all six, unlike the completed
+   * sweep — the live endpoint accepts a league list.
+   */
   async getLiveFixtures(): Promise<LiveFixtureUpdate[]> {
-    // `live=all` is api-football's filter for currently in-play matches.
-    // Combining with league + season scopes it to WC '26. Returns 1H,
-    // 2H, HT, ET, BT, P statuses among others — we only surface live /
-    // ht to the client; anything else (incl. just-finished FT that
-    // hasn't dropped off the live feed yet) is mapped to "ft" so the
-    // UI can flip the row to the final-score template without waiting
-    // for the next base-bundle fetch.
     const data = await this.fetchPath<FixturesResponse>(
-      `/fixtures?league=${WC_LEAGUE_ID}&season=${WC_SEASON}&live=all`,
+      `/fixtures?league=${SCORED_LEAGUE_IDS.join("-")}&season=${SEASON_YEAR}&live=all`,
     )
     const out: LiveFixtureUpdate[] = []
     for (const f of data.response) {
@@ -242,8 +270,8 @@ export class ApiFootballProvider implements MatchDataProvider {
         minute: status === "live" ? f.fixture.status.elapsed ?? 0 : null,
         homeScore: f.goals.home ?? 0,
         awayScore: f.goals.away ?? 0,
-        homeTeamCode: f.teams.home.code || "",
-        awayTeamCode: f.teams.away.code || "",
+        homeTeamId: f.teams.home.id,
+        awayTeamId: f.teams.away.id,
       })
     }
     return out
@@ -281,15 +309,35 @@ export class ApiFootballProvider implements MatchDataProvider {
     const results: PlayerMatchStatsResult[] = []
     const ratingByPlayerId = new Map<string, number>()
 
+    const index = getIndex()
+
+    // The fixture's two clubs. Everything else is rejected.
+    const allowedClubs = new Set([String(fixture.homeTeamId), String(fixture.awayTeamId)])
+    // Only players the caller asked about — the pipeline passes the
+    // ones actually on somebody's squad, so a 30-man matchday squad
+    // doesn't cost 30 rows nobody reads.
+    const wanted = new Set(players.map((p) => p.playerId))
+
     for (const teamBlock of block.players) {
       for (const apiPlayer of teamBlock.players) {
-        const matched = resolveApiPlayer(apiPlayer.player.id, apiPlayer.player.name, players)
+        const matched = resolveApiPlayer(
+          apiPlayer.player.id,
+          apiPlayer.player.name,
+          teamBlock.team.id,
+          allowedClubs,
+          index,
+        )
         if (!matched) continue
+        if (wanted.size > 0 && !wanted.has(matched.playerId)) continue
         const stat = apiPlayer.statistics[0]
         if (!stat) continue
 
         const minutes = stat.games.minutes ?? 0
-        const isHome = matched.teamCode === fixture.homeTeamCode
+        // Which side the player is on decides clean sheets and goals
+        // conceded. Taken from the roster's club id rather than from
+        // the response's team block, so a player listed under the
+        // wrong side upstream doesn't quietly earn a clean sheet.
+        const isHome = matched.clubId === String(fixture.homeTeamId)
         const teamConceded = isHome ? fixture.awayScore : fixture.homeScore
         const eventAcc = eventsByApiId.get(apiPlayer.player.id) ?? { penaltyGoals: 0, ownGoals: 0 }
         const rating = Number(stat.games.rating) || 0
@@ -377,52 +425,4 @@ export class ApiFootballProvider implements MatchDataProvider {
 // playerId + position + teamCode) so the caller can attach raw
 // stats without re-fetching the seed.
 
-function normalizeName(s: string): string {
-  return s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[.\-']/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase()
-}
 
-let idMapMemo: Map<number, PlayerLookup> | null = null
-let nameMapMemo: Map<string, PlayerLookup> | null = null
-
-function buildLookups() {
-  const byId = new Map<number, PlayerLookup>()
-  const byName = new Map<string, PlayerLookup>()
-  for (const p of ALL_PLAYERS) {
-    const lookup: PlayerLookup = {
-      playerId: p.id,
-      position: p.position,
-      teamCode: p.nationalityCode,
-    }
-    if (p.apiFootballId) byId.set(p.apiFootballId, lookup)
-    byName.set(normalizeName(p.name), lookup)
-    if (p.shortName) byName.set(normalizeName(p.shortName), lookup)
-  }
-  idMapMemo = byId
-  nameMapMemo = byName
-}
-
-function resolveApiPlayer(
-  apiId: number,
-  apiName: string,
-  players: PlayerLookup[],
-): PlayerLookup | null {
-  if (!idMapMemo || !nameMapMemo) buildLookups()
-  // Restrict to the players the caller cares about (the fixture's
-  // squads), so we don't accidentally match a same-named player on
-  // another team. The caller passes the relevant subset.
-  const allowedIds = new Set(players.map((p) => p.playerId))
-
-  const byId = idMapMemo!.get(apiId)
-  if (byId && allowedIds.has(byId.playerId)) return byId
-
-  const byName = nameMapMemo!.get(normalizeName(apiName))
-  if (byName && allowedIds.has(byName.playerId)) return byName
-
-  return null
-}

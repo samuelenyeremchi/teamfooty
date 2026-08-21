@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
   try {
     // Run cleanup alongside scoring
     const [result, cleanup] = await Promise.all([
-      processNewMatches(false),
+      processNewMatches(),
       cleanupExpiredOffers(),
     ])
     return NextResponse.json({ success: true, mode: "live", ...result, cleanup, timestamp: new Date().toISOString() })
@@ -57,11 +57,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
-  const useMock = req.nextUrl.searchParams.get("mock") === "true"
-
+  // The ?mock=true path is gone with the simulated World Cup it
+  // generated. There is nothing to simulate: the season's fixtures are
+  // real and already in the calendar.
   try {
-    const result = await processNewMatches(useMock)
-    return NextResponse.json({ success: true, mode: useMock ? "mock" : "live", ...result, timestamp: new Date().toISOString() })
+    const result = await processNewMatches()
+    return NextResponse.json({ success: true, mode: "live", ...result, timestamp: new Date().toISOString() })
   } catch (err) {
     return errorResponse(err, "Scoring pipeline error")
   }

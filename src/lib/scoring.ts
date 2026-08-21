@@ -175,18 +175,10 @@ const SQUAD_STRENGTH_SCALE =
         + CLASS_POINTS["world-class"] * 0.5
         + 3 * CLASS_POINTS["world-class"] * 0.3)
 
-// Canonical tournament stage derived from a matchday integer.
-// Group stage matchdays are 1–3; knockout matchdays 4–9 (R32, R16,
-// QF, SF, 3rd-place playoff, Final). The 9-matchday model accommodates
-// the practice tournament's 3rd-place fixture; the real WC will also
-// run a 3rd-place playoff so the same range applies for both.
-// Anything outside that range is rejected rather than silently bucketed.
-type TournamentStage = "group" | "knockout" | "unknown"
-
-export function classifyMatchday(matchday: number): TournamentStage {
-  if (!Number.isFinite(matchday)) return "unknown"
-  if (matchday >= 1 && matchday <= 3) return "group"
-  if (matchday >= 4 && matchday <= 9) return "knockout"
-  return "unknown"
-}
+// `classifyMatchday` used to live here: matchdays 1-3 were the group
+// stage, 4-9 the knockouts, anything else "unknown". It is gone. A
+// club-season round is a gameweek, and gameweek 12 is not a quarter
+// final — the mapping silently discarded every point earned after
+// gameweek 9. Where a stage genuinely matters (Carlo's two-phase
+// weighting) it is read from competition_rounds.stage, which knows.
 

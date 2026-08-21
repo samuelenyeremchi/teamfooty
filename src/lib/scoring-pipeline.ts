@@ -1,169 +1,182 @@
-// Scoring Pipeline
-// Orchestrates: match-data provider → Scoring Engine → Supabase → Leaderboard
-// Can run in two modes:
-// 1. LIVE: Fetches real match data via the configured provider (api-football
-//         if paid key is set, otherwise free football-data.org)
-// 2. MOCK: Uses mock tournament data for testing
+// Scoring pipeline.
+//
+// match-data provider → scoring engine → Supabase → leaderboards.
+//
+// ── What changed, and why it had to ──
+//
+// This used to score a World Cup. It matched players to teams by
+// comparing `player.nationalityCode` against football-data.org's
+// three-letter team codes, and it derived a round from a bracket:
+// matchday 5 meant the round of 16.
+//
+// Neither survives a club season. Players belong to clubs, not
+// nations — half a Premier League squad is not English — and a round
+// is a GAMEWEEK, which cannot be derived from a fixture at all. Which
+// gameweek a fixture scores into depends on what the other four
+// leagues were doing that week (see src/lib/gameweeks.ts), so it is
+// looked up in `season_gameweek_fixtures` rather than computed.
+//
+// ── The consequence worth stating plainly ──
+//
+// A finished fixture with no gameweek scores NOWHERE, and that is
+// correct rather than a gap. It means the fixture fell in a week the
+// five leagues didn't align, which the competition deliberately sits
+// out. The pipeline counts those and says so; treating them as an
+// error would invite a "fix" that scores a lopsided round.
 
 import { ALL_PLAYERS } from "@/data/players"
-import { calculateMatchPoints, applyCaptainMultiplier, calculateWeightedScore, classifyMatchday } from "./scoring"
-import {
-  getFinishedMatches,
-  buildMatchStatsFromBasicData,
-  stageToMatchday,
-  getMatchEvents,
-  tallyPlayerEvents,
-} from "./football-data"
+import { calculateMatchPoints, applyCaptainMultiplier } from "./scoring"
 import { getMatchDataProvider } from "./match-data"
-import { generateMockTournament } from "./mock-tournament"
+import type { FixtureSummary, PlayerLookup } from "./match-data/provider"
+import { loadFixtureGameweekMap } from "./gameweek-lookup"
 import { getServiceClient } from "./supabase-server"
 import { logger } from "./logger"
 import { recomputeCompetitionScoresForMatchday } from "./competition-scoring"
 
-// Set of TLAs we've already warned about, so a single mismatch doesn't
-// spam the log on every cron tick.
-const WARNED_TLA_MISMATCHES = new Set<string>()
 
 // Get DB client — scoring runs server-side via API route
 function getDB() { return getServiceClient() }
 
 // MAIN: Process new matches (live or mock)
 
-export async function processNewMatches(useMock = false): Promise<{ matchesScored: number; playersScored: number; failedRows: number }> {
+export interface ScoringResult {
+  matchesScored: number
+  playersScored: number
+  failedRows: number
+  /** Finished fixtures that belong to no gameweek. Expected, not an
+   *  error — see the note at the top of this file. */
+  fixturesOutsideGameweeks?: number
+}
+
+export async function processNewMatches(): Promise<ScoringResult> {
   if (!getDB()) {
     return { matchesScored: 0, playersScored: 0, failedRows: 0 }
   }
 
-  if (useMock) {
-    return processMockTournament()
-  }
-
-  // Pick whichever match-data provider is configured. Returns null if
-  // neither API-Football nor football-data is set up — in which case
-  // scoring is a no-op (rather than a hard fail).
   const provider = getMatchDataProvider()
   if (!provider) {
     logger.info("Scoring: no match-data provider configured, skipping")
     return { matchesScored: 0, playersScored: 0, failedRows: 0 }
   }
 
-  // For this sprint the live pipeline still calls football-data helpers
-  // directly inside the loop. Full provider-based implementation activates
-  // when the paid API lands — swap happens in processLiveMatches, no
-  // caller-side changes needed.
-  logger.info("Scoring: running live pipeline", { provider: provider.name })
   return processLiveMatches()
 }
 
 // LIVE: Process real matches from football-data.org
 
-async function processLiveMatches(): Promise<{ matchesScored: number; playersScored: number; failedRows: number }> {
-  if (!getDB()) return { matchesScored: 0, playersScored: 0, failedRows: 0 }
+/**
+ * Score every finished fixture we haven't already.
+ *
+ * Shape of a pass:
+ *   1. load the fixture → gameweek map (one query, whole season)
+ *   2. ask the provider for recently finished fixtures
+ *   3. drop the ones already in match_scores, and the ones outside
+ *      any gameweek
+ *   4. for each survivor, fetch per-player stats and write them
+ *   5. recompute competition_scores once per touched gameweek
+ *
+ * Step 3 is where the quota is saved: per-fixture stats are one
+ * request each, so not asking for a fixture already scored is the
+ * difference between a pass costing six requests and costing sixty.
+ */
+async function processLiveMatches(): Promise<ScoringResult> {
+  const db = getDB()
+  if (!db) return { matchesScored: 0, playersScored: 0, failedRows: 0 }
 
-  const matches = await getFinishedMatches()
+  const provider = getMatchDataProvider()
+  if (!provider) return { matchesScored: 0, playersScored: 0, failedRows: 0 }
+
+  // Which gameweek each fixture scores into. Loaded whole: it is at
+  // most ~1,800 rows for a season, and a per-fixture query would be a
+  // round trip for something that never changes mid-pass.
+  const gameweekByFixture = await loadFixtureGameweekMap()
+  if (gameweekByFixture.size === 0) {
+    logger.warn("Scoring: no gameweek calendar — run `npm run seed:rounds`", {
+      hint: "Without it no fixture resolves to a round, so nothing can score.",
+    })
+    return { matchesScored: 0, playersScored: 0, failedRows: 0 }
+  }
+
+  const fixtures = await provider.getCompletedFixtures()
+  if (fixtures.length === 0) return { matchesScored: 0, playersScored: 0, failedRows: 0 }
+
+  // Everything already scored, in one query rather than one per
+  // fixture. On a busy gameweek that is fifty round trips saved.
+  const { data: scoredRows } = await db
+    .from("match_scores")
+    .select("match_id")
+    .in("match_id", fixtures.map((f) => f.id))
+  const alreadyScored = new Set((scoredRows ?? []).map((r) => String(r.match_id)))
+
+  // Our players, indexed by club. A fixture between two clubs we hold
+  // no players for is skipped before it costs a request.
+  const playersByClub = new Map<string, PlayerLookup[]>()
+  for (const p of ALL_PLAYERS) {
+    if (!p.clubId) continue
+    const list = playersByClub.get(p.clubId)
+    const lookup: PlayerLookup = {
+      playerId: p.id,
+      position: p.position,
+      clubId: p.clubId,
+      apiFootballId: p.apiFootballId,
+      name: p.name,
+    }
+    if (list) list.push(lookup)
+    else playersByClub.set(p.clubId, [lookup])
+  }
+
   let matchesScored = 0
   let playersScored = 0
   let failedRows = 0
-  // Track unique matchdays touched in this pass so we can recompute
-  // competition_scores once per matchday rather than once per fixture.
-  const touchedMatchdays = new Set<number>()
+  let fixturesOutsideGameweeks = 0
+  const touchedGameweeks = new Set<number>()
 
-  for (const match of matches) {
-    const matchId = match.id.toString()
+  for (const fixture of fixtures) {
+    if (alreadyScored.has(fixture.id)) continue
 
-    // Check if already scored
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: existing } = await (getDB()!.from("match_scores") as any)
-      .select("id")
-      .eq("match_id", matchId)
-      .limit(1)
-
-    if (existing && existing.length > 0) continue
-
-    const matchday = stageToMatchday(match.stage, match.matchday)
-    const homeGoals = match.score.fullTime.home || 0
-    const awayGoals = match.score.fullTime.away || 0
-
-    const homeTla = match.homeTeam.tla
-    const awayTla = match.awayTeam.tla
-
-    // Find our players that match these teams. If both sides come up empty,
-    // it's almost certainly a TLA-vs-nationalityCode mismatch — log once
-    // per offending TLA so the operator notices.
-    const homePlayers = ALL_PLAYERS.filter((p) => p.nationalityCode === homeTla).slice(0, 11)
-    const awayPlayers = ALL_PLAYERS.filter((p) => p.nationalityCode === awayTla).slice(0, 11)
-
-    if (homePlayers.length === 0 && !WARNED_TLA_MISMATCHES.has(homeTla)) {
-      WARNED_TLA_MISMATCHES.add(homeTla)
-      logger.warn("Scoring: no players match TLA — likely nationalityCode mismatch", {
-        tla: homeTla,
-        teamName: match.homeTeam.name,
-        hint: "Verify ALL_PLAYERS nationalityCode values match football-data.org TLAs",
-      })
-    }
-    if (awayPlayers.length === 0 && !WARNED_TLA_MISMATCHES.has(awayTla)) {
-      WARNED_TLA_MISMATCHES.add(awayTla)
-      logger.warn("Scoring: no players match TLA — likely nationalityCode mismatch", {
-        tla: awayTla,
-        teamName: match.awayTeam.name,
-        hint: "Verify ALL_PLAYERS nationalityCode values match football-data.org TLAs",
-      })
+    const gameweek = gameweekByFixture.get(Number(fixture.id))
+    if (gameweek === undefined) {
+      // Not an error. Either a cup tie, or a league fixture in a week
+      // equalization skipped. Both score nowhere by design.
+      fixturesOutsideGameweeks += 1
+      continue
     }
 
-    // Pull real per-event data: goals, assists, own goals, cards. One extra
-    // API call per match against /matches/{id}. Worth it — without this
-    // every player would score 0 goals / 0 assists, which is useless. If
-    // the call fails (rate limit, transient), fall back to zeros.
-    const events = await getMatchEvents(match.id)
+    const squad = [
+      ...(playersByClub.get(String(fixture.homeTeamId)) ?? []),
+      ...(playersByClub.get(String(fixture.awayTeamId)) ?? []),
+    ]
+    if (squad.length === 0) continue
 
-    // Score home players with real per-player tallies.
-    for (const player of homePlayers) {
-      const tally = events
-        ? tallyPlayerEvents(player.name, events)
-        : { goals: 0, assists: 0, ownGoals: 0, yellowCards: 0, redCards: 0 }
-      const stats = buildMatchStatsFromBasicData(
-        player.id, matchId, player.position, 90,
-        tally.goals, tally.assists, tally.yellowCards, tally.redCards,
-        awayGoals,
-      )
-      stats.ownGoals = tally.ownGoals
-      const points = calculateMatchPoints(stats)
-      await insertMatchScore(matchId, player.id, matchday, stats, points, awayTla, match.awayTeam.name)
-        .then((ok) => { if (ok) playersScored++; else failedRows++ })
-      await updateLedgerForMatch(player.id, matchId, points, stats.manOfTheMatch, stats.minutesPlayed, awayTla, matchday)
+    const written = await scoreFixture(fixture, squad, gameweek)
+    playersScored += written.scored
+    failedRows += written.failed
+
+    // A fixture with no matched players still counts as visited — it
+    // cost a request, and re-fetching it every pass forever would be
+    // the expensive kind of no-op. `scoreFixture` writes nothing in
+    // that case, so `alreadyScored` won't catch it next time; the
+    // date window is what eventually does.
+    if (written.scored > 0) {
+      matchesScored += 1
+      touchedGameweeks.add(gameweek)
     }
+  }
 
-    // Score away players.
-    for (const player of awayPlayers) {
-      const tally = events
-        ? tallyPlayerEvents(player.name, events)
-        : { goals: 0, assists: 0, ownGoals: 0, yellowCards: 0, redCards: 0 }
-      const stats = buildMatchStatsFromBasicData(
-        player.id, matchId, player.position, 90,
-        tally.goals, tally.assists, tally.yellowCards, tally.redCards,
-        homeGoals,
-      )
-      stats.ownGoals = tally.ownGoals
-      const points = calculateMatchPoints(stats)
-      await insertMatchScore(matchId, player.id, matchday, stats, points, homeTla, match.homeTeam.name)
-        .then((ok) => { if (ok) playersScored++; else failedRows++ })
-      await updateLedgerForMatch(player.id, matchId, points, stats.manOfTheMatch, stats.minutesPlayed, homeTla, matchday)
-    }
-
-    matchesScored++
-    touchedMatchdays.add(matchday)
+  if (fixturesOutsideGameweeks > 0) {
+    logger.info("Scoring: fixtures outside any gameweek", {
+      count: fixturesOutsideGameweeks,
+      note: "Cup ties, or league fixtures in a week the five leagues didn't align.",
+    })
   }
 
   if (matchesScored > 0) {
     await updateAllUserScores()
-    // Recompute per-comp leaderboard scores for every matchday touched
-    // in this pass. Idempotent — safe even if a matchday is re-scored.
-    // Errors are logged but don't fail the pipeline.
-    for (const md of touchedMatchdays) {
-      const result = await recomputeCompetitionScoresForMatchday(md)
+    for (const gw of touchedGameweeks) {
+      const result = await recomputeCompetitionScoresForMatchday(gw)
       if (result.errors.length > 0) {
         logger.warn("Scoring: competition_scores recompute had errors", {
-          matchday: md,
+          gameweek: gw,
           rowsWritten: result.rowsWritten,
           errors: result.errors,
         })
@@ -171,74 +184,86 @@ async function processLiveMatches(): Promise<{ matchesScored: number; playersSco
     }
   }
 
-  return { matchesScored, playersScored, failedRows }
+  logger.info("Scoring: pass complete", {
+    provider: provider.name,
+    fixturesSeen: fixtures.length,
+    matchesScored,
+    playersScored,
+    failedRows,
+    fixturesOutsideGameweeks,
+  })
+
+  return { matchesScored, playersScored, failedRows, fixturesOutsideGameweeks }
 }
 
-// MOCK: Process simulated tournament
+/**
+ * One fixture: fetch per-player stats, write a row per player.
+ *
+ * `matchday` in `match_scores` now holds the GAMEWEEK, which is what
+ * `recomputeCompetitionScoresForMatchday` resolves a round id from.
+ * The column name is inherited; renaming it would touch every scorer
+ * and every historical row for no behavioural gain.
+ */
+async function scoreFixture(
+  fixture: FixtureSummary,
+  squad: PlayerLookup[],
+  gameweek: number,
+): Promise<{ scored: number; failed: number }> {
+  const provider = getMatchDataProvider()
+  if (!provider) return { scored: 0, failed: 0 }
 
-async function processMockTournament(): Promise<{ matchesScored: number; playersScored: number; failedRows: number }> {
-  if (!getDB()) return { matchesScored: 0, playersScored: 0, failedRows: 0 }
-
-  const matches = generateMockTournament()
-  let matchesScored = 0
-  let playersScored = 0
-  let failedRows = 0
-
-  // Track unique matchdays touched so competition_scores recomputes
-  // once per matchday after the loop, not per fixture.
-  const touchedMatchdays = new Set<number>()
-
-  for (const match of matches) {
-    // Check if already scored
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: existing } = await (getDB()!.from("match_scores") as any)
-      .select("id")
-      .eq("match_id", match.id)
-      .limit(1)
-
-    if (existing && existing.length > 0) continue
-
-    for (const playerStat of match.playerStats) {
-      const ok = await insertMatchScore(
-        match.id,
-        playerStat.playerId,
-        match.matchday,
-        playerStat.stats,
-        playerStat.points,
-        playerStat.opponentTla,
-        null,
-      )
-      if (ok) playersScored++
-      else failedRows++
-      await updateLedgerForMatch(
-        playerStat.playerId,
-        match.id,
-        playerStat.points,
-        playerStat.stats.manOfTheMatch,
-        playerStat.stats.minutesPlayed,
-        playerStat.opponentTla,
-        match.matchday,
-      )
-    }
-    matchesScored++
-    touchedMatchdays.add(match.matchday)
+  let results
+  try {
+    results = await provider.getFixturePlayerStats(fixture, squad)
+  } catch (err) {
+    // One fixture failing must not stop the pass. It stays unscored
+    // and the next run picks it up.
+    logger.warn("Scoring: fixture stats fetch failed", {
+      fixtureId: fixture.id,
+      error: err instanceof Error ? err.message : String(err),
+    })
+    return { scored: 0, failed: 0 }
   }
 
-  if (matchesScored > 0) {
-    await updateAllUserScores()
-    for (const md of touchedMatchdays) {
-      const result = await recomputeCompetitionScoresForMatchday(md)
-      if (result.errors.length > 0) {
-        logger.warn("Scoring: competition_scores recompute had errors (mock)", {
-          matchday: md,
-          rowsWritten: result.rowsWritten,
-          errors: result.errors,
-        })
-      }
-    }
+  const byPlayerId = new Map(squad.map((p) => [p.playerId, p]))
+  let scored = 0
+  let failed = 0
+
+  for (const result of results) {
+    const lookup = byPlayerId.get(result.stats.playerId)
+    if (!lookup) continue
+
+    const isHome = lookup.clubId === String(fixture.homeTeamId)
+    const opponentName = isHome ? fixture.awayTeamName : fixture.homeTeamName
+
+    const points = calculateMatchPoints(result.stats)
+    const ok = await insertMatchScore(
+      fixture.id,
+      result.stats.playerId,
+      gameweek,
+      result.stats,
+      points,
+      // opponent_tla was a FIFA three-letter code. Clubs don't have
+      // one, so it carries the opponent's club id — a stable key the
+      // UI can resolve to a name and a crest, which the code never was.
+      String(isHome ? fixture.awayTeamId : fixture.homeTeamId),
+      opponentName,
+    )
+    if (ok) scored += 1
+    else failed += 1
+
+    await updateLedgerForMatch(
+      result.stats.playerId,
+      fixture.id,
+      points,
+      result.stats.manOfTheMatch,
+      result.stats.minutesPlayed,
+      opponentName,
+      gameweek,
+    )
   }
 
-  return { matchesScored, playersScored, failedRows }
+  return { scored, failed }
 }
 
 // DB: Insert score + Update user totals
@@ -348,8 +373,6 @@ export async function updateLedgerForMatch(
   const db = getDB()
   if (!db) return
 
-  const stage = classifyMatchday(matchday)
-  const isKnockout = stage === "knockout"
   const playedMinutes = minutesPlayed > 0
 
   // Surface any ledger-write failure with enough context to point at
@@ -407,17 +430,13 @@ export async function updateLedgerForMatch(
     }
   }
 
-  if (isKnockout) {
-    // Stamp every existing card-instance that hasn't qualified yet.
-    // Cards minted AFTER this moment won't have the column set — this
-    // is the "held through qualification" semantic from the roadmap.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error: knockoutErr } = await (db.from("player_cards") as any)
-      .update({ qualified_to_knockouts_at: new Date().toISOString() })
-      .eq("player_id", playerId)
-      .is("qualified_to_knockouts_at", null)
-    flagLedgerError("knockout_stamp", knockoutErr)
-  }
+  // `qualified_to_knockouts_at` used to be stamped here, on any
+  // knockout-stage match, to mark a card as "held through
+  // qualification". The domestic competitions have no knockout stage —
+  // a club season is one long league phase — and the UCL's knockout
+  // rounds don't come through this path yet (see the note in
+  // processLiveMatches about continental fixtures). Stamping off a
+  // gameweek number would mean every card "qualified" in gameweek 4.
 
   // 2. Captain stamp — only if the player actually played and there were
   //    points on the board. Two-step lookup keeps the query shape simple
@@ -534,24 +553,34 @@ async function updateSingleUserScore(squad: {
 
   if (!scores) return
 
-  let groupPoints = 0
-  let knockoutPoints = 0
-
+  // Every score counts, with no stage split.
+  //
+  // This used to bucket by `classifyMatchday`: 1-3 group, 4-9 knockout,
+  // anything else discarded with a warning. Against gameweek numbers
+  // that silently dropped every point earned from gameweek 10 onward —
+  // most of the season.
+  //
+  // There is no split to make. The domestic competitions are one long
+  // league phase, and the only two-phase comp (Carlo's) has its stage
+  // weighting applied in competition_scores, where the round's real
+  // stage is known. This rollup is flat and always was.
+  let totalRaw = 0
   for (const score of scores) {
     let pts = Number(score.total_points)
     if (score.player_id === captainPlayerId) {
       pts = applyCaptainMultiplier(pts, true)
     }
-    const stage = classifyMatchday(score.matchday)
-    if (stage === "group") groupPoints += pts
-    else if (stage === "knockout") knockoutPoints += pts
-    else logger.warn("Scoring: ignoring score with unknown matchday", { matchday: score.matchday, playerId: score.player_id })
+    totalRaw += pts
   }
 
-  const totalPoints = Math.round((groupPoints + knockoutPoints) * 10) / 10
-  // Flat (unweighted) on purpose — this rollup spans every comp, and
-  // per-comp stage weighting is applied in competition_scores instead.
-  const weightedScore = calculateWeightedScore(groupPoints, knockoutPoints)
+  const totalPoints = Math.round(totalRaw * 10) / 10
+  // group_stage_points / knockout_points are inherited column names.
+  // A club season is all "league phase", so the total sits in the
+  // first and the second is zero. Renaming them would touch every
+  // historical row for no behavioural gain.
+  const groupPoints = totalRaw
+  const knockoutPoints = 0
+  const weightedScore = totalPoints
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   await (getDB()!.from("users") as any)

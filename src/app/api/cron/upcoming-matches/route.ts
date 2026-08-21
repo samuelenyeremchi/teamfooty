@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServiceClient } from "@/lib/supabase-server"
-import { getMatches } from "@/lib/football-data"
+import { SEASON_ID } from "@/data/leagues"
 import { ALL_PLAYERS } from "@/data/players"
 import { notifyUser } from "@/lib/notifications"
 import { logger } from "@/lib/logger"
@@ -8,10 +8,24 @@ import { enforceRateLimit } from "@/lib/rate-limit"
 
 // GET /api/cron/upcoming-matches
 //
-// Vercel cron target — runs hourly. Finds matches kicking off in the next
-// ~60 minutes and notifies every user with a squad member on either team.
-// Each notification carries an external_ref so we don't spam the user on
-// subsequent cron ticks.
+// Hourly. Finds fixtures kicking off in the next ~75 minutes and
+// notifies every user with a starter on either side. Each notification
+// carries an external_ref so a later tick doesn't send it twice.
+//
+// ── Reads the calendar, not an API ──
+//
+// This used to pull scheduled matches from football-data.org and match
+// players by nationality code. Both are wrong now: players belong to
+// clubs, and the season's fixtures are already in
+// `season_gameweek_fixtures` — team ids, names and kickoff times,
+// written by the round seed.
+//
+// So it is a database query. Cheaper, no quota, and it can't disagree
+// with what the fixtures page shows.
+//
+// Fixtures outside a gameweek aren't in that table at all, which is
+// the right behaviour here too: a cup tie earns nobody points, so
+// nobody needs waking up for it.
 //
 // Auth: Vercel cron sends Authorization: Bearer <CRON_SECRET>. Also accepts
 // a ?secret= query param for manual runs.
@@ -58,14 +72,30 @@ export async function GET(req: NextRequest) {
   const db = getServiceClient()
   if (!db) return NextResponse.json({ error: "DB not configured" }, { status: 500 })
 
-  // football-data.org scheduled matches within the notify window.
-  const scheduled = await getMatches("SCHEDULED")
   const now = Date.now()
   const cutoff = now + NOTIFY_WINDOW_MINUTES * 60 * 1000
-  const imminent = scheduled.filter((m) => {
-    const start = new Date(m.utcDate).getTime()
-    return start >= now && start <= cutoff
-  })
+
+  const { data: fixtureRows, error: fixtureErr } = await db
+    .from("season_gameweek_fixtures")
+    .select("fixture_id, kickoff_at, home_team_id, away_team_id, home_team_name, away_team_name")
+    .eq("season_id", SEASON_ID)
+    .gte("kickoff_at", new Date(now).toISOString())
+    .lte("kickoff_at", new Date(cutoff).toISOString())
+    .order("kickoff_at", { ascending: true })
+
+  if (fixtureErr) {
+    logger.warn("upcoming-matches: fixture query failed", { error: fixtureErr.message })
+    return NextResponse.json({ error: "Fixture lookup failed" }, { status: 500 })
+  }
+
+  const imminent = (fixtureRows ?? []) as Array<{
+    fixture_id: number
+    kickoff_at: string
+    home_team_id: number | null
+    away_team_id: number | null
+    home_team_name: string | null
+    away_team_name: string | null
+  }>
 
   let fixturesProcessed = 0
   let notificationsSent = 0
@@ -73,13 +103,18 @@ export async function GET(req: NextRequest) {
 
   for (const match of imminent) {
     fixturesProcessed++
-    const matchId = String(match.id)
-    const homeTla = match.homeTeam.tla
-    const awayTla = match.awayTeam.tla
+    const matchId = String(match.fixture_id)
+    const clubs = new Set(
+      [match.home_team_id, match.away_team_id]
+        .filter((id): id is number => id != null)
+        .map(String),
+    )
+    if (clubs.size === 0) continue
 
-    // Which of our players are on either team?
+    // Which of our players are at either club? Club, not nationality —
+    // half a Premier League squad isn't English.
     const participantPlayerIds = ALL_PLAYERS
-      .filter((p) => p.nationalityCode === homeTla || p.nationalityCode === awayTla)
+      .filter((p) => p.clubId && clubs.has(p.clubId))
       .map((p) => p.id)
 
     if (participantPlayerIds.length === 0) continue
@@ -121,8 +156,8 @@ export async function GET(req: NextRequest) {
     }
 
     // Fire per-user notifications with dedup via data->>external_ref.
-    const matchLabel = `${match.homeTeam.name} vs ${match.awayTeam.name}`
-    const kickoffMs = new Date(match.utcDate).getTime()
+    const matchLabel = `${match.home_team_name ?? "TBC"} vs ${match.away_team_name ?? "TBC"}`
+    const kickoffMs = Date.parse(match.kickoff_at)
 
     for (const sq of squads) {
       const userId = sq.user_id as unknown as string
@@ -163,9 +198,9 @@ export async function GET(req: NextRequest) {
         {
           external_ref: externalRef,
           matchId,
-          kickoffAt: match.utcDate,
-          homeTeam: match.homeTeam.name,
-          awayTeam: match.awayTeam.name,
+          kickoffAt: match.kickoff_at,
+          homeTeam: match.home_team_name ?? "TBC",
+          awayTeam: match.away_team_name ?? "TBC",
           playerNames: uniqueNames,
         },
       )

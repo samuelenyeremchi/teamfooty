@@ -113,7 +113,7 @@ function NameBlock({ player }: { player: Player }) {
         {player.shortName || player.name}
       </div>
       <div className="mono uppercase text-[9px] tracking-[0.06em] text-muted truncate mt-0.5">
-        {player.nationalityCode} · {player.subPosition ?? player.position} · <span className={rank.text}>{RANK_LABELS[player.rank]}</span>
+        {player.club ?? player.nationalityCode} · {player.subPosition ?? player.position} · <span className={rank.text}>{RANK_LABELS[player.rank]}</span>
       </div>
     </div>
   )

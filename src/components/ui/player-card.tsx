@@ -3,7 +3,7 @@
 import { useRef, useState, useSyncExternalStore } from "react"
 import { Player, PlayerCard as PlayerCardType, PlayerRank, RANK_LABELS, RANK_TIER } from "@/types"
 import { cn } from "@/lib/utils"
-import { getNationGradient } from "@/lib/nation-colors"
+import { getRankGradient } from "@/lib/rank-colors"
 import { usePlayerOverlay } from "@/lib/player-overlay-context"
 
 // v3 STADIUM card chrome — brutalist sportswear × broadcast scoreboard.
@@ -257,7 +257,15 @@ export function PlayerCardComponent({
   const autoOverlay = usePlayerOverlay(player.id)
   const effectiveState = state ?? autoOverlay ?? undefined
 
-  const nation = getNationGradient(player.nationalityCode)
+  // The card's colour is its CLASS, not its player's nationality.
+  // See src/lib/rank-colors.ts — a club game whose cards are painted
+  // in flag palettes says nothing about what a card is worth, and
+  // names a team the player doesn't play for.
+  const grad = getRankGradient(player.rank)
+  // The team, for the wordmark. Falls back to nationality only for a
+  // player with no club — which, since the season seed landed, means
+  // the hand-typed development roster.
+  const teamLabel = player.club ?? player.nationality
   const rank = player.rank
   const finish = rankFinishClass(rank)
   const tColor = rankColor(rank)
@@ -315,7 +323,12 @@ export function PlayerCardComponent({
 
   const Tag = (onClick ? "button" : "div") as "button" | "div"
   const interactiveProps = onClick
-    ? { type: "button" as const, "aria-label": `${player.shortName}, ${player.nationality}, ${RANK_LABELS[player.rank]}` }
+    // Club first: a screen-reader user was getting the country and
+    // never the team the card is actually about.
+    ? {
+        type: "button" as const,
+        "aria-label": `${player.shortName}, ${player.club ?? player.nationality}, ${RANK_LABELS[player.rank]}`,
+      }
     : {}
 
   // Mint number, padded for cert-style readout. When no owned card
@@ -355,39 +368,40 @@ export function PlayerCardComponent({
         className,
       )}
     >
-      {/* Bg plate — v5 spec: nation tint biased to upper-right behind
-          the rating, fading to ink-black across the lower 70% so the
-          name band + stat band sit on a calm dark surface. The radial
-          focal at 60% 20% lifts the nation colour just behind the
-          rating without bleeding into the name area. */}
+      {/* Bg plate: class tint biased to upper-right, fading to
+          ink-black across the lower 70% so the name band sits on a calm
+          dark surface. The radial focal at 60% 20% lifts the colour
+          without bleeding into the name area. */}
       <div
         className="absolute inset-0"
         style={{
           background: `
-            radial-gradient(120% 80% at 60% 20%, ${nation.from}28 0%, transparent 50%),
+            radial-gradient(120% 80% at 60% 20%, ${grad.from}28 0%, transparent 50%),
             linear-gradient(180deg, #131315 0%, #0b0b0c 70%)
           `,
         }}
       />
 
-      {/* Faint repeating nation stripes for texture (theme-blind). */}
+      {/* Faint repeating stripes for texture (theme-blind). */}
       <div
         className="absolute pointer-events-none"
         style={{
           inset: frame,
           opacity: 0.4,
-          background: `repeating-linear-gradient(90deg, ${nation.from}11 0 ${24 * scale}px, transparent ${24 * scale}px ${48 * scale}px)`,
+          background: `repeating-linear-gradient(90deg, ${grad.from}11 0 ${24 * scale}px, transparent ${24 * scale}px ${48 * scale}px)`,
         }}
         aria-hidden
       />
 
-      {/* Side-mounted nation wordmark stripe — top-to-bottom gradient
-          panel on the left, country name set vertical-rl. Skipped at
-          sm; full-width top strip falls back to the v3 layout in that
-          case. Country name uses light text with an ink drop-shadow
-          so it reads against every nation gradient — most national
-          flags use saturated darks (Spain red, Germany ink, France
-          navy) that swallowed the original dark text. */}
+      {/* Side-mounted wordmark stripe — top-to-bottom class gradient
+          on the left, CLUB name set vertical-rl. This printed the
+          country until the club season; a card's team is the club it
+          plays for, and putting a nation there was the single most
+          misleading thing on the card.
+
+          Light text with an ink drop-shadow so it reads against every
+          class gradient, including gold. Skipped at sm, where the
+          layout falls back to a full-width top strip. */}
       {hasWordmark && (
         <div
           aria-hidden
@@ -397,7 +411,7 @@ export function PlayerCardComponent({
             top: frame,
             bottom: frame,
             width: wordmarkW,
-            background: `linear-gradient(180deg, ${nation.from} 0%, ${nation.to} 100%)`,
+            background: `linear-gradient(180deg, ${grad.from} 0%, ${grad.to} 100%)`,
             borderRight: `1px solid rgba(0,0,0,0.5)`,
           }}
         >
@@ -415,7 +429,7 @@ export function PlayerCardComponent({
               textTransform: "uppercase",
             }}
           >
-            {player.nationality}
+            {teamLabel}
           </span>
         </div>
       )}
@@ -705,11 +719,9 @@ export function PlayerCardComponent({
                 width: "40%",
               }}
             />
-            {/* Country line only renders when the wordmark stripe is
-                OFF (never at md+ today since hasWordmark is true).
-                Future-proof so a "no wordmark" md+ variant still has a
-                country fallback. The Player type doesn't carry club
-                data at WC time so we don't substitute a club name. */}
+            {/* Team line, only when the wordmark stripe is OFF (never
+                at md+ today, since hasWordmark is true). Future-proof
+                so a "no wordmark" md+ variant still names the club. */}
             {!hasWordmark && (
               <div
                 className="mono"
@@ -725,7 +737,7 @@ export function PlayerCardComponent({
                   textOverflow: "ellipsis",
                 }}
               >
-                {player.nationality}
+                {teamLabel}
               </div>
             )}
           </>

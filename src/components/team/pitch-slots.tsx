@@ -19,7 +19,7 @@
 import { Plus, X as XIcon } from "lucide-react"
 import { PlayerCardComponent } from "@/components/ui/player-card"
 import { cn } from "@/lib/utils"
-import { getNationGradient } from "@/lib/nation-colors"
+import { getRankGradient } from "@/lib/rank-colors"
 import type { PlayerCard, Position } from "@/types"
 
 export interface Slot {
@@ -239,7 +239,11 @@ export function MobilePitchSlot({
     )
   }
 
-  const nation = getNationGradient(card.player.nationalityCode)
+  // Kit colour is the card's CLASS, not the player's nationality.
+  // A pitch full of national-team colours told a manager nothing about
+  // their squad; a pitch coloured by class shows the shape of it at a
+  // glance — where the gold is, where the grey is.
+  const nation = getRankGradient(card.player.rank)
   const rankColor =
     card.player.rank === "world-class"  ? "var(--rank-worldclass)" :
     card.player.rank === "elite"        ? "var(--rank-elite)" :

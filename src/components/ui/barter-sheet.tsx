@@ -65,7 +65,7 @@ export function BarterSheet({
       <div className="px-6 pt-1 pb-4 text-center border-b border-border-subtle">
         <h3 className="text-xl md:text-2xl font-bold text-foreground">{targetPlayer.name}</h3>
         <p className="text-muted text-xs md:text-sm mt-1">
-          {targetPlayer.subPosition ?? targetPlayer.position} · {targetPlayer.nationality} · <span className={cn(
+          {targetPlayer.subPosition ?? targetPlayer.position} · {targetPlayer.club ?? targetPlayer.nationality} · <span className={cn(
             targetPlayer.rank === "world-class" ? "text-yellow-400"
               : targetPlayer.rank === "elite" ? "text-purple-400"
               : targetPlayer.rank === "first-team" ? "text-blue-400"

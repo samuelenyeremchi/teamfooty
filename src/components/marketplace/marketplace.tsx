@@ -498,7 +498,7 @@ export function Marketplace({ previewMode }: { previewMode?: MarketplacePreviewM
                 </h3>
                 {detailPlayer && (
                   <p className="text-muted text-xs md:text-sm mt-1">
-                    {detailPlayer.subPosition ?? detailPlayer.position} · {detailPlayer.nationality}
+                    {detailPlayer.subPosition ?? detailPlayer.position} · {detailPlayer.club ?? detailPlayer.nationality}
                   </p>
                 )}
               </div>

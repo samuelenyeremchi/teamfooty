@@ -10,7 +10,7 @@
 //   1. Top bar: back chevron + name + nationality/club avatar line
 //   2. Bio paragraph + info bar (age, height, foot, kit)
 //   3. Attribute hexagon (PAC/SHO/PAS/DRI/DEF/PHY)
-//   4. Tournament Stats section — full SofaScore-style stat dictionary
+//   4. Season Stats section — full SofaScore-style stat dictionary
 //      (Matches/Attacking/Passes/Defending/Other/Cards for outfield,
 //      Matches/Goalkeeping/Cards for GKs).
 //   5. Performance log bar graph — horizontal scroll, tap-to-popup
@@ -112,8 +112,8 @@ export function PlayerDetail({
               {player.name}
             </p>
             <p className="text-muted text-xs leading-tight truncate mt-0.5">
-              {player.nationality}
-              {player.club && <> · {player.club}</>}
+              {player.club ?? player.nationality}
+              {player.club && player.nationality && <> · {player.nationality}</>}
             </p>
           </div>
         </div>
@@ -150,16 +150,16 @@ export function PlayerDetail({
           </div>
         </section>
 
-        {/* Tournament Stats. WC ships with no comp dropdown — the
-            section header reads "Tournament Stats" outright; post-WC
+        {/* Season Stats. WC ships with no comp dropdown — the
+            section header reads "Season Stats" outright; post-WC
             we'll add the league + UCL dropdown above this block. */}
         <section>
           <p className="mono uppercase text-[10px] text-muted tracking-[0.18em] mb-3">
-            Tournament Stats
+            Season Stats
           </p>
           {loading ? (
             <p className="text-muted text-sm py-6 text-center bg-card border border-card-border rounded-md">
-              Loading tournament stats…
+              Loading season stats…
             </p>
           ) : matchLog.length === 0 ? (
             <p className="text-muted text-sm py-6 text-center bg-card border border-card-border rounded-md">

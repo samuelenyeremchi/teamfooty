@@ -82,7 +82,7 @@ export function Features() {
                 <span className="text-rank-elite font-display font-bold text-lg">E</span>
               </div>
               <h4 className="text-rank-elite font-semibold text-lg mb-1">Elite</h4>
-              <p className="text-muted text-sm mb-3">Key international performers</p>
+              <p className="text-muted text-sm mb-3">Regular starters at top clubs</p>
               <p className="text-foreground font-semibold text-sm tabular">8% pull rate</p>
               <p className="text-muted text-xs mt-1">Rodri, Salah, Son, Pedri</p>
             </div>
@@ -95,7 +95,7 @@ export function Features() {
               <h4 className="text-rank-firstteam font-semibold text-lg mb-1">First Team</h4>
               <p className="text-muted text-sm mb-3">Regular starters</p>
               <p className="text-foreground font-semibold text-sm tabular">25% pull rate</p>
-              <p className="text-muted text-xs mt-1">Strong national team players</p>
+              <p className="text-muted text-xs mt-1">Squad regulars across the top five leagues</p>
             </div>
 
             {/* Squad Player */}

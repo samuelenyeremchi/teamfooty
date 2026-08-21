@@ -70,7 +70,10 @@ export function BrowseTab({
   const filtered = listings.filter((l) => {
     if (search && !matchesSearch(l.card.player.name, search) &&
         !matchesSearch(l.card.player.shortName, search) &&
-        !matchesSearch(l.card.player.nationality, search)) return false
+        !matchesSearch(l.card.player.nationality, search) &&
+        // Club too. Typing "Arsenal" or "Bayern" returned nothing,
+        // which in a club game is the first thing anyone tries.
+        !matchesSearch(l.card.player.club ?? "", search)) return false
     if (posFilter !== "ALL" && l.card.player.position !== posFilter) return false
     if (rarityFilter !== "ALL" && l.card.player.rank !== rarityFilter) return false
     return true
@@ -240,7 +243,12 @@ export function BrowseTab({
             // 0-listings rows when on.
             const candidatePlayers = ALL_PLAYERS.filter((p) => {
               if (search) {
-                if (!matchesSearch(p.shortName, search) && !matchesSearch(p.name, search) && !matchesSearch(p.nationality, search)) return false
+                if (
+                  !matchesSearch(p.shortName, search) &&
+                  !matchesSearch(p.name, search) &&
+                  !matchesSearch(p.nationality, search) &&
+                  !matchesSearch(p.club ?? "", search)
+                ) return false
               }
               if (posFilter !== "ALL" && p.position !== posFilter) return false
               if (rarityFilter !== "ALL" && p.rank !== rarityFilter) return false

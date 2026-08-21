@@ -325,7 +325,7 @@ export function OpenOffersTab({
                   <PlayerCardComponent player={selectedPlayer} size="sm" />
                   <div>
                     <p className="text-foreground font-bold">{selectedPlayer.name}</p>
-                    <p className="text-muted text-sm">{selectedPlayer.position} / {selectedPlayer.nationality}</p>
+                    <p className="text-muted text-sm">{selectedPlayer.position} / {selectedPlayer.club ?? selectedPlayer.nationality}</p>
                     <p className={cn("text-xs font-bold", selectedPlayer.rank === "world-class" ? "text-yellow-400" : selectedPlayer.rank === "elite" ? "text-purple-400" : selectedPlayer.rank === "first-team" ? "text-blue-400" : "text-slate-400")}>
                       {RANK_LABELS[selectedPlayer.rank]}
                     </p>

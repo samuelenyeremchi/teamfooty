@@ -276,7 +276,7 @@ export function AnalyzeSection({ comp, cards: cardsProp, mockMatchLogProvider, c
                     />
                     <span className="flex-1 truncate">{card.player.shortName}</span>
                     <span className="mono uppercase text-[9px] text-muted">
-                      {card.player.position} · {card.player.nationalityCode}
+                      {card.player.position} · {card.player.club ?? card.player.nationalityCode}
                     </span>
                   </button>
                 ))}

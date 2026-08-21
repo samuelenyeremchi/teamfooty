@@ -23,7 +23,9 @@ interface UserCompScoreSeriesItem {
   roundId: string
   roundLabel: string
   roundNumber: number
-  stage: "group" | "knockout"
+  /** Round stage. "group" survives only on retired WC rows;
+   *  every S26/27 round is "league" or, for the UCL, "knockout". */
+  stage: "league" | "group" | "knockout"
   lockAt: string
   points: number
   hasPlayed: boolean

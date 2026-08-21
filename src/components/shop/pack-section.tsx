@@ -3,13 +3,11 @@
 // Single pack-section row on /shop. Three states share one component
 // so the sections read as a coherent rail:
 //
-//   active   — pack art + headline + description + primary CTA. Used
-//              for the WC2026 Starter Pack (free, claim-once) today;
-//              future use for paid packs once S26/27 lands.
+//   active   — pack art + headline + description + primary CTA.
 //   locked   — dimmed pack art under a "Coming S26/27" badge with the
 //              one-line product description visible underneath. Reads
 //              as a coming-attractions teaser; CTA is replaced by a
-//              static "Available Season 26/27" tag.
+//              static "Available Locked" tag.
 //   claimed  — pack already opened (or sold out, etc.). Pack art at
 //              full opacity but with a subdued "Claimed" pill and no
 //              CTA — keeps the section visible (so the user can see
@@ -30,7 +28,7 @@ import { cn } from "@/lib/utils"
 type PackSectionState = "active" | "locked" | "claimed"
 
 interface PackSectionProps {
-  eyebrow: string                    // "Free Pack" | "Booster" | "Mini-Pack"
+  eyebrow: string                    // "Starter pack" | "Booster pack" | "Mini-pack"
   title: string                      // "Starter Pack"
   description: string                // 1–2 sentence pitch
   state: PackSectionState
@@ -57,8 +55,8 @@ export function PackSection({
   title,
   description,
   state,
-  variant = "practice",
-  lockedTag = "Available Season 26/27",
+  variant = "newsprint",
+  lockedTag = "Not available right now",
   ctaLabel,
   onCta,
   ctaDisabled,
@@ -97,7 +95,7 @@ export function PackSection({
             <div className="flex flex-col items-center gap-2 bg-surface-base/85 backdrop-blur-sm border border-border-subtle rounded-md px-3.5 py-2.5">
               <Lock className="w-4 h-4 text-muted" strokeWidth={1.75} />
               <span className="mono uppercase text-[10px] tracking-[0.14em] text-muted">
-                Season 26/27
+                Locked
               </span>
             </div>
           </div>

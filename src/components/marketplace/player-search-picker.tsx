@@ -68,7 +68,9 @@ export function PlayerSearchPicker({
             .filter((p) =>
               matchesSearch(p.name, search) ||
               matchesSearch(p.shortName, search) ||
-              matchesSearch(p.nationality, search),
+              matchesSearch(p.nationality, search) ||
+              // Club too — the first thing anyone types in a club game.
+              matchesSearch(p.club ?? "", search),
             )
             .slice(0, maxResults)
             .map((p) => (
@@ -87,7 +89,7 @@ export function PlayerSearchPicker({
                   {p.position}
                 </span>
                 <span className="text-foreground">{p.shortName}</span>
-                <span className="text-muted text-xs">{p.nationality}</span>
+                <span className="text-muted text-xs">{p.club ?? p.nationality}</span>
                 {showRankChip && (
                   <span className={cn(
                     "text-xs ml-auto",

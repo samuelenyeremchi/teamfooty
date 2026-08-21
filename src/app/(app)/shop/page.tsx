@@ -180,7 +180,7 @@ export default function ShopPage() {
           title={PACK_SKUS.starter.label}
           description={PACK_SKUS.starter.description}
           state={owned.has("starter") ? "claimed" : "active"}
-          variant="practice"
+          variant="newsprint"
           ctaLabel={
             owned.has("starter")
               ? "Bought"
@@ -197,7 +197,7 @@ export default function ShopPage() {
           title={PACK_SKUS.ucl.label}
           description={PACK_SKUS.ucl.description}
           state={owned.has("ucl") ? "claimed" : "active"}
-          variant="clear"
+          variant="booster"
           ctaLabel={owned.has("ucl") ? "Bought" : `Buy · ${formatUsdg(PACK_SKUS.ucl.price)}`}
           ctaDisabled={busy}
           onCta={() => handleBuy("ucl")}

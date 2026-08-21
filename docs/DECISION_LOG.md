@@ -965,3 +965,63 @@ have silently stopped all scoring — the failure would have shown up as
 
 **REVERSAL COST:** low for the config. The deleted crons are in git
 history.
+
+## 52. The eligibility chain was broken at both ends
+
+Found while picking the next task, and it is worse than the rebuild doc
+recorded.
+
+`isCardEligibleIn` for domestic and continental comps is:
+
+```ts
+player.clubId != null && competition.participatingClubs.includes(player.clubId)
+```
+
+**Neither side existed.** `participating_clubs` is empty on every comp
+(migration 072, by design, pending ingest) — and no player has a
+`clubId` at all. Zero in `players.ts`, zero across the 1,000-player
+JSON. The entire seed is national-team data keyed by nationality,
+because it was built for a World Cup.
+
+So every card was ineligible for every competition. Not "scoring is
+incomplete" — no card could be picked for anything.
+
+**Built to close it:**
+
+- `src/data/leagues.ts` — the five domestic leagues and the UCL, with
+  API-Football ids and matchday counts.
+- `scripts/ingest-club-rosters.ts` — pulls club squads, writes
+  `clubs.json` and a `clubId`-carrying player seed.
+- `scripts/seed-competitions.ts` — fills `participating_clubs` from the
+  club registry.
+- `scripts/seed-competition-rounds.ts` — generates rounds from the real
+  fixture list.
+
+**Three judgement calls inside them:**
+
+**Club ids are API-Football team ids, used verbatim.** Not remapped to
+slugs. They are stable, they are what the squad and fixture endpoints
+return, and a parallel id space is a mapping that can silently drift.
+
+**Rounds are derived from fixtures, not a calendar.** Matchdays don't
+land on tidy weekly boundaries — cups, international breaks and TV
+scheduling move them, and the five leagues never align. A round's
+window is the earliest kickoff of that matchday number across all five,
+so a rescheduled match moves the lock with it instead of locking picks
+before a game since pushed to Tuesday.
+
+**Domestic comps share one round set.** A round is a scoring window,
+and Pep's plus the four stat comps all score the same fixtures. Giving
+each its own would be five copies of one truth.
+
+**⚠ The class distribution will need hand-tuning.** `rankFromRating`
+uses thresholds, and the supply model assumes roughly *equal counts per
+class* — that is what makes every class exhaust together instead of
+World Class running dry ~40x early. A threshold split over real ratings
+will not produce equal counts. The ingest prints the distribution and
+says so; expect to rebalance before the seed is usable.
+
+**Not run.** These need `API_FOOTBALL_KEY` and write to a live
+Supabase. Written, type-checked and linted; unrun.
+
+**REVERSAL COST:** n/a — new capability.
